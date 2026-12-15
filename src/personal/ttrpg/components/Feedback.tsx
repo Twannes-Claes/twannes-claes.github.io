@@ -1,6 +1,9 @@
 import { faCheck, faTriangleExclamation, faXmark, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import type { ReactNode } from 'react';
+import { createContext, use, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+
+import { currentNotice, dismiss, explain, fromConvex, notify, subscribe } from '../services/notify';
 
 /** A small turning ring, for anything that is on its way. */
 export function Spinner()
@@ -8,7 +11,7 @@ export function Spinner()
     return <span className="ttrpg-spinner" aria-hidden="true" />;
 }
 
-/** A line with a spinner, for a page or a list that is still loading. */
+/** The one way to say the app is waiting: a spinner and a few words, for a page, a list or a panel. */
 export function Loading({ children }: { children: ReactNode })
 {
     return (
@@ -17,12 +20,6 @@ export function Loading({ children }: { children: ReactNode })
             {children}
         </p>
     );
-}
-
-/** The column under the top bar that toasts stack in, so two never cover each other. */
-export function Toasts({ children }: { children: ReactNode })
-{
-    return <div className="ttrpg-toasts">{children}</div>;
 }
 
 interface ToastProps
@@ -52,16 +49,94 @@ export function Toast({ kind, icon, onClose, children }: ToastProps)
             {mark}
             <span>{children}</span>
             {onClose && (
-                <button
-                    type="button"
-                    className="ttrpg-icon-button ttrpg-icon-button--small"
-                    aria-label="Dismiss"
-                    title="Dismiss"
-                    onClick={onClose}
-                >
+                <button type="button" className="ttrpg-icon-button ttrpg-icon-button--small" aria-label="Dismiss" onClick={onClose}>
                     <FontAwesomeIcon icon={faXmark} />
                 </button>
             )}
         </div>
     );
+}
+
+const ToastColumn = createContext<HTMLElement | null>(null);
+
+/**
+ * The one toast column, mounted once in the Shell: the message from notify in services/notify.ts,
+ * under the screen's own Toasts. A manual popover, so it sits in the top layer over an open
+ * dialog too, raised again with each message. Convex errors nobody caught, such as a rate limit
+ * on a mutation fired and forgotten, show here as well.
+ */
+export function ToastHost({ children }: { children: ReactNode })
+{
+    const [column, setColumn] = useState<HTMLDivElement | null>(null);
+    const notice = useSyncExternalStore(subscribe, currentNotice, () => null);
+
+    useEffect(() =>
+    {
+        const heard = (event: PromiseRejectionEvent) =>
+        {
+            if (!fromConvex(event.reason))
+                return;
+
+            event.preventDefault();
+            notify(explain(event.reason));
+        };
+
+        window.addEventListener('unhandledrejection', heard);
+
+        return () => window.removeEventListener('unhandledrejection', heard);
+    }, []);
+
+    useEffect(() =>
+    {
+        if (!column)
+            return;
+
+        // Shown again to come out on top of a dialog opened since.
+        if (column.matches(':popover-open'))
+            column.hidePopover();
+
+        column.showPopover();
+    }, [column, notice]);
+
+    // How far the column reaches down, so a panel at the top opens under the toasts, see
+    // .ttrpg-start in styles/ttrpg.css. A top layer box cannot be an anchor for the page.
+    useEffect(() =>
+    {
+        const root = column?.closest<HTMLElement>('.ttrpg');
+
+        if (!column || !root)
+            return;
+
+        const observer = new ResizeObserver(() =>
+        {
+            const height = column.offsetHeight;
+
+            root.style.setProperty('--ttrpg-toasts', height ? `${height + 8}px` : '0px');
+        });
+
+        observer.observe(column);
+
+        return () => observer.disconnect();
+    }, [column]);
+
+    return (
+        <ToastColumn value={column}>
+            {children}
+            <div ref={setColumn} className="ttrpg-toasts" popover="manual">
+                {notice && (
+                    <Toast kind={notice.kind} onClose={dismiss}>
+                        {notice.text}
+                    </Toast>
+                )}
+            </div>
+        </ToastColumn>
+    );
+}
+
+/** A screen's standing toasts, like Your turn or a busy upload, shown in the one column. */
+export function Toasts({ children }: { children: ReactNode })
+{
+    const column = use(ToastColumn);
+
+    return column && createPortal(children, column);
 }

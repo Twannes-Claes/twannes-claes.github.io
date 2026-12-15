@@ -14,6 +14,8 @@ import type { Grid } from '../types';
 import { defaultGrid } from '../content/scenarios';
 import { clampOffset, wrapOffset } from '../map/grid';
 
+import { Fold } from './Fold';
+
 type GridKind = 'none' | 'square' | 'pointy' | 'flat';
 
 function kindOf(grid: Grid): GridKind
@@ -195,7 +197,7 @@ export function GridPanel({ grid, onChange }: GridPanelProps)
                     ))}
                 </div>
             </div>
-            {grid.type === 'square' && (
+            <Fold open={grid.type === 'square'}>
                 <div className="ttrpg-settings__group" role="group" aria-label="Diagonals">
                     Diagonals
                     <div className="ttrpg-settings__choices">
@@ -213,7 +215,7 @@ export function GridPanel({ grid, onChange }: GridPanelProps)
                         ))}
                     </div>
                 </div>
-            )}
+            </Fold>
             {/* Only kept above 0, so typing 7 on the way to 70 does not jump to a bigger minimum. */}
             <NumberField label="Cell size" value={grid.size} step={0.5} min={1} onChange={(size, merge) => set({ size }, merge)} />
             <div className="ttrpg-settings__group" role="group" aria-label="Offset">
@@ -261,7 +263,6 @@ export function GridPanel({ grid, onChange }: GridPanelProps)
             <button
                 type="button"
                 className="ttrpg-segment ttrpg-segment--block"
-                title={`Square, ${defaultGrid.size} px cells, faint lines`}
                 disabled={(Object.keys(defaultGrid) as (keyof Grid)[]).every((field) => grid[field] === defaultGrid[field])}
                 // The diagonal rule is a game rule, not part of lining the grid up, so it stays.
                 onClick={() => onChange({ ...defaultGrid, diagonals: grid.diagonals })}

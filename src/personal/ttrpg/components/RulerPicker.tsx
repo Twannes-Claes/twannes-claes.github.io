@@ -29,7 +29,7 @@ export function RulerPicker({ tool, onMeasure, start = false }: RulerPickerProps
                 className="ttrpg-segment"
                 aria-pressed={measure !== null}
                 aria-expanded={measure !== null}
-                title="Drag to measure a distance or an area"
+                title="Measure"
                 onClick={() => onMeasure(measure ? null : 'measure')}
             >
                 <FontAwesomeIcon icon={faRulerHorizontal} />
@@ -52,7 +52,7 @@ export function RulerPicker({ tool, onMeasure, start = false }: RulerPickerProps
                             type="button"
                             className="ttrpg-segment"
                             aria-pressed={measure === 'area'}
-                            title="Drag from where a spell lands out to how far it reaches"
+                            title="Drag from the middle out"
                             onClick={() => onMeasure('area')}
                         >
                             <FontAwesomeIcon icon={faCircle} />
@@ -62,7 +62,7 @@ export function RulerPicker({ tool, onMeasure, start = false }: RulerPickerProps
                             type="button"
                             className="ttrpg-segment"
                             aria-pressed={measure === 'cone'}
-                            title="Drag from where a cone starts the way it points, out to how far it reaches"
+                            title="Drag from the tip out"
                             onClick={() => onMeasure('cone')}
                         >
                             <FontAwesomeIcon icon={faWifi} />

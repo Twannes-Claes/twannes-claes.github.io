@@ -9,6 +9,7 @@ import { diceIcons } from '../content/diceIcons';
 import { diceName, diceSides, maxDice } from '../map/dice';
 import { lift } from '../map/colours';
 import { colourSet, loadDiceBox, notationOf, scaleOf, spreadThrows } from '../services/diceBox';
+import { fail } from '../services/notify';
 import { useMediaQuery } from '../../../shared/hooks/useMediaQuery';
 
 import { Spinner } from './Feedback';
@@ -313,7 +314,6 @@ export function DicePanel({ rolls, onRoll, system, host = false, phone = false, 
     const [edge, setEdge] = useState<DiceAsk['edge']>();
     // The GM's rolls from their initiative start hidden, as monsters' are.
     const [hidden, setHidden] = useState(quick);
-    const [failure, setFailure] = useState('');
     const [busy, setBusy] = useState(false);
     const [threeD, setThreeD] = useState(() => !quick && readThreeD());
     // Without motion the flat tray, which then shows the dice as they landed.
@@ -344,9 +344,8 @@ export function DicePanel({ rolls, onRoll, system, host = false, phone = false, 
     {
         event.preventDefault();
         setBusy(true);
-        setFailure('');
         onRoll(ask)
-            .catch((reason: Error) => setFailure(reason.message))
+            .catch(fail())
             .finally(() => setBusy(false));
     };
 
@@ -413,11 +412,6 @@ export function DicePanel({ rolls, onRoll, system, host = false, phone = false, 
                         </button>
                     )}
                 </div>
-                {failure && (
-                    <p className="ttrpg-error" role="alert">
-                        {failure}
-                    </p>
-                )}
                 <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={busy || rolling}>
                     {busy ? <Spinner /> : <FontAwesomeIcon icon={faDiceD20} />}
                     Roll {diceName(ask)}

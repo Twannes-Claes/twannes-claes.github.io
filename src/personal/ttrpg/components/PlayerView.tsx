@@ -29,9 +29,10 @@ import { stuckAt } from '../map/spawn';
 import type { FrameStats, PendingMove } from '../map/view';
 import { confirmAction } from '../services/confirm';
 import { buzz } from '../services/haptics';
-import { explain, uploadAvatar, uploadChatPicture } from '../services/backend';
+import { uploadAvatar, uploadChatPicture } from '../services/backend';
 import { toAvatar } from '../services/images';
 import { sendDoor } from '../services/tableChannel';
+import { dismiss, explain, fail, notify } from '../services/notify';
 
 import { Backend } from './Backend';
 import { CharacterList, PieceForm } from './CharacterList';
@@ -48,7 +49,6 @@ import { RulerPicker, type Measure } from './RulerPicker';
 import { Settings } from './Settings';
 import { StatsForm } from './StatsForm';
 import { SummonList } from './SummonList';
-import { useMessage } from './useMessage';
 import { useUnread } from './useUnread';
 import { useFullscreen, useIdle, useWakeLock } from './useScreen';
 import { useScreenSettings } from './useScreenSettings';
@@ -181,7 +181,6 @@ function JoinForm({ sessionId, name }: JoinFormProps)
     const [characters, setCharacters] = useState<Character[]>([]);
     // The character being taken back, and why that did not work.
     const [taking, setTaking] = useState<Id<'tokens'> | null>(null);
-    const [takeFailure, setTakeFailure] = useState('');
     const [returning, setReturning] = useState(false);
     // Signed in with Discord, the saved characters to join as. Null when anonymous, which keeps none.
     const saved = useQuery(api.characters.mine);
@@ -196,8 +195,8 @@ function JoinForm({ sessionId, name }: JoinFormProps)
         signIn('discord', { redirectTo: window.location.href }).catch(() => setLeaving(false));
     };
 
-    const [wrong, check, checking] = useActionState(
-        (_: string, form: FormData) =>
+    const [, check, checking] = useActionState(
+        (_: void, form: FormData) =>
         {
             const typed = String(form.get('password'));
 
@@ -206,16 +205,14 @@ function JoinForm({ sessionId, name }: JoinFormProps)
                 .then((players) =>
                 {
                     if (!players)
-                        return 'That is not the password. Ask the GM.';
+                        return notify('That is not the password. Ask the GM.');
 
                     setPassword(typed);
                     setCharacters(players);
-
-                    return '';
                 })
-                .catch((reason: unknown) => explain(reason, 'Could not check the password. Check the connection.'));
+                .catch(fail('Could not check the password. Check the connection.'));
         },
-        '',
+        undefined,
     );
 
     // The GM changed the password since it was checked, by starting again.
@@ -235,15 +232,14 @@ function JoinForm({ sessionId, name }: JoinFormProps)
     const takeBack = (id: Id<'tokens'>) =>
     {
         setTaking(id);
-        setTakeFailure('');
         rejoin({ sessionId, password: password ?? '', tokenId: id })
             .then((tokenId) =>
             {
                 if (!tokenId)
-                    setTakeFailure('The password changed. Reload the page and type the new one.');
+                    notify('The password changed. Reload the page and type the new one.');
 
             })
-            .catch((reason: unknown) => setTakeFailure(explain(reason, 'That did not work. Check the connection and try again.')))
+            .catch(fail('That did not work. Check the connection and try again.'))
             .finally(() => setTaking(null));
     };
 
@@ -260,7 +256,6 @@ function JoinForm({ sessionId, name }: JoinFormProps)
                         Password
                         <input name="password" type="password" autoComplete="off" required autoFocus />
                     </label>
-                    {wrong && <p className="ttrpg-error" role="alert">{wrong}</p>}
                     <button type="submit" className="ttrpg-button ttrpg-button--confirm" disabled={checking}>
                         {checking ? 'Checking' : 'Next'}
                     </button>
@@ -268,7 +263,7 @@ function JoinForm({ sessionId, name }: JoinFormProps)
                 {/* Before the password, so Discord sending the browser back loses nothing typed. */}
                 {saved === null && (
                     <section className="ttrpg-panel ttrpg-card" aria-label="Keep your character">
-                        <p className="ttrpg-dashboard__note">Sign in with Discord to keep your character for the next game.</p>
+                        <p className="ttrpg-dashboard__note">Sign in to keep your character.</p>
                         <div className="ttrpg-card__actions">
                             <button type="button" className="ttrpg-button" disabled={leaving} onClick={signInWithDiscord}>
                                 {leaving ? <Spinner /> : <FontAwesomeIcon icon={faDiscord} />}
@@ -333,7 +328,6 @@ function JoinForm({ sessionId, name }: JoinFormProps)
                             </button>
                         ))}
                     </div>
-                    {takeFailure && <p className="ttrpg-error" role="alert">{takeFailure}</p>}
                 </section>
             )}
         </main>
@@ -425,7 +419,6 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
         setTargets(null);
     }
 
-    const message = useMessage();
     const [screen, setScreen] = useScreenSettings();
     const [stats, setStats] = useState<FrameStats | null>(null);
     const [uploading, setUploading] = useState(false);
@@ -481,7 +474,7 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
     const walker = pending ? tokens.find((candidate) => candidate.id === pending.id) : undefined;
     const shown = doorMoved && doorMoved.from === scenario ? doorMoved.to : scenario;
 
-    const failed = (reason: unknown) => message.error(explain(reason, 'That move did not go through. Try again.'));
+    const failed = fail('That move did not go through. Try again.');
 
     // In a fight a phone waits for its turn to move or attack; it rolls first, see Initiative.
     // Without a roll by Begin it sits the fight out, free to move, and only the GM can add it.
@@ -567,7 +560,7 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
         const end = pending.points[pending.points.length - 1];
 
         setPending(null);
-        message.clear();
+        dismiss();
         move({ tokenId: pending.id as Id<'tokens'>, ...end, path: pending.points }).catch(failed);
     };
 
@@ -589,7 +582,7 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
         void confirmAction('Leave the table? Your token goes, and you can join again with the password.', 'Leave').then((yes) =>
         {
             if (yes)
-                leaveTable({ sessionId }).catch((reason: unknown) => message.error(explain(reason, 'Leaving did not go through. Try again.')));
+                leaveTable({ sessionId }).catch(fail('Leaving did not go through. Try again.'));
 
         });
     };
@@ -601,7 +594,7 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
         if (!picture)
             return;
 
-        message.clear();
+        dismiss();
         setUploading(true);
         toAvatar(picture)
             .then(
@@ -610,14 +603,14 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                     const kept = await uploadAvatar({ session: sessionId }, blob, authToken);
 
                     if (kept)
-                        message.done('Your token has its new picture.');
+                        notify('Your token has its new picture.', 'done');
                     else
-                        message.error('That picture was refused. Pick another one.');
+                        notify('That picture was refused. Pick another one.');
 
                 },
-                () => message.error('That picture could not be read. Pick another one.'),
+                () => notify('That picture could not be read. Pick another one.'),
             )
-            .catch((reason: unknown) => message.error(explain(reason, 'The picture did not upload. Check the connection and try again.')))
+            .catch(fail('The picture did not upload. Check the connection and try again.'))
             .finally(() => setUploading(false));
     };
 
@@ -676,7 +669,7 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                         <button
                             type="button"
                             className="ttrpg-segment ttrpg-segment--confirm"
-                            onClick={() => void endTurn({ sessionId }).catch((reason: unknown) => message.error(explain(reason, 'That did not go through. Try again.')))}
+                            onClick={() => void endTurn({ sessionId }).catch(fail())}
                         >
                             <FontAwesomeIcon icon={faForwardStep} />
                             End turn
@@ -741,7 +734,7 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                                     token={token}
                                     onSave={(stats) =>
                                         saveStats({ tokenId: mine, ...stats }).then(
-                                            () => message.done('Your numbers are saved.'),
+                                            () => notify('Your numbers are saved.', 'done'),
                                             (reason: unknown) =>
                                             {
                                                 throw new Error(explain(reason, 'That did not save. Check the connection and try again.'));
@@ -750,7 +743,7 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                                 />
                             </section>
                         )}
-                        {mine && <SummonList sessionId={sessionId} system={system} onError={message.error} />}
+                        {mine && <SummonList sessionId={sessionId} system={system} />}
                         {token && mine && (
                             <section className="ttrpg-shortcuts" aria-label="Your conditions">
                                 <h3 className="ttrpg-subhead">Your conditions</h3>
@@ -814,7 +807,7 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                 // No message when a send fails: the map drops a refused line. The table screen draws too, as the GM.
                 onDrawLine={(key, points, used) => drawLine({ sessionId, key, points, pen: used }).then(() => undefined)}
                 pen={pen}
-                onEraseDrawings={(ids) => void eraseDrawings({ sessionId, drawingIds: ids as Id<'drawings'>[] }).catch((reason: unknown) => message.error(explain(reason, 'That did not go through. Try again.')))}
+                onEraseDrawings={(ids) => void eraseDrawings({ sessionId, drawingIds: ids as Id<'drawings'>[] }).catch(fail())}
                 onDraft={(id, points, feet) =>
                     void draw({ tokenId: id as Id<'tokens'>, points, feet }).catch(() =>
                     {
@@ -823,13 +816,9 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                 ping={ping}
                 spell={spell}
                 onCast={({ kind, from, to }, element) =>
-                    void cast({ sessionId, kind, from, to, element }).catch((reason: unknown) =>
-                        message.error(explain(reason, 'That spell did not go through. Try again.')),
-                    )}
+                    void cast({ sessionId, kind, from, to, element }).catch(fail('That spell did not go through. Try again.'))}
                 onPing={(at) =>
-                    void sendPing({ sessionId, ...at }).catch((reason: unknown) =>
-                        message.error(explain(reason, 'That ping did not go through. Try again.')),
-                    )}
+                    void sendPing({ sessionId, ...at }).catch(fail('That ping did not go through. Try again.'))}
             />
 
             <Toasts>
@@ -859,11 +848,6 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                     </Toast>
                 )}
                 {uploading && <Toast kind="busy">Uploading your picture</Toast>}
-                {message.message && (
-                    <Toast kind={message.message.kind} onClose={message.clear}>
-                        {message.message.text}
-                    </Toast>
-                )}
             </Toasts>
 
             <MoveSheet move={pending} token={walker} onMove={confirm} onCancel={() => setPending(null)} />

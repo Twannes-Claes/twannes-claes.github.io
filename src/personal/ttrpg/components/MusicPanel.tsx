@@ -1,11 +1,13 @@
-import { faMusic, faPause, faPen, faPlay, faPlus, faRepeat, faStop, faTrash, faVolumeHigh, faVolumeXmark } from '@fortawesome/free-solid-svg-icons';
+import { faCheck, faMusic, faPause, faPen, faPlay, faPlus, faRepeat, faStop, faTrash, faVolumeHigh, faVolumeXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 
 import type { MusicControls, Track } from '../types';
 
 import { videoId } from '../content/music';
+import { fail, notify } from '../services/notify';
 
+import { Fold } from './Fold';
 import { Popover } from './Popover';
 
 /** The few calls of the YouTube IFrame API used here, see developers.google.com/youtube. */
@@ -89,14 +91,13 @@ interface MusicPanelProps
      */
     shown: boolean;
     onClose: () => void;
-    onError: (message: string) => void;
 }
 
 /**
  * The GM's music above the play dock: YouTube links with a name each, for all their sessions, and
  * the player that plays one in this tab, see Music in PLAN.md.
  */
-export function MusicPanel({ controls, shown, onClose, onError }: MusicPanelProps)
+export function MusicPanel({ controls, shown, onClose }: MusicPanelProps)
 {
     const host = useRef<HTMLDivElement>(null);
     const player = useRef<YouTubePlayer | null>(null);
@@ -110,11 +111,13 @@ export function MusicPanel({ controls, shown, onClose, onError }: MusicPanelProp
     const [link, setLink] = useState('');
     // The list or the form to add a link, one at a time under the player.
     const [adding, setAdding] = useState(false);
-    const [renaming, setRenaming] = useState<string | null>(null);
+    const nameField = useRef<HTMLInputElement>(null);
+    /** The link being changed in the form, or null while it adds one. */
+    const [editing, setEditing] = useState<string | null>(null);
     // Where each link was left, by its id, so switching back carries on from there.
     const left = useRef(new Map<string, number>());
 
-    const failed = useEffectEvent(() => onError('YouTube did not load. Check the connection and try again.'));
+    const failed = useEffectEvent(() => notify('YouTube did not load. Check the connection and try again.'));
 
     const changed = useEffectEvent((state: number) =>
     {
@@ -219,40 +222,49 @@ export function MusicPanel({ controls, shown, onClose, onError }: MusicPanelProp
 
     };
 
+    // Back to the list, the form emptied for the next link.
+    const showLinks = () =>
+    {
+        setAdding(false);
+        setEditing(null);
+        setName('');
+        setLink('');
+    };
+
     const add = (event: FormEvent) =>
     {
         event.preventDefault();
 
         if (!videoId(link))
         {
-            onError('That is not a YouTube video link.');
+            notify('That is not a YouTube video link.');
 
             return;
         }
 
         controls
-            .saveTrack({ name, link })
-            .then(() =>
-            {
-                setName('');
-                setLink('');
-                setAdding(false);
-            })
-            .catch((reason: unknown) => onError(reason instanceof Error ? reason.message : 'That link did not save.'));
+            .saveTrack({ name, link }, editing ?? undefined)
+            .then(showLinks)
+            .catch(fail('That link did not save.'));
     };
 
-    const rename = (track: Track, name: string) =>
+    const edit = (track: Track) =>
     {
-        const next = name.trim();
-
-        setRenaming(null);
-
-        if (next && next !== track.name)
-            controls.saveTrack({ name: next, link: track.videoId }, track.id).catch((reason: unknown) => onError(reason instanceof Error ? reason.message : 'That name did not save.'));
-
+        setEditing(track.id);
+        setName(track.name);
+        setLink(`https://www.youtube.com/watch?v=${track.videoId}`);
+        setAdding(true);
     };
 
-    const remove = (track: Track) => controls.removeTrack(track.id).catch((reason: unknown) => onError(reason instanceof Error ? reason.message : 'That link was not removed.'));
+    const remove = (track: Track) => controls.removeTrack(track.id).catch(fail('That link was not removed.'));
+
+    // Add keeps its form on the page, so autoFocus would only fire once, while Links shows.
+    useEffect(() =>
+    {
+        if (adding)
+            nameField.current?.focus({ preventScroll: true });
+
+    }, [adding]);
 
     return (
         <Popover title="Music" className={`ttrpg-dock-panel ttrpg-music${shown ? '' : ' ttrpg-away'}`} onClose={onClose}>
@@ -296,41 +308,23 @@ export function MusicPanel({ controls, shown, onClose, onError }: MusicPanelProp
                 </div>
             </div>
             <div className="ttrpg-tabs" role="group">
-                <button type="button" className="ttrpg-tabs__tab" aria-pressed={!adding} onClick={() => setAdding(false)}>
+                <button type="button" className="ttrpg-tabs__tab" aria-pressed={!adding} onClick={showLinks}>
                     Links
                 </button>
                 <button type="button" className="ttrpg-tabs__tab" aria-pressed={adding} onClick={() => setAdding(true)}>
-                    Add
+                    {editing ? 'Edit' : 'Add'}
                 </button>
             </div>
-            {!adding && (
+            <Fold open={!adding}>
                 <div className="ttrpg-popover__body">
-                    {controls.tracks.length === 0 && <p className="ttrpg-empty">No music yet. Add a YouTube link under Add.</p>}
+                    {controls.tracks.length === 0 && <p className="ttrpg-empty">No music yet.</p>}
                     <ul className="ttrpg-rows">
                         {controls.tracks.map((track) => (
                             <li key={track.id} className="ttrpg-row">
-                                {renaming === track.id ? (
-                                    <input
-                                        className="ttrpg-row__input"
-                                        defaultValue={track.name}
-                                        maxLength={60}
-                                        aria-label="Name"
-                                        autoFocus
-                                        onFocus={(event) => event.currentTarget.select()}
-                                        onBlur={(event) => rename(track, event.target.value)}
-                                        onKeyDown={(event) =>
-                                        {
-                                            if (event.key === 'Enter')
-                                                event.currentTarget.blur();
-
-                                        }}
-                                    />
-                                ) : (
-                                    <button type="button" className="ttrpg-row__main" aria-pressed={current?.id === track.id} disabled={!ready} title="Play this" onClick={() => play(track)}>
-                                        <span className="ttrpg-row__name">{track.name}</span>
-                                    </button>
-                                )}
-                                <button type="button" className="ttrpg-icon-button ttrpg-icon-button--small" aria-label="Rename" title="Rename" onClick={() => setRenaming(track.id)}>
+                                <button type="button" className="ttrpg-row__main" aria-pressed={current?.id === track.id} disabled={!ready} title="Play this" onClick={() => play(track)}>
+                                    <span className="ttrpg-row__name">{track.name}</span>
+                                </button>
+                                <button type="button" className="ttrpg-icon-button ttrpg-icon-button--small" aria-label="Edit" title="Change name or link" onClick={() => edit(track)}>
                                     <FontAwesomeIcon icon={faPen} />
                                 </button>
                                 <button type="button" className="ttrpg-icon-button ttrpg-icon-button--small" aria-label="Remove" title="Remove" onClick={() => void remove(track)}>
@@ -340,23 +334,23 @@ export function MusicPanel({ controls, shown, onClose, onError }: MusicPanelProp
                         ))}
                     </ul>
                 </div>
-            )}
-            {adding && (
+            </Fold>
+            <Fold open={adding}>
                 <form className="ttrpg-popover__body ttrpg-check-form" onSubmit={add}>
                     <label className="ttrpg-field">
                         Name
-                        <input value={name} maxLength={60} autoFocus placeholder="Tavern" onChange={(event) => setName(event.target.value)} />
+                        <input ref={nameField} value={name} maxLength={60} placeholder="Tavern" onChange={(event) => setName(event.target.value)} />
                     </label>
                     <label className="ttrpg-field">
                         YouTube link
                         <input value={link} placeholder="https://www.youtube.com/watch?v=..." onChange={(event) => setLink(event.target.value)} />
                     </label>
                     <button type="submit" className="ttrpg-segment ttrpg-segment--block" disabled={!link.trim()}>
-                        <FontAwesomeIcon icon={faPlus} />
-                        Add
+                        <FontAwesomeIcon icon={editing ? faCheck : faPlus} />
+                        {editing ? 'Save' : 'Add'}
                     </button>
                 </form>
-            )}
+            </Fold>
         </Popover>
     );
 }

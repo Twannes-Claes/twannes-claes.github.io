@@ -312,6 +312,21 @@ export function MapCanvas({
         lastSpell.current = undefined;
     }, [scenario.id]);
 
+    // Another map fades in rather than cutting, timed like a screen, see the motion in
+    // styles/ttrpg.css. Only a fade, so it stays with reduced motion.
+    const shownMap = useRef(scenario.id);
+
+    useEffect(() =>
+    {
+        if (!canvas.current || shownMap.current === scenario.id)
+            return;
+
+        const style = getComputedStyle(canvas.current);
+
+        shownMap.current = scenario.id;
+        canvas.current.animate({ opacity: [0, 1] }, { duration: parseFloat(style.getPropertyValue('--ttrpg-slow')), easing: style.getPropertyValue('--ttrpg-ease') });
+    }, [scenario.id]);
+
     useEffect(() =>
     {
         view.current?.setTokens(tokens);

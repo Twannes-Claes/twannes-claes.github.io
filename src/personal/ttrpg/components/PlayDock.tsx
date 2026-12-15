@@ -171,20 +171,21 @@ export function PlayDock({
                         className="ttrpg-segment"
                         aria-pressed={revealing}
                         aria-expanded={revealing}
-                        title="Drag over the map to uncover it"
+                        title="Drag to uncover"
                         onClick={() => onTool(revealing ? 'open-doors' : 'reveal')}
                     >
                         <FontAwesomeIcon icon={faObjectGroup} />
                         Reveal
                     </button>
                     {revealing && (
-                        <span className="ttrpg-panel ttrpg-pop__menu" role="group" aria-label="Reveal">
-                            <span className="ttrpg-pop__row">
+                        <span className="ttrpg-panel ttrpg-pop__menu ttrpg-pop__panel" role="group" aria-label="Reveal">
+                            <span className="ttrpg-subhead">Reveal</span>
+                            <span className="ttrpg-settings__choices">
                                 <button
                                     type="button"
                                     className="ttrpg-segment"
                                     aria-pressed={!hiding}
-                                    title="What you mark counts as seen"
+                                    title="Show to players"
                                     onClick={() => onTool(fogTool(false, circle))}
                                 >
                                     <FontAwesomeIcon icon={faEye} />
@@ -194,19 +195,19 @@ export function PlayDock({
                                     type="button"
                                     className="ttrpg-segment ttrpg-segment--danger"
                                     aria-pressed={hiding}
-                                    title="What you mark is forgotten, unless a player sees it now"
+                                    title="Hide again"
                                     onClick={() => onTool(fogTool(true, circle))}
                                 >
                                     <FontAwesomeIcon icon={faEyeSlash} />
                                     Hide
                                 </button>
                             </span>
-                            <span className="ttrpg-pop__row">
+                            <span className="ttrpg-subhead">Shape</span>
+                            <span className="ttrpg-settings__choices">
                                 <button
                                     type="button"
                                     className="ttrpg-segment"
                                     aria-pressed={!circle}
-                                    title="Click the corners, then the first one again. Shift keeps lines straight."
                                     onClick={() => onTool(fogTool(hiding, false))}
                                 >
                                     <FontAwesomeIcon icon={faDrawPolygon} />
@@ -216,13 +217,13 @@ export function PlayDock({
                                     type="button"
                                     className="ttrpg-segment"
                                     aria-pressed={circle}
-                                    title={hiding ? 'Drag from the middle out' : 'Drag from where a light lands to how far it shines. Walls stop it.'}
                                     onClick={() => onTool(fogTool(hiding, true))}
                                 >
                                     <FontAwesomeIcon icon={faCircle} />
                                     Circle
                                 </button>
                             </span>
+                            <span key={`${circle}`} className="ttrpg-pop__hint">{circle ? 'Drag from the middle out' : 'Click corners, then the first again'}</span>
                         </span>
                     )}
                 </span>
@@ -233,7 +234,7 @@ export function PlayDock({
                     className="ttrpg-segment"
                     aria-pressed={initiativeOpen}
                     aria-expanded={initiativeOpen}
-                    title="Rolls, the order and whose turn it is"
+                    title="Turn order"
                     onClick={onInitiative}
                 >
                     <FontAwesomeIcon icon={faDiceD20} />
@@ -250,7 +251,7 @@ export function PlayDock({
                     className="ttrpg-segment"
                     aria-pressed={checkOpen}
                     aria-expanded={checkOpen}
-                    title="Ask every player for the same roll"
+                    title="Ask everyone to roll"
                     onClick={onCheck}
                 >
                     <FontAwesomeIcon icon={faListCheck} />
@@ -276,7 +277,7 @@ export function PlayDock({
                     type="button"
                     className="ttrpg-segment"
                     aria-pressed={frozen}
-                    title={frozen ? 'Let the players move again' : 'Stop the players moving their tokens'}
+                    title={frozen ? 'Let players move' : 'Stop players moving'}
                     onClick={onFreeze}
                 >
                     <FontAwesomeIcon icon={faSnowflake} />
@@ -288,7 +289,7 @@ export function PlayDock({
                     aria-pressed={fogOpen}
                     aria-expanded={fogOpen}
                     aria-label="Fog of war"
-                    title="Fog of war: how it looks, or reset it"
+                    title="Fog look and reset"
                     onClick={onFog}
                 >
                     <FontAwesomeIcon icon={faCloud} />
@@ -299,7 +300,7 @@ export function PlayDock({
                     className="ttrpg-segment"
                     aria-pressed={notesShown}
                     aria-label="Notes layer"
-                    title={notesShown ? 'Hide the notes layer, so its pins do not clutter the map' : 'Show the notes layer'}
+                    title={notesShown ? 'Hide notes' : 'Show notes'}
                     onClick={() => onNotesShown(!notesShown)}
                 >
                     <FontAwesomeIcon icon={faNoteSticky} />
@@ -309,7 +310,7 @@ export function PlayDock({
                         type="button"
                         className="ttrpg-segment"
                         aria-label="Clear the blood"
-                        title="Clear the blood and what fallen monsters left"
+                        title="Clear blood"
                         onClick={onClearDecals}
                     >
                         <FontAwesomeIcon icon={faBroom} />

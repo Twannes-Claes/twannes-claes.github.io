@@ -1,0 +1,53 @@
+# TTRPG
+
+A battle map app at `/ttrpg`. `PLAN.md` is the spec and the to-do list. Say GM, never DM or D&D.
+
+## Look and feel
+
+Every feature, fix or quality-of-life change follows these, without being asked.
+
+- **Simple and readable first.** Fewer things on screen, clear text, nothing decorative that makes
+  something harder to read.
+- **Indie fantasy, hand-made.** Not generic or AI-looking. No AI art: art is human-made, textures are
+  CSS or SVG noise.
+- **Copy is short.** Labels, tooltips and hints say in a few words what a control does. No tooltip
+  where the label already says it. No side notes about what a control leaves alone. No em dashes.
+- **Centred.** Icons, text, badges and controls sit on one middle line in every button, row, chip
+  and input.
+- **Smooth.** Nothing pops in or snaps shut. Use the shared eases and durations, never a new one.
+  That covers panels and everything inside them: switching a tab, or picking a choice that shows
+  or hides part of a panel, glides with `Fold`, never a bare `{open && ...}`. A hint whose text
+  changes fades in afresh. When a panel or pop-out opens where another is open, the other closes
+  first or alongside. Respect `prefers-reduced-motion`.
+- **Every style and theme.** Check Modern and Medieval, Dark and Light.
+
+## Shared pieces
+
+Reuse these instead of writing a new one. A new kind of panel, message, loader or motion goes
+into the shared piece, not beside it.
+
+- **Messages:** `notify`, `fail` and `explain` in `services/notify.ts`, for every error, warning
+  and confirmation.
+- **Toasts:** `ToastHost` and `Toasts` in `components/Feedback.tsx`.
+- **Waiting:** `Loading` and `Spinner` in `components/Feedback.tsx`.
+- **Panels:** `Popover` in `components/Popover.tsx`, and the single `panel` state in
+  `components/MapEditor.tsx`, so one panel per spot is open. A tool's pop-out above the dock,
+  like Draw or Reveal, is a `ttrpg-pop__panel` with a heading, small subheads and a
+  `ttrpg-pop__hint`, and opening it closes the dock panel through `pickPlayTool`.
+- **Tabs and folding parts:** `Fold` in `components/Fold.tsx`, one per tab or per part that comes
+  and goes. Tabs that must keep one height crossfade in `ttrpg-panes`, as `RowEditor` does.
+- **Leaving:** `useLeaving` and its `popsIn` list in `components/Shell.tsx`.
+- **Asking first:** `confirmAction` in `services/confirm.ts`, shown by `ConfirmHost` in
+  `components/Confirm.tsx`.
+- **Colours:** `RingPicker` in `components/RingPicker.tsx`.
+- **Folding rows:** `RowEditor` in `components/RowEditor.tsx` with `useOpenRow` in
+  `components/useOpenRow.ts`.
+- **Motion:** `--ttrpg-quick`, `--ttrpg-swift`, `--ttrpg-slow`, `--ttrpg-ease`, `--ttrpg-ease-both`,
+  `--ttrpg-lift`, `--ttrpg-pop` and the shared keyframes in `styles/ttrpg.css`.
+- **Lazy modules:** `useModule` in `components/useModule.ts`.
+
+## Code
+
+- Senior engineer standard: one shared piece over duplicates, and a pattern only where it removes
+  code or confusion. Simplicity and readability win over pattern count.
+- The repo's `CLAUDE.md` and the `house-style` skill apply too.

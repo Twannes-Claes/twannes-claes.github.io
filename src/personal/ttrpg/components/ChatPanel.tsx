@@ -9,6 +9,7 @@ import { defaultAccent } from '../map/colours';
 import { Spinner } from './Feedback';
 import { Popover } from './Popover';
 import { MessageMenu } from './TokenMenu';
+import { fail } from '../services/notify';
 
 interface ChatPanelProps
 {
@@ -138,7 +139,6 @@ export function ChatPanel({ messages, onSend, host = false, players = [], own, p
     const [opened, setOpened] = useState<ChatMessage | null>(null);
     // The message the GM right-clicked, and where, for its menu.
     const [menu, setMenu] = useState<{ id: string; at: Point } | null>(null);
-    const [failure, setFailure] = useState('');
     const [busy, setBusy] = useState(false);
     const log = useRef<HTMLDivElement>(null);
     const newest = messages.at(-1)?.id;
@@ -175,14 +175,13 @@ export function ChatPanel({ messages, onSend, host = false, players = [], own, p
             return;
 
         setBusy(true);
-        setFailure('');
         onSend({ text, to: to && to !== 'gm' ? to : undefined, toGm: to === 'gm' || undefined, handout, picture: withPicture || attaching ? picture : undefined })
             .then(() =>
             {
                 setText('');
                 closeHandout();
             })
-            .catch((reason: Error) => setFailure(reason.message))
+            .catch(fail())
             .finally(() => setBusy(false));
     };
 
@@ -345,7 +344,7 @@ export function ChatPanel({ messages, onSend, host = false, players = [], own, p
                                 </label>
                             )}
                             {host && (
-                                <button type="button" className="ttrpg-icon-button" aria-label="New handout" title="New handout: a picture or a letter" onClick={() => setHandout(true)}>
+                                <button type="button" className="ttrpg-icon-button" aria-label="New handout" title="New handout" onClick={() => setHandout(true)}>
                                     <FontAwesomeIcon icon={faFeather} />
                                 </button>
                             )}
@@ -355,11 +354,6 @@ export function ChatPanel({ messages, onSend, host = false, players = [], own, p
                             </button>
                         </div>
                     </>
-                )}
-                {failure && (
-                    <p className="ttrpg-error" role="alert">
-                        {failure}
-                    </p>
                 )}
             </form>
 

@@ -8,9 +8,6 @@ import { carry, readyCarry } from './carry';
 import { presetDragType, trayDragType } from './MapCanvas';
 import { PresetFace } from './PresetDialog';
 
-/** How long a tile takes to fade out, fade in or glide to its new place. */
-const tileMs = 180;
-
 interface TrayProps
 {
     /** The monsters waiting on the open map's tray. */
@@ -95,8 +92,10 @@ export function Tray({ monsters, onPresetDrop, onMenu, carrying = false }: TrayP
             return;
 
         // Moves inside the panel are in its zoomed pixels, see the control size in useScreenSettings.ts.
-        const zoom = Number(getComputedStyle(box.current).getPropertyValue('--ttrpg-ui')) || 1;
-        const timing = { duration: tileMs, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' };
+        // Timed like every panel, see the motion in styles/ttrpg.css.
+        const style = getComputedStyle(box.current);
+        const zoom = Number(style.getPropertyValue('--ttrpg-ui')) || 1;
+        const timing = { duration: parseFloat(style.getPropertyValue('--ttrpg-swift')), easing: style.getPropertyValue('--ttrpg-ease') };
 
         for (const tile of tiles)
         {
@@ -186,7 +185,7 @@ export function Tray({ monsters, onPresetDrop, onMenu, carrying = false }: TrayP
                 <div className="ttrpg-tray__body">
                     {kept.length === 0 ? (
                         <p className="ttrpg-tray__empty">
-                            {onPresetDrop ? 'Drop a preset or a monster here to keep it off the map.' : 'Drag a monster here to keep it off the map.'}
+                            {onPresetDrop ? 'Drop presets or monsters here' : 'Drop monsters here'}
                         </p>
                     ) : (
                         <ul className="ttrpg-tray__list">
@@ -195,7 +194,7 @@ export function Tray({ monsters, onPresetDrop, onMenu, carrying = false }: TrayP
                                     <button
                                         type="button"
                                         className="ttrpg-library__item ttrpg-preset-tile"
-                                        title={`${monster.name}: drag onto the map, or click for more`}
+                                        title={monster.name}
                                         draggable
                                         onPointerEnter={readyCarry}
                                         onDragStart={(event) =>

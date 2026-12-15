@@ -178,7 +178,7 @@ export function TokenMenu({
 
             <div className="ttrpg-token-menu__actions">
                 {onHit && (
-                    <button type="button" className="ttrpg-segment" title="Deal damage or heal, with more tokens if you like" onClick={onHit}>
+                    <button type="button" className="ttrpg-segment" title="Damage or heal" onClick={onHit}>
                         <FontAwesomeIcon icon={faBurst} />
                         Attack
                     </button>
@@ -196,7 +196,7 @@ export function TokenMenu({
                     </button>
                 )}
                 {onTray && (
-                    <button type="button" className="ttrpg-segment" title="Off the map onto the tray, hidden" onClick={onTray}>
+                    <button type="button" className="ttrpg-segment" title="Move to the tray" onClick={onTray}>
                         <FontAwesomeIcon icon={faInbox} />
                         To tray
                     </button>
@@ -289,7 +289,7 @@ export function PropMenu({ prop, name, at, onChange, onRemove, onClose }: PropMe
                     type="button"
                     className="ttrpg-segment"
                     aria-pressed={prop.movable === true}
-                    title={prop.movable ? 'Keep it in place in the GM view' : 'Let the GM view drag it'}
+                    title={prop.movable ? 'Pin in place' : 'Let it be dragged'}
                     onClick={() => onChange({ ...prop, movable: prop.movable ? undefined : true })}
                 >
                     <FontAwesomeIcon icon={faUpDownLeftRight} />

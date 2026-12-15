@@ -10,6 +10,7 @@ import { statBlockTemplates, statsOf } from '../content/statBlocks';
 import { carry, readyCarry } from './carry';
 import { presetDragType } from './MapCanvas';
 import { PresetDialog, PresetFace } from './PresetDialog';
+import { fail, notify } from '../services/notify';
 
 /** The ring a new preset starts with, the monsters' red. */
 const monsterRed = '#b4443c';
@@ -26,8 +27,6 @@ interface PresetLibraryProps
     onRemove: (preset: Preset) => Promise<void>;
     /** Their rows, see MonsterList in Monsters.tsx. */
     children: ReactNode;
-    onDone: (message: string) => void;
-    onError: (message: string) => void;
 }
 
 /**
@@ -36,7 +35,7 @@ interface PresetLibraryProps
  * to change; New starts from the template of the session's system, and .md files each become one.
  * The monsters already on the open map are listed under it.
  */
-export function PresetLibrary({ presets, system, monsters, onSave, onRemove, onDone, onError, children }: PresetLibraryProps)
+export function PresetLibrary({ presets, system, monsters, onSave, onRemove, children }: PresetLibraryProps)
 {
     const [writing, setWriting] = useState<Preset | Omit<Preset, 'id'> | null>(null);
     const list = useRef<HTMLDivElement>(null);
@@ -75,8 +74,8 @@ export function PresetLibrary({ presets, system, monsters, onSave, onRemove, onD
                 return onSave({ name, markdown, downs: false, color: monsterRed }, null);
             }),
         )
-            .then(() => onDone(files.length === 1 ? 'The preset is in your library.' : `${files.length} presets are in your library.`))
-            .catch((reason: Error) => onError(reason.message));
+            .then(() => notify(files.length === 1 ? 'The preset is in your library.' : `${files.length} presets are in your library.`, 'done'))
+            .catch(fail());
     };
 
     return (
@@ -94,7 +93,7 @@ export function PresetLibrary({ presets, system, monsters, onSave, onRemove, onD
                                 <button
                                     type="button"
                                     className="ttrpg-library__item ttrpg-preset-tile"
-                                    title={`${preset.name}: drag onto the map, or click to edit`}
+                                    title={preset.name}
                                     draggable
                                     onPointerEnter={readyCarry}
                                     onDragStart={(event) =>

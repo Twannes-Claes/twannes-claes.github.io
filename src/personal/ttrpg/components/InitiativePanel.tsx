@@ -12,6 +12,7 @@ import { DicePanel } from './DicePanel';
 import { glide, morph, place, readMs, type Placed } from './morph';
 import { Popover } from './Popover';
 import { StatChips } from './StatsForm';
+import { explain, notify } from '../services/notify';
 
 interface InitiativePanelProps
 {
@@ -27,7 +28,6 @@ interface InitiativePanelProps
     /** Rolls with the dice, giving the dice and the total. Fails with the message to show. */
     onRoll: (ask: DiceAsk) => Promise<Pick<DiceRoll, 'dice' | 'total'>>;
     /** A roll that failed without the dice to say so. */
-    onError: (message: string) => void;
     onChange: (fight: Initiative | null) => void;
     /** The fight's hits, newest first, see LoggedHit. */
     hits: LoggedHit[];
@@ -71,7 +71,7 @@ const foldMs = 420;
  * A token can also be rolled for with the dice, which the panel turns into and back from, like
  * the phone's roll pop-up, see morph.ts.
  */
-export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll, onError, onChange, hits, onUndo, onClose }: InitiativePanelProps)
+export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll, onChange, hits, onUndo, onClose }: InitiativePanelProps)
 {
     // The hits there when the panel opened show at once; only those after grow in.
     const [shown] = useState(() => new Set(hits.map((hit) => hit.id)));
@@ -149,7 +149,7 @@ export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll,
             (reason: Error) =>
             {
                 queue.current = [];
-                onError(reason.message);
+                notify(explain(reason));
             },
         );
     };
@@ -253,7 +253,7 @@ export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll,
         return (
             <Popover title="Initiative" className="ttrpg-dock-panel ttrpg-initiative" onClose={onClose}>
                 <div className="ttrpg-popover__body ttrpg-settings">
-                    <p className="ttrpg-empty">Every phone asks for its roll. You type the monsters&apos; here.</p>
+                    <p className="ttrpg-empty">Players roll on their phones. Type the monsters&apos; rolls here.</p>
                     <button type="button" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" onClick={() => change(newFight)}>
                         <FontAwesomeIcon icon={faDiceD20} />
                         Start initiative
@@ -326,7 +326,7 @@ export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll,
                     type="button"
                     className="ttrpg-icon-button ttrpg-icon-button--small"
                     aria-label={`Roll ${token.name}'s initiative bonus`}
-                    title={bonus === undefined ? 'No initiative bonus in its stat block' : `Roll ${diceName({ sides: 20, count: 1, modifier: bonus })}, its initiative bonus`}
+                    title={bonus === undefined ? 'No bonus in its stat block' : `Roll ${diceName({ sides: 20, count: 1, modifier: bonus })}, its initiative bonus`}
                     aria-disabled={bonus === undefined}
                     onClick={() => bonus !== undefined && openDice([token], true)}
                 >
@@ -382,7 +382,7 @@ export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll,
                                     type="button"
                                     className="ttrpg-icon-button ttrpg-icon-button--small"
                                     aria-label={`Take ${token.name} out`}
-                                    title="Take out of the order, back to no roll"
+                                    title="Take out of the order"
                                     onClick={() => change(withoutRoll(fight, token.id, alive))}
                                 >
                                     <FontAwesomeIcon icon={faXmark} />
@@ -408,7 +408,7 @@ export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll,
                             type="button"
                             className="ttrpg-icon-button ttrpg-icon-button--small"
                             aria-label="Roll for every monster"
-                            title={rollable.length > 0 ? 'Roll for every monster with an initiative bonus in its stat block' : 'No monster here has an initiative bonus in its stat block'}
+                            title={rollable.length > 0 ? 'Roll for monsters with a bonus' : 'No monster has a bonus'}
                             aria-disabled={rollable.length === 0}
                             onClick={() => rollable.length > 0 && openDice(rollable, true)}
                         >
@@ -454,7 +454,7 @@ export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll,
                                     <button
                                         type="button"
                                         className="ttrpg-hit-log__undo"
-                                        title="Take this hit back, for a mistyped number"
+                                        title="Undo this hit"
                                         disabled={undoing}
                                         onClick={() =>
                                         {

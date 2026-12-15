@@ -5,10 +5,12 @@ import { useActionState, useState } from 'react';
 import type { MonsterControls, Token } from '../types';
 
 import { unhurried } from '../services/busy';
+import { fail } from '../services/notify';
 
 import { ConditionPicker } from './ConditionPicker';
 import { Spinner } from './Feedback';
 import { Popover } from './Popover';
+import { RingPicker } from './RingPicker';
 import { RowEditor } from './RowEditor';
 import { useOpenRow } from './useOpenRow';
 import { StatBlock } from './StatBlock';
@@ -22,7 +24,6 @@ interface MonstersProps
     onClose: () => void;
     /** Takes one off the map, after asking. */
     onRemove: (monster: Token) => void;
-    onError: (message: string) => void;
 }
 
 /**
@@ -32,12 +33,12 @@ interface MonstersProps
 export function DetailsForm({ monster, onSave, atZero = true }: { monster: Token; onSave: (details: { name: string; color: string; downs: boolean }) => Promise<void>; atZero?: boolean })
 {
     const [downs, setDowns] = useState(monster.downs === true);
-    const [failure, save, saving] = useActionState(
-        (_: string, form: FormData) =>
-            unhurried(onSave({ name: String(form.get('name')), color: String(form.get('color')), downs }))
-                .then(() => '')
-                .catch((reason: Error) => reason.message),
-        '',
+    const [color, setColor] = useState(monster.color);
+    const [, save, saving] = useActionState(
+        (_: void, form: FormData) =>
+            unhurried(onSave({ name: String(form.get('name')), color, downs }))
+                .catch(fail()),
+        undefined,
     );
 
     return (
@@ -46,10 +47,10 @@ export function DetailsForm({ monster, onSave, atZero = true }: { monster: Token
                 Name
                 <input name="name" maxLength={30} autoComplete="off" defaultValue={monster.name} required />
             </label>
-            <label>
+            <div className="ttrpg-settings__group" role="group" aria-label="Ring">
                 Ring
-                <input name="color" type="color" defaultValue={monster.color} />
-            </label>
+                <RingPicker value={color} onChange={setColor} />
+            </div>
             {atZero && (
                 <div className="ttrpg-settings__group" role="group" aria-label="At 0 HP">
                     At 0 HP
@@ -63,11 +64,6 @@ export function DetailsForm({ monster, onSave, atZero = true }: { monster: Token
                         </button>
                     </div>
                 </div>
-            )}
-            {failure && (
-                <p className="ttrpg-error" role="alert">
-                    {failure}
-                </p>
             )}
             <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={saving}>
                 {saving ? <Spinner /> : <FontAwesomeIcon icon={faCheck} />}
@@ -84,7 +80,6 @@ interface MonsterListProps
     monsters: Token[];
     /** Takes one off the map, after asking. */
     onRemove: (monster: Token) => void;
-    onError: (message: string) => void;
     /** Where an open stat block sits: beside the Edit panel, or in the top left over the map. */
     statBlockClass?: string;
 }
@@ -94,7 +89,7 @@ interface MonsterListProps
  * A row shows the name, the numbers and whether players see it; a click opens it underneath, with
  * its numbers, conditions and details to change, and its stat block.
  */
-export function MonsterList({ controls, monsters, onRemove, onError, statBlockClass = 'ttrpg-statblock-panel' }: MonsterListProps)
+export function MonsterList({ controls, monsters, onRemove, statBlockClass = 'ttrpg-statblock-panel' }: MonsterListProps)
 {
     // The one monster opened under its row, and the one folding away.
     const rows = useOpenRow();
@@ -139,7 +134,7 @@ export function MonsterList({ controls, monsters, onRemove, onError, statBlockCl
                             aria-label={monster.hidden ? `Show ${monster.name}` : `Hide ${monster.name}`}
                             aria-pressed={monster.hidden === true}
                             title={monster.hidden ? 'Show to the players' : 'Hide from the players'}
-                            onClick={() => controls.hide(monster.id, !monster.hidden).catch((reason: Error) => onError(reason.message))}
+                            onClick={() => controls.hide(monster.id, !monster.hidden).catch(fail())}
                         >
                             <FontAwesomeIcon icon={monster.hidden ? faEyeSlash : faEye} />
                         </button>
@@ -194,15 +189,15 @@ export function MonsterList({ controls, monsters, onRemove, onError, statBlockCl
  * runs or not, see MonsterList. They come onto the map from the presets in Edit, see
  * PresetLibrary.tsx.
  */
-export function Monsters({ controls, monsters, onClose, onRemove, onError }: MonstersProps)
+export function Monsters({ controls, monsters, onClose, onRemove }: MonstersProps)
 {
     return (
         <Popover title="Monsters" className="ttrpg-dock-panel" onClose={onClose}>
             <div className="ttrpg-popover__body">
                 {monsters.length === 0 ? (
-                    <p className="ttrpg-empty">No monsters on this map. Drag one on from the Monsters tool in Edit.</p>
+                    <p className="ttrpg-empty">No monsters on this map.</p>
                 ) : (
-                    <MonsterList controls={controls} monsters={monsters} onRemove={onRemove} onError={onError} />
+                    <MonsterList controls={controls} monsters={monsters} onRemove={onRemove} />
                 )}
             </div>
         </Popover>

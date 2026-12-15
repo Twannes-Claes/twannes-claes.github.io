@@ -7,7 +7,9 @@ import type { Preset } from '../types';
 
 import { statsOf } from '../content/statBlocks';
 import { confirmAction } from '../services/confirm';
+import { explain, notify } from '../services/notify';
 
+import { RingPicker } from './RingPicker';
 import { StatBlock } from './StatBlock';
 
 interface PresetDialogProps
@@ -46,7 +48,6 @@ export function PresetDialog({ preset, onSave, onRemove, onClose }: PresetDialog
     // The picked picture as an address to show before it is saved, let go once it is replaced.
     const [preview, setPreview] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
-    const [failure, setFailure] = useState('');
     const saved = 'id' in preset;
     const edited = markdown !== preset.markdown || downs !== preset.downs || color !== preset.color || picture !== null;
     const name = statsOf(markdown).name;
@@ -82,10 +83,9 @@ export function PresetDialog({ preset, onSave, onRemove, onClose }: PresetDialog
     const run = (call: Promise<void>) =>
     {
         setBusy(true);
-        setFailure('');
         call.then(onClose, (reason: Error) =>
         {
-            setFailure(reason.message);
+            notify(explain(reason));
             setBusy(false);
         });
     };
@@ -141,10 +141,7 @@ export function PresetDialog({ preset, onSave, onRemove, onClose }: PresetDialog
                     <span>{picture?.name ?? (preset.avatar ? 'Replace the picture' : 'Choose a picture')}</span>
                     <input type="file" accept="image/*" className="ttrpg-hidden-input" onChange={(event) => pickPicture(event.target.files?.[0])} />
                 </label>
-                <label className="ttrpg-preset__ring">
-                    Ring
-                    <input type="color" value={color} onChange={(event) => setColor(event.target.value)} />
-                </label>
+                <RingPicker value={color} onChange={setColor} />
             </div>
             <div className="ttrpg-preset__panes">
                 <textarea
@@ -160,17 +157,12 @@ export function PresetDialog({ preset, onSave, onRemove, onClose }: PresetDialog
                     <StatBlock markdown={markdown} />
                 </div>
             </div>
-            {failure && (
-                <p className="ttrpg-error" role="alert">
-                    {failure}
-                </p>
-            )}
             <footer className="ttrpg-preset__foot">
                 <button
                     type="button"
                     className="ttrpg-segment"
                     aria-pressed={downs}
-                    title="At 0 HP it goes down like a player instead of dying"
+                    title="Goes down at 0 HP"
                     onClick={() => setDowns(!downs)}
                 >
                     <FontAwesomeIcon icon={faSkull} />

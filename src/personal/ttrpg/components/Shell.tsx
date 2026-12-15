@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { Head } from 'vite-react-ssg';
 
 import { ConfirmHost } from './Confirm';
+import { ToastHost } from './Feedback';
 import { TooltipHost } from './Tooltip';
 import { useLook } from './useLook';
 
@@ -42,6 +43,11 @@ const popsIn = [
     '.ttrpg-music__idle',
     '.ttrpg-hit-log__entry',
     '.ttrpg-hit-log__empty',
+    '.ttrpg-token-menu',
+    '.ttrpg-spells',
+    '.ttrpg-rail',
+    '.ttrpg-dock',
+    '.ttrpg-scenarios',
 ].join(', ');
 
 /**
@@ -110,8 +116,8 @@ interface ShellProps
 /**
  * The frame every TTRPG page sits in: the noindex head, the app's root class that
  * styles/ttrpg.css scopes everything under, the house button, the dialog that asks before
- * anything is deleted, and the tooltips. The app is not linked from the portfolio and is
- * private, so search engines are kept out.
+ * anything is deleted, the toasts and the tooltips. The app is not linked from the portfolio
+ * and is private, so search engines are kept out.
  */
 export function Shell({ title, home = '/ttrpg', children }: ShellProps)
 {
@@ -145,7 +151,7 @@ export function Shell({ title, home = '/ttrpg', children }: ShellProps)
                 <FontAwesomeIcon icon={faHouse} />
             </Link>
 
-            {children}
+            <ToastHost>{children}</ToastHost>
             <ConfirmHost />
             <TooltipHost />
         </div>

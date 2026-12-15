@@ -18,6 +18,7 @@ import type { Condition, CreatureSize, GameSystem, Grid, Live, Stats, Token } fr
 
 import { downPlayer } from '../map/health';
 import { confirmAction, kickPlayer } from '../services/confirm';
+import { fail, notify } from '../services/notify';
 
 import { ConditionPicker } from './ConditionPicker';
 import { Spinner } from './Feedback';
@@ -45,8 +46,6 @@ interface LiveControlsProps
     /** Hears that the session started, so the editor can switch to the GM view. */
     onStarted: () => void;
     /** Hears what worked, for the editor's toast. */
-    onDone: (message: string) => void;
-    onError: (message: string) => void;
     /**
      * The bar faded out after the mouse rested. Its pop-outs live outside it, so they hide here
      * and come back as they were, like the settings, see Settings.tsx.
@@ -97,7 +96,6 @@ export function Players({ tokens, onSetStats, system, onSetConditions, onSetSize
                 className="ttrpg-segment"
                 aria-pressed={open}
                 aria-expanded={open}
-                title={onQr ? 'Who has joined' : 'The test players'}
                 onClick={() => setOpen((was) => !was)}
             >
                 <FontAwesomeIcon icon={faUsers} />
@@ -106,6 +104,13 @@ export function Players({ tokens, onSetStats, system, onSetConditions, onSetSize
 
             {open && !hidden && (
                 <Popover title="Players" className="ttrpg-start" dismissOnOutside onClose={() => setOpen(false)}>
+                    {/* First and always here live, the only way to the QR code, so late players can join. */}
+                    {onQr && (
+                        <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={onQr}>
+                            <FontAwesomeIcon icon={faQrcode} />
+                            Show the QR code
+                        </button>
+                    )}
                     {players.length === 0 ? (
                         <p className="ttrpg-empty">{onQr ? 'Nobody has joined yet.' : 'No test players.'}</p>
                     ) : (
@@ -179,13 +184,6 @@ export function Players({ tokens, onSetStats, system, onSetConditions, onSetSize
                             Add a test player
                         </button>
                     )}
-                    {/* Always here live, the only way to the QR code, so late players can join. */}
-                    {onQr && (
-                        <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={onQr}>
-                            <FontAwesomeIcon icon={faQrcode} />
-                            Show the QR code
-                        </button>
-                    )}
                 </Popover>
             )}
         </>
@@ -197,29 +195,27 @@ export function Players({ tokens, onSetStats, system, onSetConditions, onSetSize
  * players join with; while live, the players at the table, with the QR code that leads to the
  * join page under them.
  */
-export function LiveControls({ live, scenarioId, grid, onStarted, onDone, onError, hidden = false }: LiveControlsProps)
+export function LiveControls({ live, scenarioId, grid, onStarted, hidden = false }: LiveControlsProps)
 {
     const [asking, setAsking] = useState(false);
     const [showQr, setShowQr] = useState(false);
     const [freshFog, setFreshFog] = useState(true);
 
-    const [failure, start, starting] = useActionState(
-        (_: string, form: FormData) =>
+    const [, start, starting] = useActionState(
+        (_: void, form: FormData) =>
             live
                 .start(String(form.get('password')), scenarioId, freshFog)
                 .then(() =>
                 {
                     setAsking(false);
                     onStarted();
-                    onDone('The session is live. The QR code to join is under Players.');
-
-                    return '';
+                    notify('The session is live. The QR code to join is under Players.', 'done');
                 })
-                .catch((reason: Error) => reason.message),
-        '',
+                .catch(fail()),
+        undefined,
     );
 
-    const kick = (id: string, name: string) => kickPlayer(live, id, name, onDone, onError);
+    const kick = (id: string, name: string) => kickPlayer(live, id, name);
 
     const end = () =>
     {
@@ -230,9 +226,9 @@ export function LiveControls({ live, scenarioId, grid, onStarted, onDone, onErro
                     return;
 
                 await live.end();
-                onDone('The session has ended.');
+                notify('The session has ended.', 'done');
             })
-            .catch((reason: Error) => onError(reason.message));
+            .catch(fail());
     };
 
     if (!live.live)
@@ -244,7 +240,7 @@ export function LiveControls({ live, scenarioId, grid, onStarted, onDone, onErro
                     className="ttrpg-segment"
                     aria-pressed={asking}
                     aria-expanded={asking}
-                    title="Go live, so players can join with a password"
+                    title="Let players join"
                     onClick={() => setAsking((open) => !open)}
                 >
                     <FontAwesomeIcon icon={faPlay} />
@@ -265,7 +261,7 @@ export function LiveControls({ live, scenarioId, grid, onStarted, onDone, onErro
                                         type="button"
                                         className="ttrpg-segment"
                                         aria-pressed={freshFog}
-                                        title="Forget what the party saw last time"
+                                        title="Start with fresh fog"
                                         onClick={() => setFreshFog(true)}
                                     >
                                         <FontAwesomeIcon icon={faCloud} />
@@ -283,11 +279,6 @@ export function LiveControls({ live, scenarioId, grid, onStarted, onDone, onErro
                                     </button>
                                 </div>
                             </div>
-                            {failure && (
-                                <p className="ttrpg-error" role="alert">
-                                    {failure}
-                                </p>
-                            )}
                             <div className="ttrpg-popover__foot">
                                 <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={() => setAsking(false)}>
                                     Cancel
@@ -313,9 +304,11 @@ export function LiveControls({ live, scenarioId, grid, onStarted, onDone, onErro
                 onSetConditions={live.setConditions}
                 onSetSize={live.setSize}
                 grid={grid}
-                onKick={kick} onQr={() => setShowQr(true)} hidden={hidden}
+                onKick={kick}
+                onQr={() => setShowQr(true)}
+                hidden={hidden}
             />
-            <button type="button" className="ttrpg-segment" title="End the session for everyone" onClick={end}>
+            <button type="button" className="ttrpg-segment" title="End for everyone" onClick={end}>
                 <FontAwesomeIcon icon={faStop} />
                 End
             </button>
@@ -350,12 +343,14 @@ function QrCode({ path, password, onClose }: QrCodeProps)
         const url = `${__JOIN_ORIGIN__ ?? window.location.origin}${path}`;
         let cancelled = false;
 
-        loadQr().then(({ encode }) =>
-        {
-            if (!cancelled)
-                setCode({ url, modules: encode(url, { border: 2 }).data });
+        loadQr()
+            .then(({ encode }) =>
+            {
+                if (!cancelled)
+                    setCode({ url, modules: encode(url, { border: 2 }).data });
 
-        });
+            })
+            .catch(fail('The QR code did not load. Reload the page.'));
 
         return () =>
         {
@@ -385,24 +380,36 @@ function QrCode({ path, password, onClose }: QrCodeProps)
                     type="button"
                     className="ttrpg-icon-button ttrpg-icon-button--small ttrpg-qr__close"
                     aria-label="Close"
-                    title="Close"
                     onClick={onClose}
                 >
                     <FontAwesomeIcon icon={faXmark} />
                 </button>
                 <p className="ttrpg-subhead">Join the table</p>
-                <h2>Scan with your phone camera</h2>
+                <h2>
+                    <span className="ttrpg-count">1</span>
+                    Scan with your phone camera
+                </h2>
                 {/* The tile is there from the start, so the panel does not jump when the code arrives. */}
                 <div className="ttrpg-qr__code">
-                    {code && (
+                    {code ? (
                         <svg viewBox={`0 0 ${side} ${side}`} shapeRendering="crispEdges" aria-hidden="true">
                             <path d={squares} fill="#1e1d1f" />
                         </svg>
+                    ) : (
+                        <Spinner />
                     )}
                 </div>
                 <div className="ttrpg-qr__password">
-                    <span className="ttrpg-subhead">Then type the password</span>
-                    <strong>{password}</strong>
+                    <h2>
+                        <span className="ttrpg-count">2</span>
+                        Type the password
+                    </h2>
+                    {/* A tile a letter, to read across a table. */}
+                    <strong>
+                        {[...password].map((letter, index) => (
+                            <span key={index}>{letter}</span>
+                        ))}
+                    </strong>
                 </div>
                 {/* Opens the join page here too, to try it, without closing the code behind it. */}
                 {code && (
@@ -417,7 +424,7 @@ function QrCode({ path, password, onClose }: QrCodeProps)
                         <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
                     </a>
                 )}
-                <p className="ttrpg-qr__hint">Click anywhere or press <kbd>Esc</kbd> to close</p>
+                <p className="ttrpg-qr__hint">Click or <kbd>Esc</kbd> to close</p>
             </div>
         </div>,
         document.querySelector('.ttrpg') ?? document.body,

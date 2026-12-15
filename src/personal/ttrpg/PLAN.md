@@ -1378,6 +1378,12 @@ says "You are being rate limited". Every error and warning goes through it, Conv
 rate limits included, which now often show nothing. Toasts exist (`useMessage`, `Toast` in
 `components/Feedback.tsx`), but each screen keeps its own.
 
+- **Built.** `notify` in `services/notify.ts`, a module rather than a context so a promise's
+  catch or a service can call it, with `fail` as a ready catch handler. One toast column in the
+  Shell, a popover so it shows over dialogs too, where each screen's standing toasts are portalled.
+  Convex errors nobody caught, such as rate limits, show there too. The inline form errors and
+  every `onError` and `onDone` prop are gone.
+
 **46. Small polish.** Simplicity and readability above all, here and in 45 and 48: fewer things
 on screen, clear text, nothing decorative that makes something harder to read.
 
@@ -1389,6 +1395,11 @@ on screen, clear text, nothing decorative that makes something harder to read.
 - A vertical centering pass: icons, text, badges and controls sit on the same middle line in
   every button, row, chip and input.
 
+- **Built.** `Loading` is the one wait, now also in the characters card and the QR code. The QR
+  button tops the Players list. Rings are small enamel beads with an empty socket for any colour,
+  and the last two native colour fields use `RingPicker`. Tooltips and hints cut to a few words.
+  Centering measured in the demo in both styles: all within a pixel, nothing to move.
+
 **48. Smooth transitions everywhere.** A full pass over every transition on every screen: the
 main menu, the GM's Edit and Play views, the player's screen, joining and making a character,
 and every panel, popover, sheet, toast and tab, plus switching maps and views and tokens appearing
@@ -1396,6 +1407,12 @@ and leaving. Every combination counts: when something opens while another panel 
 other closes smoothly first or alongside, never two fighting for the same spot or one snapping
 shut. Nothing jumps or pops in without easing. The feel is indie fantasy, hand-made rather than generic or AI-looking: a few
 deliberate eases and timings shared by all, no stock bounce or slide on everything.
+
+- **Built.** Three timings and two eases in `styles/ttrpg.css`, used by the CSS, the Tray and
+  the map. Screens rise in a beat apart, the rail, dock, map list, token menu and spells leave the
+  way they came, tabs crossfade, another map fades in, the dice total is stamped down rather than
+  bounced. Reduced motion zeroes the lift, so things only fade. One open panel per slot was there
+  already; the last one leaves as the next comes in.
 
 #### Under the hood
 

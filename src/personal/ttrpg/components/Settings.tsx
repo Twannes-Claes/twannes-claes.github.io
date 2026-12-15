@@ -2,6 +2,7 @@ import { faEye, faGear } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 
+import { Fold } from './Fold';
 import { LookSettings } from './LookSettings';
 import { Popover } from './Popover';
 import { largestScale, smallestScale, type ScreenSettings } from './useScreenSettings';
@@ -130,7 +131,7 @@ export function Settings({ settings, onChange, phone = false, children, table, h
                                     role="tab"
                                     className="ttrpg-segment"
                                     aria-selected={tab === 'editor'}
-                                    title="This screen: control size and shortcuts"
+                                    title="This screen only"
                                     onClick={() => setTab('editor')}
                                 >
                                     Editor
@@ -140,85 +141,83 @@ export function Settings({ settings, onChange, phone = false, children, table, h
                                     role="tab"
                                     className="ttrpg-segment"
                                     aria-selected={tab === 'table'}
-                                    title="Every screen at the table, phones too"
+                                    title="Every screen at the table"
                                     onClick={() => setTab('table')}
                                 >
                                     Table
                                 </button>
                             </div>
                         )}
-                        {table && tab === 'table' && table}
-                        {(!table || tab === 'editor') && (
-                            <>
-                                {children}
-                                <LookSettings />
-                                <section className="ttrpg-shortcuts" aria-label="Control size" title="How big the controls are on this screen">
-                                    <h3 className="ttrpg-subhead">Control size</h3>
-                                    <div className="ttrpg-settings__line">
-                                        <input
-                                            type="range"
-                                            aria-label="Control size"
-                                            min={smallestScale}
-                                            max={largestScale}
-                                            step={0.05}
-                                            value={shown}
-                                            style={{ '--fill': `${((shown - smallestScale) / (largestScale - smallestScale)) * 100}%` } as CSSProperties}
-                                            onChange={(event) => setDraft(event.target.valueAsNumber)}
-                                            onPointerUp={settle}
-                                            onKeyUp={settle}
-                                            onBlur={settle}
-                                        />
-                                        <span className="ttrpg-settings__value">{`${Math.round(shown * 100)}%`}</span>
+                        {table && <Fold open={tab === 'table'}>{table}</Fold>}
+                        <Fold open={!table || tab === 'editor'}>
+                            {children}
+                            <LookSettings />
+                            <section className="ttrpg-shortcuts" aria-label="Control size">
+                                <h3 className="ttrpg-subhead">Control size</h3>
+                                <div className="ttrpg-settings__line">
+                                    <input
+                                        type="range"
+                                        aria-label="Control size"
+                                        min={smallestScale}
+                                        max={largestScale}
+                                        step={0.05}
+                                        value={shown}
+                                        style={{ '--fill': `${((shown - smallestScale) / (largestScale - smallestScale)) * 100}%` } as CSSProperties}
+                                        onChange={(event) => setDraft(event.target.valueAsNumber)}
+                                        onPointerUp={settle}
+                                        onKeyUp={settle}
+                                        onBlur={settle}
+                                    />
+                                    <span className="ttrpg-settings__value">{`${Math.round(shown * 100)}%`}</span>
+                                </div>
+                            </section>
+                            {!phone && (
+                                <section className="ttrpg-shortcuts" aria-label="Hide controls after" title="In player view">
+                                    <h3 className="ttrpg-subhead">Hide controls after</h3>
+                                    <div className="ttrpg-settings__choices">
+                                        {hideChoices.map((choice) => (
+                                            <button
+                                                key={choice.after}
+                                                type="button"
+                                                className="ttrpg-segment"
+                                                aria-pressed={settings.hideAfter === choice.after}
+                                                onClick={() => set({ hideAfter: choice.after })}
+                                            >
+                                                {choice.label}
+                                            </button>
+                                        ))}
                                     </div>
                                 </section>
-                                {!phone && (
-                                    <section className="ttrpg-shortcuts" aria-label="Hide controls after" title="In player view, after this long without the mouse">
-                                        <h3 className="ttrpg-subhead">Hide controls after</h3>
-                                        <div className="ttrpg-settings__choices">
-                                            {hideChoices.map((choice) => (
-                                                <button
-                                                    key={choice.after}
-                                                    type="button"
-                                                    className="ttrpg-segment"
-                                                    aria-pressed={settings.hideAfter === choice.after}
-                                                    onClick={() => set({ hideAfter: choice.after })}
-                                                >
-                                                    {choice.label}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </section>
-                                )}
-                                {(phone ? gestures : shortcuts).map((group) => (
-                                    <section key={group.title} className="ttrpg-shortcuts" aria-label={group.title}>
-                                        <h3 className="ttrpg-subhead">{group.title}</h3>
-                                        <dl>
-                                            {group.keys.map(([keys, what]) => (
-                                                <div key={what}>
-                                                    <dt>
-                                                        {keys.split(' or ').map((key) => <kbd key={key}>{key}</kbd>)}
-                                                    </dt>
-                                                    <dd>{what}</dd>
-                                                </div>
-                                            ))}
-                                        </dl>
-                                    </section>
-                                ))}
-                                <div className="ttrpg-subhead ttrpg-subhead--row">
-                                    <h3>Frame rate</h3>
-                                    <button
-                                        type="button"
-                                        className="ttrpg-icon-button ttrpg-icon-button--small"
-                                        aria-pressed={settings.frameRate}
-                                        aria-label="Show the frame rate"
-                                        title={settings.frameRate ? 'Hide the frame rate' : 'Show the frame rate, for checking a screen'}
-                                        onClick={() => set({ frameRate: !settings.frameRate })}
-                                    >
-                                        <FontAwesomeIcon icon={faEye} />
-                                    </button>
-                                </div>
-                            </>
-                        )}
+                            )}
+                            {(phone ? gestures : shortcuts).map((group) => (
+                                <section key={group.title} className="ttrpg-shortcuts" aria-label={group.title}>
+                                    <h3 className="ttrpg-subhead">{group.title}</h3>
+                                    <dl>
+                                        {group.keys.map(([keys, what]) => (
+                                            <div key={what}>
+                                                <dt>
+                                                    {keys.split(' or ').map((key) => <kbd key={key}>{key}</kbd>)}
+                                                </dt>
+                                                <dd>{what}</dd>
+                                            </div>
+                                        ))}
+                                    </dl>
+                                </section>
+                            ))}
+                            <div className="ttrpg-subhead ttrpg-subhead--row">
+                                <h3>Frame rate</h3>
+                                <button
+                                    type="button"
+                                    className="ttrpg-icon-button ttrpg-icon-button--small"
+                                    aria-pressed={settings.frameRate}
+                                    aria-label="Show the frame rate"
+                                    title={settings.frameRate ? 'Hide frame rate' : 'Show frame rate'}
+                                    onClick={() => set({ frameRate: !settings.frameRate })}
+                                >
+                                    <FontAwesomeIcon icon={faEye} />
+                                </button>
+                            </div>
+                        </Fold>
                     </div>
                 </Popover>
             )}

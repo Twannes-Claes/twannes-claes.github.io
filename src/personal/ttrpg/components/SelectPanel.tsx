@@ -42,15 +42,15 @@ export function SelectPanel({ picked, monsters, onHide, onTray, onAll, onClear }
             <h2 role="status">{picked > 0 ? `Select · ${picked}` : 'Select'}</h2>
 
             <div className="ttrpg-settings__choices">
-                <button type="button" className="ttrpg-segment" disabled={monsters === 0} title="Hide the picked monsters from the players" onClick={() => onHide(true)}>
+                <button type="button" className="ttrpg-segment" disabled={monsters === 0} title="Hide from players" onClick={() => onHide(true)}>
                     <FontAwesomeIcon icon={faEyeSlash} />
                     Hide
                 </button>
-                <button type="button" className="ttrpg-segment" disabled={monsters === 0} title="Show the picked monsters to the players" onClick={() => onHide(false)}>
+                <button type="button" className="ttrpg-segment" disabled={monsters === 0} title="Show to players" onClick={() => onHide(false)}>
                     <FontAwesomeIcon icon={faEye} />
                     Show
                 </button>
-                <button type="button" className="ttrpg-segment" disabled={monsters === 0} title="Off the map onto the tray, hidden" onClick={onTray}>
+                <button type="button" className="ttrpg-segment" disabled={monsters === 0} title="Move to the tray" onClick={onTray}>
                     <FontAwesomeIcon icon={faInbox} />
                     To tray
                 </button>

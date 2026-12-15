@@ -145,7 +145,7 @@ export function FogPanel({ settings, onChange, onCommit, onReset, onResetFog, on
                 <button
                     type="button"
                     className="ttrpg-segment ttrpg-segment--block"
-                    title="Cover the map again, as if nobody has seen it"
+                    title="Cover the whole map"
                     onClick={onResetFog}
                 >
                     <FontAwesomeIcon icon={faCloud} />

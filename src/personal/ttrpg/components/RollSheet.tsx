@@ -9,6 +9,7 @@ import { diceName } from '../map/dice';
 import { DicePanel } from './DicePanel';
 import { Spinner } from './Feedback';
 import { morph, readMs } from './morph';
+import { explain, fail, notify } from '../services/notify';
 
 interface RollSheetProps
 {
@@ -42,7 +43,6 @@ interface RollSheetProps
 export function RollSheet({ title, note, rolls, system, own, bonus, onDice, onSend }: RollSheetProps)
 {
     const [typed, setTyped] = useState('');
-    const [failure, setFailure] = useState('');
     const [busy, setBusy] = useState(false);
     const [diceOpen, setDiceOpen] = useState(false);
     const roll = Number(typed);
@@ -56,9 +56,8 @@ export function RollSheet({ title, note, rolls, system, own, bonus, onDice, onSe
             return;
 
         setBusy(true);
-        setFailure('');
         onSend(roll)
-            .catch((reason: Error) => setFailure(reason.message))
+            .catch(fail())
             .finally(() => setBusy(false));
     };
 
@@ -87,7 +86,7 @@ export function RollSheet({ title, note, rolls, system, own, bonus, onDice, onSe
         void swap(true, bonus).then(() =>
             throwDice({ sides: 20, count: 1, modifier: bonus }).catch((reason: Error) =>
             {
-                setFailure(reason.message);
+                notify(explain(reason));
                 void swap(false);
             }),
         );
@@ -115,18 +114,13 @@ export function RollSheet({ title, note, rolls, system, own, bonus, onDice, onSe
                 You rolled
                 <input type="number" inputMode="numeric" min={-99} max={99} value={typed} autoFocus={typed === ''} onChange={(event) => setTyped(event.target.value)} />
             </label>
-            {failure && (
-                <p className="ttrpg-error" role="alert">
-                    {failure}
-                </p>
-            )}
             <div className="ttrpg-popover__foot">
                 {/* Not disabled without a bonus, which would keep the pointer and so the tip off it. */}
                 {bonus !== undefined && (
                     <button
                         type="button"
                         className="ttrpg-segment ttrpg-segment--block"
-                        title={bonus === null ? 'No initiative bonus on your character' : `Roll ${diceName({ sides: 20, count: 1, modifier: bonus })}, your initiative bonus`}
+                        title={bonus === null ? 'No bonus on your character' : `Roll ${diceName({ sides: 20, count: 1, modifier: bonus })}, your initiative bonus`}
                         aria-disabled={bonus === null}
                         onClick={rollBonus}
                     >

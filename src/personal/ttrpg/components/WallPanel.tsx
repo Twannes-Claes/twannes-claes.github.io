@@ -1,6 +1,8 @@
 import { faCircle, faDoorClosed, faDrawPolygon, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
+import { Fold } from './Fold';
+
 /**
  * What the walls tool does: draw walls, drag round ones for trees and pillars, or step the wall
  * clicked through door and back.
@@ -9,11 +11,11 @@ export type WallKind = 'wall' | 'ring' | 'change';
 
 const kinds: { id: WallKind; label: string; title: string; icon: IconDefinition }[] = [
     { id: 'wall', label: 'Draw', title: 'Click to chain walls', icon: faDrawPolygon },
-    { id: 'ring', label: 'Round', title: 'Drag from the middle out, for trees and pillars', icon: faCircle },
+    { id: 'ring', label: 'Round', title: 'Drag from the middle out', icon: faCircle },
     {
         id: 'change',
         label: 'Doors',
-        title: 'Click a wall: closed door, open door, wall',
+        title: 'Click a wall to make a door',
         icon: faDoorClosed,
     },
 ];
@@ -62,33 +64,31 @@ export function WallPanel({ kind, onKind, snap, onSnap }: WallPanelProps)
                 ))}
             </div>
 
-            {kind !== 'change' && (
-                <>
-                    <div className="ttrpg-settings__group" role="group" aria-label="Snap">
-                        Snap
-                        <div className="ttrpg-settings__choices">
-                            {snaps.map((choice) => (
-                                <button
-                                    key={choice.steps}
-                                    type="button"
-                                    className="ttrpg-segment"
-                                    aria-pressed={snap === choice.steps}
-                                    aria-label={choice.title}
-                                    title={choice.title}
-                                    onClick={() => onSnap(choice.steps)}
-                                >
-                                    {choice.label}
-                                </button>
-                            ))}
-                        </div>
+            <Fold open={kind !== 'change'}>
+                <div className="ttrpg-settings__group" role="group" aria-label="Snap">
+                    Snap
+                    <div className="ttrpg-settings__choices">
+                        {snaps.map((choice) => (
+                            <button
+                                key={choice.steps}
+                                type="button"
+                                className="ttrpg-segment"
+                                aria-pressed={snap === choice.steps}
+                                aria-label={choice.title}
+                                title={choice.title}
+                                onClick={() => onSnap(choice.steps)}
+                            >
+                                {choice.label}
+                            </button>
+                        ))}
                     </div>
-                    <ul className="ttrpg-keys" aria-label="Keys">
-                        <li>
-                            <kbd>Alt</kbd> No snap
-                        </li>
-                    </ul>
-                </>
-            )}
+                </div>
+                <ul className="ttrpg-keys" aria-label="Keys">
+                    <li>
+                        <kbd>Alt</kbd> No snap
+                    </li>
+                </ul>
+            </Fold>
         </section>
     );
 }

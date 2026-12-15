@@ -10,11 +10,12 @@ import type { CreatureSize } from '../types';
 import { maxCharacters, maxSummons } from '../content/limits';
 import { api } from '../convex/_generated/api';
 import { ringColours } from '../map/colours';
-import { explain, uploadAvatar } from '../services/backend';
+import { uploadAvatar } from '../services/backend';
 import { confirmAction } from '../services/confirm';
 import { toAvatar } from '../services/images';
+import { fail, notify } from '../services/notify';
 
-import { Spinner } from './Feedback';
+import { Loading, Spinner } from './Feedback';
 import { RingPicker } from './RingPicker';
 import { SizePicker } from './SizePicker';
 
@@ -101,7 +102,7 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
     const name = start.name ?? '';
 
     // The picture is shrunk first, and goes up once the character or summon exists.
-    const [failure, save, saving] = useActionState((_: string, form: FormData) =>
+    const [, save, saving] = useActionState((_: void, form: FormData) =>
     {
         const picture = form.get('picture');
         const avatar = picture instanceof File && picture.size > 0 ? toAvatar(picture) : Promise.resolve(null);
@@ -122,16 +123,14 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
                     .then(async (to) =>
                     {
                         if (blob && !(await uploadAvatar(to, blob, authToken)))
-                            return 'That picture was refused. Pick another one.';
+                            return notify('That picture was refused. Pick another one.');
 
                         onDone();
-
-                        return '';
                     })
-                    .catch((reason: unknown) => explain(reason, 'That did not save. Check the connection and try again.')),
-            () => 'That picture could not be read. Pick another one, or go on without one.',
+                    .catch(fail('That did not save. Check the connection and try again.')),
+            () => notify('That picture could not be read. Pick another one, or go on without one.'),
         );
-    }, '');
+    }, undefined);
 
     return (
         <form action={save} className="ttrpg-piece-form">
@@ -169,13 +168,12 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
                     </label>
                 )}
                 {character && (
-                    <label title="Your initiative modifier in your system, or the one a feat gives you">
+                    <label title="Added to initiative rolls">
                         Initiative
                         <input name="initiative" type="number" inputMode="numeric" min={-20} max={30} placeholder="+0" defaultValue={start.initiative} />
                     </label>
                 )}
             </div>
-            {failure && <p className="ttrpg-error" role="alert">{failure}</p>}
             <div className="ttrpg-popover__foot">
                 {!joining && (
                     <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={onDone}>
@@ -226,7 +224,6 @@ export function CharacterList({ onJoin }: { onJoin?: (character: Character) => P
     const done = () => setEditing(null);
     // The character joining the table as, and why that did not work.
     const [joiningAs, setJoiningAs] = useState<string | null>(null);
-    const [joinFailure, setJoinFailure] = useState('');
 
     const join = (character: Character) =>
     {
@@ -234,9 +231,8 @@ export function CharacterList({ onJoin }: { onJoin?: (character: Character) => P
             return;
 
         setJoiningAs(character.id);
-        setJoinFailure('');
         onJoin(character)
-            .catch((reason: unknown) => setJoinFailure(explain(reason, 'Joining did not work. Check the connection and try again.')))
+            .catch(fail('Joining did not work. Check the connection and try again.'))
             .finally(() => setJoiningAs(null));
     };
 
@@ -246,12 +242,19 @@ export function CharacterList({ onJoin }: { onJoin?: (character: Character) => P
     };
 
     if (!characters)
-        return null;
+    {
+        return (
+            <section className="ttrpg-panel ttrpg-card" aria-label="Your characters">
+                <h2>Your characters</h2>
+                <Loading>Loading your characters</Loading>
+            </section>
+        );
+    }
 
     return (
         <section className="ttrpg-panel ttrpg-card" aria-label="Your characters">
             <h2>Your characters</h2>
-            {characters.length === 0 && editing !== 'new' && <p className="ttrpg-dashboard__note">{onJoin ? 'Make a character to join with. It is kept for the next game.' : 'Make one here, or join a table and it is kept for the next game.'}</p>}
+            {characters.length === 0 && editing !== 'new' && <p className="ttrpg-dashboard__note">{onJoin ? 'Make a character to join with.' : 'Make one here, or join a table.'}</p>}
             <ul className="ttrpg-summons">
                 {characters.map((character) => (
                     <li key={character.id} className="ttrpg-summon">
@@ -375,7 +378,6 @@ export function CharacterList({ onJoin }: { onJoin?: (character: Character) => P
                     </li>
                 )}
             </ul>
-            {joinFailure && <p className="ttrpg-error" role="alert">{joinFailure}</p>}
             {editing !== 'new' && characters.length < maxCharacters && (
                 <button type="button" className="ttrpg-segment ttrpg-add" onClick={() => setEditing('new')}>
                     <FontAwesomeIcon icon={faPlus} />

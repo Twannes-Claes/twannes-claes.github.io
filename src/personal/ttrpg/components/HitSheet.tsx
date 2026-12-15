@@ -6,6 +6,7 @@ import type { HitKind, Token } from '../types';
 
 import { Spinner } from './Feedback';
 import { useKeydown } from './useKeys';
+import { fail } from '../services/notify';
 
 interface AttackButtonProps
 {
@@ -23,7 +24,7 @@ export function AttackButton({ onClick, disabled = false }: AttackButtonProps)
         <button
             type="button"
             className="ttrpg-segment"
-            title="Pick tokens, then deal damage or heal them"
+            title="Damage or heal tokens"
             disabled={disabled}
             onClick={onClick}
         >
@@ -63,7 +64,6 @@ interface HitSheetProps
 export function HitSheet({ targets, hurts = () => true, attackers = [], attacker = null, onAttacker, choosing = false, onChoose, onApply, onCancel }: HitSheetProps)
 {
     const [amount, setAmount] = useState('0');
-    const [failure, setFailure] = useState('');
     const [busy, setBusy] = useState(false);
     const value = Number(amount);
     const unarmed = attackers.length > 0 && !attacker;
@@ -84,9 +84,8 @@ export function HitSheet({ targets, hurts = () => true, attackers = [], attacker
             return;
 
         setBusy(true);
-        setFailure('');
         onApply(kind, value)
-            .catch((reason: Error) => setFailure(reason.message))
+            .catch(fail())
             .finally(() => setBusy(false));
     };
 
@@ -123,7 +122,7 @@ export function HitSheet({ targets, hurts = () => true, attackers = [], attacker
                     <button
                         type="button"
                         className="ttrpg-segment"
-                        title="Tap a token on the map to attack as it"
+                        title="Tap a token to attack as it"
                         aria-pressed={choosing}
                         onClick={onChoose}
                     >
@@ -145,8 +144,8 @@ export function HitSheet({ targets, hurts = () => true, attackers = [], attacker
                     ))}
                 </ul>
             )}
-            {unarmed && !choosing && targets.length > 0 && <p className="ttrpg-hit__hint">Pick who attacks, in the list or with the crosshairs.</p>}
-            {!damage && <p className="ttrpg-hit__hint">Out of initiative you heal, or hurt only yourself and your summons.</p>}
+            {unarmed && !choosing && targets.length > 0 && <p className="ttrpg-hit__hint">Pick who attacks.</p>}
+            {!damage && <p className="ttrpg-hit__hint">Outside a fight you only heal, or hurt your own.</p>}
             <label className="ttrpg-field">
                 Amount
                 <input
@@ -160,11 +159,6 @@ export function HitSheet({ targets, hurts = () => true, attackers = [], attacker
                     onChange={(event) => setAmount(event.target.value)}
                 />
             </label>
-            {failure && (
-                <p className="ttrpg-error" role="alert">
-                    {failure}
-                </p>
-            )}
             <div className="ttrpg-popover__foot">
                 <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={onCancel}>
                     Cancel

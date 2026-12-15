@@ -60,7 +60,7 @@ export function PropLibrary({ pictures, placing, onPick, onUpload, onRemove, oth
                                 type="button"
                                 className="ttrpg-library__item"
                                 aria-pressed={placing?.id === picture.id}
-                                title={`${picture.name}, ${fileSize(picture.bytes)}. Drag onto the map, or pick it to place with clicks`}
+                                title={`${picture.name}, ${fileSize(picture.bytes)}`}
                                 draggable
                                 onPointerEnter={readyCarry}
                                 onDragStart={(event) =>

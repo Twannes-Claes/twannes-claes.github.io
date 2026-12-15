@@ -38,6 +38,8 @@ Side projects such as `src/personal/skylanders/` are kept out of the portfolio's
   `skylanders/entrance/`, which holds only the way in and preloads the lazy route with `import()`.
 - Not linked from the portfolio, and marked `noindex` if it is private.
 - Check `npm run build` after adding one: the app's code should appear only in its own chunks.
+- The TTRPG app has its own look, feel and shared pieces in `src/personal/ttrpg/CLAUDE.md`. Read
+  it before any change there.
 
 <!-- convex-ai-start -->
 

@@ -41,11 +41,11 @@ export function RowEditor({ tabs, closing = false, onClosed }: RowEditorProps)
                     </button>
                 ))}
             </div>
-            <div className="ttrpg-row-edit__body">
+            <div className="ttrpg-panes">
                 {tabs.map((tab) => (
                     <div
                         key={tab.id}
-                        className={`ttrpg-row-edit__pane${tab.scrolls ? ' ttrpg-row-edit__pane--scrolls' : ''}${tab === shown ? '' : ' ttrpg-row-edit__pane--away'}`}
+                        className={`ttrpg-pane${tab.scrolls ? ' ttrpg-pane--scrolls' : ''}${tab === shown ? '' : ' ttrpg-pane--away'}`}
                         // Unseen tabs only lend their height: no focus, no screen reader.
                         inert={tab !== shown}
                     >

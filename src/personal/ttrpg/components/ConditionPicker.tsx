@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import type { Condition, GameSystem } from '../types';
 
 import { cleanConditions, conditionsOf, type ConditionKind } from '../content/conditions';
+import { fail } from '../services/notify';
 
 interface ConditionPickerProps
 {
@@ -28,7 +29,6 @@ export function ConditionPicker({ system, conditions, down = false, saves = true
     // What was pressed, shown until every save of it is back, so quick presses build on each other.
     const [held, setHeld] = useState<Condition[] | null>(null);
     const saving = useRef(0);
-    const [failure, setFailure] = useState('');
     const current = held ?? conditions;
 
     const change = (next: Condition[]) =>
@@ -36,10 +36,9 @@ export function ConditionPicker({ system, conditions, down = false, saves = true
         const clean = cleanConditions(system, next);
 
         setHeld(clean);
-        setFailure('');
         saving.current++;
         onChange(clean)
-            .catch((reason: Error) => setFailure(reason.message))
+            .catch(fail())
             .finally(() =>
             {
                 saving.current--;
@@ -149,11 +148,6 @@ export function ConditionPicker({ system, conditions, down = false, saves = true
                 </button>
             </div>
             {plain.map(row)}
-            {failure && (
-                <p className="ttrpg-error" role="alert">
-                    {failure}
-                </p>
-            )}
         </div>
     );
 }

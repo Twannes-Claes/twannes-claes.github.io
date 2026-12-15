@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 
+import { fail } from '../services/notify';
+
 /**
  * A module loaded on demand once wanted, null until it arrives. The pages load everything that
  * needs Convex this way, so it stays out of the portfolio bundle, never runs during the
@@ -17,12 +19,14 @@ export function useModule<T>(load: () => Promise<T>, wanted: boolean): T | null
 
         let cancelled = false;
 
-        load().then((module) =>
-        {
-            if (!cancelled)
-                setLoaded(module);
+        load()
+            .then((module) =>
+            {
+                if (!cancelled)
+                    setLoaded(module);
 
-        });
+            })
+            .catch(fail('That part of the app did not load. Reload the page.'));
 
         return () =>
         {

@@ -10,8 +10,9 @@ import { conditionKind } from '../content/conditions';
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
 import { confirmAction } from '../services/confirm';
-import { explain, uploadAvatar } from '../services/backend';
+import { uploadAvatar } from '../services/backend';
 import { toAvatar } from '../services/images';
+import { explain, fail, notify } from '../services/notify';
 
 import { ConditionPicker } from './ConditionPicker';
 import { SizePicker } from './SizePicker';
@@ -31,7 +32,6 @@ interface SummonListProps
 {
     sessionId: Id<'sessions'>;
     system: GameSystem;
-    onError: (text: string) => void;
 }
 
 /**
@@ -39,7 +39,7 @@ interface SummonListProps
  * send it off, summon it again at full HP, change it as they level up, make a new one, or delete
  * one, see convex/summons.ts.
  */
-export function SummonList({ sessionId, system, onError }: SummonListProps)
+export function SummonList({ sessionId, system }: SummonListProps)
 {
     const summons = useQuery(api.summons.mine, { sessionId });
     const add = useMutation(api.summons.add);
@@ -57,8 +57,6 @@ export function SummonList({ sessionId, system, onError }: SummonListProps)
     const [size, setSize] = useState<CreatureSize>('medium');
     const [pictureName, setPictureName] = useState('');
 
-    const fail = (fallback: string) => (reason: unknown) => onError(explain(reason, fallback));
-
     const changeConditions = (id: string, conditions: Condition[]) =>
         saveConditions({ tokenId: id as Id<'tokens'>, conditions }).then(
             () => undefined,
@@ -72,19 +70,19 @@ export function SummonList({ sessionId, system, onError }: SummonListProps)
     const again = (id: string, name: string) =>
     {
         void confirmAction(`Summon ${name} again? It comes back beside you at full HP.`, 'Summon').then((yes) =>
-            yes ? resummon({ tokenId: id as Id<'tokens'> }).catch(fail('That did not go through. Try again.')) : undefined,
+            yes ? resummon({ tokenId: id as Id<'tokens'> }).catch(fail()) : undefined,
         );
     };
 
     const remove = (id: string, name: string) =>
     {
         void confirmAction(`Delete ${name}?`, 'Delete').then((yes) =>
-            yes ? removeSummon({ tokenId: id as Id<'tokens'> }).catch(fail('That did not go through. Try again.')) : undefined,
+            yes ? removeSummon({ tokenId: id as Id<'tokens'> }).catch(fail()) : undefined,
         );
     };
 
     // The picture is shrunk first, and goes up once the summon exists, like a player's on joining.
-    const [failure, create, creating] = useActionState((_: string, form: FormData) =>
+    const [, create, creating] = useActionState((_: void, form: FormData) =>
     {
         const picture = form.get('picture');
         const avatar = picture instanceof File && picture.size > 0 ? toAvatar(picture) : Promise.resolve(null);
@@ -101,25 +99,21 @@ export function SummonList({ sessionId, system, onError }: SummonListProps)
 
                         setAdding(false);
                         setSize('medium');
-
-                        return '';
                     })
-                    .catch((reason: unknown) => explain(reason, 'That did not go through. Check the connection and try again.')),
-            () => 'That picture could not be read. Pick another one, or add it without one.',
+                    .catch(fail('That did not go through. Check the connection and try again.')),
+            () => notify('That picture could not be read. Pick another one, or add it without one.'),
         );
-    }, '');
+    }, undefined);
 
-    const [saveFailure, save, saving] = useActionState(
-        (_: string, form: FormData) =>
+    const [, save, saving] = useActionState(
+        (_: void, form: FormData) =>
             editSummon({ tokenId: editing as Id<'tokens'>, name: String(form.get('name')), maxHp: Number(form.get('maxHp')), ac: Number(form.get('ac')) })
                 .then(() =>
                 {
                     setEditing(null);
-
-                    return '';
                 })
-                .catch((reason: unknown) => explain(reason, 'That did not save. Check the connection and try again.')),
-        '',
+                .catch(fail('That did not save. Check the connection and try again.')),
+        undefined,
     );
 
     if (!summons)
@@ -148,7 +142,6 @@ export function SummonList({ sessionId, system, onError }: SummonListProps)
                                             <input name="ac" type="number" inputMode="numeric" min={0} max={50} required defaultValue={summon.ac} />
                                         </label>
                                     </div>
-                                    {saveFailure && <p className="ttrpg-error" role="alert">{saveFailure}</p>}
                                     <div className="ttrpg-popover__foot">
                                         <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={() => setEditing(null)}>
                                             Cancel
@@ -185,7 +178,7 @@ export function SummonList({ sessionId, system, onError }: SummonListProps)
                                             <button
                                                 type="button"
                                                 className="ttrpg-segment"
-                                                onClick={() => void setOn({ tokenId: summon.id as Id<'tokens'>, on: summon.tray === true }).catch(fail('That did not go through. Try again.'))}
+                                                onClick={() => void setOn({ tokenId: summon.id as Id<'tokens'>, on: summon.tray === true }).catch(fail())}
                                             >
                                                 <FontAwesomeIcon icon={summon.tray ? faArrowRightToBracket : faArrowRightFromBracket} />
                                                 {summon.tray ? 'Call' : 'Send off'}
@@ -251,7 +244,6 @@ export function SummonList({ sessionId, system, onError }: SummonListProps)
                         <span>{pictureName || 'Choose a picture'}</span>
                         <input name="picture" type="file" accept="image/*" className="ttrpg-hidden-input" onChange={(event) => setPictureName(event.target.files?.[0]?.name ?? '')} />
                     </label>
-                    {failure && <p className="ttrpg-error" role="alert">{failure}</p>}
                     <div className="ttrpg-popover__foot">
                         <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={() => setAdding(false)}>
                             Cancel

@@ -40,7 +40,20 @@ html:has(.ttrpg) {
     /* What is picked or on: a solid accent here, a style can give it its own fill. */
     --ttrpg-pressed: var(--ttrpg-accent);
     --ttrpg-pressed-shadow: none;
-    --ttrpg-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    /* Motion, shared by everything that moves: quick for a press or a hover, swift for a panel,
+       menu or message, slow for a screen or a reveal. One ease that sets off briskly and settles
+       like a quill lifting off the page, and a softer one for what travels both ways. What comes
+       in rises by the lift, and a popped card grows from the pop: both still under reduced
+       motion, where things only fade. */
+    --ttrpg-quick: 120ms;
+    --ttrpg-swift: 180ms;
+    --ttrpg-slow: 320ms;
+    --ttrpg-ease: cubic-bezier(0.22, 0.8, 0.3, 1);
+    --ttrpg-ease-both: cubic-bezier(0.55, 0, 0.3, 1);
+    /* The ease turned around, for what leaves by playing its way in backwards. */
+    --ttrpg-ease-back: cubic-bezier(0.7, 0, 0.78, 0.2);
+    --ttrpg-lift: 10px;
+    --ttrpg-pop: 0.96;
 
     background: var(--ttrpg-bg);
     /* Inherited, so every scrolling panel gets a quiet bar instead of the browser's light one. */
@@ -63,7 +76,7 @@ html:has(.ttrpg[data-theme='light']) {
 }
 
 /* Pale colours picked to read on the dark theme, darkened to read on the light one. */
-.ttrpg[data-theme='light'] :is([class*='ttrpg-chip--'], .ttrpg-error, .ttrpg-sheet__warning) {
+.ttrpg[data-theme='light'] :is([class*='ttrpg-chip--'], .ttrpg-sheet__warning) {
     filter: brightness(0.55);
 }
 
@@ -143,6 +156,7 @@ html:has(.ttrpg[data-theme='light']) {
     max-width: calc(100% - 32px);
     padding: 4px;
     translate: -50% 0;
+    animation: ttrpg-rise var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
 .ttrpg-dock__group {
@@ -164,7 +178,7 @@ html:has(.ttrpg[data-theme='light']) {
     gap: 4px;
     padding: 4px;
     translate: -50% 0;
-    animation: ttrpg-rise 150ms var(--ttrpg-ease);
+    animation: ttrpg-rise var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
 /* Opening to the right of its button, for one in the screen's left corner. Back by the corner
@@ -178,7 +192,7 @@ html:has(.ttrpg[data-theme='light']) {
 @keyframes ttrpg-rise-start {
     from {
         opacity: 0;
-        translate: 0 12px;
+        translate: 0 var(--ttrpg-lift);
     }
 }
 
@@ -196,6 +210,31 @@ html:has(.ttrpg[data-theme='light']) {
 .ttrpg-pop__row .ttrpg-segment {
     flex: 1;
     justify-content: center;
+}
+
+/* A pop-out with settings of its own, like Draw and Reveal, laid out like the other panels: a
+   heading, sections under small headings, and a hint how to use what is picked. One width, so
+   the hint changing never resizes it, with room for every pen colour in a row. */
+.ttrpg-pop__panel {
+    --ttrpg-gap: 0.6rem;
+
+    gap: var(--ttrpg-gap);
+    width: 17rem;
+    padding: 1rem;
+    font-size: 0.875rem;
+}
+
+.ttrpg-pop__panel > .ttrpg-subhead:first-child {
+    padding-top: 0;
+    border-top: 0;
+}
+
+/* Faded in afresh when what it says changes. */
+.ttrpg-pop__hint {
+    color: var(--ttrpg-muted);
+    animation: ttrpg-fade var(--ttrpg-swift) var(--ttrpg-ease);
+    font-size: 0.8rem;
+    text-align: center;
 }
 
 /* A choice that takes something away, red when on, like the box it drags on the map. */
@@ -223,8 +262,8 @@ html:has(.ttrpg[data-theme='light']) {
     text-decoration: none;
     cursor: pointer;
     transition:
-        background-color 150ms var(--ttrpg-ease),
-        color 150ms var(--ttrpg-ease);
+        background-color var(--ttrpg-quick) var(--ttrpg-ease),
+        color var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 /* A file input inside a segment label: the label is the button, the input stays reachable to
@@ -244,16 +283,22 @@ html:has(.ttrpg[data-theme='light']) {
 }
 
 /* Messages under the mode switch, stacked so two never cover each other. The column lets
-   presses through to the map; only the toasts themselves catch them. */
+   presses through to the map; only the toasts themselves catch them. A popover, see ToastHost in
+   Feedback.tsx, so the browser's own popover look is undone here. */
 .ttrpg-toasts {
     position: fixed;
-    top: 72px;
-    left: 50%;
-    z-index: 25;
+    inset: 72px auto auto 50%;
     display: grid;
     justify-items: center;
     gap: 8px;
     width: min(32rem, calc(100% - 32px));
+    height: auto;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: none;
+    color: inherit;
     translate: -50% 0;
     pointer-events: none;
 }
@@ -267,7 +312,13 @@ html:has(.ttrpg[data-theme='light']) {
     padding: 0.5rem 1rem;
     font-size: 0.875rem;
     pointer-events: auto;
-    animation: ttrpg-drop 200ms var(--ttrpg-ease);
+    animation: ttrpg-drop var(--ttrpg-swift) var(--ttrpg-ease);
+}
+
+/* The message from notify goes under the screen's standing toasts. */
+.ttrpg-toast--error,
+.ttrpg-toast--done {
+    order: 1;
 }
 
 .ttrpg-toast > span {
@@ -305,7 +356,7 @@ html:has(.ttrpg[data-theme='light']) {
 @keyframes ttrpg-drop {
     from {
         opacity: 0;
-        translate: 0 -8px;
+        translate: 0 calc(var(--ttrpg-lift) * -0.8);
     }
 }
 
@@ -335,15 +386,6 @@ html:has(.ttrpg[data-theme='light']) {
     color: var(--ttrpg-muted);
 }
 
-/* What went wrong in a form, right above its button. */
-.ttrpg-error {
-    padding: 0.5rem 0.75rem;
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--ttrpg-danger) 14%, transparent);
-    color: #f4b9b6;
-    font-size: 0.875rem;
-}
-
 /* Edit or play, at the top in the middle. */
 .ttrpg-modes {
     position: fixed;
@@ -354,14 +396,14 @@ html:has(.ttrpg[data-theme='light']) {
     gap: 4px;
     padding: 4px;
     translate: -50% 0;
-    animation: ttrpg-drop-in 200ms var(--ttrpg-ease);
+    animation: ttrpg-drop-in var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
 /* ttrpg-drop for something centred with translate, which the keyframe has to keep. */
 @keyframes ttrpg-drop-in {
     from {
         opacity: 0;
-        translate: -50% -8px;
+        translate: -50% calc(var(--ttrpg-lift) * -0.8);
     }
 }
 
@@ -416,8 +458,8 @@ html:has(.ttrpg[data-theme='light']) {
     color: var(--ttrpg-muted);
     cursor: pointer;
     transition:
-        background-color 150ms var(--ttrpg-ease),
-        color 150ms var(--ttrpg-ease);
+        background-color var(--ttrpg-quick) var(--ttrpg-ease),
+        color var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 .ttrpg-icon-button--small {
@@ -518,7 +560,7 @@ html:has(.ttrpg[data-theme='light']) {
        is divided by it. A panel that can grow scrolls inside, see .ttrpg-presets. */
     max-height: calc(100dvh / var(--ttrpg-ui, 1) - 88px);
     padding: 1rem;
-    animation: ttrpg-menu-in 150ms var(--ttrpg-ease);
+    animation: ttrpg-menu-in var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
 /* The Monsters panel in Edit, which grows with monsters and one opened: the title, the presets
@@ -551,8 +593,10 @@ html:has(.ttrpg[data-theme='light']) {
  * the forms in the play pop-ups share this look.
  */
 .ttrpg-settings {
+    --ttrpg-gap: 0.875rem;
+
     display: grid;
-    gap: 0.875rem;
+    gap: var(--ttrpg-gap);
     font-size: 0.875rem;
 }
 
@@ -798,7 +842,7 @@ html:has(.ttrpg[data-theme='light']) {
     margin-top: -5px;
     border-radius: 50%;
     background: var(--ttrpg-ink);
-    transition: box-shadow 150ms var(--ttrpg-ease);
+    transition: box-shadow var(--ttrpg-quick) var(--ttrpg-ease);
     appearance: none;
 }
 
@@ -808,7 +852,7 @@ html:has(.ttrpg[data-theme='light']) {
     border: 0;
     border-radius: 50%;
     background: var(--ttrpg-ink);
-    transition: box-shadow 150ms var(--ttrpg-ease);
+    transition: box-shadow var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 /* A ring in the accent while hovered or reached with the keyboard, in place of the outline. */
@@ -818,17 +862,6 @@ html:has(.ttrpg[data-theme='light']) {
 
 .ttrpg input[type='range']:is(:hover, :focus-visible):not(:disabled)::-moz-range-thumb {
     box-shadow: 0 0 0 4px color-mix(in srgb, var(--ttrpg-accent) 60%, transparent);
-}
-
-.ttrpg-settings input[type='color'],
-.ttrpg-field input[type='color'] {
-    width: 100%;
-    height: 40px;
-    padding: 3px;
-    border: 1px solid var(--ttrpg-edge);
-    border-radius: 10px;
-    background: var(--ttrpg-well);
-    cursor: pointer;
 }
 
 /* The buttons at the foot of a popover or the move sheet, under a hairline, the one that does it
@@ -903,8 +936,8 @@ html:has(.ttrpg[data-theme='light']) {
     font-size: 0.7rem;
     opacity: 0;
     transition:
-        opacity 150ms var(--ttrpg-ease),
-        color 150ms var(--ttrpg-ease);
+        opacity var(--ttrpg-quick) var(--ttrpg-ease),
+        color var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 .ttrpg-library li:is(:hover, :focus-within) .ttrpg-library__remove {
@@ -984,9 +1017,9 @@ html:has(.ttrpg[data-theme='light']) {
     width: 17rem;
     padding: 0.75rem;
     transition:
-        box-shadow 150ms var(--ttrpg-ease),
-        border-color 150ms var(--ttrpg-ease);
-    animation: ttrpg-drop 200ms var(--ttrpg-ease);
+        box-shadow var(--ttrpg-quick) var(--ttrpg-ease),
+        border-color var(--ttrpg-quick) var(--ttrpg-ease);
+    animation: ttrpg-drop var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
 .ttrpg-tray .ttrpg-subhead {
@@ -1069,8 +1102,8 @@ html:has(.ttrpg[data-theme='light']) {
     font-weight: 600;
     cursor: pointer;
     transition:
-        background-color 150ms var(--ttrpg-ease),
-        color 150ms var(--ttrpg-ease);
+        background-color var(--ttrpg-quick) var(--ttrpg-ease),
+        color var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 .ttrpg-picks__quick button:hover:not(:disabled) {
@@ -1095,9 +1128,9 @@ html:has(.ttrpg[data-theme='light']) {
     font-size: 0.875rem;
     cursor: pointer;
     transition:
-        background-color 150ms var(--ttrpg-ease),
-        border-color 150ms var(--ttrpg-ease),
-        color 150ms var(--ttrpg-ease);
+        background-color var(--ttrpg-quick) var(--ttrpg-ease),
+        border-color var(--ttrpg-quick) var(--ttrpg-ease),
+        color var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 .ttrpg-pick[aria-pressed='true'] {
@@ -1137,9 +1170,9 @@ html:has(.ttrpg[data-theme='light']) {
     color: var(--ttrpg-muted);
     cursor: pointer;
     transition:
-        background-color 150ms var(--ttrpg-ease),
-        border-color 150ms var(--ttrpg-ease),
-        color 150ms var(--ttrpg-ease);
+        background-color var(--ttrpg-quick) var(--ttrpg-ease),
+        border-color var(--ttrpg-quick) var(--ttrpg-ease),
+        color var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 .ttrpg-dice__tile:hover {
@@ -1173,7 +1206,7 @@ html:has(.ttrpg[data-theme='light']) {
 
 /* A new roll pops into the log on every screen. */
 .ttrpg-dice__roll {
-    animation: ttrpg-pop 160ms var(--ttrpg-ease);
+    animation: ttrpg-pop var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
 /* The total on the line of the dice, not between the name and them. Doubled up, so it wins over
@@ -1714,7 +1747,7 @@ html:has(.ttrpg[data-theme='light']) {
 }
 
 .ttrpg-dice__face--landed {
-    animation: ttrpg-pop 160ms var(--ttrpg-ease) backwards;
+    animation: ttrpg-pop var(--ttrpg-swift) var(--ttrpg-ease) backwards;
 }
 
 /* A roll in the log: its die's icon, the dice, then what is added and any edge as chips. */
@@ -1754,7 +1787,7 @@ html:has(.ttrpg[data-theme='light']) {
 /* The total grows in out of a blur with a little overshoot, the sum over it rising in with it. */
 .ttrpg-dice__total strong {
     line-height: 1.1;
-    animation: ttrpg-reveal 420ms cubic-bezier(0.2, 0.9, 0.3, 1.3) backwards;
+    animation: ttrpg-reveal var(--ttrpg-slow) var(--ttrpg-ease) backwards;
     animation-delay: inherit;
 }
 
@@ -1763,7 +1796,7 @@ html:has(.ttrpg[data-theme='light']) {
     display: flex;
     gap: 0.25rem;
     margin-bottom: 0.15rem;
-    animation: ttrpg-rise-start 300ms var(--ttrpg-ease) backwards;
+    animation: ttrpg-rise-start var(--ttrpg-slow) var(--ttrpg-ease) backwards;
     animation-delay: inherit;
 }
 
@@ -1774,8 +1807,8 @@ html:has(.ttrpg[data-theme='light']) {
 @keyframes ttrpg-reveal {
     from {
         opacity: 0;
-        filter: blur(6px);
-        scale: 0.4;
+        filter: blur(4px);
+        scale: 1.35;
     }
 }
 
@@ -1806,7 +1839,7 @@ html:has(.ttrpg[data-theme='light']) {
     border-radius: 10px;
     background: rgb(0 0 0 / 0.35);
     backdrop-filter: blur(6px);
-    animation: ttrpg-pop 200ms var(--ttrpg-ease) backwards;
+    animation: ttrpg-pop var(--ttrpg-swift) var(--ttrpg-ease) backwards;
 }
 
 /* A light patch on the light theme, under the dark total. */
@@ -1979,7 +2012,7 @@ html:has(.ttrpg[data-theme='light']) {
 
 .ttrpg-usage__chevron {
     color: var(--ttrpg-muted);
-    transition: rotate 150ms var(--ttrpg-ease);
+    transition: rotate var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 .ttrpg-usage summary:hover .ttrpg-usage__chevron,
@@ -2067,7 +2100,7 @@ html:has(.ttrpg[data-theme='light']) {
    Any movement brings them back, see useIdle in components/useScreen.ts. */
 .ttrpg-modes,
 .ttrpg-dock {
-    transition: opacity 300ms var(--ttrpg-ease);
+    transition: opacity var(--ttrpg-slow) var(--ttrpg-ease);
 }
 
 .ttrpg-hidden {
@@ -2097,7 +2130,7 @@ html:has(.ttrpg[data-theme='light']) {
     display: flex;
     gap: 4px;
     padding: 4px;
-    animation: ttrpg-fade 150ms var(--ttrpg-ease);
+    animation: ttrpg-fade var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
 /* The ruler of a phone or the Player view, bottom left, the other thumb's corner from the
@@ -2146,7 +2179,7 @@ main:has(.ttrpg-corner--left .ttrpg-pop__menu) .ttrpg-credit {
     width: min(24rem, calc(100% - 32px));
     padding: 1rem;
     translate: -50% 0;
-    animation: ttrpg-rise 150ms var(--ttrpg-ease);
+    animation: ttrpg-rise var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
 /* Room for the initiative bonus beside the dice and Send. */
@@ -2378,7 +2411,7 @@ main:has(.ttrpg-corner--left .ttrpg-pop__menu) .ttrpg-credit {
     font-weight: 600;
     text-transform: uppercase;
     cursor: pointer;
-    transition: border-color 150ms var(--ttrpg-ease);
+    transition: border-color var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 .ttrpg-piece-form__picture img {
@@ -2410,33 +2443,48 @@ main:has(.ttrpg-corner--left .ttrpg-pop__menu) .ttrpg-credit {
 /* Ring colours to pick from, see RingPicker.tsx. */
 .ttrpg-rings {
     display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+    justify-content: space-between;
+    gap: 6px;
 }
 
+/* Flat discs in a thin edge like the swatches in a row, spread over the row so they never wrap,
+   and the picked one ringed in the accent a hair away, like a pressed button. */
 .ttrpg-ring {
     /* Holds the hidden colour field, which would stretch the page sideways. */
     position: relative;
     display: grid;
+    flex: 0 1 28px;
     place-items: center;
-    width: 34px;
-    height: 34px;
-    border: 2px solid transparent;
+    aspect-ratio: 1;
+    border: 2px solid color-mix(in srgb, var(--ttrpg-ink) 20%, transparent);
     border-radius: 50%;
-    box-shadow: inset 0 0 0 2px var(--ttrpg-bg);
-    color: var(--ttrpg-ink);
-    font-size: 0.8rem;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    color: var(--ttrpg-muted);
+    font-size: 0.75rem;
     cursor: pointer;
-    transition: border-color 150ms var(--ttrpg-ease);
+    transition:
+        outline-color var(--ttrpg-quick) var(--ttrpg-ease),
+        border-color var(--ttrpg-quick) var(--ttrpg-ease);
+}
+
+.ttrpg-ring:hover {
+    border-color: color-mix(in srgb, var(--ttrpg-ink) 50%, transparent);
 }
 
 .ttrpg-ring[aria-checked='true'],
 .ttrpg-ring--picked {
-    border-color: var(--ttrpg-ink);
+    outline-color: var(--ttrpg-pressed);
 }
 
+/* Any other colour: a well with the dropper until one is picked, then that colour. */
 .ttrpg-ring--custom {
-    background: conic-gradient(#b4443c, #c2b22c, #2f8f55, #2c7cc2, #683c9b, #b4443c);
+    border-color: var(--ttrpg-edge);
+    background: var(--ttrpg-well);
+}
+
+.ttrpg-ring--picked {
+    color: rgb(255 255 255 / 0.85);
 }
 
 /* The way to those players, under the join form. */
@@ -2584,7 +2632,7 @@ main:has(.ttrpg-corner--left .ttrpg-pop__menu) .ttrpg-credit {
     height: 100%;
     border-radius: inherit;
     background: var(--ttrpg-success);
-    transition: width 150ms var(--ttrpg-ease);
+    transition: width var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 .ttrpg-sheet__bar--over span {
@@ -2603,7 +2651,7 @@ main:has(.ttrpg-corner--left .ttrpg-pop__menu) .ttrpg-credit {
     color: var(--ttrpg-ink);
     font-weight: 600;
     cursor: pointer;
-    transition: filter 150ms var(--ttrpg-ease);
+    transition: filter var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 .ttrpg-button:hover,
@@ -2626,17 +2674,38 @@ main:has(.ttrpg-corner--left .ttrpg-pop__menu) .ttrpg-credit {
 @keyframes ttrpg-rise {
     from {
         opacity: 0;
-        translate: -50% 12px;
+        translate: -50% var(--ttrpg-lift);
+    }
+}
+
+/* A screen coming in: the main menu, a page waiting or asking, like joining and making a
+   character, and the editor's rail and map list. Each rises a beat after the one before; where
+   sibling-index() is missing they rise together. */
+.ttrpg-dashboard > *,
+.ttrpg-placeholder > *,
+.ttrpg-rail,
+.ttrpg-scenarios {
+    animation: ttrpg-enter var(--ttrpg-slow) var(--ttrpg-ease) backwards;
+    animation-delay: calc((sibling-index() - 1) * 50ms);
+}
+
+@keyframes ttrpg-enter {
+    from {
+        opacity: 0;
+        translate: 0 var(--ttrpg-lift);
     }
 }
 
 /* What pops in pops out the way it came, its own animation backwards, and stays gone until Shell
    takes it off, see useLeaving. Important, as each sets its animation in full with the shorthand,
-   some in rules that win over this one. */
+   some in rules that win over this one. The ease is turned around too, as played backwards it would
+   speed up and stop dead, and nothing waits on a stagger meant for coming in. */
 .ttrpg-leaving,
 .ttrpg-leaving * {
     animation-direction: reverse !important;
     animation-fill-mode: forwards !important;
+    animation-timing-function: var(--ttrpg-ease-back) !important;
+    animation-delay: 0s !important;
 }
 
 /* For what pops in where it stands, without sliding. */
@@ -2653,8 +2722,8 @@ details::details-content {
     height: 0;
     contain: paint;
     transition:
-        height 150ms var(--ttrpg-ease),
-        content-visibility 150ms allow-discrete;
+        height var(--ttrpg-swift) var(--ttrpg-ease),
+        content-visibility var(--ttrpg-swift) allow-discrete;
     interpolate-size: allow-keywords;
 }
 
@@ -2662,37 +2731,60 @@ details[open]::details-content {
     height: auto;
 }
 
-/* Panels and messages appear without moving; the spinner turns slowly, since it still has to
-   say that something is on its way. */
+/* A part of a panel that comes and goes, see Fold.tsx. The rows go from all of its height to none,
+   and the gap above it closes too, so nothing around it jumps. Clipped a little outside, so a
+   picked colour's ring still shows. */
+.ttrpg-fold {
+    display: grid;
+    grid-template-rows: 1fr;
+    gap: inherit;
+    transition:
+        grid-template-rows var(--ttrpg-swift) var(--ttrpg-ease-both),
+        margin-top var(--ttrpg-swift) var(--ttrpg-ease-both),
+        opacity var(--ttrpg-swift) var(--ttrpg-ease);
+}
+
+.ttrpg-fold__inner {
+    display: grid;
+    gap: inherit;
+    min-height: 0;
+    overflow: clip;
+    overflow-clip-margin: 6px;
+}
+
+/* Hidden only once folded, and shown at once, so a field in it can take focus. */
+.ttrpg-fold--shut {
+    grid-template-rows: 0fr;
+    margin-top: calc(-1 * var(--ttrpg-gap, 0px));
+    visibility: hidden;
+    opacity: 0;
+    transition:
+        grid-template-rows var(--ttrpg-swift) var(--ttrpg-ease-both),
+        margin-top var(--ttrpg-swift) var(--ttrpg-ease-both),
+        opacity var(--ttrpg-swift) var(--ttrpg-ease),
+        visibility var(--ttrpg-swift);
+}
+
+/* With reduced motion what comes in only fades, without rising or growing, and the dice land at
+   once. The spinner turns slowly, since it still has to say that something is on its way. */
 @media (prefers-reduced-motion: reduce) {
-    .ttrpg-modes {
-        animation: none;
+    .ttrpg {
+        --ttrpg-lift: 0px;
+        --ttrpg-pop: 1;
     }
 
-    .ttrpg-sheet,
-    .ttrpg-popover,
-    .ttrpg-pop__menu,
-    .ttrpg-toast,
-    .ttrpg-tip,
-    .ttrpg-tray,
-    .ttrpg-properties,
-    .ttrpg-corner,
-    .ttrpg-saved,
-    .ttrpg-music__idle,
-    .ttrpg-qr,
-    .ttrpg-qr__card,
     .ttrpg-dice__roll,
     .ttrpg-dice__die,
     .ttrpg-dice__face,
     .ttrpg-dice__total,
     .ttrpg-dice__total strong,
-    .ttrpg-dice__sum,
-    .ttrpg-hit-log__entry,
-    .ttrpg-confirm[open] {
+    .ttrpg-dice__sum {
         animation: none;
     }
 
-    details::details-content {
+    details::details-content,
+    .ttrpg-fold,
+    .ttrpg-fold--shut {
         transition: none;
     }
 
@@ -2780,8 +2872,8 @@ details[open]::details-content {
     text-overflow: ellipsis;
     cursor: pointer;
     transition:
-        background-color 150ms var(--ttrpg-ease),
-        color 150ms var(--ttrpg-ease);
+        background-color var(--ttrpg-quick) var(--ttrpg-ease),
+        color var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 .ttrpg-scenarios__maps button::before {
@@ -2835,7 +2927,7 @@ details[open]::details-content {
 
 .ttrpg select::picker-icon {
     color: var(--ttrpg-muted);
-    transition: rotate 150ms var(--ttrpg-ease);
+    transition: rotate var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 .ttrpg select:open::picker-icon {
@@ -2930,7 +3022,7 @@ details[open]::details-content {
 
 .ttrpg-scenarios__chevron {
     color: var(--ttrpg-muted);
-    transition: rotate 150ms var(--ttrpg-ease);
+    transition: rotate var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 .ttrpg-scenarios summary:hover .ttrpg-scenarios__chevron {
@@ -2993,7 +3085,7 @@ details[open]::details-content {
     width: 44px;
     height: 44px;
     color: var(--ttrpg-muted);
-    transition: color 150ms var(--ttrpg-ease);
+    transition: color var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 .ttrpg-home:hover,
@@ -3040,7 +3132,7 @@ details[open]::details-content {
     padding: 0.35rem 0.75rem;
     color: var(--ttrpg-muted);
     font-size: 0.8125rem;
-    animation: ttrpg-fade 150ms var(--ttrpg-ease);
+    animation: ttrpg-fade var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
 .ttrpg-saved > svg {
@@ -3208,16 +3300,12 @@ details[open]::details-content {
 
 /* One with levels takes a whole row, for its minus and plus, after the rest, so turning one on
    moves nothing. */
-.ttrpg-conditions > :is(.ttrpg-error, .ttrpg-subhead, .ttrpg-saves, .ttrpg-condition--levels) {
+.ttrpg-conditions > :is(.ttrpg-subhead, .ttrpg-saves, .ttrpg-condition--levels) {
     grid-column: 1 / -1;
 }
 
 .ttrpg-condition--levels {
     order: 1;
-}
-
-.ttrpg-conditions > .ttrpg-error {
-    order: 2;
 }
 
 .ttrpg-conditions > .ttrpg-subhead:first-child,
@@ -3291,9 +3379,9 @@ details[open]::details-content {
     background: transparent;
     cursor: pointer;
     transition:
-        background-color 150ms var(--ttrpg-ease),
-        border-color 150ms var(--ttrpg-ease),
-        transform 150ms var(--ttrpg-ease);
+        background-color var(--ttrpg-quick) var(--ttrpg-ease),
+        border-color var(--ttrpg-quick) var(--ttrpg-ease),
+        transform var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 .ttrpg-pip:hover {
@@ -3377,7 +3465,7 @@ details[open]::details-content {
     padding: 1rem;
     font-size: 0.875rem;
     translate: -50% 0;
-    animation: ttrpg-rise 150ms var(--ttrpg-ease);
+    animation: ttrpg-rise var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
 .ttrpg-popover__header {
@@ -3394,17 +3482,25 @@ details[open]::details-content {
 
 /* The scrollbar sits in the right padding, between the corners rather than over them. */
 .ttrpg-popover__scroll {
+    --ttrpg-gap: 0.875rem;
+
     display: grid;
-    gap: 0.875rem;
+    gap: var(--ttrpg-gap);
     min-height: 0;
     margin-right: -0.75rem;
+    /* Room under the last part for the edge a sliding Fold shows past its box, see .ttrpg-fold, so
+       the scrollbar does not flicker while it moves. */
+    margin-bottom: -6px;
     padding-right: 0.75rem;
+    padding-bottom: 6px;
     overflow-y: auto;
 }
 
 .ttrpg-popover__body {
+    --ttrpg-gap: 0.875rem;
+
     display: grid;
-    gap: 0.875rem;
+    gap: var(--ttrpg-gap);
 }
 
 /* A second heading inside a panel, like the monsters already on the map. */
@@ -3421,11 +3517,14 @@ details[open]::details-content {
 }
 
 /* Under the mode switch: starting the session, the players at the table, the settings. */
+/* Under the toasts, gliding down when one comes and back up once it goes, see ToastHost in
+   components/Feedback.tsx. */
 .ttrpg-start {
-    top: 72px;
+    top: calc(72px + var(--ttrpg-toasts, 0px));
+    transition: top var(--ttrpg-swift) var(--ttrpg-ease);
     /* Clear of the play dock at the bottom. Viewport units do not zoom with the control size, so
        the screen is divided by it. */
-    max-height: calc(100dvh / var(--ttrpg-ui, 1) - 168px);
+    max-height: calc(100dvh / var(--ttrpg-ui, 1) - 168px - var(--ttrpg-toasts, 0px));
 }
 
 /* Above the play dock: the monsters or the fog. */
@@ -3470,7 +3569,7 @@ details[open]::details-content {
         ),
         var(--ttrpg-well);
     font-weight: 500;
-    animation: ttrpg-fade 150ms var(--ttrpg-ease);
+    animation: ttrpg-fade var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
 .ttrpg-music__disc {
@@ -3558,7 +3657,7 @@ details[open]::details-content {
     background: rgb(0 0 0 / 0.6);
     backdrop-filter: blur(6px);
     cursor: pointer;
-    animation: ttrpg-fade 150ms var(--ttrpg-ease);
+    animation: ttrpg-fade var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
 .ttrpg-qr__card {
@@ -3570,7 +3669,7 @@ details[open]::details-content {
     padding: clamp(1.25rem, 3vmin, 2.5rem);
     border-radius: 24px;
     text-align: center;
-    animation: ttrpg-pop 150ms var(--ttrpg-ease);
+    animation: ttrpg-pop var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
 /* Headings here stand on their own, without the rule a panel's second heading has above it. */
@@ -3580,9 +3679,12 @@ details[open]::details-content {
 }
 
 .ttrpg-qr__card h2 {
-    margin-top: -0.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
     color: var(--ttrpg-ink);
-    font-size: clamp(1.25rem, 2.6vmin, 2rem);
+    font-size: clamp(1.15rem, 2.4vmin, 1.75rem);
     font-weight: 600;
 }
 
@@ -3590,14 +3692,31 @@ details[open]::details-content {
     width: min(60vmin, 640px);
     max-width: 100%;
     aspect-ratio: 1;
-    margin-top: 0.25rem;
+    margin: 0.25rem 0 0.5rem;
     padding: clamp(10px, 2vmin, 24px);
-    border-radius: 16px;
+    border-radius: 12px;
     background: #fcf8ec;
     box-shadow:
         0 0 0 1px var(--ttrpg-edge),
         0 0 0 6px color-mix(in srgb, var(--ttrpg-accent) 35%, transparent),
         0 16px 40px rgb(0 0 0 / 0.4);
+}
+
+/* The steps' numbers in the accent, so the card carries a touch of it. */
+.ttrpg-qr .ttrpg-count {
+    background: var(--ttrpg-pressed);
+    color: var(--ttrpg-on-accent);
+}
+
+/* While the code is on its way: a spinner in the middle, dark on the cream in either theme. */
+.ttrpg-qr__code:not(:has(svg)) {
+    display: grid;
+    place-items: center;
+}
+
+.ttrpg-qr__code .ttrpg-spinner {
+    border-top-color: #1e1d1f;
+    font-size: 2rem;
 }
 
 .ttrpg-qr__code svg {
@@ -3606,25 +3725,35 @@ details[open]::details-content {
     height: 100%;
 }
 
-/* The password in a well, like a field already filled in, so it reads as what to type. */
 .ttrpg-qr__password {
     display: grid;
-    gap: 0.25rem;
+    justify-items: center;
+    gap: 0.75rem;
     width: 100%;
-    margin-top: 0.75rem;
-    padding: 0.75rem 1rem;
-    border: 1px solid var(--ttrpg-edge);
-    border-radius: 14px;
-    background: var(--ttrpg-well);
+    margin-top: 0.5rem;
 }
 
+/* Each letter in a well of its own, like a field already filled in, so it reads as what to type. */
 .ttrpg-qr__password strong {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.35rem;
     color: var(--ttrpg-ink);
     font-family: var(--ttrpg-mono);
     font-size: clamp(1.5rem, 4vmin, 3rem);
     font-weight: 600;
-    letter-spacing: 0.04em;
-    overflow-wrap: anywhere;
+    line-height: 1;
+}
+
+.ttrpg-qr__password strong span {
+    display: grid;
+    place-items: center;
+    min-width: 1.4em;
+    padding: 0.25em 0.2em;
+    border: 1px solid var(--ttrpg-edge);
+    border-radius: 10px;
+    background: var(--ttrpg-well);
 }
 
 .ttrpg-qr__url {
@@ -3642,8 +3771,8 @@ details[open]::details-content {
     text-decoration-color: var(--ttrpg-edge);
     text-underline-offset: 3px;
     transition:
-        color 150ms var(--ttrpg-ease),
-        text-decoration-color 150ms var(--ttrpg-ease);
+        color var(--ttrpg-quick) var(--ttrpg-ease),
+        text-decoration-color var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 .ttrpg-qr__url:hover,
@@ -3735,8 +3864,8 @@ button.ttrpg-row__main {
     border: 1px solid transparent;
     border-radius: 15px;
     transition:
-        background-color 150ms var(--ttrpg-ease),
-        border-color 150ms var(--ttrpg-ease);
+        background-color var(--ttrpg-quick) var(--ttrpg-ease),
+        border-color var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 /* An opened row is a card of its own, the row on top and what to change under a hairline, so it
@@ -3764,7 +3893,7 @@ button.ttrpg-row__main {
     border-top: 1px solid var(--ttrpg-edge);
     overflow: clip;
     /* An even glide: the app's quick-start ease jumps most of a tall height in the first frames. */
-    animation: ttrpg-row-open 240ms cubic-bezier(0.4, 0, 0.2, 1);
+    animation: ttrpg-row-open var(--ttrpg-swift) var(--ttrpg-ease-both);
     /* Lets the height grow to auto. Without it, as in Firefox, it shows at once and only fades. */
     interpolate-size: allow-keywords;
 }
@@ -3781,7 +3910,7 @@ button.ttrpg-row__main {
 
 /* Folding back the way it came, then RowEditor is taken off, see useOpenRow. */
 .ttrpg-row-edit--closing {
-    animation: ttrpg-row-close 200ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    animation: ttrpg-row-close var(--ttrpg-swift) var(--ttrpg-ease-both) forwards;
 }
 
 @keyframes ttrpg-row-close {
@@ -3800,21 +3929,28 @@ button.ttrpg-row__main {
 }
 
 /* Every tab in the same cell, so the space is the tallest form's and switching never jumps. */
-.ttrpg-row-edit__body {
+.ttrpg-panes {
     display: grid;
 }
 
-.ttrpg-row-edit__pane {
+/* A tab crossfades into the last, in place. Shown at once, so its field can take focus, and
+   hidden only once it has faded. */
+.ttrpg-pane {
     grid-area: 1 / 1;
     min-width: 0;
+    transition: opacity var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
-.ttrpg-row-edit__pane--away {
+.ttrpg-pane--away {
     visibility: hidden;
+    opacity: 0;
+    transition:
+        opacity var(--ttrpg-swift) var(--ttrpg-ease),
+        visibility var(--ttrpg-swift);
 }
 
 /* Lends no height, and scrolls in what the forms make, like the conditions. */
-.ttrpg-row-edit__pane--scrolls {
+.ttrpg-pane--scrolls {
     height: 0;
     min-height: 100%;
     overflow-y: auto;
@@ -3850,7 +3986,7 @@ button.ttrpg-row__main {
     color: var(--ttrpg-ink);
 }
 
-.ttrpg-row-edit__pane > :is(.ttrpg-stats-form, .ttrpg-conditions) {
+.ttrpg-pane > :is(.ttrpg-stats-form, .ttrpg-conditions) {
     padding: 0;
 }
 
@@ -3985,8 +4121,8 @@ button.ttrpg-row__main {
     font-weight: 600;
     text-align: center;
     transition:
-        background-color 150ms var(--ttrpg-ease),
-        border-color 150ms var(--ttrpg-ease);
+        background-color var(--ttrpg-quick) var(--ttrpg-ease),
+        border-color var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 .ttrpg-initiative__roll:focus {
@@ -4046,7 +4182,7 @@ button.ttrpg-row__main {
 @media (hover: hover) {
     .ttrpg-initiative__tools {
         opacity: 0;
-        transition: opacity 150ms var(--ttrpg-ease);
+        transition: opacity var(--ttrpg-quick) var(--ttrpg-ease);
     }
 
     .ttrpg-initiative__order .ttrpg-row:is(:hover, :has(:focus-visible)) .ttrpg-initiative__tools {
@@ -4072,7 +4208,7 @@ button.ttrpg-row__main {
 }
 
 .ttrpg-hit-log__empty {
-    animation: ttrpg-fade 200ms var(--ttrpg-ease);
+    animation: ttrpg-fade var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
 /* Without its animation while a hit folds away, so it starts, and fades in, once it is gone. */
@@ -4086,7 +4222,7 @@ button.ttrpg-row__main {
 .ttrpg-hit-log__entry--new,
 .ttrpg-hit-log__entry.ttrpg-leaving {
     overflow: clip;
-    animation: ttrpg-hit-log-in 220ms cubic-bezier(0.4, 0, 0.2, 1);
+    animation: ttrpg-hit-log-in var(--ttrpg-swift) var(--ttrpg-ease-both);
     interpolate-size: allow-keywords;
 }
 
@@ -4094,22 +4230,22 @@ button.ttrpg-row__main {
    move up. Written forwards from gone, as whatever leaves plays its animation backwards, see
    useLeaving in Shell.tsx. As long as foldMs in InitiativePanel.tsx. */
 .ttrpg-hit-log__entry.ttrpg-leaving {
-    animation: ttrpg-hit-log-out 420ms linear;
+    animation: ttrpg-hit-log-out var(--ttrpg-slow) linear;
 }
 
 @keyframes ttrpg-hit-log-out {
     0% {
         height: 0;
         opacity: 0;
-        translate: -16px 0;
-        animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+        translate: calc(var(--ttrpg-lift) * -1.6) 0;
+        animation-timing-function: var(--ttrpg-ease-both);
     }
 
     50% {
         height: auto;
         opacity: 0;
-        translate: -16px 0;
-        animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+        translate: calc(var(--ttrpg-lift) * -1.6) 0;
+        animation-timing-function: var(--ttrpg-ease-both);
     }
 }
 
@@ -4127,7 +4263,7 @@ button.ttrpg-row__main {
     from {
         height: 0;
         opacity: 0;
-        translate: 0 -6px;
+        translate: 0 calc(var(--ttrpg-lift) * -0.6);
     }
 }
 
@@ -4172,7 +4308,7 @@ button.ttrpg-row__main {
 /* Older hits step back, so the one Undo takes is the one that stands out. Counted without one
    folding away, so the next comes forward as it goes. */
 .ttrpg-hit-log__entry {
-    transition: opacity 220ms var(--ttrpg-ease);
+    transition: opacity var(--ttrpg-slow) var(--ttrpg-ease);
 }
 
 .ttrpg-hit-log__entry:not(.ttrpg-leaving, :nth-child(1 of :not(.ttrpg-leaving))) {
@@ -4192,8 +4328,8 @@ button.ttrpg-row__main {
     font-weight: 600;
     cursor: pointer;
     transition:
-        background-color 150ms var(--ttrpg-ease),
-        color 150ms var(--ttrpg-ease);
+        background-color var(--ttrpg-quick) var(--ttrpg-ease),
+        color var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 .ttrpg-hit-log__undo:is(:hover, :focus-visible):not(:disabled) {
@@ -4230,13 +4366,13 @@ button.ttrpg-row__main {
 }
 
 .ttrpg-confirm[open] {
-    animation: ttrpg-pop 160ms var(--ttrpg-ease);
+    animation: ttrpg-pop var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
 @keyframes ttrpg-pop {
     from {
         opacity: 0;
-        scale: 0.96;
+        scale: var(--ttrpg-pop);
     }
 }
 
@@ -4299,42 +4435,6 @@ button.ttrpg-row__main {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.ttrpg-preset__ring {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 0.5rem;
-    color: var(--ttrpg-muted);
-    font-size: 0.875rem;
-}
-
-/* Like the colour fields in the panels, with the browser's swatch filling it, rounded to match. */
-.ttrpg-preset__ring input {
-    flex: none;
-    width: 4rem;
-    height: 36px;
-    padding: 3px;
-    border: 1px solid var(--ttrpg-edge);
-    border-radius: 10px;
-    background: var(--ttrpg-well);
-    cursor: pointer;
-}
-
-/* A colour field's swatch: the field's 10px less its 3px padding and border, so the curves nest. */
-.ttrpg input[type='color']::-webkit-color-swatch-wrapper {
-    padding: 0;
-}
-
-.ttrpg input[type='color']::-webkit-color-swatch {
-    border: 0;
-    border-radius: 6px;
-}
-
-.ttrpg input[type='color']::-moz-color-swatch {
-    border: 0;
-    border-radius: 6px;
 }
 
 .ttrpg-preset__panes {
@@ -4420,7 +4520,7 @@ button.ttrpg-row__main {
     gap: 0.75rem;
     max-height: calc(100dvh / var(--ttrpg-ui, 1) - 32px);
     translate: none;
-    animation: ttrpg-menu-in 120ms var(--ttrpg-ease);
+    animation: ttrpg-menu-in var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
 /* The right-click menu on a chat message, see MessageMenu: as small as its one item. */
@@ -4452,7 +4552,7 @@ button.ttrpg-row__main {
 @keyframes ttrpg-menu-in {
     from {
         opacity: 0;
-        translate: 0 -4px;
+        translate: 0 calc(var(--ttrpg-lift) * -0.4);
     }
 }
 
@@ -4581,7 +4681,7 @@ button.ttrpg-row__main {
     padding: 0.3rem 0.65rem;
     color: var(--ttrpg-muted);
     font-size: 0.75rem;
-    transition: color 150ms var(--ttrpg-ease);
+    transition: color var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 .ttrpg-credit:hover,
@@ -4609,7 +4709,7 @@ button.ttrpg-row__main {
     color: var(--ttrpg-ink);
     font-size: 0.875rem;
     pointer-events: none;
-    animation: ttrpg-tip 120ms var(--ttrpg-ease);
+    animation: ttrpg-tip var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
 /* A form field's warning, see TooltipHost. */
@@ -4681,7 +4781,7 @@ button.ttrpg-row__main {
     padding: 4px;
     translate: -50% 0;
     pointer-events: auto;
-    animation: ttrpg-rise 150ms var(--ttrpg-ease);
+    animation: ttrpg-rise var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
 .ttrpg-spells .ttrpg-segment {
@@ -4706,8 +4806,8 @@ button.ttrpg-row__main {
     cursor: pointer;
     touch-action: none;
     transition:
-        opacity 400ms var(--ttrpg-ease),
-        scale 120ms var(--ttrpg-ease);
+        opacity var(--ttrpg-slow) var(--ttrpg-ease),
+        scale var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 .ttrpg-pin:hover,
@@ -4745,7 +4845,7 @@ button.ttrpg-row__main {
     translate: -50% 0;
     transform-origin: 50% 100%;
     pointer-events: auto;
-    animation: ttrpg-pop 160ms var(--ttrpg-ease);
+    animation: ttrpg-pop var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
 .ttrpg-note::after {

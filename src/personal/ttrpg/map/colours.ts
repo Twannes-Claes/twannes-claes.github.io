@@ -63,8 +63,9 @@ export const erasing = '#ff1a1a';
 export const heal = '#6fcf8e';
 /** AC, the cool grey-blue of a steel shield. */
 export const steel = '#a9bdd6';
-/** The ring colours a player is offered first, which read well on any map. */
-export const ringColours = [defaultAccent, '#2f8f55', '#c27c2c', '#2c7cc2', '#b4443c', '#c2b22c'];
+/** The ring colours a player is offered first: earthy, to read on any map, and dark enough for
+    the cream text on them when one is picked as the accent. */
+export const ringColours = [defaultAccent, '#a3403a', '#a86a22', '#4e7a34', '#2d7372', '#3b649a'];
 /** Temp HP, a light blue that reads on a dark label: it takes the hits first. */
 export const tempHp = '#8db9f2';
 /** A path past the token's speed. */

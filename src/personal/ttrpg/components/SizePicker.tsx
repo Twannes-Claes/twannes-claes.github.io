@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { CreatureSize, Grid } from '../types';
 
 import { cellsAcross, footprint } from '../map/size';
+import { fail } from '../services/notify';
 
 const sizes: { id: CreatureSize; name: string }[] = [
     { id: 'tiny', name: 'Tiny' },
@@ -47,15 +48,13 @@ interface SizePickerProps
 export function SizePicker({ size, grid, onChange }: SizePickerProps)
 {
     const [held, setHeld] = useState<CreatureSize | null>(null);
-    const [failure, setFailure] = useState('');
     const current = held ?? size;
 
     const pick = (next: CreatureSize) =>
     {
         setHeld(next);
-        setFailure('');
         void Promise.resolve(onChange(next))
-            .catch((reason: Error) => setFailure(reason.message))
+            .catch(fail())
             .finally(() => setHeld(null));
     };
 
@@ -67,11 +66,6 @@ export function SizePicker({ size, grid, onChange }: SizePickerProps)
                     {grid?.type !== 'none' && <span className="ttrpg-sizes__cells">{footprintLabel(grid, choice.id)}</span>}
                 </button>
             ))}
-            {failure && (
-                <p className="ttrpg-error" role="alert">
-                    {failure}
-                </p>
-            )}
         </div>
     );
 }

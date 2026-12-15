@@ -25,6 +25,7 @@ import { toggleDoor, type ToolId } from '../map/tools';
 import { scenarioFromUvtt } from '../map/uvtt';
 import type { FrameStats, PendingMove } from '../map/view';
 import { confirmAction, kickPlayer } from '../services/confirm';
+import { fail, notify } from '../services/notify';
 import { baseName, toAvatar } from '../services/images';
 import { listenForDoors, type DoorChange } from '../services/tableChannel';
 
@@ -55,7 +56,6 @@ import { PropMenu, TokenMenu } from './TokenMenu';
 import { Tray } from './Tray';
 import { ToolRail } from './ToolRail';
 import { useHistory } from './useHistory';
-import { useMessage } from './useMessage';
 import { useUnread } from './useUnread';
 import { useScreenSettings } from './useScreenSettings';
 import { useIdle, useWakeLock } from './useScreen';
@@ -140,7 +140,7 @@ function SaveState({ unsaved, failed }: { unsaved: boolean; failed: boolean })
             <p
                 className="ttrpg-panel ttrpg-saved ttrpg-saved--failed"
                 role="alert"
-                title="Kept here, saving again on your next change"
+                title="Saves again on your next change"
             >
                 <FontAwesomeIcon icon={faTriangleExclamation} />
                 Not saved
@@ -197,7 +197,6 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const [tool, setTool] = useState<ToolId>('select');
     const [tokens, setTokens] = useState(() => demoTokens(scenarios[0]));
     const [fogEpoch, setFogEpoch] = useState(0);
-    const message = useMessage();
     // An upload or import on its way, shown with a spinner until it lands.
     const [busy, setBusy] = useState<string | null>(null);
     const [saveFailed, setSaveFailed] = useState(false);
@@ -373,13 +372,9 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
 
                 setLibrary((current) => [...current, ...added]);
                 setPlacing(pictures[0] ?? null);
-                message.done(
-                    added.length === 0
-                        ? 'Already in your props. Click the map to place it.'
-                        : `Added ${what} to your props. Click the map to place it.`,
-                );
+                notify(added.length === 0 ? 'Already in your props. Click the map to place it.' : `Added ${what} to your props. Click the map to place it.`, 'done');
             })
-            .catch(() => message.error('One of those pictures did not upload. Is it a PNG, WebP or JPEG?'));
+            .catch(fail('One of those pictures did not upload. Is it a PNG, WebP or JPEG?'));
     };
 
     // Its placed copies go with it, on these maps here and on the others in convex/pictures.ts.
@@ -402,10 +397,10 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                                 : scenario,
                         ),
                     );
-                    message.done(`Deleted ${picture.name}.`);
+                    notify(`Deleted ${picture.name}.`, 'done');
                 });
             })
-            .catch(() => message.error(`${picture.name} was not deleted. Check the connection and try again.`));
+            .catch(fail(`${picture.name} was not deleted. Check the connection and try again.`));
 
     // Undo can take away the open scenario, then the first one shows.
     const active = scenarios.find((scenario) => scenario.id === activeId) ?? scenarios[0];
@@ -448,7 +443,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             : tokens.filter((token) => token.tray !== true);
     const isFrozen = liveMap ? liveMap.frozen : frozen;
 
-    const fail = (promise: Promise<void>) => void promise.catch((reason: Error) => message.error(reason.message));
+    const report = (promise: Promise<void>) => void promise.catch(fail());
 
     const changeToken = (id: string, change: (token: Token) => Token) =>
     {
@@ -457,7 +452,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         return Promise.resolve();
     };
 
-    const deleteChat = (id: string) => (chatting ? fail(chatting.deleteChat(id)) : setLocalChat((current) => current.filter((message) => message.id !== id)));
+    const deleteChat = (id: string) => (chatting ? report(chatting.deleteChat(id)) : setLocalChat((current) => current.filter((message) => message.id !== id)));
 
     // The demo's presets and monsters, done here in the tab the way the server does them for a
     // saved session, and never sent anywhere, so all of it can be tried without an account.
@@ -615,7 +610,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             return false;
 
         setMenu(null);
-        fail(monsterControls.stage(id, null, true));
+        report(monsterControls.stage(id, null, true));
 
         return true;
     };
@@ -646,7 +641,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             return;
 
         if (saved)
-            fail(saved.move(id, to, path));
+            report(saved.move(id, to, path));
         else
             setTokens((current) => current.map((token) => (token.id === id ? { ...token, ...to, ...walk } : token)));
 
@@ -657,7 +652,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const removeMonsters = (ids: string[]) =>
     {
         for (const id of ids)
-            fail(monsterControls.removeMonster(id));
+            report(monsterControls.removeMonster(id));
 
     };
 
@@ -678,7 +673,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             return;
 
         setMenu(null);
-        fail(monsterControls.stage(id, landingAt(active, at, monster.size, stack ? [] : shown), true));
+        report(monsterControls.stage(id, landingAt(active, at, monster.size, stack ? [] : shown), true));
     };
 
     // What the Select tool's panel does to the picked monsters at once, see SelectPanel.
@@ -689,7 +684,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         for (const monster of pickedMonsters)
         {
             if ((monster.hidden === true) !== hidden)
-                fail(monsterControls.hide(monster.id, hidden));
+                report(monsterControls.hide(monster.id, hidden));
 
         }
     };
@@ -697,7 +692,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const trayPicked = () =>
     {
         for (const monster of pickedMonsters)
-            fail(monsterControls.stage(monster.id, null, true));
+            report(monsterControls.stage(monster.id, null, true));
 
         setSelected((ids) => ids.filter((id) => !pickedMonsters.some((monster) => monster.id === id)));
     };
@@ -718,7 +713,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const freeze = () =>
     {
         if (liveMap)
-            fail(liveMap.freeze(!liveMap.frozen));
+            report(liveMap.freeze(!liveMap.frozen));
         else
             setFrozen((on) => !on);
 
@@ -791,34 +786,34 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         liveMap
             ? liveMap.drawLine(key, points, used)
             : setLocalDrawings((current) => [...current.filter((drawing) => drawing.id !== key), { id: key, points, ...used, erasable: true, scenarioId: active.id }]);
-    const eraseDrawings = (ids: string[]) => (liveMap ? fail(liveMap.eraseDrawings(ids)) : setLocalDrawings((current) => current.filter((drawing) => !ids.includes(drawing.id))));
+    const eraseDrawings = (ids: string[]) => (liveMap ? report(liveMap.eraseDrawings(ids)) : setLocalDrawings((current) => current.filter((drawing) => !ids.includes(drawing.id))));
     const blood = live ? (live.blood ?? defaultBlood) : demoBlood;
     const secretSaves = live ? live.secretSaves : demoSecretSaves;
-    const setSecretSaves = (secret: boolean) => (live ? fail(live.setSecretSaves(secret)) : setDemoSecretSaves(secret));
+    const setSecretSaves = (secret: boolean) => (live ? report(live.setSecretSaves(secret)) : setDemoSecretSaves(secret));
     const gmColor = live ? live.gmColor : demoGmColor;
-    const setGmColor = (color: string) => (live ? fail(live.setGmColor(color)) : setDemoGmColor(color));
+    const setGmColor = (color: string) => (live ? report(live.setGmColor(color)) : setDemoGmColor(color));
     const privateWhispers = live ? live.privateWhispers : demoPrivateWhispers;
     // Read only means seen at the table: opened in the GM view of a live session, see readNote in convex/play.ts.
     const notesRead = live && live.live ? live.notesRead : [];
     const showNotes = (shown: boolean) => setScreen((current) => ({ ...current, notes: shown }));
-    const setPrivateWhispers = (secret: boolean) => (live ? fail(live.setPrivateWhispers(secret)) : setDemoPrivateWhispers(secret));
+    const setPrivateWhispers = (secret: boolean) => (live ? report(live.setPrivateWhispers(secret)) : setDemoPrivateWhispers(secret));
 
     const setBlood = (change: Partial<BloodSettings>) =>
     {
         if (live)
-            fail(live.setBlood({ ...blood, ...change }));
+            report(live.setBlood({ ...blood, ...change }));
         else
             setDemoBlood({ ...blood, ...change });
 
     };
 
     const system = live ? live.system : demoSystem;
-    const setSystem = (next: GameSystem) => (live ? fail(live.setSystem(next)) : setDemoSystem(next));
+    const setSystem = (next: GameSystem) => (live ? report(live.setSystem(next)) : setDemoSystem(next));
     const fight = liveMap ? liveMap.initiative : localFight;
     const setFight = (next: Initiative | null) =>
     {
         if (liveMap)
-            fail(liveMap.setInitiative(next));
+            report(liveMap.setInitiative(next));
         else
             setLocalFight(next);
 
@@ -828,10 +823,10 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     };
 
     const hitLog = liveMap ? liveMap.hitLog : localHits;
-    const undoHit = (id: string) => (liveMap ? liveMap.undoHit(id).catch((reason: Error) => message.error(reason.message)) : Promise.resolve(undoHere()));
+    const undoHit = (id: string) => (liveMap ? liveMap.undoHit(id).catch(fail()) : Promise.resolve(undoHere()));
     // Off a live map nobody can answer it, but the GM can still try the panel.
     const check = liveMap ? liveMap.check : localCheck;
-    const setCheck = (next: { text: string; asked: string[] } | null) => (liveMap ? fail(liveMap.setCheck(next)) : setLocalCheck(next && { ...next, rolls: [] }));
+    const setCheck = (next: { text: string; asked: string[] } | null) => (liveMap ? report(liveMap.setCheck(next)) : setLocalCheck(next && { ...next, rolls: [] }));
     // Off a live map the GM rolls in this tab, to try the dice.
     const rolls = liveMap ? liveMap.rolls : localRolls;
     const roll = (ask: DiceAsk) =>
@@ -865,12 +860,12 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     };
 
     const upNext = live ? live.upNext : demoUpNext;
-    const setUpNext = (on: boolean) => (live ? fail(live.setUpNext(on)) : setDemoUpNext(on));
+    const setUpNext = (on: boolean) => (live ? report(live.setUpNext(on)) : setDemoUpNext(on));
 
     const clearDecals = () =>
     {
         if (liveMap)
-            fail(liveMap.clearDecals());
+            report(liveMap.clearDecals());
         else
             setLocalDecals([]);
 
@@ -960,10 +955,27 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         : menuMonster
             ? () => eraseMonster(menuToken)
             : liveMap
-                ? () => kickPlayer(liveMap, menuToken.id, menuToken.name, message.done, message.error)
+                ? () => kickPlayer(liveMap, menuToken.id, menuToken.name)
                 : () => removeTestPlayer(menuToken.id);
 
-    const togglePanel = (next: 'monsters' | 'fog' | 'initiative' | 'check' | 'music' | 'dice' | 'chat') => setPanel((open) => (open === next ? null : next));
+    // A panel and a tool's pop-out open over the dock in one spot, so opening either puts the
+    // other away.
+    const togglePanel = (next: 'monsters' | 'fog' | 'initiative' | 'check' | 'music' | 'dice' | 'chat') =>
+    {
+        if (panel !== next)
+            setPlayTool('open-doors');
+
+        setPanel((open) => (open === next ? null : next));
+    };
+
+    const pickPlayTool = (next: PlayTool) =>
+    {
+        setPlayTool(next);
+
+        if (next !== 'open-doors')
+            setPanel(null);
+
+    };
 
     const fogSettings = fogDraft ?? (live ? (live.fogLook ?? defaultFogSettings) : demoFog);
 
@@ -974,7 +986,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             return;
 
         if (live)
-            fail(live.setFogLook(look).finally(() => setFogDraft(null)));
+            report(live.setFogLook(look).finally(() => setFogDraft(null)));
         else
         {
             setDemoFog(look);
@@ -986,10 +998,10 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const resetFog = () =>
     {
         setFogEpoch((epoch) => epoch + 1);
-        message.done(liveMap ? 'Fog of war reset on every screen.' : 'Fog of war reset.');
+        notify(liveMap ? 'Fog of war reset on every screen.' : 'Fog of war reset.', 'done');
 
         if (liveMap)
-            fail(liveMap.resetFog());
+            report(liveMap.resetFog());
 
     };
 
@@ -1004,7 +1016,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         setPlayTool('open-doors');
 
         if (next !== 'edit' && live && live.live && live.activeScenarioId !== active.id)
-            fail(live.open(active.id));
+            report(live.open(active.id));
 
     };
 
@@ -1040,7 +1052,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         setTargets(null);
 
         if (playing && live && live.live)
-            fail(live.open(scenario.id));
+            report(live.open(scenario.id));
 
     };
 
@@ -1080,7 +1092,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             return;
 
         add({ ...original, id: crypto.randomUUID(), name: `${original.name} copy` });
-        message.done(`Made ${original.name} copy.`);
+        notify(`Made ${original.name} copy.`, 'done');
     };
 
     const remove = (id: string) =>
@@ -1128,9 +1140,9 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             .then((scenario) =>
             {
                 add(scenario);
-                message.done(`Imported ${scenario.name}, with ${scenario.walls.length} walls.`);
+                notify(`Imported ${scenario.name}, with ${scenario.walls.length} walls.`, 'done');
             })
-            .catch((reason: Error) => message.error(reason.message));
+            .catch(fail());
     };
 
     // A map from a plain picture, sized to it. The grid is lined up by hand with the G tool.
@@ -1146,9 +1158,9 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     background: src,
                     spawn: { x: width / 2, y: height / 2 },
                 });
-                message.done('New map made. Line the grid up with the Grid tool (G).');
+                notify('New map made. Line the grid up with the Grid tool (G).', 'done');
             })
-            .catch(() => message.error(pictureFailed));
+            .catch(() => notify(pictureFailed));
     };
 
     // A picture behind the open map. The map takes the picture's size, and walls, props and the
@@ -1167,15 +1179,15 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     height,
                     spawn: { x: Math.min(scenario.spawn.x, width), y: Math.min(scenario.spawn.y, height) },
                 }));
-                message.done('Background set.');
+                notify('Background set.', 'done');
             })
-            .catch(() => message.error(pictureFailed));
+            .catch(() => notify(pictureFailed));
     };
 
     const removeBackground = () =>
     {
         updateScenario(active.id, (scenario) => ({ ...scenario, background: null }));
-        message.done('Background removed.');
+        notify('Background removed.', 'done');
     };
 
     // A dropped .dd2vtt imports, a dropped picture becomes a map.
@@ -1230,18 +1242,18 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 onPathCancel={() => setPending(null)}
                 onScenarioChange={changeScenario}
                 onStats={showStats ? setStats : undefined}
-                onPresetDrop={playing ? undefined : (presetId, at, stack) => fail(monsterControls.placeMonster(presetId, active.id, at, stack))}
+                onPresetDrop={playing ? undefined : (presetId, at, stack) => report(monsterControls.placeMonster(presetId, active.id, at, stack))}
                 onTrayDrop={mode === 'players' ? undefined : fromTray}
                 onPropDrop={playing ? undefined : dropProp}
                 onToolCancel={putToolAway}
                 shared={liveMap ? liveMap.fog : null}
-                onExplored={liveMap ? (fog, forget) => fail(liveMap.saveFog(fog, forget)) : undefined}
+                onExplored={liveMap ? (fog, forget) => report(liveMap.saveFog(fog, forget)) : undefined}
                 ping={liveMap ? liveMap.ping : localPing}
-                onPing={(at) => (liveMap ? fail(liveMap.sendPing(at)) : setLocalPing({ ...at, at: Date.now() }))}
+                onPing={(at) => (liveMap ? report(liveMap.sendPing(at)) : setLocalPing({ ...at, at: Date.now() }))}
                 spell={liveMap ? liveMap.spell : localSpell}
-                onCast={(drawn, element) => (liveMap ? fail(liveMap.cast(drawn, element)) : setLocalSpell({ ...drawn, element, at: Date.now() }))}
+                onCast={(drawn, element) => (liveMap ? report(liveMap.cast(drawn, element)) : setLocalSpell({ ...drawn, element, at: Date.now() }))}
                 drafts={liveMap ? liveMap.drafts : undefined}
-                onDraft={liveMap ? (id, points, feet) => fail(liveMap.draw(id, points, feet)) : undefined}
+                onDraft={liveMap ? (id, points, feet) => report(liveMap.draw(id, points, feet)) : undefined}
                 marks={liveMap ? liveMap.marks : undefined}
                 // Only a preview for the table, so a failed send is not worth a message.
                 onMark={liveMap ? (next) => void liveMap.mark(next).catch(() => undefined) : undefined}
@@ -1275,7 +1287,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                                 // The editor shows every note; only the GM view can switch the layer off.
                                 notes={mode === 'edit' || screen.notes ? (active.notes ?? []) : []}
                                 read={notesRead}
-                                onRead={live && live.live && mode === 'gm' ? (id) => fail(live.readNote(id)) : undefined}
+                                onRead={live && live.live && mode === 'gm' ? (id) => report(live.readNote(id)) : undefined}
                                 erasing={mode === 'edit' && tool === 'erase'}
                                 draft={noteDraft}
                                 onDraftDone={(done) => setNoteDraft((current) => (current === done ? null : current))}
@@ -1299,7 +1311,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     type="button"
                     className="ttrpg-segment"
                     aria-pressed={mode === 'edit'}
-                    title="Draw walls, place props and line up the grid"
+                    title="Build the map"
                     onClick={() => switchMode('edit')}
                 >
                     <FontAwesomeIcon icon={faPen} />
@@ -1309,11 +1321,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     type="button"
                     className="ttrpg-segment"
                     aria-pressed={mode === 'gm'}
-                    title={
-                        liveMap
-                            ? 'Live: the fog of war dimmed, every monster, and your GM controls'
-                            : 'Run the map, with test players'
-                    }
+                    title={liveMap ? 'Run the live map' : 'Run with test players'}
                     onClick={() => switchMode('gm')}
                 >
                     <FontAwesomeIcon icon={faHatWizard} />
@@ -1326,7 +1334,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         href={`${live.joinPath}&table`}
                         className="ttrpg-segment"
                         aria-current={mode === 'players' ? 'true' : undefined}
-                        title="What the players see. Ctrl+click opens it in a window of its own, for the table screen"
+                        title="Ctrl+click for its own window"
                         onClick={showPlayerView}
                     >
                         <FontAwesomeIcon icon={faTv} />
@@ -1365,8 +1373,6 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         scenarioId={active.id}
                         grid={active.grid}
                         onStarted={() => setMode('gm')}
-                        onDone={message.done}
-                        onError={message.error}
                         hidden={idle}
                     />
                 )}
@@ -1399,7 +1405,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                                         type="button"
                                         className="ttrpg-segment"
                                         aria-pressed={upNext}
-                                        title="The phone of whoever goes after the current turn says so"
+                                        title="Tell the next player"
                                         onClick={() => setUpNext(!upNext)}
                                     >
                                         Up next
@@ -1413,7 +1419,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                                         type="button"
                                         className="ttrpg-segment"
                                         aria-pressed={blood.ground}
-                                        title="Trails behind badly hurt tokens, and a pool where a monster falls"
+                                        title="Trails and pools"
                                         onClick={() => setBlood({ ground: !blood.ground })}
                                     >
                                         On the ground
@@ -1422,7 +1428,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                                         type="button"
                                         className="ttrpg-segment"
                                         aria-pressed={blood.wounds}
-                                        title="Red rising in a hurt token, and drips once it is bloodied"
+                                        title="Red in hurt tokens"
                                         onClick={() => setBlood({ wounds: !blood.wounds })}
                                     >
                                         On tokens
@@ -1436,7 +1442,6 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                                         type="button"
                                         className="ttrpg-segment"
                                         aria-pressed={!secretSaves}
-                                        title="Players see death saves on their phones and on the tokens"
                                         onClick={() => setSecretSaves(!secretSaves)}
                                     >
                                         Players see them
@@ -1450,14 +1455,13 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                                         type="button"
                                         className="ttrpg-segment"
                                         aria-pressed={!privateWhispers}
-                                        title="You see the players' whispers to each other in your chat"
                                         onClick={() => setPrivateWhispers(!privateWhispers)}
                                     >
                                         You see players' whispers
                                     </button>
                                 </div>
                             </section>
-                            <section className="ttrpg-shortcuts" aria-label="GM colour" title="Your chat, pings, rulers and lines, the same on every screen">
+                            <section className="ttrpg-shortcuts" aria-label="GM colour" title="Your chat, pings and lines">
                                 <h3 className="ttrpg-subhead">GM colour</h3>
                                 <RingPicker value={gmColor} onChange={setGmColor} label="GM colour" />
                             </section>
@@ -1488,11 +1492,6 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     </Toast>
                 )}
                 {busy && <Toast kind="busy">{busy}</Toast>}
-                {message.message && (
-                    <Toast kind={message.message.kind} onClose={message.clear}>
-                        {message.message.text}
-                    </Toast>
-                )}
             </Toasts>
 
             <MoveSheet
@@ -1533,15 +1532,12 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                             system={system}
                             monsters={monstersHere}
                             onSave={monsterControls.savePreset}
-                            onRemove={(preset) => monsterControls.removePreset(preset.id).then(() => message.done(`Deleted ${preset.name}.`))}
-                            onDone={message.done}
-                            onError={message.error}
+                            onRemove={(preset) => monsterControls.removePreset(preset.id).then(() => notify(`Deleted ${preset.name}.`, 'done'))}
                         >
                             <MonsterList
                                 controls={monsterControls}
                                 monsters={monstersHere}
                                 onRemove={eraseMonster}
-                                onError={message.error}
                                 statBlockClass="ttrpg-statblock-panel ttrpg-statblock-panel--beside"
                             />
                         </PresetLibrary>
@@ -1607,7 +1603,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 mode === 'gm' && !pending && !targets && (
                     <PlayDock
                         tool={playTool}
-                        onTool={setPlayTool}
+                        onTool={pickPlayTool}
                         pen={pen}
                         onPen={setPen}
                         frozen={isFrozen}
@@ -1649,12 +1645,12 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 <div className={`ttrpg-panel ttrpg-corner ttrpg-corner--left${idle ? ' ttrpg-hidden' : ''}`}>
                     <RulerPicker
                         tool={playTool}
-                        onMeasure={(next) => setPlayTool(next ?? 'open-doors')}
+                        onMeasure={(next) => pickPlayTool(next ?? 'open-doors')}
                         start
                     />
                     <DrawPicker
                         tool={playTool}
-                        onSketch={(next) => setPlayTool(next ?? 'open-doors')}
+                        onSketch={(next) => pickPlayTool(next ?? 'open-doors')}
                         pen={pen}
                         onPen={setPen}
                         colour={gmColor}
@@ -1680,7 +1676,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             )}
 
             {mode === 'gm' && !pending && !idle && panel === 'initiative' && (
-                <InitiativePanel fight={fight} tokens={shown} system={system} presets={monsterControls.presets} rolls={rolls} onRoll={roll} onError={message.error} onChange={setFight} hits={hitLog} onUndo={undoHit} onClose={() => setPanel(null)} />
+                <InitiativePanel fight={fight} tokens={shown} system={system} presets={monsterControls.presets} rolls={rolls} onRoll={roll} onChange={setFight} hits={hitLog} onUndo={undoHit} onClose={() => setPanel(null)} />
             )}
 
             {/* In the Player view, as on the table screen, without the hidden rolls. */}
@@ -1711,7 +1707,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             )}
 
             {musicOpened && (
-                <MusicPanel controls={live ?? demoMusic} shown={mode === 'gm' && !pending && !idle && panel === 'music'} onClose={() => setPanel(null)} onError={message.error} />
+                <MusicPanel controls={live ?? demoMusic} shown={mode === 'gm' && !pending && !idle && panel === 'music'} onClose={() => setPanel(null)} />
             )}
 
             {mode === 'gm' && !pending && !idle && panel === 'monsters' && (
@@ -1720,7 +1716,6 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     monsters={monstersHere}
                     onClose={() => setPanel(null)}
                     onRemove={eraseMonster}
-                    onError={message.error}
                 />
             )}
 
@@ -1731,7 +1726,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             {((mode === 'edit' && (tool === 'monsters' || tool === 'select' || tool === 'pick')) || (mode === 'gm' && (tray.length > 0 || carryingMonster))) && (
                 <Tray
                     monsters={tray}
-                    onPresetDrop={tool === 'monsters' ? (presetId) => fail(monsterControls.placeMonster(presetId, active.id, null)) : undefined}
+                    onPresetDrop={tool === 'monsters' ? (presetId) => report(monsterControls.placeMonster(presetId, active.id, null)) : undefined}
                     onMenu={(id, at) => setMenu({ id, at })}
                     carrying={carryingMonster}
                 />
@@ -1739,6 +1734,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
 
             {menuToken && (
                 <TokenMenu
+                    // Keyed, so the last one leaves as the next comes in beside another token.
+                    key={menuToken.id}
                     token={menuToken}
                     at={menuAt}
                     grid={active.grid}
@@ -1756,13 +1753,13 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                             }
                             : undefined
                     }
-                    onHide={menuMonster && !menuOnTray ? () => fail(monsterControls.hide(menuToken.id, !menuToken.hidden)) : undefined}
+                    onHide={menuMonster && !menuOnTray ? () => report(monsterControls.hide(menuToken.id, !menuToken.hidden)) : undefined}
                     onTray={
                         menuMonster && !menuOnTray && !playing
                             ? () =>
                             {
                                 setMenu(null);
-                                fail(monsterControls.stage(menuToken.id, null, true));
+                                report(monsterControls.stage(menuToken.id, null, true));
                             }
                             : undefined
                     }

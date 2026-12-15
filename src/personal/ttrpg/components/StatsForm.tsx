@@ -6,6 +6,7 @@ import type { Stats, Token } from '../types';
 
 import { healthState } from '../map/health';
 import { unhurried } from '../services/busy';
+import { fail } from '../services/notify';
 
 import { Spinner } from './Feedback';
 
@@ -55,7 +56,7 @@ export function StatChips({ token, brief = false }: { token: Token; brief?: bool
  */
 export function StatsForm({ token, onSave }: StatsFormProps)
 {
-    const [failure, save, saving] = useActionState((_: string, form: FormData) =>
+    const [, save, saving] = useActionState((_: void, form: FormData) =>
     {
         const number = (field: string) => Number(form.get(field));
         const maxHp = number('maxHp');
@@ -72,9 +73,8 @@ export function StatsForm({ token, onSave }: StatsFormProps)
             ...(initiative === '' ? {} : { initiative: Number(initiative) }),
             elevation: number('elevation'),
         }))
-            .then(() => '')
-            .catch((reason: Error) => reason.message);
-    }, '');
+            .catch(fail());
+    }, undefined);
 
     return (
         // Keyed on the numbers, so a change from elsewhere, like a hit, fills the fields anew.
@@ -104,7 +104,7 @@ export function StatsForm({ token, onSave }: StatsFormProps)
                 <input name="perception" type="number" inputMode="numeric" min={0} max={50} defaultValue={token.perception ?? 10} />
             </label>
             {token.kind === 'player' && (
-                <label title="What this character adds to an initiative roll">
+                <label title="Added to initiative rolls">
                     Initiative
                     <input name="initiative" type="number" inputMode="numeric" min={-20} max={30} placeholder="+0" defaultValue={token.initiative} />
                 </label>
@@ -113,11 +113,6 @@ export function StatsForm({ token, onSave }: StatsFormProps)
                 Elevation
                 <input name="elevation" type="number" inputMode="numeric" min={0} max={9999} step={5} placeholder="0" defaultValue={token.elevation} />
             </label>
-            {failure && (
-                <p className="ttrpg-error" role="alert">
-                    {failure}
-                </p>
-            )}
             <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={saving}>
                 {saving ? <Spinner /> : <FontAwesomeIcon icon={faCheck} />}
                 {saving ? 'Saving' : 'Save'}

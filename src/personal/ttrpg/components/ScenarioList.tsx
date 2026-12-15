@@ -272,7 +272,7 @@ export function ScenarioList({
                     <div className="ttrpg-scenarios__background">
                         <label
                             className="ttrpg-segment"
-                            title={backgroundBytes === undefined ? 'A picture behind this map' : `This map's picture, ${fileSize(backgroundBytes)}`}
+                            title={backgroundBytes === undefined ? 'Map picture' : `This map's picture, ${fileSize(backgroundBytes)}`}
                         >
                             <FontAwesomeIcon icon={faImage} />
                             {active.background ? 'Change background' : 'Add background'}
@@ -305,7 +305,7 @@ export function ScenarioList({
                             type="button"
                             className="ttrpg-segment"
                             aria-pressed={active.fogOff !== true}
-                            title="Players see only what their tokens see. Off, the whole map, for a town by day; hidden monsters stay hidden"
+                            title="Players see only what their tokens see"
                             onClick={() => onFogOff(active.fogOff !== true)}
                         >
                             <FontAwesomeIcon icon={faSmog} />
@@ -319,7 +319,7 @@ export function ScenarioList({
                             <FontAwesomeIcon icon={faPlus} />
                             Blank
                         </button>
-                        <label className="ttrpg-segment" title="A new map from Dungeondraft or Dungeon Alchemist">
+                        <label className="ttrpg-segment" title="From Dungeondraft or Dungeon Alchemist">
                             <FontAwesomeIcon icon={faFileImport} />
                             Import
                             <input

@@ -8,8 +8,9 @@ import type { ChatMessage, ChatSend, Decal, DiceRoll, Draft, Drawing, Live, Logg
 
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
-import { explain, sessionStore, upload } from '../services/backend';
+import { sessionStore, upload } from '../services/backend';
 import { toAvatar, toWebp } from '../services/images';
+import { explain } from '../services/notify';
 
 import { Backend } from './Backend';
 import { Loading } from './Feedback';

@@ -1,5 +1,7 @@
 import type { Live } from '../types';
 
+import { fail, notify } from './notify.ts';
+
 export interface Question
 {
     message: string;
@@ -32,7 +34,7 @@ export function confirmAction(message: string, action: string): Promise<boolean>
 }
 
 /** Removes a player from the table after asking, from the Players list or the right-click menu. */
-export function kickPlayer(live: Pick<Live, 'kick'>, id: string, name: string, onDone: (message: string) => void, onError: (message: string) => void)
+export function kickPlayer(live: Pick<Live, 'kick'>, id: string, name: string)
 {
     void confirmAction(`Remove ${name} from the table? They cannot join again until the session starts again.`, 'Remove')
         .then(async (yes) =>
@@ -41,7 +43,7 @@ export function kickPlayer(live: Pick<Live, 'kick'>, id: string, name: string, o
                 return;
 
             await live.kick(id);
-            onDone(`${name} left the table.`);
+            notify(`${name} left the table.`, 'done');
         })
-        .catch((reason: Error) => onError(reason.message));
+        .catch(fail());
 }

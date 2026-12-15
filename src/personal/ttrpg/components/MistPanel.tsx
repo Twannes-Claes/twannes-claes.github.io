@@ -30,7 +30,7 @@ export function MistPanel({ circle, onCircle, look, onLook }: MistPanelProps)
                     type="button"
                     className="ttrpg-segment"
                     aria-pressed={!circle}
-                    title="Click the corners, then the first one again"
+                    title="Click corners, then the first again"
                     onClick={() => onCircle(false)}
                 >
                     <FontAwesomeIcon icon={faDrawPolygon} />
@@ -40,7 +40,7 @@ export function MistPanel({ circle, onCircle, look, onLook }: MistPanelProps)
                     type="button"
                     className="ttrpg-segment"
                     aria-pressed={circle}
-                    title="Drag from the middle out. Walls stop it."
+                    title="Drag from the middle out"
                     onClick={() => onCircle(true)}
                 >
                     <FontAwesomeIcon icon={faCircle} />

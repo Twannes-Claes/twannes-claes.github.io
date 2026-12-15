@@ -8,6 +8,7 @@ import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
 
 import { confirmAction } from '../services/confirm';
+import { fail } from '../services/notify';
 
 import { Loading } from './Feedback';
 
@@ -27,29 +28,25 @@ export function SessionList()
     const removeSession = useMutation(api.sessions.remove);
     const navigate = useNavigate();
     const [renaming, setRenaming] = useState<Id<'sessions'> | null>(null);
-    const [problem, setProblem] = useState('');
     const [addingExample, setAddingExample] = useState(false);
 
-    const [failure, create, creating] = useActionState(
-        (_: string, form: FormData) =>
+    const [, create, creating] = useActionState(
+        (_: void, form: FormData) =>
             createSession({ name: String(form.get('name')) })
                 .then((id) =>
                 {
                     navigate(`/ttrpg/edit?s=${id}`);
-
-                    return '';
                 })
-                .catch(() => 'The session was not made. Try again.'),
-        '',
+                .catch(fail('The session was not made. Try again.')),
+        undefined,
     );
 
     // Stays on the dashboard: the new session shows at the top of the list.
     const addExample = () =>
     {
-        setProblem('');
         setAddingExample(true);
         createExample({})
-            .catch(() => setProblem('The demo map was not added. Try again.'))
+            .catch(fail('The demo map was not added. Try again.'))
             .finally(() => setAddingExample(false));
     };
 
@@ -59,16 +56,14 @@ export function SessionList()
 
         if (!name || name === before)
             return;
-
-        setProblem('');
-        renameSession({ sessionId: id, name }).catch(() => setProblem('The new name did not save. Try again.'));
+        renameSession({ sessionId: id, name }).catch(fail('The new name did not save. Try again.'));
     };
 
     const remove = (id: Id<'sessions'>, name: string) =>
     {
         void confirmAction(`Delete ${name} and all its maps? This cannot be undone.`, 'Delete')
             .then((yes) => (yes ? removeSession({ sessionId: id }) : undefined))
-            .catch(() => setProblem(`${name} was not deleted. Try again.`));
+            .catch(fail(`${name} was not deleted. Try again.`));
     };
 
     return (
@@ -149,7 +144,7 @@ export function SessionList()
             )}
 
             {sessions?.length === 0 && (
-                <p className="ttrpg-dashboard__note">No sessions yet. Make the first one below.</p>
+                <p className="ttrpg-dashboard__note">No sessions yet.</p>
             )}
 
             <form action={create} className="ttrpg-card__form">
@@ -169,11 +164,6 @@ export function SessionList()
                 <FontAwesomeIcon icon={faMap} />
                 {addingExample ? 'Adding the demo map' : 'Add the demo map'}
             </button>
-            {(failure || problem) && (
-                <p className="ttrpg-error" role="alert">
-                    {failure || problem}
-                </p>
-            )}
         </section>
     );
 }
