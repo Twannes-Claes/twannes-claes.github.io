@@ -683,7 +683,8 @@ A player at 0 is down and stays on the map, and in 5e makes death saves.
 
 - Badly hurt tokens get a bleeding overlay, and leave a small trail of blood drops as they walk.
 - A killed monster leaves a pool of blood on the ground. Decoration only, nothing to pick up.
-  Only blood is drawn in code: bodies or loot would clash with the maps' art, see Better decals.
+  Only blood is drawn: the token leaves the map, as a mini comes off a real one, see Bodies (39)
+  under Dropped. No loot either, nothing drawn would match every map's art.
 - Decals stay until the GM clears them, and Start session clears them all.
 - Both are optional: the GM turns blood on the ground and blood on tokens off apart, for the table.
 - **Built.**
@@ -1354,12 +1355,53 @@ one style first to see if it is worth the rest.
   picked. The ring accent, the map, the fog and the tokens are untouched. Fantasy and Forest wait
   until Medieval has been tried.
 
-**38. Lights.** The `.dd2vtt` light sources, for dark dungeons: outside every light the map stays
-dark even where a player sees. No darkvision or vision ranges, see Dropped.
+**43. The GM attacks as a monster.** A GM hit is logged as the GM now. It should come from the
+monster that attacks, with its name and colour in the hit log: the one whose turn it is in a
+fight, and outside a fight the GM picks one first.
 
-**39. Better decals.** Blood, bodies and loot from art the GM uploads, instead of drawn in code.
+- **Built.** In the GM view the attacker is the token whose turn it is, a monster or a player, so
+  the GM can enter a player's hit too. Taps pick the targets first, then the attacker: an Attacker
+  list in the hit sheet, players and monsters apart, or GM to hit as the GM, or its crosshairs,
+  after which the next token tapped attacks, for many alike monsters. The attacker is ringed in the
+  accent, and is never one of the targets. `play.hit` takes an `attackerId` from the GM only, a token on the map being played, and
+  logs its name and ring colour. The Player view preview and players hit as before.
+
+**44. Distance when attacking.** While picking targets, each shows how far it is from the attacker
+in feet, so it is clear at a glance who is in reach. For the GM the attacker is the monster from 43.
+
+- **Built.** While picking, each target and the token under the mouse show their feet from the
+  attacker in a pill above the ring: a player's own token, or the GM's monster. `tokenFeet` in
+  `map/tools.ts` measures as the ruler does, grid diagonals and height included. A label only.
+
+**45. One way to show messages.** One call from anywhere shows a short toast, the way Discord
+says "You are being rate limited". Every error and warning goes through it, Convex errors such as
+rate limits included, which now often show nothing. Toasts exist (`useMessage`, `Toast` in
+`components/Feedback.tsx`), but each screen keeps its own.
+
+**46. Small polish.** Simplicity and readability above all, here and in 45 and 48: fewer things
+on screen, clear text, nothing decorative that makes something harder to read.
+
+- Proper loading states everywhere the app waits.
+- The QR code button at the top of the Players list.
+- Nicer accent swatches and colour pickers.
+- A pass over every tooltip and hint text: much shorter and simpler, a few words saying what the
+  control does, dropped where the label already says it.
+- A vertical centering pass: icons, text, badges and controls sit on the same middle line in
+  every button, row, chip and input.
+
+**48. Smooth transitions everywhere.** A full pass over every transition on every screen: the
+main menu, the GM's Edit and Play views, the player's screen, joining and making a character,
+and every panel, popover, sheet, toast and tab, plus switching maps and views and tokens appearing
+and leaving. Every combination counts: when something opens while another panel is open, the
+other closes smoothly first or alongside, never two fighting for the same spot or one snapping
+shut. Nothing jumps or pops in without easing. The feel is indie fantasy, hand-made rather than generic or AI-looking: a few
+deliberate eases and timings shared by all, no stock bounce or slide on everything.
 
 #### Under the hood
+
+**47. Faster loading.** Find out why opening a session sometimes takes very long, and fix it. Load
+styles and heavy parts only when needed, like the Medieval fonts already do: the other styles,
+the 3D dice and the music.
 
 **40. Smaller pictures.** Shrink map and prop uploads further, to cut file egress, the bulk of it
 rather than the queries.
@@ -1374,9 +1416,18 @@ rather than the queries.
 - What can go or be simpler, `MapEditor.tsx` above all (`ponytail-audit`).
 - A backup and a restore tried once (`convex-backup`).
 
+### Maybe later, very optional
+
+- **Decals from uploaded art.** Blood and loot from art the GM uploads, instead of drawn in code.
+- **Lights (38).** Built once and taken out, it did not feel right: a Day or Night switch per map,
+  lights placed by hand or imported from `.dd2vtt`, and a light a token carries. Redo it only if
+  the table asks for dark dungeons, and from a fresh design rather than the first one.
+
 ### Dropped
 
 - **Rectangle wall tool.** Chains of walls and the `.dd2vtt` import cover rooms.
+- **Bodies (39).** Built once and taken out: a killed monster's token left tilted and grey in its
+  pool. At the table a dead mini comes off the map.
 - **Darkvision and vision ranges.** Too much complexity for what it adds.
 - **Condition rounds (30).** Typing rounds when a condition goes on is more work than the table
   tracking "for a minute" itself, and the one condition whose value counts down on its own,

@@ -223,7 +223,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
             setConditions: (tokenId, conditions) => friendly(setConditions({ tokenId: tokenId as Id<'tokens'>, conditions })),
             setSize: (tokenId, size) => friendly(setSize({ tokenId: tokenId as Id<'tokens'>, size })),
             lastHit: lastHit ?? null,
-            hit: (tokenIds, kind, amount) => friendly(hit({ sessionId: id, tokenIds: tokenIds as Id<'tokens'>[], kind, amount })),
+            hit: (tokenIds, kind, amount, attackerId) => friendly(hit({ sessionId: id, tokenIds: tokenIds as Id<'tokens'>[], kind, amount, attackerId: attackerId as Id<'tokens'> | undefined })),
             hitLog: hitLog ?? noHits,
             undoHit: (hitId) => friendly(undoHit({ sessionId: id, hitId: hitId as Id<'hitLog'> })),
             decals: decals ?? noDecals,

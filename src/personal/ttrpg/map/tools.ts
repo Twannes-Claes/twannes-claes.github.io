@@ -678,6 +678,12 @@ export function measure(scenario: Scenario, a: Point, b: Point): { points: Point
     return { points: cells.map((cell) => cellCenter(grid, cell)), feet: pathFeet(grid, cells) };
 }
 
+/** Feet from one token to another, as the ruler measures it from token to token, heights included. */
+export function tokenFeet(scenario: Scenario, from: Token, to: Token): number
+{
+    return withRise(scenario.grid, measure(scenario, from, to).feet, Math.abs((from.elevation ?? 0) - (to.elevation ?? 0)));
+}
+
 /** How far above a finger its feet show while it drags a ruler or a path, in screen pixels. */
 export const fingerGap = 50;
 

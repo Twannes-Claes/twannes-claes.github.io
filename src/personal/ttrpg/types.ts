@@ -397,7 +397,7 @@ export interface Live
     /** The last attack or heal, null before any, see SharedHit. */
     lastHit: SharedHit | null;
     /** Deals damage to tokens, or heals them, see hit in convex/play.ts. */
-    hit: (tokenIds: string[], kind: HitKind, amount: number) => Promise<void>;
+    hit: (tokenIds: string[], kind: HitKind, amount: number, attackerId?: string) => Promise<void>;
     /** The fight's hits, newest first, see LoggedHit. */
     hitLog: LoggedHit[];
     /** Takes back the newest hit, see undo in convex/hitLog.ts. */

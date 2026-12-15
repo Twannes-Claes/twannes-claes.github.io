@@ -1706,7 +1706,8 @@ export const lastHit = query({
  * damages them only in a fight, else only themselves and their summons, see mayHurt in
  * map/health.ts, and does nothing while the table is frozen. A monster brought to 0
  * dies and leaves the map, and a decal where it fell; a player is down and stays, in a pool. A
- * token without numbers takes nothing, but still shows the hit.
+ * token without numbers takes nothing, but still shows the hit. The GM hits as attackerId, a token on
+ * the map being played, whose name and colour go in the hit log.
  */
 export const hit = mutation({
     args: {
@@ -1714,8 +1715,9 @@ export const hit = mutation({
         tokenIds: v.array(v.id('tokens')),
         kind: v.union(v.literal('attack'), v.literal('heal')),
         amount: v.number(),
+        attackerId: v.optional(v.id('tokens')),
     },
-    handler: async (ctx, { sessionId, tokenIds, kind, amount }) =>
+    handler: async (ctx, { sessionId, tokenIds, kind, amount, attackerId }) =>
     {
         const userId = await requireUser(ctx);
         const session = await sessionOf(ctx, sessionId);
@@ -1738,6 +1740,15 @@ export const hit = mutation({
         if (own && waitsTurn(session, own._id))
             throw new ConvexError('Wait for your turn.');
 
+        if (attackerId && !host)
+            throw new ConvexError('Only the GM attacks as another token.');
+
+        const attacker = attackerId ? await ctx.db.get('tokens', attackerId) : null;
+
+        if (attackerId && (!attacker || attacker.sessionId !== sessionId || attacker.scenarioId !== scenarioId || attacker.tray === true))
+            throw new ConvexError('That token is not on the map.');
+
+        const by = attacker ?? own;
         const points = Number.isFinite(amount) ? Math.min(9999, Math.max(0, Math.round(amount))) : 0;
         const targets = [];
         const logged: Doc<'hitLog'>['targets'] = [];
@@ -1799,7 +1810,7 @@ export const hit = mutation({
             return null;
 
         if (session.initiative)
-            await logHit(ctx, { sessionId, by: own ? own.name : 'GM', color: own ? own.color : gmColorOf(session), kind, amount: points, targets: logged });
+            await logHit(ctx, { sessionId, by: by ? by.name : 'GM', color: by ? by.color : gmColorOf(session), kind, amount: points, targets: logged });
 
         const doc = await ctx.db
             .query('hits')

@@ -105,6 +105,8 @@ interface MapCanvasProps
     hit?: SharedHit | null;
     /** The tokens picked for an attack or a heal, or null when not picking, see setTargets. */
     targets?: string[] | null;
+    /** Who attacks while picking targets, to show each target's feet from, see setTargets. */
+    attacker?: string | null;
     /** Hears a token pressed while picking targets. */
     onTarget?: (id: string) => void;
     /** The tokens picked with the Select tool in Edit, or null without it, see setSelection. */
@@ -191,6 +193,7 @@ export function MapCanvas({
     credit = false,
     hit,
     targets = null,
+    attacker = null,
     onTarget,
     selection = null,
     onSelect,
@@ -394,8 +397,8 @@ export function MapCanvas({
 
     useEffect(() =>
     {
-        view.current?.setTargets(targets);
-    }, [targets]);
+        view.current?.setTargets(targets, attacker);
+    }, [targets, attacker]);
 
     useEffect(() =>
     {

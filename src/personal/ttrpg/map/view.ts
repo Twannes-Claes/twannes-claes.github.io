@@ -52,7 +52,7 @@ import { anchorAt, footprint, footprintCenter, footprintKeys, landingAt, partner
 import { stuckAt } from './spawn.ts';
 import { drawSpell, spellLife } from './spells.ts';
 import { drawLine, penWidths } from './drawings.ts';
-import { createTool, drawBox, drawMark, drawPropGhost, fingerGap, type MapTool, type ToolId, type ToolPointer } from './tools.ts';
+import { createTool, drawBox, drawMark, drawPropGhost, fingerGap, tokenFeet, type MapTool, type ToolId, type ToolPointer } from './tools.ts';
 import { insidePolygon, sightSegments, visibilityPolygon, type Segment } from './visibility.ts';
 import { startWalk, walkAt, type Walk } from './walk.ts';
 
@@ -207,9 +207,10 @@ export interface MapView
     forgetDrawn: () => void;
     /**
      * Picking targets for an attack or a heal, with the ones picked so far ringed, or null when
-     * not. While picking, a press on a token goes to onTarget rather than moving it.
+     * not. While picking, a press on a token goes to onTarget rather than moving it. With an
+     * attacker, the picked tokens and the one under the mouse show their feet from it.
      */
-    setTargets: (ids: string[] | null) => void;
+    setTargets: (ids: string[] | null, attacker?: string | null) => void;
     /**
      * The Select tool in Edit, with the tokens picked so far ringed, or null without it. A press on
      * a token picks it and drags every picked one together, see onSelect; on empty ground it boxes.
@@ -375,6 +376,9 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     let drawn: Mark | null = null;
     /** The tokens picked as targets, or null when not picking, see setTargets. */
     let targets: string[] | null = null;
+    /** Who attacks, to measure from, and the token under the mouse while picking, see setTargets. */
+    let attacker: string | null = null;
+    let hovered: string | null = null;
     /** The decals, with since when each shows, and the cleared ones, with since when they fade. */
     let decals: (Decal & { at: number })[] = [];
     let clearedDecals: (Decal & { at: number })[] = [];
@@ -1128,6 +1132,32 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
                 drawTarget(context, token, shownRadius(scenario.grid, token), camera.zoom);
                 drawElevation(context, token, shownRadius(scenario.grid, token), false);
             }
+
+            const from = tokens.find((token) => token.id === attacker);
+            const striker = scene.tokens.find((token) => token.id === attacker);
+
+            // The attacker in the accent, so the GM sees which of many alike monsters it is.
+            if (striker)
+            {
+                context.strokeStyle = accent;
+                context.lineWidth = 4 / camera.zoom;
+                context.beginPath();
+                context.arc(striker.x, striker.y, shownRadius(scenario.grid, striker) + 6 / camera.zoom, 0, Math.PI * 2);
+                context.stroke();
+            }
+
+            for (const token of scene.tokens)
+            {
+                const to = tokens.find((other) => other.id === token.id);
+
+                if (!from || !to || to === from || (!targets.includes(to.id) && to.id !== hovered))
+                    continue;
+
+                // Centred above the ring, clear of its height plate.
+                const above = { x: token.x, y: token.y - shownRadius(scenario.grid, token) - (24 * pillScale()) / camera.zoom };
+
+                drawPill(context, `${tokenFeet(scenario, from, to)} ft`, above, camera.zoom, ground, pillScale(), true);
+            }
         }
 
         if (selection)
@@ -1720,6 +1750,14 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             if (!pressed && event.pointerType === 'mouse')
                 showBadgeAt(local(event));
 
+            const over = !pressed && targets && scenario ? (tokenAt(local(event), scenario)?.id ?? null) : null;
+
+            if (over !== hovered)
+            {
+                hovered = over;
+                redraw();
+            }
+
             if (pressed && previous)
                 pointers.set(event.pointerId, local(event));
 
@@ -2193,9 +2231,10 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             redraw();
         },
         forgetDrawn: () => keepDrawn(null),
-        setTargets: (ids) =>
+        setTargets: (ids, from = null) =>
         {
             targets = ids;
+            attacker = from;
             redraw();
         },
         setGhost: (next) =>

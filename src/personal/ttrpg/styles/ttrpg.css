@@ -2495,6 +2495,41 @@ main:has(.ttrpg-corner--left .ttrpg-pop__menu) .ttrpg-credit {
     font-size: 0.85rem;
 }
 
+.ttrpg-hit__attacker {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-end;
+}
+
+/* Each who can attack with the colour of their ring, to find them on the map. */
+.ttrpg .ttrpg-hit__attacker option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.ttrpg-hit__attacker .ttrpg-field {
+    flex: 1;
+}
+
+/* The attacker's colour in the closed field too, over it, as a closed select shows only text. */
+.ttrpg-hit__pick {
+    position: relative;
+    display: grid;
+}
+
+.ttrpg-hit__pick > .ttrpg-swatch {
+    position: absolute;
+    top: 50%;
+    left: 0.75rem;
+    translate: 0 -50%;
+    pointer-events: none;
+}
+
+.ttrpg .ttrpg-hit__pick:has(> .ttrpg-swatch) select {
+    padding-left: calc(0.75rem + 12px + 0.5rem);
+}
+
 .ttrpg-hit__hint {
     margin: 0;
     color: var(--ttrpg-muted);
@@ -2790,6 +2825,12 @@ details[open]::details-content {
 .ttrpg select,
 .ttrpg select::picker(select) {
     appearance: base-select;
+}
+
+/* A customisable select lays its text out in a flex box, which would leave it at the top of a tall
+   field. */
+.ttrpg select {
+    align-items: center;
 }
 
 .ttrpg select::picker-icon {

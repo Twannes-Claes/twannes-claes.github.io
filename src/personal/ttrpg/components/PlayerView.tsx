@@ -802,6 +802,7 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                 blood={blood ?? defaultBlood}
                 system={system}
                 targets={targets}
+                attacker={mine}
                 onTarget={pickTarget}
                 onStats={screen.frameRate ? setStats : undefined}
                 drafts={drafts}

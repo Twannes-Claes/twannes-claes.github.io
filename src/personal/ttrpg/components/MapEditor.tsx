@@ -31,7 +31,7 @@ import { listenForDoors, type DoorChange } from '../services/tableChannel';
 import { DrawPicker } from './DrawPicker';
 import { Spinner, Toast, Toasts } from './Feedback';
 import { FogPanel } from './FogPanel';
-import { AttackButton, HitSheet } from './HitSheet';
+import { AttackButton, gmAttacker, HitSheet } from './HitSheet';
 import { GridPanel } from './GridPanel';
 import { CheckPanel } from './CheckPanel';
 import { ChatButton, ChatPanel } from './ChatPanel';
@@ -248,6 +248,10 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const [localDrawings, setLocalDrawings] = useState<(Drawing & { scenarioId: string })[]>([]);
     // The tokens picked for an attack or a heal, or null when not picking, see HitSheet.
     const [targets, setTargets] = useState<string[] | null>(null);
+    // The token the GM picked to attack as, over the one whose turn it is, see attacker below.
+    const [chosen, setChosen] = useState<string | null>(null);
+    // Whether the next token tapped while picking becomes the attacker, see HitSheet.
+    const [choosing, setChoosing] = useState(false);
     // The token right-clicked in the GM view, with where, and the preset whose stat block it opened.
     const [menu, setMenu] = useState<{ id: string; at: Point } | null>(null);
     // The prop right-clicked in Edit's Props tool or the GM view, with where, see PropMenu.
@@ -722,7 +726,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
 
     // Off a live map, a hit lands here, as the server would land it, see hit in convex/play.ts, and
     // in a fight it is logged with what undoHere needs.
-    const hitHere = (ids: string[], kind: HitKind, amount: number) =>
+    const hitHere = (ids: string[], kind: HitKind, amount: number, by?: Token) =>
     {
         const struck = tokens.filter((token) => ids.includes(token.id)).map((token) => ({ token, ...hitOn(token, kind, amount) }));
         const pools = struck.flatMap(({ token: { x, y, size }, died, downed }) =>
@@ -745,8 +749,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
 
         const logged: DemoHit = {
             id: crypto.randomUUID(),
-            by: 'GM',
-            color: demoGmColor,
+            by: by?.name ?? 'GM',
+            color: by?.color ?? demoGmColor,
             kind,
             amount,
             targets: struck.map(({ token: { name, color }, died }) => ({ name, color, died })),
@@ -875,25 +879,48 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     // The Player view hurts like a player without a token of their own, see mayHurt in map/health.ts.
     const hurts = (token: Token) => mode !== 'players' || mayHurt(fight !== null, null, token);
 
+    // The GM hits as a token, the one picked, else the one whose turn it is, or as the GM when
+    // picked in the list. The Player view hits as the table does, without one.
+    const attackers = mode === 'gm' ? shown.filter((token) => token.tray !== true) : [];
+    const attacker = chosen === gmAttacker ? undefined : (attackers.find((token) => token.id === chosen) ?? attackers.find((token) => token.id === fight?.turn));
+    // Never the attacker as well, such as the token whose turn it is targeted from its menu.
+    const aimed = targets && targets.filter((id) => id !== attacker?.id);
+
+    const chooseAttacker = (id: string) =>
+    {
+        setChosen(id);
+        setChoosing(false);
+        setTargets((picked) => picked && picked.filter((other) => other !== id));
+    };
+
     const dealHit = (kind: HitKind, amount: number) =>
     {
-        const ids = shown.filter((token) => targets?.includes(token.id) && (kind === 'heal' || hurts(token))).map((token) => token.id);
+        const ids = shown.filter((token) => aimed?.includes(token.id) && (kind === 'heal' || hurts(token))).map((token) => token.id);
 
         if (liveMap)
-            return liveMap.hit(ids, kind, amount).then(() => setTargets(null));
+            return liveMap.hit(ids, kind, amount, attacker?.id).then(() => setTargets(null));
 
-        hitHere(ids, kind, amount);
+        hitHere(ids, kind, amount, attacker);
         setTargets(null);
 
         return Promise.resolve();
     };
 
+    // Taps pick targets, never the attacker. After HitSheet's crosshairs, a tap picks the attacker.
     const pickTarget = (id: string) =>
-        setTargets((picked) => picked && (picked.includes(id) ? picked.filter((other) => other !== id) : [...picked, id]));
+    {
+        if (choosing && attackers.some((token) => token.id === id))
+            chooseAttacker(id);
+        else if (id !== attacker?.id)
+            setTargets((picked) => picked && (picked.includes(id) ? picked.filter((other) => other !== id) : [...picked, id]));
+
+    };
 
     const startTargets = () =>
     {
         setPlayTool('open-doors');
+        setChosen(null);
+        setChoosing(false);
         setTargets([]);
     };
 
@@ -1231,7 +1258,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 blood={blood}
                 system={system}
                 turn={fight?.turn ?? null}
-                targets={targets}
+                targets={aimed}
+                attacker={attacker?.id}
                 onTarget={pickTarget}
                 selection={mode === 'edit' && tool === 'pick' ? selected : null}
                 onSelect={setSelected}
@@ -1477,8 +1505,13 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             {/* In the place of the controls at the bottom, which make way while picking. */}
             {playing && targets && (
                 <HitSheet
-                    targets={shown.filter((token) => targets.includes(token.id))}
+                    targets={shown.filter((token) => aimed?.includes(token.id))}
                     hurts={hurts}
+                    attackers={attackers}
+                    attacker={chosen === gmAttacker ? gmAttacker : attacker?.id}
+                    onAttacker={chooseAttacker}
+                    choosing={choosing}
+                    onChoose={() => setChoosing((on) => !on)}
                     onApply={dealHit}
                     onCancel={() => setTargets(null)}
                 />

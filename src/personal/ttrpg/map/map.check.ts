@@ -58,6 +58,7 @@ import {
     measure,
     straighten,
     toggleDoor,
+    tokenFeet,
     wallInBox,
     type ToolPointer,
 } from './tools.ts';
@@ -964,6 +965,13 @@ assert.ok(!wallInBox(wall(4, 0, 4, 4), eraserBox));
 
 // The ruler counts like a path: two diagonals are 5 and 10 ft.
 assert.equal(measure({ ...open, grid: flatGrid }, { x: 50, y: 50 }, { x: 250, y: 250 }).feet, 15);
+
+// From an attacker to a target, as the ruler measures, with the height as a third direction.
+const striker: Token = { id: 's', kind: 'npc', name: 'S', color: '#000000', size: 'medium', speed: 30, x: 50, y: 50 };
+
+assert.equal(tokenFeet({ ...open, grid: flatGrid }, striker, { ...striker, x: 250, y: 250 }), 15);
+assert.equal(tokenFeet({ ...open, grid: flatGrid }, striker, { ...striker, x: 250, y: 250, elevation: 10 }), 20);
+assert.equal(tokenFeet({ ...open, grid: flatGrid }, striker, { ...striker, elevation: 20 }), 20);
 
 // Shared fog packs eight samples to a byte and reads back the same, the ragged last byte too.
 const mask = Uint8Array.from([1, 0, 0, 1, 0, 0, 0, 0, 1, 1]);
