@@ -25,14 +25,18 @@ export function explain(reason: unknown, fallback: string): string
 /** Why the server gave null for an upload, see storedPicture in convex/pictures.ts. */
 const refused = 'That file is not a picture, or it is too big.';
 
-/** Map pictures are shrunk to this before uploading: sharp on a 4K screen. */
-const maxSide = 4096;
+/**
+ * Map pictures are shrunk to this before uploading. A whole map on a 4K table screen is at most
+ * 2160 pixels tall, so this is still sharp there, at about half the bytes of 4096, which every
+ * screen and phone at the table downloads.
+ */
+const maxSide = 3072;
 
 /**
- * Props are a few cells on the map, so half that is still sharp zoomed in, at a quarter of the
- * storage for a big one.
+ * Props are a few cells on the map, a few hundred pixels on the table screen, so this is still
+ * sharp zoomed in, at a quarter of the bytes of 2048.
  */
-const propSide = 2048;
+const propSide = 1024;
 
 /** Sends a host's picture to Convex storage, to a one-time address from convex/pictures.ts. */
 export async function upload(blob: Blob): Promise<Id<'_storage'>>

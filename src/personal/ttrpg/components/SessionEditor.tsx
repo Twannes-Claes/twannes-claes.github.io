@@ -56,7 +56,7 @@ function presetPicture(picture: Blob | null): Promise<Id<'_storage'> | undefined
     });
 }
 
-/** A handout's picture, shrunk like a prop, sharp enough full screen on a phone, and uploaded. */
+/** A handout's picture, shrunk to stay sharp full screen on a phone, and uploaded. */
 function handoutPicture(picture: File | undefined): Promise<Id<'_storage'> | undefined>
 {
     if (!picture)
@@ -108,24 +108,25 @@ function Session({ sessionId, debug }: SessionEditorProps)
     const me = useQuery(api.hosts.me, isAuthenticated ? {} : 'skip');
     const hosting = me?.role === 'host' || me?.role === 'owner';
     const notHost = !isLoading && (!isAuthenticated || me !== undefined) && !hosting;
-    const following = opened && hosting;
-    const status = useQuery(api.play.status, following ? { sessionId } : 'skip');
-    const tokens = useQuery(api.play.tokens, following ? { sessionId: id } : 'skip');
-    const fog = useQuery(api.play.fog, following ? { sessionId: id } : 'skip');
-    const ping = useQuery(api.play.ping, following ? { sessionId: id } : 'skip');
-    const spell = useQuery(api.play.spell, following ? { sessionId: id } : 'skip');
-    const lastHit = useQuery(api.play.lastHit, following ? { sessionId: id } : 'skip');
-    const decals = useQuery(api.play.decals, following ? { sessionId: id } : 'skip');
-    const drafts = useQuery(api.play.drafts, following ? { sessionId: id } : 'skip');
-    const marks = useQuery(api.play.marks, following ? { sessionId: id } : 'skip');
-    const drawings = useQuery(api.play.drawings, following ? { sessionId: id } : 'skip');
-    const presets = useQuery(api.presets.list, following ? {} : 'skip');
-    const monsters = useQuery(api.play.monsters, following ? { sessionId: id } : 'skip');
+    // The session loads and the live queries start side by side with me, not one after another:
+    // each waited on the last was a server round trip more before the map showed.
+    const status = useQuery(api.play.status, hosting ? { sessionId } : 'skip');
+    const tokens = useQuery(api.play.tokens, hosting ? { sessionId: id } : 'skip');
+    const fog = useQuery(api.play.fog, hosting ? { sessionId: id } : 'skip');
+    const ping = useQuery(api.play.ping, hosting ? { sessionId: id } : 'skip');
+    const spell = useQuery(api.play.spell, hosting ? { sessionId: id } : 'skip');
+    const lastHit = useQuery(api.play.lastHit, hosting ? { sessionId: id } : 'skip');
+    const decals = useQuery(api.play.decals, hosting ? { sessionId: id } : 'skip');
+    const drafts = useQuery(api.play.drafts, hosting ? { sessionId: id } : 'skip');
+    const marks = useQuery(api.play.marks, hosting ? { sessionId: id } : 'skip');
+    const drawings = useQuery(api.play.drawings, hosting ? { sessionId: id } : 'skip');
+    const presets = useQuery(api.presets.list, hosting ? {} : 'skip');
+    const monsters = useQuery(api.play.monsters, hosting ? { sessionId: id } : 'skip');
     const placeMonster = useMutation(api.play.placeMonster);
     const setMonster = useMutation(api.play.setMonster);
     const savePreset = useMutation(api.presets.save);
     const removePreset = useMutation(api.presets.remove);
-    const tracks = useQuery(api.music.list, following ? {} : 'skip');
+    const tracks = useQuery(api.music.list, hosting ? {} : 'skip');
     const saveTrack = useMutation(api.music.save);
     const removeTrack = useMutation(api.music.remove);
     const saveFog = useMutation(api.play.saveFog);
@@ -140,11 +141,11 @@ function Session({ sessionId, debug }: SessionEditorProps)
     const setInitiative = useMutation(api.play.setInitiative);
     const setUpNext = useMutation(api.play.setUpNext);
     const setCheck = useMutation(api.play.setCheck);
-    const rolls = useQuery(api.dice.list, following ? { sessionId: id } : 'skip');
-    const hitLog = useQuery(api.hitLog.list, following ? { sessionId: id } : 'skip');
+    const rolls = useQuery(api.dice.list, hosting ? { sessionId: id } : 'skip');
+    const hitLog = useQuery(api.hitLog.list, hosting ? { sessionId: id } : 'skip');
     const undoHit = useMutation(api.hitLog.undo);
     const roll = useMutation(api.dice.roll);
-    const chat = useQuery(api.chat.list, following ? { sessionId: id } : 'skip');
+    const chat = useQuery(api.chat.list, hosting ? { sessionId: id } : 'skip');
     const sendChat = useMutation(api.chat.send);
     const removeChat = useMutation(api.chat.remove);
     const startSession = useMutation(api.play.start);
@@ -170,7 +171,8 @@ function Session({ sessionId, debug }: SessionEditorProps)
 
     useEffect(() =>
     {
-        if (!hosting)
+        // Refused by the server for anyone but the host, see convex/access.ts.
+        if (!isAuthenticated)
             return;
 
         let cancelled = false;
@@ -194,7 +196,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
         {
             cancelled = true;
         };
-    }, [convex, hosting, id]);
+    }, [convex, isAuthenticated, id]);
 
     const live: Live | undefined = status
         ? {
@@ -319,7 +321,8 @@ function Session({ sessionId, debug }: SessionEditorProps)
         );
     }
 
-    if (!notHost && !error)
+    // A refused load is only shown once me says why, as the sign in above.
+    if (!notHost && (!error || me === undefined))
     {
         return (
             <main className="ttrpg-placeholder">

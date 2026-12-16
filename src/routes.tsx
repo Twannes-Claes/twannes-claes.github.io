@@ -7,6 +7,20 @@ import { Layout } from './shared/components/Layout';
 import NotFound from './shared/pages/NotFound';
 
 /**
+ * Starts fetching a TTRPG page's Convex part alongside the page when the address names a session,
+ * instead of after the page renders, so the connection opens while the editor downloads. Only on
+ * a fresh open: from the sessions list Convex is loaded already.
+ */
+function preloadSession(load: () => Promise<unknown>)
+{
+    if (typeof window === 'undefined' || !new URLSearchParams(window.location.search).has('s'))
+        return;
+
+    // The page's useModule loads it again and reports a failure, see components/useModule.ts.
+    load().catch(() => undefined);
+}
+
+/**
  * One concrete route per project instead of a `projects/:slug` dynamic route.
  * vite-react-ssg prerenders static routes automatically, so every project
  * becomes a real HTML file with no extra configuration.
@@ -53,17 +67,25 @@ export const routes: RouteRecord[] = [
             {
                 path: 'ttrpg/edit',
                 lazy: () =>
-                    import('./personal/ttrpg/pages/Editor').then((page) => ({
+                {
+                    preloadSession(() => import('./personal/ttrpg/components/SessionEditor'));
+
+                    return import('./personal/ttrpg/pages/Editor').then((page) => ({
                         Component: page.default,
-                    })),
+                    }));
+                },
                 entry: 'src/personal/ttrpg/pages/Editor.tsx',
             },
             {
                 path: 'ttrpg/join',
                 lazy: () =>
-                    import('./personal/ttrpg/pages/Join').then((page) => ({
+                {
+                    preloadSession(() => import('./personal/ttrpg/components/PlayerView'));
+
+                    return import('./personal/ttrpg/pages/Join').then((page) => ({
                         Component: page.default,
-                    })),
+                    }));
+                },
                 entry: 'src/personal/ttrpg/pages/Join.tsx',
             },
             // Prerendered so the build emits a real 404.html for GitHub Pages.

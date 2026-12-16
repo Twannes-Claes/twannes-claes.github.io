@@ -201,13 +201,13 @@ Convex, the same backend as Void Guild, on the free plan: no credit card, no pau
 and hard limits instead of a bill (past them, writes fail until the next month). Firebase was
 the first plan, but its file storage and server code both need the paid Blaze plan.
 
-| Need                       | Convex piece                                 | Notes                                     |
-| -------------------------- | -------------------------------------------- | ----------------------------------------- |
-| GM accounts                | Convex Auth, Discord provider                | Runs on Convex itself, no second server   |
-| Sessions, maps, tokens     | Tables, with live queries for play (phase 4) | 0.5 GB on the free plan                   |
-| Background and prop images | File storage                                 | 1 GB, WebP at most 4096 px, a few MB each |
-| Player pictures            | Inside the token document (phase 4)          | 256 px WebP, about 20 KB                  |
-| Passwords, who sees what   | Queries and mutations, checked on the server | `convex/access.ts`                        |
+| Need                       | Convex piece                                 | Notes                                      |
+| -------------------------- | -------------------------------------------- | ------------------------------------------ |
+| GM accounts                | Convex Auth, Discord provider                | Runs on Convex itself, no second server    |
+| Sessions, maps, tokens     | Tables, with live queries for play (phase 4) | 0.5 GB on the free plan                    |
+| Background and prop images | File storage                                 | 1 GB, WebP, maps 3072 px and props 1024 px |
+| Player pictures            | Inside the token document (phase 4)          | 256 px WebP, about 20 KB                   |
+| Passwords, who sees what   | Queries and mutations, checked on the server | `convex/access.ts`                         |
 
 The free plan also gives 1 million function calls and 1 GB of database reads a month. A move is
 **one write** when the player confirms it, not a stream of positions, and every screen animates
@@ -420,8 +420,8 @@ themselves; they ask the GM, like at a real table.
 
 **Picture** in the scenario list (or drop a picture on the editor) makes a new map from a
 plain picture, for maps that do not come from Dungeondraft. Pictures, imported ones too, are
-converted to WebP in the browser (max 4096 px on the long side, sharp on a 4K screen) before
-they go to Convex file storage, so a 20 MB PNG becomes a few MB.
+converted to WebP in the browser (at most 3072 px on the long side for a map, 1024 px for a
+prop) before they go to Convex file storage, so a 20 MB PNG becomes about a megabyte.
 
 ### Grid
 
@@ -1175,7 +1175,7 @@ in the dice log.
   uploaded to `chat.uploadUrl`, ten every ten minutes (`picture` in `convex/limits.ts`), and kept
   with the chat's 50 messages, not on the Handouts tab. The GM's quill swaps the line for a New handout card: Picture or Letter, then
   only that one's field (a picture with a caption, or a letter), and Send to whoever is picked.
-  The picture is shrunk to 2048 px and uploaded like a prop. In the chat a handout shows its
+  The picture is shrunk to 2048 px and uploaded. In the chat a handout shows its
   picture or a letter's label, and opens full screen in a `<dialog>`. A Chat and Handouts switch
   over the log shows every handout on its own, newest first, with who it is for. A player who joins
   again on a new sign-in still sees their own lines on the right, known by their character. The GM
@@ -1420,8 +1420,25 @@ deliberate eases and timings shared by all, no stock bounce or slide on everythi
 styles and heavy parts only when needed, like the Medieval fonts already do: the other styles,
 the 3D dice and the music.
 
+- **Built.** The wait was a chain: the GM's editor asked who is signed in, then loaded the
+  session, then started the live queries, each a server round trip after the last. Now the load
+  and the live queries start alongside the sign-in check. On a fresh open of a session or the
+  join link, the Convex part downloads alongside the page, see `preloadSession` in
+  `src/routes.tsx`, so the connection opens while the editor downloads. The dice (142 kB gzip),
+  YouTube and the Medieval fonts already load only when used; Medieval's colours are under 1 kB
+  and stay, as loading them later would flash Modern first. A session's first load stays about
+  305 kB of script and 26 kB of styles, gzip, now fetched in fewer steps. The rest was the map
+  picture, see 40.
+
 **40. Smaller pictures.** Shrink map and prop uploads further, to cut file egress, the bulk of it
 rather than the queries.
+
+- **Built.** Maps shrink to 3072 px instead of 4096, props to 1024 px instead of 2048, both at
+  WebP quality 0.8 instead of 0.85. A 4K table screen shows a whole map at most 2160 px tall, so
+  it stays sharp. Measured with the demo map's bytes per pixel: a typical map goes from about
+  1.5 MB to 0.7 MB, a prop from about 570 kB to 120 kB, less with transparency. Convex already
+  serves stored files with a 30 day private cache and fixed addresses, so the browser does not
+  download a picture again. Pictures uploaded before stay as they are.
 
 **41. Checks before real sessions**, with the Convex and security skills, no new features:
 
@@ -1619,7 +1636,7 @@ Decided:
 - **Backend:** Convex on the free plan. No credit card, no pausing, hard limits instead of a bill.
   Firebase's Storage and Cloud Functions need the paid Blaze plan, Supabase pauses free projects
   after a week without use.
-- **Image storage:** Convex file storage, 1 GB, pictures as WebP of at most 4096 px.
+- **Image storage:** Convex file storage, 1 GB, pictures as WebP, maps at most 3072 px and props 1024 px.
 - **What the players look at:** the Player view, on any screen they can see, while the GM runs
   the session from the GM view, see 12. No separate table app or GM device. In the first version
   the players saw the GM's screen.

@@ -14,9 +14,12 @@ export interface Converted
     scale: number;
 }
 
+/** WebP quality for uploads: no visible difference on a painted map, fewer bytes than 0.85. */
+const quality = 0.8;
+
 /**
  * Shrinks a picture to at most maxSide pixels on its long side and converts it to WebP, in the
- * browser, before it is uploaded. A 20 MB PNG map becomes a few MB, and props keep their
+ * browser, before it is uploaded. A 20 MB PNG map becomes about a megabyte, and props keep their
  * transparency. Throws for files the browser cannot open as a picture.
  */
 export async function toWebp(picture: Blob, maxSide: number): Promise<Converted>
@@ -30,7 +33,7 @@ export async function toWebp(picture: Blob, maxSide: number): Promise<Converted>
     canvas.getContext('2d')?.drawImage(bitmap, 0, 0, width, height);
     bitmap.close();
 
-    return { blob: await canvas.convertToBlob({ type: 'image/webp', quality: 0.85 }), width, height, scale };
+    return { blob: await canvas.convertToBlob({ type: 'image/webp', quality }), width, height, scale };
 }
 
 /** A token picture's side in pixels: sharp on the 4K screen, about 20 KB as WebP. */
@@ -48,7 +51,7 @@ export async function toAvatar(picture: Blob): Promise<Blob>
     canvas.getContext('2d')?.drawImage(bitmap, left, top, side, side, 0, 0, avatarSide, avatarSide);
     bitmap.close();
 
-    return canvas.convertToBlob({ type: 'image/webp', quality: 0.85 });
+    return canvas.convertToBlob({ type: 'image/webp', quality });
 }
 
 /** A file size in the largest unit that keeps it above 1, like 240 kB or 12.4 MB, kB at the least. */

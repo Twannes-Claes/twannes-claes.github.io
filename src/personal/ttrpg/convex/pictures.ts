@@ -14,7 +14,7 @@ import { count, dropFile, totalBytes } from './usage';
  * address itself, like any other picture, see types.ts.
  */
 
-/** A 4096 px WebP from services/images.ts stays well under this. */
+/** A 3072 px WebP from services/images.ts stays well under this. */
 const maxPictureBytes = 15 * 1024 * 1024;
 
 /**
