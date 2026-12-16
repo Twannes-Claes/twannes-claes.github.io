@@ -1,6 +1,5 @@
 import {
     faCompress,
-    faDice,
     faDiceD20,
     faExpand,
     faForwardStep,
@@ -36,7 +35,7 @@ import { dismiss, explain, fail, notify } from '../services/notify';
 
 import { Backend } from './Backend';
 import { CharacterList, PieceForm } from './CharacterList';
-import { ChatButton, ChatPanel } from './ChatPanel';
+import { ChatPanel } from './ChatPanel';
 import { ConditionPicker } from './ConditionPicker';
 import { DicePanel } from './DicePanel';
 import { DrawPicker, type Sketch } from './DrawPicker';
@@ -46,9 +45,11 @@ import { AttackButton, HitSheet } from './HitSheet';
 import { MoveSheet } from './MoveSheet';
 import { RollSheet } from './RollSheet';
 import { RulerPicker, type Measure } from './RulerPicker';
+import { SettingGroup } from './SettingGroup';
 import { Settings } from './Settings';
 import { StatsForm } from './StatsForm';
 import { SummonList } from './SummonList';
+import { TabBar, type PlayTab } from './TabBar';
 import { useUnread } from './useUnread';
 import { useFullscreen, useIdle, useWakeLock } from './useScreen';
 import { useScreenSettings } from './useScreenSettings';
@@ -168,8 +169,9 @@ interface Character
 }
 
 /**
- * Joining in two short steps: the password the game master says out loud, then the character,
- * made here or, signed in, one of the saved ones, see CharacterList.tsx. The token appears at the spawn point when it is done. Someone
+ * Joining in short steps: the password the game master says out loud, then the character, made
+ * here or, signed in, one of the saved ones, see CharacterList.tsx. The token appears at the spawn
+ * point when it is done, with the companions made in the last step beside it. Someone
  * coming back whose phone forgot them picks their character instead, see rejoin in convex/play.ts.
  */
 function JoinForm({ sessionId, name }: JoinFormProps)
@@ -177,6 +179,7 @@ function JoinForm({ sessionId, name }: JoinFormProps)
     const convex = useConvex();
     const join = useMutation(api.play.join);
     const rejoin = useMutation(api.play.rejoin);
+    const addSummon = useMutation(api.summons.add);
     const [password, setPassword] = useState<string | null>(null);
     const [characters, setCharacters] = useState<Character[]>([]);
     // The character being taken back, and why that did not work.
@@ -297,7 +300,17 @@ function JoinForm({ sessionId, name }: JoinFormProps)
                         start={{}}
                         character
                         joining
-                        onSave={(fields) => join({ sessionId, password: password ?? '', ...fields }).then(joined)}
+                        onSave={(fields, companions) =>
+                            join({ sessionId, password: password ?? '', ...fields }).then(async (tokenId) =>
+                            {
+                                const to = joined(tokenId);
+
+                                // One at a time, so each finds its own spot beside the new token.
+                                for (const companion of companions)
+                                    await addSummon({ sessionId, ...companion });
+
+                                return to;
+                            })}
                         onDone={() => undefined}
                     />
                 </div>
@@ -400,11 +413,10 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
     const rollCheck = useMutation(api.play.rollCheck);
     const rolls = useQuery(api.dice.list, { sessionId, asPlayer: onTable });
     const rollDice = useMutation(api.dice.roll);
-    const [diceOpen, setDiceOpen] = useState(false);
     const chat = useQuery(api.chat.list, { sessionId, asPlayer: onTable });
     const sendChat = useMutation(api.chat.send);
-    const [chatOpen, setChatOpen] = useState(false);
-    const chatUnread = useUnread(chat, chatOpen, !onTable);
+    const [tab, setTab] = useState<PlayTab>('map');
+    const chatUnread = useUnread(chat, tab === 'chat', !onTable);
     const endTurn = useMutation(api.play.endTurn);
     const authToken = useAuthToken();
     const [pending, setPending] = useState<PendingMove | null>(null);
@@ -630,9 +642,9 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                 </div>
             )}
 
-            {/* Both corners make way for the move sheet and the hit sheet at the bottom. */}
+            {/* The bar makes way for the move sheet and the hit sheet at the bottom. */}
             {!pending && !targets && !rolling && !checking && (
-                <div className={`ttrpg-panel ttrpg-corner ttrpg-corner--left${idle ? ' ttrpg-hidden' : ''}`}>
+                <TabBar tab={tab} onTab={setTab} chatUnread={chatUnread} me={!onTable} hidden={idle}>
                     <RulerPicker
                         tool={tool}
                         onMeasure={(next) => setTool(next ?? resting)}
@@ -648,23 +660,6 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                     />
                     {/* Frozen, or waiting for their turn, players cannot attack, see play.hit. */}
                     <AttackButton onClick={startTargets} disabled={held && !onTable} />
-                    <button type="button" className="ttrpg-segment" aria-pressed={diceOpen} aria-expanded={diceOpen} aria-label="Dice" title="Roll dice" onClick={() =>
-                    {
-                        setDiceOpen(!diceOpen);
-                        setChatOpen(false);
-                    }}
-                    >
-                        <FontAwesomeIcon icon={faDice} />
-                    </button>
-                    <ChatButton
-                        open={chatOpen}
-                        unread={chatUnread}
-                        onClick={() =>
-                        {
-                            setChatOpen(!chatOpen);
-                            setDiceOpen(false);
-                        }}
-                    />
                     {myTurn && (
                         <button
                             type="button"
@@ -675,25 +670,25 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                             End turn
                         </button>
                     )}
-                </div>
+                </TabBar>
             )}
 
             {rolling && !pending && !targets && (
                 <RollSheet title="Roll initiative" note={system === 'pf2e' ? 'Usually your Perception' : undefined} rolls={rolls ?? []} system={system} own={ownColour} bonus={ownBonus} onDice={sendDice} onSend={sendRoll} />
             )}
 
-            {diceOpen && !pending && !targets && !rolling && !checking && (
-                <DicePanel rolls={rolls ?? []} onRoll={sendDice} system={system} phone own={ownColour} onClose={() => setDiceOpen(false)} />
+            {tab === 'dice' && !pending && !targets && !rolling && !checking && (
+                <DicePanel rolls={rolls ?? []} onRoll={sendDice} system={system} phone own={ownColour} onClose={() => setTab('map')} />
             )}
 
-            {chatOpen && !pending && !targets && !rolling && !checking && (
+            {tab === 'chat' && !pending && !targets && !rolling && !checking && (
                 <ChatPanel
                     messages={chat ?? []}
                     onSend={sendMessage}
                     players={mine ? (tokens ?? []).filter((token) => token.kind === 'player' && !token.summonOf && token.id !== mine) : []}
                     own={mine ?? undefined}
                     phone={!onTable}
-                    onClose={() => setChatOpen(false)}
+                    onClose={() => setTab('map')}
                 />
             )}
 
@@ -701,70 +696,67 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
             {check && checking && !pending && !targets && <RollSheet key={check.text} title={check.text} rolls={rolls ?? []} system={system} own={ownColour} onDice={sendDice} onSend={sendCheck} />}
 
             {!onTable && !pending && !targets && (
-                <div className="ttrpg-panel ttrpg-corner">
-                    <Settings settings={screen} onChange={setScreen} phone>
-                        <section className="ttrpg-shortcuts" aria-label="Your token">
-                            <h3 className="ttrpg-subhead">Your token</h3>
-                            <div className="ttrpg-token-actions">
-                                <label className="ttrpg-segment ttrpg-segment--block" aria-disabled={uploading}>
-                                    <FontAwesomeIcon icon={faImage} />
-                                    {uploading ? 'Uploading' : 'Change picture'}
-                                    <input
-                                        type="file"
-                                        accept="image/*"
-                                        className="ttrpg-hidden-input"
-                                        disabled={uploading}
-                                        onChange={(event) =>
+                <Settings settings={screen} onChange={setScreen} phone open={tab === 'me'} onOpen={(open) => setTab(open ? 'me' : 'map')}>
+                    <SettingGroup title="Your token">
+                        <label className="ttrpg-group__row ttrpg-group__row--action" aria-disabled={uploading}>
+                            <span className="ttrpg-group__label">
+                                <FontAwesomeIcon icon={faImage} />
+                                {uploading ? 'Uploading' : 'Change picture'}
+                            </span>
+                            <input
+                                type="file"
+                                accept="image/*"
+                                className="ttrpg-hidden-input"
+                                disabled={uploading}
+                                onChange={(event) =>
+                                {
+                                    changePicture(event.target.files?.[0]);
+                                    event.target.value = '';
+                                }}
+                            />
+                        </label>
+                        <button type="button" className="ttrpg-group__row ttrpg-group__row--action ttrpg-group__row--danger" onClick={leave}>
+                            <span className="ttrpg-group__label">
+                                <FontAwesomeIcon icon={faRightFromBracket} />
+                                Leave table
+                            </span>
+                        </button>
+                    </SettingGroup>
+                    {token && mine && (
+                        <SettingGroup title="Your numbers">
+                            <StatsForm
+                                token={token}
+                                onSave={(stats) =>
+                                    saveStats({ tokenId: mine, ...stats }).then(
+                                        () => notify('Your numbers are saved.', 'done'),
+                                        (reason: unknown) =>
                                         {
-                                            changePicture(event.target.files?.[0]);
-                                            event.target.value = '';
-                                        }}
-                                    />
-                                </label>
-                                <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={leave}>
-                                    <FontAwesomeIcon icon={faRightFromBracket} />
-                                    Leave table
-                                </button>
-                            </div>
-                        </section>
-                        {token && mine && (
-                            <section className="ttrpg-shortcuts" aria-label="Your numbers">
-                                <h3 className="ttrpg-subhead">Your numbers</h3>
-                                <StatsForm
-                                    token={token}
-                                    onSave={(stats) =>
-                                        saveStats({ tokenId: mine, ...stats }).then(
-                                            () => notify('Your numbers are saved.', 'done'),
-                                            (reason: unknown) =>
-                                            {
-                                                throw new Error(explain(reason, 'That did not save. Check the connection and try again.'));
-                                            },
-                                        )}
-                                />
-                            </section>
-                        )}
-                        {mine && <SummonList sessionId={sessionId} system={system} />}
-                        {token && mine && (
-                            <section className="ttrpg-shortcuts" aria-label="Your conditions">
-                                <h3 className="ttrpg-subhead">Your conditions</h3>
-                                <ConditionPicker
-                                    system={system}
-                                    conditions={token.conditions ?? []}
-                                    down={downPlayer(token)}
-                                    saves={!secretSaves}
-                                    onChange={(conditions) =>
-                                        saveConditions({ tokenId: mine, conditions }).then(
-                                            () => undefined,
-                                            (reason: unknown) =>
-                                            {
-                                                throw new Error(explain(reason, 'That did not save. Check the connection and try again.'));
-                                            },
-                                        )}
-                                />
-                            </section>
-                        )}
-                    </Settings>
-                </div>
+                                            throw new Error(explain(reason, 'That did not save. Check the connection and try again.'));
+                                        },
+                                    )}
+                            />
+                        </SettingGroup>
+                    )}
+                    {mine && <SummonList sessionId={sessionId} system={system} />}
+                    {token && mine && (
+                        <SettingGroup title="Your conditions">
+                            <ConditionPicker
+                                system={system}
+                                conditions={token.conditions ?? []}
+                                down={downPlayer(token)}
+                                saves={!secretSaves}
+                                onChange={(conditions) =>
+                                    saveConditions({ tokenId: mine, conditions }).then(
+                                        () => undefined,
+                                        (reason: unknown) =>
+                                        {
+                                            throw new Error(explain(reason, 'That did not save. Check the connection and try again.'));
+                                        },
+                                    )}
+                            />
+                        </SettingGroup>
+                    )}
+                </Settings>
             )}
 
             <MapCanvas

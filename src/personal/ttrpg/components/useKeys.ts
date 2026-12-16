@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, type RefObject } from 'react';
 
 /** Whether a key went to a field, where it is text rather than a shortcut. */
 export function typing(event: KeyboardEvent): boolean
@@ -28,5 +28,40 @@ export function useKeydown(handler: (event: KeyboardEvent) => void, active = tru
         window.addEventListener('keydown', keydown);
 
         return () => window.removeEventListener('keydown', keydown);
+    }, [active]);
+}
+
+/**
+ * Calls onClose on a press outside the element, for a panel or a drawer. A press on a button that
+ * is open, which carries aria-expanded, does not count, so it can close what it opened itself, and
+ * nor does one in the confirm dialog, like Remove on a player.
+ */
+export function usePressOutside(element: RefObject<HTMLElement | null>, onClose: () => void, active = true)
+{
+    const pressed = useEffectEvent((event: MouseEvent) =>
+    {
+        const target = event.target instanceof Element ? event.target : null;
+
+        if (target && !element.current?.contains(target) && !target.closest('[aria-expanded="true"], dialog'))
+            onClose();
+
+    });
+
+    useEffect(() =>
+    {
+        if (!active)
+            return;
+
+        const press = (event: MouseEvent) => pressed(event);
+
+        // A right click too, which puts a tool away on the map and should shut a drawer with it.
+        document.addEventListener('pointerdown', press);
+        document.addEventListener('contextmenu', press);
+
+        return () =>
+        {
+            document.removeEventListener('pointerdown', press);
+            document.removeEventListener('contextmenu', press);
+        };
     }, [active]);
 }

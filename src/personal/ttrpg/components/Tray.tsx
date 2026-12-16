@@ -1,4 +1,4 @@
-import { faChevronDown } from '@fortawesome/free-solid-svg-icons';
+import { faChevronDown, faInbox } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
 
@@ -179,12 +179,14 @@ export function Tray({ monsters, onPresetDrop, onMenu, carrying = false }: TrayP
             {/* Folds to its title, to give the map more room, as the map panel does. */}
             <details open>
                 <summary>
-                    <h2 className="ttrpg-subhead">{monsters.length > 0 ? `Tray · ${monsters.length}` : 'Tray'}</h2>
+                    <h2 className="ttrpg-subhead">Tray</h2>
+                    {monsters.length > 0 && <span className="ttrpg-tray__count">{monsters.length}</span>}
                     <FontAwesomeIcon icon={faChevronDown} className="ttrpg-usage__chevron" />
                 </summary>
                 <div className="ttrpg-tray__body">
                     {kept.length === 0 ? (
                         <p className="ttrpg-tray__empty">
+                            <FontAwesomeIcon icon={faInbox} />
                             {onPresetDrop ? 'Drop presets or monsters here' : 'Drop monsters here'}
                         </p>
                     ) : (

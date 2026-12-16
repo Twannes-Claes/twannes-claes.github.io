@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 
 import type { HitKind, Token } from '../types';
 
+import { Dropdown } from './Dropdown';
 import { Spinner } from './Feedback';
 import { useKeydown } from './useKeys';
 import { fail } from '../services/notify';
@@ -67,7 +68,6 @@ export function HitSheet({ targets, hurts = () => true, attackers = [], attacker
     const [busy, setBusy] = useState(false);
     const value = Number(amount);
     const unarmed = attackers.length > 0 && !attacker;
-    const striker = attackers.find((token) => token.id === attacker);
     const ready = !unarmed && targets.length > 0 && amount !== '' && Number.isInteger(value) && value >= 1 && !busy;
     const damage = targets.length === 0 || targets.some(hurts);
 
@@ -99,26 +99,19 @@ export function HitSheet({ targets, hurts = () => true, attackers = [], attacker
         <form className="ttrpg-panel ttrpg-sheet ttrpg-hit" aria-label="Attack or heal" onSubmit={submit}>
             {attackers.length > 0 && (
                 <div className="ttrpg-hit__attacker">
-                    <label className="ttrpg-field">
+                    <div className="ttrpg-field">
                         Attacker
-                        <span className="ttrpg-hit__pick">
-                            {striker && <span className="ttrpg-swatch" style={{ background: striker.color }} />}
-                            <select value={attacker ?? ''} onChange={(event) => onAttacker?.(event.target.value)}>
-                                {!attacker && (
-                                    <option value="" disabled hidden>
-                                        Pick who attacks
-                                    </option>
-                                )}
-                                <option value={gmAttacker}>GM</option>
-                                {[...attackers.filter((token) => token.kind === 'player'), ...attackers.filter((token) => token.kind === 'npc')].map((token) => (
-                                    <option key={token.id} value={token.id}>
-                                        <span className="ttrpg-swatch" style={{ background: token.color }} />
-                                        {token.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </span>
-                    </label>
+                        <Dropdown
+                            label="Attacker"
+                            placeholder="Pick who attacks"
+                            value={attacker ?? ''}
+                            options={[
+                                { value: gmAttacker, label: 'GM' },
+                                ...[...attackers.filter((token) => token.kind === 'player'), ...attackers.filter((token) => token.kind === 'npc')].map((token) => ({ value: token.id, label: token.name, color: token.color })),
+                            ]}
+                            onChange={(next) => onAttacker?.(next)}
+                        />
+                    </div>
                     <button
                         type="button"
                         className="ttrpg-segment"

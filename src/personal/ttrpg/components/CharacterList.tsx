@@ -1,9 +1,9 @@
-import { faArrowRightToBracket, faCamera, faPen, faPlus, faTrashCan } from '@fortawesome/free-solid-svg-icons';
+import { faArrowRightToBracket, faBolt, faCamera, faCheck, faEye, faHeart, faPen, faPlus, faShieldHalved, faTrashCan, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useAuthToken } from '@convex-dev/auth/react';
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
-import { useActionState, useState } from 'react';
+import { useActionState, useRef, useState, type FormEvent } from 'react';
 
 import type { CreatureSize } from '../types';
 
@@ -18,6 +18,7 @@ import { fail, notify } from '../services/notify';
 import { Loading, Spinner } from './Feedback';
 import { RingPicker } from './RingPicker';
 import { SizePicker } from './SizePicker';
+import { StatBox } from './StatBox';
 
 interface PictureRingProps
 {
@@ -76,6 +77,17 @@ interface Fields
     initiative?: number;
 }
 
+/** A companion made with a new character, saved once the character exists. */
+export interface CompanionDraft
+{
+    name: string;
+    size: CreatureSize;
+    maxHp: number;
+    ac: number;
+}
+
+const emptyDraft = { name: '', size: 'medium' as CreatureSize, maxHp: '', ac: '' };
+
 interface PieceFormProps
 {
     title: string;
@@ -84,22 +96,67 @@ interface PieceFormProps
     /** The ring a summon shows, its character's. */
     ring?: string;
     /** Saves the fields and gives where the picture goes, see uploadAvatar in backend.ts. */
-    onSave: (fields: Fields) => Promise<Parameters<typeof uploadAvatar>[0]>;
+    onSave: (fields: Fields, companions: CompanionDraft[]) => Promise<Parameters<typeof uploadAvatar>[0]>;
     onDone: () => void;
     /** Joining a table as an anonymous player, which saves nothing and has no way back. */
     joining?: boolean;
 }
 
+/** The steps of a new character, so someone new sees a few fields at a time. */
+const steps = ['Look', 'Numbers', 'Companions'];
+
 /**
  * A character's or a companion's picture, name, ring, size and numbers, new or changed, on the
- * account page and the join form.
+ * account page and the join form. A new character is made in steps, each a pane of the one form,
+ * so every field is sent together at the end, its companions saved once it exists.
  */
 export function PieceForm({ title, start, character, ring, onSave, onDone, joining }: PieceFormProps)
 {
     const authToken = useAuthToken();
     const [size, setSize] = useState<CreatureSize>(start.size ?? 'medium');
     const [color, setColor] = useState(start.color ?? ringColours[0]);
-    const name = start.name ?? '';
+    // Kept as typed, so the picture ring of the next step shows its first letter.
+    const [name, setName] = useState(start.name ?? '');
+    const stepped = character && !start.name;
+    const [step, setStep] = useState(0);
+    const panes = useRef<HTMLDivElement>(null);
+    const last = !stepped || step === steps.length - 1;
+    const [companions, setCompanions] = useState<CompanionDraft[]>([]);
+    const [draft, setDraft] = useState(emptyDraft);
+    // The companion's fields stay folded behind a button until one is wanted.
+    const [drafting, setDrafting] = useState(false);
+    const drafted = draft.name.trim() !== '' && draft.maxHp !== '' && draft.ac !== '';
+    const asCompanion = () => ({ name: draft.name.trim(), size: draft.size, maxHp: Number(draft.maxHp), ac: Number(draft.ac) });
+
+    const addCompanion = () =>
+    {
+        if (!drafted)
+            return notify('Give the companion a name, Max HP and AC.');
+
+        setCompanions([...companions, asCompanion()]);
+        setDraft(emptyDraft);
+        setDrafting(false);
+    };
+
+    const stopDrafting = () =>
+    {
+        setDraft(emptyDraft);
+        setDrafting(false);
+    };
+
+    // Before the last step, sending the form checks this step's fields and moves on instead.
+    const next = (event: FormEvent<HTMLFormElement>) =>
+    {
+        if (last)
+            return;
+
+        event.preventDefault();
+        const fields = panes.current?.children[step]?.querySelectorAll('input') ?? [];
+
+        if (Array.from(fields).every((field) => field.reportValidity()))
+            setStep(step + 1);
+
+    };
 
     // The picture is shrunk first, and goes up once the character or summon exists.
     const [, save, saving] = useActionState((_: void, form: FormData) =>
@@ -119,7 +176,8 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
 
         return avatar.then(
             (blob) =>
-                onSave(fields)
+                // One filled in but not added yet goes along too, as Join was meant for it as well.
+                onSave(fields, drafting && drafted ? [...companions, asCompanion()] : companions)
                     .then(async (to) =>
                     {
                         if (blob && !(await uploadAvatar(to, blob, authToken)))
@@ -132,16 +190,15 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
         );
     }, undefined);
 
-    return (
-        <form action={save} className="ttrpg-piece-form">
-            <h3 className="ttrpg-subhead">{title}</h3>
-            <div className="ttrpg-piece-form__top">
-                <PictureRing name={name} color={character ? color : (ring ?? ringColours[0])} avatar={start.avatar} />
-                <label className="ttrpg-field ttrpg-piece-form__name">
-                    Name
-                    <input name="name" maxLength={30} autoComplete="off" required autoFocus defaultValue={name} />
-                </label>
-            </div>
+    const nameField = (
+        <label className="ttrpg-field ttrpg-piece-form__name">
+            Name
+            <input name="name" maxLength={30} autoComplete="off" required autoFocus defaultValue={start.name} onChange={(event) => setName(event.target.value)} />
+        </label>
+    );
+    const picture = <PictureRing name={name} color={character ? color : (ring ?? ringColours[0])} avatar={start.avatar} />;
+    const look = (
+        <>
             {character && (
                 <div className="ttrpg-field">
                     Ring colour
@@ -152,36 +209,149 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
                 Size
                 <SizePicker size={size} onChange={setSize} />
             </div>
-            <div className="ttrpg-settings">
-                <label>
-                    Max HP
-                    <input name="maxHp" type="number" inputMode="numeric" min={1} max={9999} required defaultValue={start.maxHp} />
-                </label>
-                <label>
-                    AC
-                    <input name="ac" type="number" inputMode="numeric" min={0} max={50} required defaultValue={start.ac} />
-                </label>
-                {character && (
-                    <label title="Passive Perception">
-                        Perception
-                        <input name="perception" type="number" inputMode="numeric" min={0} max={50} required defaultValue={start.perception} />
+        </>
+    );
+    const numbers = (
+        <div className="ttrpg-stat-boxes">
+            <StatBox icon={faHeart} label="Max HP">
+                <input name="maxHp" type="number" inputMode="numeric" min={1} max={9999} required placeholder="0" defaultValue={start.maxHp} />
+            </StatBox>
+            <StatBox icon={faShieldHalved} label="AC" title="Armour class">
+                <input name="ac" type="number" inputMode="numeric" min={0} max={50} required placeholder="0" defaultValue={start.ac} />
+            </StatBox>
+            {character && (
+                <StatBox icon={faEye} label="Perception" title="Passive Perception">
+                    <input name="perception" type="number" inputMode="numeric" min={0} max={50} required placeholder="10" defaultValue={start.perception} />
+                </StatBox>
+            )}
+            {character && (
+                <StatBox icon={faBolt} label="Initiative" title="Added to initiative rolls">
+                    <input name="initiative" type="number" inputMode="numeric" min={-20} max={30} placeholder="+0" defaultValue={start.initiative} />
+                </StatBox>
+            )}
+        </div>
+    );
+    // The draft's fields have no name, so the form's own data leaves them out, and Enter adds it.
+    const companionsStep = (
+        <div className="ttrpg-piece-form__companions">
+            <p className="ttrpg-pop__hint">A pet, familiar or summon. Skip this if there is none.</p>
+            {companions.length > 0 && (
+                <ul className="ttrpg-piece-form__drafts">
+                    {companions.map((companion, index) => (
+                        <li key={index}>
+                            <span className="ttrpg-row__text">
+                                <span className="ttrpg-row__name">{companion.name}</span>
+                                <span className="ttrpg-row__detail">
+                                    HP {companion.maxHp} · AC {companion.ac}
+                                </span>
+                            </span>
+                            <button type="button" className="ttrpg-icon-button" aria-label={`Remove ${companion.name}`} onClick={() => setCompanions(companions.filter((_, other) => other !== index))}>
+                                <FontAwesomeIcon icon={faXmark} />
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            {drafting ? (
+                <div
+                    className="ttrpg-piece-form__draft"
+                    onKeyDown={(event) =>
+                    {
+                        if (event.key !== 'Enter')
+                            return;
+
+                        event.preventDefault();
+                        addCompanion();
+                    }}
+                >
+                    <label className="ttrpg-field">
+                        Name
+                        <input maxLength={30} autoComplete="off" autoFocus value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
                     </label>
-                )}
-                {character && (
-                    <label title="Added to initiative rolls">
-                        Initiative
-                        <input name="initiative" type="number" inputMode="numeric" min={-20} max={30} placeholder="+0" defaultValue={start.initiative} />
-                    </label>
-                )}
-            </div>
-            <div className="ttrpg-popover__foot">
-                {!joining && (
-                    <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={onDone}>
-                        Cancel
+                    <div className="ttrpg-field">
+                        Size
+                        <SizePicker size={draft.size} onChange={(size) => setDraft({ ...draft, size })} />
+                    </div>
+                    <div className="ttrpg-stat-boxes">
+                        <StatBox icon={faHeart} label="Max HP">
+                            <input type="number" inputMode="numeric" min={1} max={9999} placeholder="0" value={draft.maxHp} onChange={(event) => setDraft({ ...draft, maxHp: event.target.value })} />
+                        </StatBox>
+                        <StatBox icon={faShieldHalved} label="AC" title="Armour class">
+                            <input type="number" inputMode="numeric" min={0} max={50} placeholder="0" value={draft.ac} onChange={(event) => setDraft({ ...draft, ac: event.target.value })} />
+                        </StatBox>
+                    </div>
+                    <div className="ttrpg-popover__foot">
+                        <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={stopDrafting}>
+                            Cancel
+                        </button>
+                        <button type="button" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" onClick={addCompanion}>
+                            <FontAwesomeIcon icon={faCheck} />
+                            Save companion
+                        </button>
+                    </div>
+                </div>
+            ) : (
+                companions.length < maxSummons && (
+                    <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={() => setDrafting(true)}>
+                        <FontAwesomeIcon icon={faPlus} />
+                        {companions.length > 0 ? 'Add another' : 'Add companion'}
                     </button>
+                )
+            )}
+        </div>
+    );
+    const pane = (index: number) => `ttrpg-pane ttrpg-piece-form__step${step === index ? '' : ' ttrpg-pane--away'}`;
+
+    return (
+        <form action={save} onSubmit={next} noValidate={!last} className="ttrpg-piece-form">
+            <h3 className="ttrpg-subhead">{title}</h3>
+            {stepped ? (
+                <>
+                    <ol className="ttrpg-steps" aria-label="Steps">
+                        {steps.map((label, index) => (
+                            <li key={label} aria-current={step === index ? 'step' : undefined} className={index < step ? 'ttrpg-steps__done' : undefined}>
+                                {label}
+                            </li>
+                        ))}
+                    </ol>
+                    <div ref={panes} className="ttrpg-panes">
+                        <div className={pane(0)} inert={step !== 0}>
+                            <div className="ttrpg-piece-form__portrait">{picture}</div>
+                            {nameField}
+                            {look}
+                        </div>
+                        <div className={pane(1)} inert={step !== 1}>
+                            {numbers}
+                        </div>
+                        <div className={pane(2)} inert={step !== 2}>
+                            {companionsStep}
+                        </div>
+                    </div>
+                </>
+            ) : (
+                <>
+                    <div className="ttrpg-piece-form__top">
+                        {picture}
+                        {nameField}
+                    </div>
+                    {look}
+                    {numbers}
+                </>
+            )}
+            <div className="ttrpg-popover__foot">
+                {stepped && step > 0 ? (
+                    <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={() => setStep(step - 1)}>
+                        Back
+                    </button>
+                ) : (
+                    !joining && (
+                        <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={onDone}>
+                            Cancel
+                        </button>
+                    )
                 )}
                 <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={saving}>
-                    {joining ? (saving ? 'Joining' : 'Join') : saving ? 'Saving' : 'Save'}
+                    {!last ? 'Next' : joining ? (saving ? 'Joining' : 'Join') : saving ? 'Saving' : 'Save'}
                 </button>
             </div>
         </form>
@@ -374,7 +544,20 @@ export function CharacterList({ onJoin }: { onJoin?: (character: Character) => P
                 ))}
                 {editing === 'new' && (
                     <li className="ttrpg-summon">
-                        <PieceForm title="New character" start={{}} character onSave={(fields) => saveCharacter(fields).then((id) => ({ character: id }))} onDone={done} />
+                        <PieceForm
+                            title="New character"
+                            start={{}}
+                            character
+                            onSave={(fields, drafts) =>
+                                saveCharacter(fields).then(async (id) =>
+                                {
+                                    for (const companion of drafts)
+                                        await saveCompanion({ characterId: id, ...companion });
+
+                                    return { character: id };
+                                })}
+                            onDone={done}
+                        />
                     </li>
                 )}
             </ul>

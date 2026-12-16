@@ -1984,9 +1984,13 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         if (prop && options.onPropMenu?.(prop.id, { x: event.clientX, y: event.clientY }))
             return;
 
+        // A tool with nothing on the map, like Select or Monsters, is put away all the same.
         if (!tool)
-            return;
+        {
+            options.onToolCancel?.();
 
+            return;
+        }
 
         toolPointerId = null;
 

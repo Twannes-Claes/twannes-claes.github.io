@@ -5,7 +5,6 @@ import {
     faImage,
     faPen,
     faPlus,
-    faSmog,
     faTrashCan,
     faXmark,
 } from '@fortawesome/free-solid-svg-icons';
@@ -19,6 +18,7 @@ import { confirmAction } from '../services/confirm';
 import { fileSize } from '../services/images';
 
 import { RingPicker } from './RingPicker';
+import { SettingRow, SwitchRow } from './SettingGroup';
 
 interface ScenarioListProps
 {
@@ -133,213 +133,210 @@ export function ScenarioList({
                     <span className="ttrpg-scenarios__current">{active.name}</span>
                     <FontAwesomeIcon icon={faChevronDown} className="ttrpg-scenarios__chevron" />
                 </summary>
-                <div className="ttrpg-settings ttrpg-scenarios__body">
+                <div className="ttrpg-groups ttrpg-scenarios__body">
+                    <section className="ttrpg-group" aria-label="Maps">
+                        <h3 className="ttrpg-group__title">Maps</h3>
 
-                    {/* The open map, or its name while renaming, then what can be done to it, like the grid's
+                        {/* The open map, or its name while renaming, then what can be done to it, like the grid's
                 choices in GridPanel.tsx. */}
-                    {renaming ? (
-                        <input
-                            defaultValue={active.name}
-                            aria-label="Map name"
-                            autoFocus
-                            onFocus={(event) => event.currentTarget.select()}
-                            onBlur={(event) =>
-                            {
-                                const name = event.target.value.trim();
-
-                                if (name && name !== active.name)
-                                    onRename(active.id, name);
-
-                                setRenaming(false);
-                            }}
-                            onKeyDown={(event) =>
-                            {
-                                if (event.key === 'Enter')
-                                    event.currentTarget.blur();
-
-                                // Back to the old name: set it before the blur saves the field.
-                                if (event.key === 'Escape')
+                        {renaming ? (
+                            <input
+                                defaultValue={active.name}
+                                aria-label="Map name"
+                                autoFocus
+                                onFocus={(event) => event.currentTarget.select()}
+                                onBlur={(event) =>
                                 {
-                                    event.currentTarget.value = active.name;
-                                    event.currentTarget.blur();
-                                }
-                            }}
-                        />
-                    ) : (
-                        <ol className="ttrpg-scenarios__maps" aria-label="Maps">
-                            {scenarios.map((scenario, index) => (
-                                <li key={scenario.id}>
-                                    <button
-                                        type="button"
-                                        aria-current={scenario.id === active.id}
-                                        data-over={over === scenario.id && dragged !== scenario.id ? true : undefined}
-                                        title="Open, or drag to reorder"
-                                        draggable
-                                        onClick={() => onSelect(scenario.id)}
-                                        onKeyDown={(event) =>
-                                        {
-                                            const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+                                    const name = event.target.value.trim();
 
-                                            if (!event.altKey || !step || !scenarios[index + step])
-                                                return;
+                                    if (name && name !== active.name)
+                                        onRename(active.id, name);
 
-                                            event.preventDefault();
-                                            onMove(scenario.id, index + step);
-                                        }}
-                                        onDragStart={(event) =>
-                                        {
-                                            event.dataTransfer.effectAllowed = 'move';
-                                            setDragged(scenario.id);
-                                        }}
-                                        onDragEnd={() =>
-                                        {
-                                            setDragged(null);
-                                            setOver(null);
-                                        }}
-                                        onDragOver={(event) =>
-                                        {
-                                            if (!dragged)
-                                                return;
+                                    setRenaming(false);
+                                }}
+                                onKeyDown={(event) =>
+                                {
+                                    if (event.key === 'Enter')
+                                        event.currentTarget.blur();
 
-                                            event.preventDefault();
-                                            setOver(scenario.id);
-                                        }}
-                                        onDrop={(event) =>
-                                        {
-                                            if (!dragged)
-                                                return;
-
-                                            // Not a file for the editor to open, see dropped in MapEditor.tsx.
-                                            event.preventDefault();
-                                            event.stopPropagation();
-
-                                            if (dragged !== scenario.id)
-                                                onMove(dragged, index);
-
-                                        }}
-                                    >
-                                        {scenario.name}
-                                    </button>
-                                </li>
-                            ))}
-                        </ol>
-                    )}
-                    <div className="ttrpg-settings__choices" role="group" aria-label="This map">
-                        <button
-                            type="button"
-                            className="ttrpg-segment"
-                            aria-label="Rename"
-                            aria-pressed={renaming}
-                            title="Rename"
-                            // The field keeps focus on the press; the click then saves it by letting go of it,
-                            // as a click away would, rather than closing it unsaved.
-                            onPointerDown={(event) => event.preventDefault()}
-                            onClick={() =>
-                            {
-                                if (!renaming)
-                                    setRenaming(true);
-                                else if (document.activeElement instanceof HTMLInputElement)
-                                    document.activeElement.blur();
-
-                            }}
-                        >
-                            <FontAwesomeIcon icon={faPen} />
-                        </button>
-                        <button
-                            type="button"
-                            className="ttrpg-segment"
-                            aria-label="Duplicate"
-                            title="Duplicate"
-                            onClick={() => onDuplicate(active.id)}
-                        >
-                            <FontAwesomeIcon icon={faCopy} />
-                        </button>
-                        <button
-                            type="button"
-                            className="ttrpg-segment"
-                            aria-label="Delete"
-                            title="Delete"
-                            disabled={scenarios.length === 1}
-                            onClick={() =>
-                                void confirmAction(`Delete ${active.name}? Its walls, props and fog of war go with it.`, 'Delete').then(
-                                    (yes) => yes && onDelete(active.id),
-                                )}
-                        >
-                            <FontAwesomeIcon icon={faTrashCan} />
-                        </button>
-                    </div>
-
-                    <div className="ttrpg-scenarios__background">
-                        <label
-                            className="ttrpg-segment"
-                            title={backgroundBytes === undefined ? 'Map picture' : `This map's picture, ${fileSize(backgroundBytes)}`}
-                        >
-                            <FontAwesomeIcon icon={faImage} />
-                            {active.background ? 'Change background' : 'Add background'}
-                            <input
-                                type="file"
-                                accept="image/png,image/webp,image/jpeg"
-                                className="ttrpg-hidden-input"
-                                onChange={picked(onBackground)}
+                                    // Back to the old name: set it before the blur saves the field.
+                                    if (event.key === 'Escape')
+                                    {
+                                        event.currentTarget.value = active.name;
+                                        event.currentTarget.blur();
+                                    }
+                                }}
                             />
-                        </label>
-                        {active.background && (
-                            <button
-                                type="button"
-                                className="ttrpg-icon-button ttrpg-icon-button--small"
-                                aria-label="Remove background"
-                                title="Remove background"
-                                onClick={onRemoveBackground}
-                            >
-                                <FontAwesomeIcon icon={faXmark} />
-                            </button>
+                        ) : (
+                            <ol className="ttrpg-scenarios__maps" aria-label="Maps">
+                                {scenarios.map((scenario, index) => (
+                                    <li key={scenario.id}>
+                                        <button
+                                            type="button"
+                                            aria-current={scenario.id === active.id}
+                                            data-over={over === scenario.id && dragged !== scenario.id ? true : undefined}
+                                            title="Open, or drag to reorder"
+                                            draggable
+                                            onClick={() => onSelect(scenario.id)}
+                                            onKeyDown={(event) =>
+                                            {
+                                                const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+
+                                                if (!event.altKey || !step || !scenarios[index + step])
+                                                    return;
+
+                                                event.preventDefault();
+                                                onMove(scenario.id, index + step);
+                                            }}
+                                            onDragStart={(event) =>
+                                            {
+                                                event.dataTransfer.effectAllowed = 'move';
+                                                setDragged(scenario.id);
+                                            }}
+                                            onDragEnd={() =>
+                                            {
+                                                setDragged(null);
+                                                setOver(null);
+                                            }}
+                                            onDragOver={(event) =>
+                                            {
+                                                if (!dragged)
+                                                    return;
+
+                                                event.preventDefault();
+                                                setOver(scenario.id);
+                                            }}
+                                            onDrop={(event) =>
+                                            {
+                                                if (!dragged)
+                                                    return;
+
+                                                // Not a file for the editor to open, see dropped in MapEditor.tsx.
+                                                event.preventDefault();
+                                                event.stopPropagation();
+
+                                                if (dragged !== scenario.id)
+                                                    onMove(dragged, index);
+
+                                            }}
+                                        >
+                                            {scenario.name}
+                                        </button>
+                                    </li>
+                                ))}
+                            </ol>
                         )}
-                    </div>
+                        <div className="ttrpg-scenarios__new" role="group" aria-label="New map">
+                            <button type="button" className="ttrpg-segment" title="A new blank map" onClick={onNew}>
+                                <FontAwesomeIcon icon={faPlus} />
+                                Blank
+                            </button>
+                            <label className="ttrpg-segment" title="From Dungeondraft or Dungeon Alchemist">
+                                <FontAwesomeIcon icon={faFileImport} />
+                                Import
+                                <input
+                                    type="file"
+                                    accept=".dd2vtt,.uvtt,.json"
+                                    className="ttrpg-hidden-input"
+                                    onChange={picked(onImport)}
+                                />
+                            </label>
+                            <label className="ttrpg-segment" title="A new map from a picture">
+                                <FontAwesomeIcon icon={faImage} />
+                                Picture
+                                <input
+                                    type="file"
+                                    accept="image/png,image/webp,image/jpeg"
+                                    className="ttrpg-hidden-input"
+                                    onChange={picked(onPicture)}
+                                />
+                            </label>
+                        </div>
+                    </section>
+                    {/* Its own actions beside the heading, so the card holds only its settings. */}
+                    <section className="ttrpg-group" aria-label="This map">
+                        <div className="ttrpg-scenarios__head">
+                            <h3 className="ttrpg-group__title">This map</h3>
+                            <span className="ttrpg-scenarios__actions" role="group" aria-label="This map">
+                                <button
+                                    type="button"
+                                    className="ttrpg-icon-button ttrpg-icon-button--small"
+                                    aria-label="Rename"
+                                    aria-pressed={renaming}
+                                    title="Rename"
+                                    // The field keeps focus on the press; the click then saves it by letting go of it,
+                                    // as a click away would, rather than closing it unsaved.
+                                    onPointerDown={(event) => event.preventDefault()}
+                                    onClick={() =>
+                                    {
+                                        if (!renaming)
+                                            setRenaming(true);
+                                        else if (document.activeElement instanceof HTMLInputElement)
+                                            document.activeElement.blur();
 
-                    <h3 className="ttrpg-subhead">Around the map</h3>
-                    <RingPicker value={active.outside ?? defaultOutside} onChange={onOutside} label="Around the map" colours={outsideColours} />
-
-                    <h3 className="ttrpg-subhead">Fog of war</h3>
-                    <div className="ttrpg-settings__choices">
-                        <button
-                            type="button"
-                            className="ttrpg-segment"
-                            aria-pressed={active.fogOff !== true}
-                            title="Players see only what their tokens see"
-                            onClick={() => onFogOff(active.fogOff !== true)}
-                        >
-                            <FontAwesomeIcon icon={faSmog} />
-                            {active.fogOff ? 'Off' : 'On'}
-                        </button>
-                    </div>
-
-                    <h3 className="ttrpg-subhead">New map</h3>
-                    <div className="ttrpg-settings__choices">
-                        <button type="button" className="ttrpg-segment" title="A new blank map" onClick={onNew}>
-                            <FontAwesomeIcon icon={faPlus} />
-                            Blank
-                        </button>
-                        <label className="ttrpg-segment" title="From Dungeondraft or Dungeon Alchemist">
-                            <FontAwesomeIcon icon={faFileImport} />
-                            Import
-                            <input
-                                type="file"
-                                accept=".dd2vtt,.uvtt,.json"
-                                className="ttrpg-hidden-input"
-                                onChange={picked(onImport)}
-                            />
-                        </label>
-                        <label className="ttrpg-segment" title="A new map from a picture">
-                            <FontAwesomeIcon icon={faImage} />
-                            Picture
-                            <input
-                                type="file"
-                                accept="image/png,image/webp,image/jpeg"
-                                className="ttrpg-hidden-input"
-                                onChange={picked(onPicture)}
-                            />
-                        </label>
-                    </div>
+                                    }}
+                                >
+                                    <FontAwesomeIcon icon={faPen} />
+                                </button>
+                                <button
+                                    type="button"
+                                    className="ttrpg-icon-button ttrpg-icon-button--small"
+                                    aria-label="Duplicate"
+                                    title="Duplicate"
+                                    onClick={() => onDuplicate(active.id)}
+                                >
+                                    <FontAwesomeIcon icon={faCopy} />
+                                </button>
+                                <button
+                                    type="button"
+                                    className="ttrpg-icon-button ttrpg-icon-button--small"
+                                    aria-label="Delete"
+                                    title="Delete"
+                                    disabled={scenarios.length === 1}
+                                    onClick={() =>
+                                        void confirmAction(`Delete ${active.name}? Its walls, props and fog of war go with it.`, 'Delete').then(
+                                            (yes) => yes && onDelete(active.id),
+                                        )}
+                                >
+                                    <FontAwesomeIcon icon={faTrashCan} />
+                                </button>
+                            </span>
+                        </div>
+                        <div className="ttrpg-group__card">
+                            <SettingRow label="Background">
+                                <span className="ttrpg-scenarios__background">
+                                    <label
+                                        className="ttrpg-segment"
+                                        title={backgroundBytes === undefined ? 'Map picture' : `This map's picture, ${fileSize(backgroundBytes)}`}
+                                    >
+                                        <FontAwesomeIcon icon={faImage} />
+                                        {active.background ? 'Change' : 'Add'}
+                                        <input
+                                            type="file"
+                                            accept="image/png,image/webp,image/jpeg"
+                                            className="ttrpg-hidden-input"
+                                            onChange={picked(onBackground)}
+                                        />
+                                    </label>
+                                    {active.background && (
+                                        <button
+                                            type="button"
+                                            className="ttrpg-icon-button ttrpg-icon-button--small"
+                                            aria-label="Remove background"
+                                            title="Remove background"
+                                            onClick={onRemoveBackground}
+                                        >
+                                            <FontAwesomeIcon icon={faXmark} />
+                                        </button>
+                                    )}
+                                </span>
+                            </SettingRow>
+                            <SettingRow label="Around the map" stacked>
+                                <RingPicker value={active.outside ?? defaultOutside} onChange={onOutside} label="Around the map" colours={outsideColours} />
+                            </SettingRow>
+                            <SwitchRow label="Fog of war" hint="Players see what their tokens see" on={active.fogOff !== true} onChange={(on) => onFogOff(!on)} />
+                        </div>
+                    </section>
                 </div>
             </details>
         </aside>

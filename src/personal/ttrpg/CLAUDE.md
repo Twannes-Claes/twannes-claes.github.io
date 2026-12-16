@@ -33,7 +33,18 @@ into the shared piece, not beside it.
 - **Panels:** `Popover` in `components/Popover.tsx`, and the single `panel` state in
   `components/MapEditor.tsx`, so one panel per spot is open. A tool's pop-out above the dock,
   like Draw or Reveal, is a `ttrpg-pop__panel` with a heading, small subheads and a
-  `ttrpg-pop__hint`, and opening it closes the dock panel through `pickPlayTool`.
+  `ttrpg-pop__hint`, and opening it closes the dock panel through `pickPlayTool`. A press beside
+  a panel closes it with `usePressOutside` in `components/useKeys.ts`.
+- **Tucked away controls:** `Drawer` in `components/Drawer.tsx`, a button whose pop-out holds the
+  rarer ones, like the GM dock's Fight and Table and the edit rail's groups.
+- **A player's bar:** `TabBar` in `components/TabBar.tsx`, Map, Dice, Chat and Me, on a phone and
+  in the GM's Player view.
+- **Settings:** `SettingGroup`, `SettingRow` and `SwitchRow` in `components/SettingGroup.tsx`,
+  named cards of rows, each with an icon and a short hint under its name rather than a tooltip.
+- **Picking from a list:** `Dropdown` in `components/Dropdown.tsx`, never a native select, whose
+  list cannot take the app's look.
+- **Numbers:** `StatBox` in `components/StatBox.tsx`, a number as a box on a sheet, in
+  `ttrpg-stat-boxes`, for a character's and a token's numbers.
 - **Tabs and folding parts:** `Fold` in `components/Fold.tsx`, one per tab or per part that comes
   and goes. Tabs that must keep one height crossfade in `ttrpg-panes`, as `RowEditor` does.
 - **Leaving:** `useLeaving` and its `popsIn` list in `components/Shell.tsx`.

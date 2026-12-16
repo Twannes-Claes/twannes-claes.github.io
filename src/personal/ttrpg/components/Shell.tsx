@@ -47,6 +47,7 @@ const popsIn = [
     '.ttrpg-spells',
     '.ttrpg-rail',
     '.ttrpg-dock',
+    '.ttrpg-tabbar',
     '.ttrpg-scenarios',
 ].join(', ');
 
@@ -135,7 +136,20 @@ export function Shell({ title, home = '/ttrpg', children }: ShellProps)
     }, [style]);
 
     return (
-        <div ref={root} className="ttrpg" data-theme={theme} data-style={style} style={{ '--ttrpg-accent': accent, '--ttrpg-cursor': cursorOf(accent) } as CSSProperties}>
+        <div
+            ref={root}
+            className="ttrpg"
+            data-theme={theme}
+            data-style={style}
+            style={{ '--ttrpg-accent': accent, '--ttrpg-cursor': cursorOf(accent) } as CSSProperties}
+            // A number field takes e and + for exponents, which no number in the app has.
+            onKeyDownCapture={(event) =>
+            {
+                if (event.target instanceof HTMLInputElement && event.target.type === 'number' && ['e', 'E', '+'].includes(event.key))
+                    event.preventDefault();
+
+            }}
+        >
             <Head>
                 <title>{`${title} | TTRPG`}</title>
                 <meta name="robots" content="noindex, nofollow" />

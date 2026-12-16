@@ -428,7 +428,7 @@ export const setConditions = mutation({
 });
 
 /** A token document as the shared map code reads it, see resizedSpot in map/spawn.ts. */
-function mapped(doc: Doc<'tokens'>)
+export function mapped(doc: Doc<'tokens'>)
 {
     return { id: doc._id as string, x: doc.x, y: doc.y, size: doc.size, summonOf: doc.summonOf as string | undefined };
 }

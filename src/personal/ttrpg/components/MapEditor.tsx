@@ -1,4 +1,4 @@
-import { faCheck, faDice, faDiceD20, faHatWizard, faPen, faSnowflake, faTriangleExclamation, faTv } from '@fortawesome/free-solid-svg-icons';
+import { faBell, faCheck, faDiceD20, faDroplet, faHatWizard, faHeartCrack, faPalette, faPen, faSkull, faSnowflake, faTriangleExclamation, faTv, faUserSecret } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEffect, useEffectEvent, useRef, useState, type DragEvent, type MouseEvent } from 'react';
 
@@ -35,7 +35,7 @@ import { FogPanel } from './FogPanel';
 import { AttackButton, gmAttacker, HitSheet } from './HitSheet';
 import { GridPanel } from './GridPanel';
 import { CheckPanel } from './CheckPanel';
-import { ChatButton, ChatPanel } from './ChatPanel';
+import { ChatPanel } from './ChatPanel';
 import { DicePanel } from './DicePanel';
 import { InitiativePanel } from './InitiativePanel';
 import { LiveControls, Players } from './LiveControls';
@@ -51,7 +51,9 @@ import { RulerPicker } from './RulerPicker';
 import { ScenarioList } from './ScenarioList';
 import { Settings } from './Settings';
 import { StatBlock } from './StatBlock';
+import { TabBar } from './TabBar';
 import { SelectPanel } from './SelectPanel';
+import { SettingGroup, SettingRow, SwitchRow } from './SettingGroup';
 import { PropMenu, TokenMenu } from './TokenMenu';
 import { Tray } from './Tray';
 import { ToolRail } from './ToolRail';
@@ -1382,89 +1384,35 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     hidden={idle}
                     table={
                         <>
-                            <section className="ttrpg-shortcuts" aria-label="Game system">
-                                <h3 className="ttrpg-subhead">Game system</h3>
-                                <div className="ttrpg-settings__choices">
-                                    {gameSystems.map((choice) => (
-                                        <button
-                                            key={choice.id}
-                                            type="button"
-                                            className="ttrpg-segment"
-                                            aria-pressed={system === choice.id}
-                                            onClick={() => setSystem(choice.id)}
-                                        >
-                                            {choice.name}
-                                        </button>
-                                    ))}
-                                </div>
-                            </section>
-                            <section className="ttrpg-shortcuts" aria-label="Initiative">
-                                <h3 className="ttrpg-subhead">Initiative</h3>
-                                <div className="ttrpg-settings__choices">
-                                    <button
-                                        type="button"
-                                        className="ttrpg-segment"
-                                        aria-pressed={upNext}
-                                        title="Tell the next player"
-                                        onClick={() => setUpNext(!upNext)}
-                                    >
-                                        Up next
-                                    </button>
-                                </div>
-                            </section>
-                            <section className="ttrpg-shortcuts" aria-label="Blood">
-                                <h3 className="ttrpg-subhead">Blood</h3>
-                                <div className="ttrpg-settings__choices">
-                                    <button
-                                        type="button"
-                                        className="ttrpg-segment"
-                                        aria-pressed={blood.ground}
-                                        title="Trails and pools"
-                                        onClick={() => setBlood({ ground: !blood.ground })}
-                                    >
-                                        On the ground
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="ttrpg-segment"
-                                        aria-pressed={blood.wounds}
-                                        title="Red in hurt tokens"
-                                        onClick={() => setBlood({ wounds: !blood.wounds })}
-                                    >
-                                        On tokens
-                                    </button>
-                                </div>
-                            </section>
-                            <section className="ttrpg-shortcuts" aria-label="Death saves">
-                                <h3 className="ttrpg-subhead">Death saves</h3>
-                                <div className="ttrpg-settings__choices">
-                                    <button
-                                        type="button"
-                                        className="ttrpg-segment"
-                                        aria-pressed={!secretSaves}
-                                        onClick={() => setSecretSaves(!secretSaves)}
-                                    >
-                                        Players see them
-                                    </button>
-                                </div>
-                            </section>
-                            <section className="ttrpg-shortcuts" aria-label="Whispers">
-                                <h3 className="ttrpg-subhead">Whispers</h3>
-                                <div className="ttrpg-settings__choices">
-                                    <button
-                                        type="button"
-                                        className="ttrpg-segment"
-                                        aria-pressed={!privateWhispers}
-                                        onClick={() => setPrivateWhispers(!privateWhispers)}
-                                    >
-                                        You see players' whispers
-                                    </button>
-                                </div>
-                            </section>
-                            <section className="ttrpg-shortcuts" aria-label="GM colour" title="Your chat, pings and lines">
-                                <h3 className="ttrpg-subhead">GM colour</h3>
-                                <RingPicker value={gmColor} onChange={setGmColor} label="GM colour" />
-                            </section>
+                            <SettingGroup title="Rules">
+                                <SettingRow label="Game system" icon={faDiceD20} hint="Its conditions and rules" stacked>
+                                    <div className="ttrpg-settings__choices">
+                                        {gameSystems.map((choice) => (
+                                            <button
+                                                key={choice.id}
+                                                type="button"
+                                                className="ttrpg-segment"
+                                                aria-pressed={system === choice.id}
+                                                onClick={() => setSystem(choice.id)}
+                                            >
+                                                {choice.name}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </SettingRow>
+                                <SwitchRow label="Warn who is up next" icon={faBell} hint="A heads-up for the next player" on={upNext} onChange={setUpNext} />
+                                <SwitchRow label="Players see death saves" icon={faSkull} hint="Shown on every screen" on={!secretSaves} onChange={(shown) => setSecretSaves(!shown)} />
+                            </SettingGroup>
+                            <SettingGroup title="Blood">
+                                <SwitchRow label="On the ground" icon={faDroplet} hint="Trails and pools" on={blood.ground} onChange={(ground) => setBlood({ ground })} />
+                                <SwitchRow label="On tokens" icon={faHeartCrack} hint="Red on hurt tokens" on={blood.wounds} onChange={(wounds) => setBlood({ wounds })} />
+                            </SettingGroup>
+                            <SettingGroup title="Chat">
+                                <SwitchRow label="Read players' whispers" icon={faUserSecret} hint="Between players, in your chat" on={!privateWhispers} onChange={(seen) => setPrivateWhispers(!seen)} />
+                                <SettingRow label="GM colour" icon={faPalette} hint="Your chat, pings and lines" stacked>
+                                    <RingPicker value={gmColor} onChange={setGmColor} label="GM colour" />
+                                </SettingRow>
+                            </SettingGroup>
                         </>
                     }
                 />
@@ -1636,13 +1584,23 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                             togglePanel('music');
                         }}
                         musicOpen={panel === 'music'}
+                        onDrawer={() =>
+                        {
+                            setPanel(null);
+                            setPlayTool('open-doors');
+                        }}
                     />
                 )
             )}
 
-            {/* The Player view has a phone's ruler and pen and nothing more, so it stays the map. */}
+            {/* The Player view has a phone's bar, without the Me tab, so it stays the map. */}
             {mode === 'players' && !pending && !targets && (
-                <div className={`ttrpg-panel ttrpg-corner ttrpg-corner--left${idle ? ' ttrpg-hidden' : ''}`}>
+                <TabBar
+                    tab={panel === 'dice' || panel === 'chat' ? panel : 'map'}
+                    onTab={(next) => (next === 'dice' || next === 'chat' ? togglePanel(next) : setPanel(null))}
+                    chatUnread={chatUnread}
+                    hidden={idle}
+                >
                     <RulerPicker
                         tool={playTool}
                         onMeasure={(next) => pickPlayTool(next ?? 'open-doors')}
@@ -1657,11 +1615,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         start
                     />
                     <AttackButton onClick={startTargets} />
-                    <button type="button" className="ttrpg-segment" aria-pressed={panel === 'dice'} aria-expanded={panel === 'dice'} aria-label="Dice" title="Roll dice" onClick={() => togglePanel('dice')}>
-                        <FontAwesomeIcon icon={faDice} />
-                    </button>
-                    <ChatButton open={panel === 'chat'} unread={chatUnread} onClick={() => togglePanel('chat')} />
-                </div>
+                </TabBar>
             )}
 
             {mode === 'gm' && !pending && !idle && panel === 'fog' && (

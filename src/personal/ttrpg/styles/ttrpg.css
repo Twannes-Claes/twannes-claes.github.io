@@ -90,6 +90,8 @@ html:has(.ttrpg[data-theme='light']) {
        sets its own keeps it. */
     cursor: var(--ttrpg-cursor);
     font-family: var(--ttrpg-font);
+    /* Its own, as the portfolio's body sets a thin 200 that every plain label would inherit. */
+    font-weight: 400;
     line-height: 1.5;
 }
 
@@ -235,6 +237,67 @@ html:has(.ttrpg[data-theme='light']) {
     animation: ttrpg-fade var(--ttrpg-swift) var(--ttrpg-ease);
     font-size: 0.8rem;
     text-align: center;
+}
+
+/* A drawer's controls, see components/Drawer.tsx: two to a row, as wide as each other. Narrower
+   than a tool's pop-out, as it has no settings of its own. */
+.ttrpg-drawer {
+    width: 19rem;
+}
+
+.ttrpg-drawer__items {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+}
+
+/* Icons in one column and words in another, so the rows line up. */
+.ttrpg-drawer__items > * {
+    justify-content: flex-start;
+    min-width: 0;
+    padding-inline: 0.75rem;
+}
+
+.ttrpg-drawer__wide {
+    grid-column: 1 / -1;
+    max-width: none;
+}
+
+/* Opening leftwards from its button, so a drawer at the dock's end stays on screen. Out by the
+   dock's padding and border, so the last one lines up with the dock. */
+.ttrpg-pop__menu--end {
+    right: -5px;
+    left: auto;
+    translate: none;
+    animation-name: ttrpg-rise-start;
+}
+
+/* The edit rail's drawers, one tool per row with its key, opening beside the rail. */
+.ttrpg-pop__menu--side {
+    top: -5px;
+    bottom: auto;
+    left: calc(100% + 12px);
+    width: 13rem;
+    translate: none;
+    animation-name: ttrpg-slide-side;
+}
+
+.ttrpg-pop__menu--side .ttrpg-drawer__items {
+    grid-template-columns: 1fr;
+}
+
+.ttrpg-drawer__items kbd {
+    margin-left: auto;
+    color: var(--ttrpg-muted);
+    font-family: var(--ttrpg-mono);
+    font-size: 0.75rem;
+}
+
+@keyframes ttrpg-slide-side {
+    from {
+        opacity: 0;
+        translate: calc(var(--ttrpg-lift) * -1) 0;
+    }
 }
 
 /* A choice that takes something away, red when on, like the box it drags on the map. */
@@ -407,12 +470,13 @@ html:has(.ttrpg[data-theme='light']) {
     }
 }
 
-/* The edit tools, a slim column under the home button. */
+/* The edit tools, a slim column under the home button. Above the tool's panel beside it, which
+   its drawers open over. */
 .ttrpg-rail {
     position: fixed;
     top: 72px;
     left: 16px;
-    z-index: 10;
+    z-index: 11;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -533,12 +597,14 @@ html:has(.ttrpg[data-theme='light']) {
 .ttrpg-scenarios h2,
 .ttrpg-card h2,
 .ttrpg-popover__header h2,
+.ttrpg-group__title,
 .ttrpg-subhead {
     color: var(--ttrpg-heading);
     font-family: var(--ttrpg-heading-font);
     font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0.08em;
+    white-space: nowrap;
     text-transform: uppercase;
 }
 
@@ -560,7 +626,16 @@ html:has(.ttrpg[data-theme='light']) {
        is divided by it. A panel that can grow scrolls inside, see .ttrpg-presets. */
     max-height: calc(100dvh / var(--ttrpg-ui, 1) - 88px);
     padding: 1rem;
+    transition:
+        opacity var(--ttrpg-swift) var(--ttrpg-ease),
+        visibility var(--ttrpg-swift);
     animation: ttrpg-menu-in var(--ttrpg-swift) var(--ttrpg-ease);
+}
+
+/* A rail drawer opens over where the tool's panel sits, so the panel steps aside until it shuts. */
+.ttrpg:has(.ttrpg-rail .ttrpg-drawer) .ttrpg-properties {
+    visibility: hidden;
+    opacity: 0;
 }
 
 /* The Monsters panel in Edit, which grows with monsters and one opened: the title, the presets
@@ -615,6 +690,226 @@ html:has(.ttrpg[data-theme='light']) {
     display: flex;
     align-items: center;
     gap: 0.5rem;
+}
+
+/* The settings in named cards, see components/SettingGroup.tsx: a small heading over a soft
+   well, one setting per row, its name on the left and its control on the right. */
+.ttrpg-groups {
+    display: grid;
+    gap: 1rem;
+}
+
+.ttrpg-group {
+    display: grid;
+    gap: 0.4rem;
+}
+
+.ttrpg-group__title {
+    padding-inline: 0.25rem;
+}
+
+.ttrpg-group__card {
+    display: grid;
+    /* minmax(0, ...): the rows shrink to the panel rather than push it wider. */
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.25rem 0.75rem;
+    border-radius: 14px;
+    background: var(--ttrpg-well);
+}
+
+.ttrpg-group__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    padding-block: 0.4rem;
+    color: var(--ttrpg-ink);
+    text-align: left;
+}
+
+.ttrpg-group__card > * + :not(.ttrpg-fold--shut) {
+    border-top: 1px solid var(--ttrpg-edge);
+}
+
+.ttrpg-group__label {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    min-width: 0;
+}
+
+/* A row's icon as a plain glyph in the muted ink, like a mark in a margin, not a coloured tile. */
+.ttrpg-group__icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.1rem;
+    color: var(--ttrpg-muted);
+    font-size: 0.85rem;
+}
+
+.ttrpg-group__words {
+    display: grid;
+    gap: 0.1rem;
+    min-width: 0;
+}
+
+.ttrpg-group__hint {
+    color: var(--ttrpg-muted);
+    font-size: 0.75rem;
+    line-height: 1.3;
+}
+
+/* What is not a row, like the companions or a player's numbers, gets room above and below. */
+.ttrpg-group__card > :not(.ttrpg-group__row, .ttrpg-fold) {
+    padding-block: 0.75rem;
+}
+
+/* A companion is a card in a card, so its own is an outline rather than a second well. */
+.ttrpg-group__card .ttrpg-summon {
+    background: none;
+}
+
+/* The choices of a row stay as small as their words, at the right. */
+.ttrpg-group__row .ttrpg-settings__choices {
+    flex: none;
+    flex-wrap: nowrap;
+}
+
+.ttrpg-group__row .ttrpg-settings__choices .ttrpg-segment {
+    min-height: 32px;
+    padding: 0.3rem 0.6rem;
+}
+
+.ttrpg-group__row .ttrpg-settings__line {
+    flex: 1;
+    max-width: 11rem;
+}
+
+/* Under its name, the slider and the choices take the whole row. */
+.ttrpg-group__row--stacked .ttrpg-settings__line {
+    max-width: none;
+}
+
+.ttrpg-group__row--stacked .ttrpg-settings__choices .ttrpg-segment {
+    flex: 1;
+}
+
+/* A row that does something, like changing the token's picture: its icon by its words, in the
+   buttons' font whether a button or a label, the icon lit under the pointer. */
+.ttrpg-group__row--action {
+    width: 100%;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.ttrpg-group__row--action .ttrpg-group__label {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+}
+
+.ttrpg-group__row--action .ttrpg-group__label svg {
+    width: 1rem;
+    color: var(--ttrpg-muted);
+    transition: color var(--ttrpg-quick) var(--ttrpg-ease);
+}
+
+.ttrpg-group__row--action:hover .ttrpg-group__label svg {
+    color: var(--ttrpg-ink);
+}
+
+.ttrpg-group__row--action[aria-disabled='true'] {
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+.ttrpg-group__row--danger,
+.ttrpg-group__row--danger .ttrpg-group__label svg,
+.ttrpg-group__row--danger:hover .ttrpg-group__label svg {
+    color: var(--ttrpg-danger);
+}
+
+.ttrpg-group__row--stacked {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+    padding-block: 0.6rem;
+}
+
+.ttrpg-group__row--switch,
+.ttrpg-group__row--fold {
+    width: 100%;
+    cursor: pointer;
+}
+
+/* The fold's chevron turns as Keys opens. */
+.ttrpg-group__row--fold svg {
+    color: var(--ttrpg-muted);
+    transition: rotate var(--ttrpg-swift) var(--ttrpg-ease);
+}
+
+.ttrpg-group__row--fold[aria-expanded='true'] svg {
+    rotate: 180deg;
+}
+
+/* An on or off knob, lit in the accent when on. */
+/* A sunk track with a raised knob that slides across, in the accent when on. */
+.ttrpg-switch {
+    position: relative;
+    flex: none;
+    width: 2.4rem;
+    height: 1.4rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ttrpg-ink) 10%, transparent);
+    box-shadow:
+        inset 0 0 0 1px var(--ttrpg-edge),
+        inset 0 1px 3px rgb(0 0 0 / 0.25);
+    transition: background var(--ttrpg-swift) var(--ttrpg-ease);
+}
+
+.ttrpg-group__row:hover > .ttrpg-switch {
+    background: color-mix(in srgb, var(--ttrpg-ink) 18%, transparent);
+}
+
+.ttrpg-switch::after {
+    position: absolute;
+    top: 0.2rem;
+    left: 0.2rem;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 50%;
+    /* Bright off as on, so an off switch reads as off rather than greyed out and unusable. */
+    background: #faf8f4;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+    content: '';
+    transition:
+        translate var(--ttrpg-swift) var(--ttrpg-ease),
+        background var(--ttrpg-swift) var(--ttrpg-ease);
+}
+
+[aria-checked='true'] > .ttrpg-switch {
+    background: var(--ttrpg-pressed);
+    box-shadow: var(--ttrpg-pressed-shadow);
+}
+
+[aria-checked='true'] > .ttrpg-switch::after {
+    background: var(--ttrpg-on-accent);
+    translate: 1rem 0;
+}
+
+.ttrpg-group__row:focus-visible {
+    outline: 2px solid var(--ttrpg-accent);
+    outline-offset: 2px;
+    border-radius: 6px;
+}
+
+/* The keys folded under Keys, in the card below its row. */
+.ttrpg-group__card .ttrpg-shortcuts {
+    padding-bottom: 0.5rem;
 }
 
 /* The settings' sections: the control size, then every shortcut, keys on the left. */
@@ -678,7 +973,8 @@ html:has(.ttrpg[data-theme='light']) {
     text-align: center;
 }
 
-.ttrpg-settings label:not(.ttrpg-ring),
+/* A stat box and a named field keep their own look, stacked, in the settings too. */
+.ttrpg-settings label:not(.ttrpg-ring, .ttrpg-stat-box, .ttrpg-field, .ttrpg-group__row),
 .ttrpg-settings__group {
     display: grid;
     /* minmax(0, ...): a plain 1fr will not go below the field's own width and pushed it out. */
@@ -1015,7 +1311,7 @@ html:has(.ttrpg[data-theme='light']) {
     bottom: max(16px, env(safe-area-inset-bottom));
     z-index: 10;
     width: 17rem;
-    padding: 0.75rem;
+    padding: 1rem;
     transition:
         box-shadow var(--ttrpg-quick) var(--ttrpg-ease),
         border-color var(--ttrpg-quick) var(--ttrpg-ease);
@@ -1031,7 +1327,19 @@ html:has(.ttrpg[data-theme='light']) {
 .ttrpg-tray__body {
     display: grid;
     gap: 0.5rem;
-    margin-top: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+/* How many monsters wait, small beside the title. */
+.ttrpg-tray__count {
+    min-width: 1.4rem;
+    padding: 0.1rem 0.4rem;
+    border-radius: 999px;
+    background: var(--ttrpg-tint);
+    color: var(--ttrpg-ink);
+    font-family: var(--ttrpg-mono);
+    font-size: 0.7rem;
+    text-align: center;
 }
 
 /* A preset or a monster held over it. */
@@ -1474,17 +1782,6 @@ html:has(.ttrpg[data-theme='light']) {
     gap: 6px;
 }
 
-/* Who it goes to, small above the field, as most go to everyone. */
-.ttrpg-chat__to {
-    justify-self: start;
-    padding: 0.2rem 0.4rem;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--ttrpg-muted);
-    font-size: 0.8rem;
-}
-
 /* The field and its buttons on one line, like any chat. */
 .ttrpg-chat__compose {
     display: flex;
@@ -1911,12 +2208,21 @@ html:has(.ttrpg[data-theme='light']) {
 }
 
 .ttrpg-tray__empty {
-    padding: 0.75rem;
+    display: grid;
+    justify-items: center;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 1rem 0.75rem;
     border: 1px dashed var(--ttrpg-edge);
-    border-radius: 10px;
+    border-radius: 12px;
     color: var(--ttrpg-muted);
     font-size: 0.8125rem;
     text-align: center;
+}
+
+.ttrpg-tray__empty svg {
+    font-size: 1.1rem;
+    opacity: 0.7;
 }
 
 /* How much of the plan's storage is used, under the props. The track is a slider's, the props
@@ -2020,8 +2326,9 @@ html:has(.ttrpg[data-theme='light']) {
     color: var(--ttrpg-ink);
 }
 
+/* The tray opens upward from the bottom, so its chevron points the other way. */
 .ttrpg-usage details[open] .ttrpg-usage__chevron,
-.ttrpg-tray details[open] .ttrpg-usage__chevron {
+.ttrpg-tray details:not([open]) .ttrpg-usage__chevron {
     rotate: 180deg;
 }
 
@@ -2153,13 +2460,78 @@ html:has(.ttrpg[data-theme='light']) {
     max-width: calc(100vw - 32px);
 }
 
-main:has(.ttrpg-corner--left) .ttrpg-credit {
-    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 3.5rem);
+/* A player's bar at the bottom, see components/TabBar.tsx: Map, Dice, Chat and Me, each an icon
+   over its name, the width of a phone in thumb reach. */
+.ttrpg-tabbar {
+    position: fixed;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    left: 50%;
+    z-index: 10;
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    gap: 4px;
+    width: min(22rem, calc(100% - 32px));
+    padding: 4px;
+    translate: -50% 0;
+    animation: ttrpg-rise var(--ttrpg-swift) var(--ttrpg-ease);
+    transition: opacity var(--ttrpg-slow) var(--ttrpg-ease);
 }
 
-/* And above the ruler's pop-out while it is open. */
-main:has(.ttrpg-corner--left .ttrpg-pop__menu) .ttrpg-credit {
-    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 7rem);
+.ttrpg-tabbar__tab {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 0.25rem;
+    padding: 0.45rem 0.25rem 0.4rem;
+    border-radius: 12px;
+    color: var(--ttrpg-muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1;
+    transition:
+        background var(--ttrpg-quick) var(--ttrpg-ease),
+        color var(--ttrpg-quick) var(--ttrpg-ease);
+}
+
+.ttrpg-tabbar__tab svg {
+    font-size: 1.05rem;
+}
+
+.ttrpg-tabbar__tab:hover {
+    color: var(--ttrpg-ink);
+}
+
+.ttrpg-tabbar__tab[aria-pressed='true'] {
+    background: var(--ttrpg-pressed);
+    box-shadow: var(--ttrpg-pressed-shadow);
+    color: var(--ttrpg-on-accent);
+}
+
+.ttrpg-tabbar__tab .ttrpg-chat__dot {
+    right: calc(50% - 1.1rem);
+}
+
+/* The map's tools, in a row above the bar while Map is picked. */
+.ttrpg-tabbar__tools {
+    right: auto;
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 4rem);
+    left: 50%;
+    translate: -50% 0;
+    max-width: calc(100vw - 32px);
+}
+
+/* The map's credit stays clear of the bar, the tools above it and a tool's pop-out above those. */
+main:has(.ttrpg-tabbar) .ttrpg-credit {
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 4rem);
+}
+
+main:has(.ttrpg-tabbar__tools) .ttrpg-credit {
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 7.5rem);
+}
+
+main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 11rem);
 }
 
 /* Top right on a phone, which keeps its bottom right for the settings. */
@@ -2277,15 +2649,28 @@ main:has(.ttrpg-corner--left .ttrpg-pop__menu) .ttrpg-credit {
 
 /* A player's summons in the phone's settings, see SummonList.tsx: a card each, with where it is
    beside its name and what to do with it underneath. */
+.ttrpg-summon-list,
 .ttrpg-summons {
     display: grid;
     gap: 8px;
 }
 
+.ttrpg-summons {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* Under the name, the numbers and conditions wrap rather than cut off beside the buttons. */
+.ttrpg-summon__head .ttrpg-row__detail {
+    white-space: normal;
+    line-height: 1.35;
+}
+
 .ttrpg-summon {
     display: grid;
-    gap: 10px;
-    padding: 10px;
+    gap: 12px;
+    padding: 12px;
     border: 1px solid var(--ttrpg-edge);
     border-radius: 14px;
     background: var(--ttrpg-well);
@@ -2298,16 +2683,41 @@ main:has(.ttrpg-corner--left .ttrpg-pop__menu) .ttrpg-credit {
 }
 
 .ttrpg-summon__head .ttrpg-row__text {
+    display: grid;
     flex: 1;
+    gap: 0.2rem;
     min-width: 0;
 }
 
+/* The name with where it is beside it, small, so the numbers get the line under them to
+   themselves. */
+.ttrpg-summon__name {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.ttrpg-summon__name .ttrpg-row__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Change and Delete stay quiet, the bin red only under the pointer. */
+.ttrpg-summon__head .ttrpg-icon-button {
+    flex: none;
+    color: var(--ttrpg-muted);
+    font-size: 0.8rem;
+}
+
 .ttrpg-summon__state {
-    padding: 0.15rem 0.55rem;
+    flex: none;
+    padding: 0.1rem 0.45rem;
     border-radius: 999px;
     background: var(--ttrpg-edge);
     color: var(--ttrpg-muted);
-    font-size: 0.75rem;
+    font-size: 0.65rem;
     font-weight: 600;
     white-space: nowrap;
 }
@@ -2322,30 +2732,35 @@ main:has(.ttrpg-corner--left .ttrpg-pop__menu) .ttrpg-credit {
     color: var(--ttrpg-danger);
 }
 
-/* Two to a row, the same width each, whichever show. */
+/* Three small buttons across, the icon over its word, like the tab bar. */
 .ttrpg-summon__actions {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, 1fr);
     gap: 6px;
 }
 
+/* min-width: 0 and nowrap, so a long word shortens itself rather than reach the edge. */
 .ttrpg-summon__actions .ttrpg-segment {
+    flex-direction: column;
     justify-content: center;
-    padding: 0.45rem 0.6rem;
+    gap: 0.3rem;
+    min-width: 0;
+    padding: 0.5rem 0.4rem 0.4rem;
+    white-space: nowrap;
     border: 1px solid var(--ttrpg-edge);
+    font-size: 0.75rem;
+    line-height: 1;
 }
 
 /* Summon again for a fallen one, the only way back, across the whole card. */
 .ttrpg-summon__wide {
     grid-column: 1 / -1;
+    flex-direction: row;
 }
 
-.ttrpg-summon__actions .ttrpg-summon__delete {
-    color: var(--ttrpg-danger);
-}
-
-.ttrpg-summon__actions .ttrpg-summon__delete:hover {
+.ttrpg-summon__delete:hover {
     background: color-mix(in srgb, var(--ttrpg-danger) 15%, transparent);
+    color: var(--ttrpg-danger);
 }
 
 /* A saved character's summons, under its card on the account page, see CharacterList.tsx. */
@@ -2393,6 +2808,179 @@ main:has(.ttrpg-corner--left .ttrpg-pop__menu) .ttrpg-credit {
 .ttrpg-piece-form__name {
     flex: 1;
     min-width: 0;
+}
+
+/* A new character's steps, see PieceForm in CharacterList.tsx: a dot and a word each, the one
+   now in the accent and the ones done half lit. */
+.ttrpg-steps {
+    display: flex;
+    justify-content: center;
+    gap: 1.25rem;
+    color: var(--ttrpg-muted);
+    font-size: 0.75rem;
+}
+
+.ttrpg-steps li {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    transition: color var(--ttrpg-swift) var(--ttrpg-ease);
+}
+
+.ttrpg-steps li::before {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ttrpg-edge);
+    content: '';
+    transition: background var(--ttrpg-swift) var(--ttrpg-ease);
+}
+
+.ttrpg-steps li[aria-current] {
+    color: var(--ttrpg-ink);
+}
+
+.ttrpg-steps li[aria-current]::before {
+    background: var(--ttrpg-accent);
+}
+
+.ttrpg-steps .ttrpg-steps__done::before {
+    background: color-mix(in srgb, var(--ttrpg-accent) 50%, transparent);
+}
+
+.ttrpg-piece-form__step {
+    display: grid;
+    align-content: start;
+    gap: 1rem;
+}
+
+/* The picture on its own in the Look step, larger, as the token it becomes. */
+.ttrpg-piece-form__portrait {
+    display: grid;
+    place-items: center;
+}
+
+.ttrpg-piece-form__portrait .ttrpg-piece-form__picture {
+    width: 96px;
+    height: 96px;
+    font-size: 2rem;
+}
+
+/* The numbers as boxes, like on a sheet, see StatBox in CharacterList.tsx: the icon and name small
+   on top and the number large under them, the whole box the field. It lights up in the accent
+   while typed in. */
+.ttrpg-stat-boxes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+}
+
+/* Smaller in the narrow menus and lists, like a token's numbers or a companion's. */
+.ttrpg-stat-boxes--small {
+    gap: 0.5rem;
+}
+
+.ttrpg-stat-boxes--small .ttrpg-stat-box {
+    padding: 0.4rem 0.4rem 0.3rem;
+}
+
+.ttrpg .ttrpg-stat-boxes--small .ttrpg-stat-box input {
+    font-size: 1rem;
+}
+
+.ttrpg-stat-box {
+    display: grid;
+    justify-items: center;
+    gap: 0.2rem;
+    padding: 0.5rem 0.5rem 0.35rem;
+    border: var(--ttrpg-border);
+    border-radius: 12px;
+    background: var(--ttrpg-well);
+    cursor: text;
+    transition:
+        border-color var(--ttrpg-quick) var(--ttrpg-ease),
+        box-shadow var(--ttrpg-quick) var(--ttrpg-ease);
+}
+
+.ttrpg-stat-box:focus-within {
+    border-color: var(--ttrpg-accent);
+    box-shadow: 0 0 0 1px var(--ttrpg-accent);
+}
+
+.ttrpg-stat-box__name {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--ttrpg-heading);
+    font-family: var(--ttrpg-heading-font);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+/* min-height and font-size undo the settings' fields, whose look a box replaces. */
+.ttrpg .ttrpg-stat-box input {
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: none;
+    color: var(--ttrpg-ink);
+    font-size: 1.2rem;
+    line-height: 1.15;
+    text-align: center;
+    appearance: textfield;
+}
+
+.ttrpg-stat-box input::placeholder {
+    color: var(--ttrpg-muted);
+    opacity: 0.45;
+}
+
+/* No arrows: the number is typed, and they would push it off the middle. */
+.ttrpg-stat-box input::-webkit-inner-spin-button,
+.ttrpg-stat-box input::-webkit-outer-spin-button {
+    margin: 0;
+    appearance: none;
+}
+
+/* The last step of a new character: the companions added so far, then the one being made. */
+.ttrpg-piece-form__companions,
+.ttrpg-piece-form__draft {
+    display: grid;
+    gap: 0.75rem;
+}
+
+/* The companion being made, set apart from the character's own fields as a card of its own. */
+.ttrpg-piece-form__draft {
+    padding: 0.75rem;
+    border: var(--ttrpg-border);
+    border-radius: 14px;
+}
+
+.ttrpg-piece-form__drafts {
+    display: grid;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ttrpg-piece-form__drafts li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.4rem 0.4rem 0.75rem;
+    border: var(--ttrpg-border);
+    border-radius: 12px;
+    background: var(--ttrpg-well);
+}
+
+.ttrpg-piece-form__drafts .ttrpg-row__text {
+    flex: 1;
 }
 
 /* The picture in its ring, which is also the way to pick one. */
@@ -2443,12 +3031,11 @@ main:has(.ttrpg-corner--left .ttrpg-pop__menu) .ttrpg-credit {
 /* Ring colours to pick from, see RingPicker.tsx. */
 .ttrpg-rings {
     display: flex;
-    justify-content: space-between;
-    gap: 6px;
+    gap: 0.6rem;
 }
 
-/* Flat discs in a thin edge like the swatches in a row, spread over the row so they never wrap,
-   and the picked one ringed in the accent a hair away, like a pressed button. */
+/* Flat discs in a thin edge like the swatches in a row, shrinking in a narrow one so they never
+   wrap, and the picked one ringed in the accent a hair away, like a pressed button. */
 .ttrpg-ring {
     /* Holds the hidden colour field, which would stretch the page sideways. */
     position: relative;
@@ -2558,24 +3145,6 @@ main:has(.ttrpg-corner--left .ttrpg-pop__menu) .ttrpg-credit {
 
 .ttrpg-hit__attacker .ttrpg-field {
     flex: 1;
-}
-
-/* The attacker's colour in the closed field too, over it, as a closed select shows only text. */
-.ttrpg-hit__pick {
-    position: relative;
-    display: grid;
-}
-
-.ttrpg-hit__pick > .ttrpg-swatch {
-    position: absolute;
-    top: 50%;
-    left: 0.75rem;
-    translate: 0 -50%;
-    pointer-events: none;
-}
-
-.ttrpg .ttrpg-hit__pick:has(> .ttrpg-swatch) select {
-    padding-left: calc(0.75rem + 12px + 0.5rem);
 }
 
 .ttrpg-hit__hint {
@@ -2894,15 +3463,16 @@ details[open]::details-content {
     outline: none;
 }
 
+/* The open map softly tinted, its dot filled in the accent, rather than a loud solid row. */
 .ttrpg-scenarios__maps button[aria-current='true'] {
-    background: var(--ttrpg-pressed);
-    box-shadow: var(--ttrpg-pressed-shadow);
-    color: var(--ttrpg-on-accent);
+    background: var(--ttrpg-tint);
+    color: var(--ttrpg-ink);
     font-weight: 600;
 }
 
 .ttrpg-scenarios__maps button[aria-current='true']::before {
-    background: currentcolor;
+    border-color: var(--ttrpg-accent);
+    background: var(--ttrpg-accent);
 }
 
 /* Where a dragged map lands: the row it hovers. */
@@ -3034,20 +3604,67 @@ details[open]::details-content {
 }
 
 /* A notch tighter than the tool panels: it sits on screen all the time, so it takes less map. */
+/* The settings' size, as the gear's cards have it, in rows that fit the narrow panel. */
 .ttrpg-scenarios__body {
-    gap: 0.625rem;
+    grid-template-columns: minmax(0, 1fr);
     margin-top: 0.875rem;
+    font-size: 0.875rem;
 }
 
-.ttrpg-scenarios__background {
+/* New map's three ways under the list, as quiet words a third each, lit under the pointer. */
+.ttrpg-scenarios__new {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+    margin-top: 0.4rem;
+}
+
+.ttrpg-scenarios__new .ttrpg-segment {
+    justify-content: center;
+    gap: 0.35rem;
+    padding-inline: 0.25rem;
+    color: var(--ttrpg-muted);
+    font-size: 0.8rem;
+}
+
+.ttrpg-scenarios__new .ttrpg-segment:hover {
+    color: var(--ttrpg-ink);
+}
+
+/* This map's heading with its rename, copy and delete at the right, small and muted. */
+.ttrpg-scenarios__head {
     display: flex;
     align-items: center;
-    gap: 4px;
+    justify-content: space-between;
+}
+
+.ttrpg-scenarios__actions,
+.ttrpg-scenarios__background {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+}
+
+.ttrpg-scenarios__actions .ttrpg-icon-button {
+    color: var(--ttrpg-muted);
+}
+
+.ttrpg-scenarios__actions .ttrpg-icon-button:hover:not(:disabled) {
+    color: var(--ttrpg-ink);
 }
 
 .ttrpg-scenarios__background .ttrpg-segment {
-    flex: 1;
-    border: 1px dashed var(--ttrpg-edge);
+    color: var(--ttrpg-muted);
+    font-size: 0.8rem;
+}
+
+.ttrpg-scenarios__background .ttrpg-segment:hover {
+    color: var(--ttrpg-ink);
+}
+
+.ttrpg-scenarios__background .ttrpg-icon-button {
+    color: var(--ttrpg-muted);
 }
 
 /* The editor is made for a laptop; on a phone the scenario list would cover the map, so it
@@ -3487,13 +4104,19 @@ details[open]::details-content {
     display: grid;
     gap: var(--ttrpg-gap);
     min-height: 0;
-    margin-right: -0.75rem;
+    /* Past the panel's padding, so the scrollbar sits in it and the parts keep the same room on
+       both sides. */
+    margin-right: -1rem;
     /* Room under the last part for the edge a sliding Fold shows past its box, see .ttrpg-fold, so
        the scrollbar does not flicker while it moves. */
     margin-bottom: -6px;
-    padding-right: 0.75rem;
+    padding-right: 0.4rem;
     padding-bottom: 6px;
     overflow-y: auto;
+    /* Room for the scrollbar kept at all times, so a part folding open, like Keys, does not
+       squeeze everything left when it starts to scroll. */
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
 }
 
 .ttrpg-popover__body {
@@ -3630,17 +4253,6 @@ details[open]::details-content {
     color: var(--ttrpg-muted);
     font-size: 0.875rem;
     text-align: center;
-}
-
-/* The map switcher in the play dock, a select styled like the buttons beside it. */
-.ttrpg-select {
-    max-width: 12rem;
-    background: transparent;
-}
-
-.ttrpg-select option {
-    background: var(--ttrpg-bg);
-    color: var(--ttrpg-ink);
 }
 
 /*
@@ -4584,8 +5196,7 @@ button.ttrpg-row__main {
     gap: 4px;
 }
 
-.ttrpg-token-menu__actions .ttrpg-segment,
-.ttrpg-sizes .ttrpg-segment {
+.ttrpg-token-menu__actions .ttrpg-segment {
     flex-direction: column;
     justify-content: center;
     gap: 2px;
@@ -4599,18 +5210,131 @@ button.ttrpg-row__main {
     animation: none;
 }
 
-/* A size a press, with how much of the grid it takes under its name. */
-.ttrpg-sizes {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 4px;
-    padding-block: 0.5rem 0.75rem;
+/* A size in the Players list and the right-click menu, under the tabs. */
+.ttrpg-row-edit .ttrpg-sizes {
+    margin-block: 0.5rem 0.75rem;
 }
 
-.ttrpg-sizes__cells {
+/*
+ * A pick from a list, see Dropdown.tsx: drawn like a field, with the app's chevron, and a list that
+ * opens over what is under it, each choice a row with its detail small on the right, the picked
+ * one tinted.
+ */
+.ttrpg-dropdown {
+    position: relative;
+    display: grid;
+    min-width: 0;
+}
+
+.ttrpg-dropdown__button,
+.ttrpg-dropdown__option {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    min-width: 0;
+    text-align: left;
+    cursor: pointer;
+}
+
+.ttrpg-dropdown__button {
+    min-height: 40px;
+    padding: 0.4rem 0.9rem 0.4rem 0.75rem;
+    border: 1px solid var(--ttrpg-edge);
+    border-radius: 10px;
+    background: var(--ttrpg-well);
+    color: var(--ttrpg-ink);
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition: border-color var(--ttrpg-quick) var(--ttrpg-ease);
+}
+
+.ttrpg-dropdown__button:hover {
+    border-color: color-mix(in srgb, var(--ttrpg-ink) 30%, transparent);
+}
+
+.ttrpg-dropdown__button:focus-visible,
+.ttrpg-dropdown__button[aria-expanded='true'] {
+    border-color: var(--ttrpg-accent);
+    outline: none;
+}
+
+.ttrpg-dropdown__label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ttrpg-dropdown__label--empty {
+    color: var(--ttrpg-muted);
+}
+
+.ttrpg-dropdown__detail {
+    color: var(--ttrpg-muted);
     font-family: var(--ttrpg-mono);
+    font-size: 0.75rem;
+}
+
+.ttrpg-dropdown__chevron {
+    flex: none;
+    color: var(--ttrpg-muted);
     font-size: 0.7rem;
-    opacity: 0.7;
+    transition: rotate var(--ttrpg-swift) var(--ttrpg-ease);
+}
+
+[aria-expanded='true'] > .ttrpg-dropdown__chevron {
+    rotate: 180deg;
+}
+
+/* The well over the panel's own colour, as the list covers fields under it. */
+.ttrpg-dropdown__list {
+    position: absolute;
+    z-index: 5;
+    top: calc(100% + 4px);
+    right: 0;
+    left: 0;
+    display: grid;
+    gap: 2px;
+    max-height: 14rem;
+    margin: 0;
+    padding: 4px;
+    overflow-y: auto;
+    border: 1px solid var(--ttrpg-edge);
+    border-radius: 12px;
+    background: linear-gradient(var(--ttrpg-well), var(--ttrpg-well)), var(--ttrpg-bg);
+    box-shadow: 0 10px 24px rgb(0 0 0 / 0.3);
+    list-style: none;
+    scrollbar-width: thin;
+    animation: ttrpg-dropdown-in var(--ttrpg-quick) var(--ttrpg-ease);
+}
+
+@keyframes ttrpg-dropdown-in {
+    from {
+        opacity: 0;
+        translate: 0 -4px;
+    }
+}
+
+.ttrpg-dropdown__option {
+    min-height: 36px;
+    padding: 0.35rem 0.7rem;
+    border-radius: 8px;
+    color: var(--ttrpg-ink);
+    font-size: 0.875rem;
+    transition: background var(--ttrpg-quick) var(--ttrpg-ease);
+}
+
+.ttrpg-dropdown__option:hover,
+.ttrpg-dropdown__option:focus-visible {
+    background: color-mix(in srgb, var(--ttrpg-ink) 7%, transparent);
+    outline: none;
+}
+
+[aria-selected='true'] > .ttrpg-dropdown__option {
+    background: var(--ttrpg-tint);
+    font-weight: 500;
 }
 
 /* A stat block as its Markdown has it, see StatBlock.tsx. Selectable, to copy a line out. */
@@ -4742,13 +5466,6 @@ button.ttrpg-row__main {
 .ttrpg-scenarios input:not([type]) {
     min-height: 32px;
     padding-block: 0.3rem;
-}
-
-/* The phone's own token, in its settings: change its picture or leave, side by side. */
-.ttrpg-token-actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.5rem;
 }
 
 /* The GM's note pins, see NotePins.tsx: over the map and moving with it, placed by the camera that

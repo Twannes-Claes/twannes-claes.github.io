@@ -1,10 +1,11 @@
-import { faEye, faGear } from '@fortawesome/free-solid-svg-icons';
+import { faChevronDown, faEyeSlash, faGaugeHigh, faGear, faHand, faKeyboard, faUpRightAndDownLeftFromCenter } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 
 import { Fold } from './Fold';
 import { LookSettings } from './LookSettings';
 import { Popover } from './Popover';
+import { SettingGroup, SettingRow, SwitchRow } from './SettingGroup';
 import { largestScale, smallestScale, type ScreenSettings } from './useScreenSettings';
 
 /** How long player view waits without the mouse before it hides its controls. */
@@ -84,16 +85,23 @@ interface SettingsProps
     table?: ReactNode;
     /** The bar the gear is on has faded out, see useIdle: the panel steps aside with it. */
     hidden?: boolean;
+    /** Opened from outside rather than by its own gear, like the Me tab, see TabBar.tsx. */
+    open?: boolean;
+    onOpen?: (open: boolean) => void;
 }
 
 /**
- * The gear beside the modes: this screen's settings, see useScreenSettings.ts, and every shortcut,
- * or on a phone every gesture. With table, a Table tab beside them for the whole table.
+ * The gear beside the modes: this screen's settings in named cards, see useScreenSettings.ts, and
+ * every shortcut folded away under Keys, or on a phone every gesture. With table, a Table tab
+ * beside them for the whole table, whose cards the caller gives.
  */
-export function Settings({ settings, onChange, phone = false, children, table, hidden = false }: SettingsProps)
+export function Settings({ settings, onChange, phone = false, children, table, hidden = false, open: openFromOutside, onOpen }: SettingsProps)
 {
-    const [open, setOpen] = useState(false);
+    const [ownOpen, setOwnOpen] = useState(false);
+    const open = openFromOutside ?? ownOpen;
+    const setOpen = onOpen ?? setOwnOpen;
     const [tab, setTab] = useState<'editor' | 'table'>('editor');
+    const [keysOpen, setKeysOpen] = useState(false);
     const set = (change: Partial<ScreenSettings>) => onChange({ ...settings, ...change });
     // The size while the slider is held. It only zooms once let go, or the slider would grow
     // and shrink under the pointer.
@@ -109,17 +117,19 @@ export function Settings({ settings, onChange, phone = false, children, table, h
 
     return (
         <>
-            <button
-                type="button"
-                className="ttrpg-segment"
-                aria-label="Settings and shortcuts"
-                aria-pressed={open}
-                aria-expanded={open}
-                title="Settings and shortcuts"
-                onClick={() => setOpen((shown) => !shown)}
-            >
-                <FontAwesomeIcon icon={faGear} />
-            </button>
+            {!onOpen && (
+                <button
+                    type="button"
+                    className="ttrpg-segment"
+                    aria-label="Settings and shortcuts"
+                    aria-pressed={open}
+                    aria-expanded={open}
+                    title="Settings and shortcuts"
+                    onClick={() => setOpen(!open)}
+                >
+                    <FontAwesomeIcon icon={faGear} />
+                </button>
+            )}
 
             {open && !hidden && (
                 <Popover title="Settings" className={phone ? 'ttrpg-dock-panel' : 'ttrpg-start'} dismissOnOutside closeButton={false} onClose={() => setOpen(false)}>
@@ -131,10 +141,9 @@ export function Settings({ settings, onChange, phone = false, children, table, h
                                     role="tab"
                                     className="ttrpg-segment"
                                     aria-selected={tab === 'editor'}
-                                    title="This screen only"
                                     onClick={() => setTab('editor')}
                                 >
-                                    Editor
+                                    This screen
                                 </button>
                                 <button
                                     type="button"
@@ -148,74 +157,85 @@ export function Settings({ settings, onChange, phone = false, children, table, h
                                 </button>
                             </div>
                         )}
-                        {table && <Fold open={tab === 'table'}>{table}</Fold>}
+                        {table && (
+                            <Fold open={tab === 'table'}>
+                                <div className="ttrpg-groups">{table}</div>
+                            </Fold>
+                        )}
                         <Fold open={!table || tab === 'editor'}>
-                            {children}
-                            <LookSettings />
-                            <section className="ttrpg-shortcuts" aria-label="Control size">
-                                <h3 className="ttrpg-subhead">Control size</h3>
-                                <div className="ttrpg-settings__line">
-                                    <input
-                                        type="range"
-                                        aria-label="Control size"
-                                        min={smallestScale}
-                                        max={largestScale}
-                                        step={0.05}
-                                        value={shown}
-                                        style={{ '--fill': `${((shown - smallestScale) / (largestScale - smallestScale)) * 100}%` } as CSSProperties}
-                                        onChange={(event) => setDraft(event.target.valueAsNumber)}
-                                        onPointerUp={settle}
-                                        onKeyUp={settle}
-                                        onBlur={settle}
-                                    />
-                                    <span className="ttrpg-settings__value">{`${Math.round(shown * 100)}%`}</span>
-                                </div>
-                            </section>
-                            {!phone && (
-                                <section className="ttrpg-shortcuts" aria-label="Hide controls after" title="In player view">
-                                    <h3 className="ttrpg-subhead">Hide controls after</h3>
-                                    <div className="ttrpg-settings__choices">
-                                        {hideChoices.map((choice) => (
-                                            <button
-                                                key={choice.after}
-                                                type="button"
-                                                className="ttrpg-segment"
-                                                aria-pressed={settings.hideAfter === choice.after}
-                                                onClick={() => set({ hideAfter: choice.after })}
-                                            >
-                                                {choice.label}
-                                            </button>
-                                        ))}
+                            <div className="ttrpg-groups">
+                                {children}
+                                <SettingGroup title="Look">
+                                    <LookSettings />
+                                </SettingGroup>
+                                <SettingGroup title="Screen">
+                                    <SettingRow label="Control size" icon={faUpRightAndDownLeftFromCenter} hint="Buttons and panels here" stacked>
+                                        <div className="ttrpg-settings__line">
+                                            <input
+                                                type="range"
+                                                aria-label="Control size"
+                                                min={smallestScale}
+                                                max={largestScale}
+                                                step={0.05}
+                                                value={shown}
+                                                style={{ '--fill': `${((shown - smallestScale) / (largestScale - smallestScale)) * 100}%` } as CSSProperties}
+                                                onChange={(event) => setDraft(event.target.valueAsNumber)}
+                                                onPointerUp={settle}
+                                                onKeyUp={settle}
+                                                onBlur={settle}
+                                            />
+                                            <span className="ttrpg-settings__value">{`${Math.round(shown * 100)}%`}</span>
+                                        </div>
+                                    </SettingRow>
+                                    {!phone && (
+                                        <SettingRow label="Hide controls" icon={faEyeSlash} hint="In Player view, when idle" stacked>
+                                            <div className="ttrpg-settings__choices">
+                                                {hideChoices.map((choice) => (
+                                                    <button
+                                                        key={choice.after}
+                                                        type="button"
+                                                        className="ttrpg-segment"
+                                                        aria-pressed={settings.hideAfter === choice.after}
+                                                        onClick={() => set({ hideAfter: choice.after })}
+                                                    >
+                                                        {choice.label}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </SettingRow>
+                                    )}
+                                    <SwitchRow label="Show frame rate" icon={faGaugeHigh} hint="Frames per second, in a corner" on={settings.frameRate} onChange={(frameRate) => set({ frameRate })} />
+                                </SettingGroup>
+                                <section className="ttrpg-group" aria-label={phone ? 'Gestures' : 'Keys'}>
+                                    <div className="ttrpg-group__card">
+                                        <button type="button" className="ttrpg-group__row ttrpg-group__row--fold" aria-expanded={keysOpen} onClick={() => setKeysOpen(!keysOpen)}>
+                                            <span className="ttrpg-group__label">
+                                                <span className="ttrpg-group__icon" aria-hidden="true">
+                                                    <FontAwesomeIcon icon={phone ? faHand : faKeyboard} />
+                                                </span>
+                                                {phone ? 'Gestures' : 'Keys'}
+                                            </span>
+                                            <FontAwesomeIcon icon={faChevronDown} />
+                                        </button>
+                                        <Fold open={keysOpen}>
+                                            {(phone ? gestures : shortcuts).map((group) => (
+                                                <section key={group.title} className="ttrpg-shortcuts" aria-label={group.title}>
+                                                    <h4 className="ttrpg-subhead">{group.title}</h4>
+                                                    <dl>
+                                                        {group.keys.map(([keys, what]) => (
+                                                            <div key={what}>
+                                                                <dt>
+                                                                    {keys.split(' or ').map((key) => <kbd key={key}>{key}</kbd>)}
+                                                                </dt>
+                                                                <dd>{what}</dd>
+                                                            </div>
+                                                        ))}
+                                                    </dl>
+                                                </section>
+                                            ))}
+                                        </Fold>
                                     </div>
                                 </section>
-                            )}
-                            {(phone ? gestures : shortcuts).map((group) => (
-                                <section key={group.title} className="ttrpg-shortcuts" aria-label={group.title}>
-                                    <h3 className="ttrpg-subhead">{group.title}</h3>
-                                    <dl>
-                                        {group.keys.map(([keys, what]) => (
-                                            <div key={what}>
-                                                <dt>
-                                                    {keys.split(' or ').map((key) => <kbd key={key}>{key}</kbd>)}
-                                                </dt>
-                                                <dd>{what}</dd>
-                                            </div>
-                                        ))}
-                                    </dl>
-                                </section>
-                            ))}
-                            <div className="ttrpg-subhead ttrpg-subhead--row">
-                                <h3>Frame rate</h3>
-                                <button
-                                    type="button"
-                                    className="ttrpg-icon-button ttrpg-icon-button--small"
-                                    aria-pressed={settings.frameRate}
-                                    aria-label="Show the frame rate"
-                                    title={settings.frameRate ? 'Hide frame rate' : 'Show frame rate'}
-                                    onClick={() => set({ frameRate: !settings.frameRate })}
-                                >
-                                    <FontAwesomeIcon icon={faEye} />
-                                </button>
                             </div>
                         </Fold>
                     </div>

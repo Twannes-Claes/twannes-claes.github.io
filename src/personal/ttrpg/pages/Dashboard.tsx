@@ -55,7 +55,7 @@ export default function Dashboard()
 
                 <section className="ttrpg-panel ttrpg-card" aria-label="Look">
                     <h2>Look</h2>
-                    <div className="ttrpg-settings">
+                    <div className="ttrpg-group__card">
                         <LookSettings />
                     </div>
                 </section>

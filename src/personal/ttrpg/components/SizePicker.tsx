@@ -5,6 +5,8 @@ import type { CreatureSize, Grid } from '../types';
 import { cellsAcross, footprint } from '../map/size';
 import { fail } from '../services/notify';
 
+import { Dropdown } from './Dropdown';
+
 const sizes: { id: CreatureSize; name: string }[] = [
     { id: 'tiny', name: 'Tiny' },
     { id: 'small', name: 'Small' },
@@ -42,8 +44,8 @@ interface SizePickerProps
 }
 
 /**
- * A creature's size, each a press: in the right-click menu and the Players list for the GM, and on
- * the join form. A press shows at once, before its save is back.
+ * A creature's size, picked from a list: in the right-click menu and the Players list for the GM,
+ * and on the character and companion forms. A pick shows at once, before its save is back.
  */
 export function SizePicker({ size, grid, onChange }: SizePickerProps)
 {
@@ -59,13 +61,13 @@ export function SizePicker({ size, grid, onChange }: SizePickerProps)
     };
 
     return (
-        <div className="ttrpg-sizes" role="group" aria-label="Size">
-            {sizes.map((choice) => (
-                <button key={choice.id} type="button" className="ttrpg-segment" aria-pressed={current === choice.id} onClick={() => pick(choice.id)}>
-                    {choice.name}
-                    {grid?.type !== 'none' && <span className="ttrpg-sizes__cells">{footprintLabel(grid, choice.id)}</span>}
-                </button>
-            ))}
+        <div className="ttrpg-sizes">
+            <Dropdown
+                label="Size"
+                value={current}
+                options={sizes.map((choice) => ({ value: choice.id, label: choice.name, detail: footprintLabel(grid, choice.id) || undefined }))}
+                onChange={(next) => pick(next as CreatureSize)}
+            />
         </div>
     );
 }

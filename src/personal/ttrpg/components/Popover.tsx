@@ -1,9 +1,9 @@
 import { faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
-import { useKeydown } from './useKeys';
+import { useKeydown, usePressOutside } from './useKeys';
 
 interface PopoverProps
 {
@@ -39,27 +39,7 @@ export function Popover({ title, onClose, className, dismissOnOutside = false, c
 
     });
 
-    // A press in the confirm dialog, like Remove on a player, is not a press beside the panel.
-    const pressed = useEffectEvent((event: PointerEvent) =>
-    {
-        const target = event.target instanceof Element ? event.target : null;
-
-        if (target && !panel.current?.contains(target) && !target.closest('[aria-expanded="true"], dialog'))
-            onClose();
-
-    });
-
-    useEffect(() =>
-    {
-        if (!dismissOnOutside)
-            return;
-
-        const press = (event: PointerEvent) => pressed(event);
-
-        document.addEventListener('pointerdown', press);
-
-        return () => document.removeEventListener('pointerdown', press);
-    }, [dismissOnOutside]);
+    usePressOutside(panel, onClose, dismissOnOutside);
 
     // In the app's own root rather than beside its button: the top bar's blur makes the bar the
     // box that fixed things are placed in, see QrCode in LiveControls.tsx.

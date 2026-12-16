@@ -6,6 +6,7 @@ import type { ChatMessage, ChatSend, Point } from '../types';
 
 import { defaultAccent } from '../map/colours';
 
+import { Dropdown } from './Dropdown';
 import { Spinner } from './Feedback';
 import { Popover } from './Popover';
 import { MessageMenu } from './TokenMenu';
@@ -265,14 +266,12 @@ export function ChatPanel({ messages, onSend, host = false, players = [], own, p
 
             <form className="ttrpg-popover__body ttrpg-chat__form" onSubmit={send}>
                 {recipients.length > 0 && (
-                    <select className="ttrpg-chat__to" aria-label="To" value={to} onChange={(event) => setTo(event.target.value)}>
-                        <option value="">To everyone</option>
-                        {recipients.map((player) => (
-                            <option key={player.id} value={player.id}>
-                                Whisper to {player.name}
-                            </option>
-                        ))}
-                    </select>
+                    <Dropdown
+                        label="To"
+                        value={to}
+                        options={[{ value: '', label: 'To everyone' }, ...recipients.map((player) => ({ value: player.id, label: `Whisper to ${player.name}` }))]}
+                        onChange={setTo}
+                    />
                 )}
                 {handout ? (
                     <section className="ttrpg-chat__new" aria-label="New handout">

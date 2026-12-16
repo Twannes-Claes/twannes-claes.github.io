@@ -4,13 +4,13 @@ import { ConvexError, v } from 'convex/values';
 import type { Token } from '../types';
 import { maxSummons } from '../content/limits';
 import { cleanStats } from '../map/health';
-import { spawnSpots } from '../map/spawn';
+import { resizedSpot, spawnSpots } from '../map/spawn';
 
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { requireUser } from './access';
 import { limit } from './limits';
-import { dropDraftOf, dropToken, ownToken, scenarioOf, tokenOf } from './play';
+import { dropDraftOf, dropToken, mapped, ownToken, scenarioOf, tokenOf } from './play';
 import { sizeValidator } from './schema';
 import { refreshSight, tokensOn } from './sight';
 import { dropFile } from './usage';
@@ -231,8 +231,8 @@ export const resummon = mutation({
  * too. Its HP stays, never past the new max.
  */
 export const edit = mutation({
-    args: { tokenId: v.id('tokens'), name: v.string(), maxHp: v.number(), ac: v.number() },
-    handler: async (ctx, { tokenId, name, maxHp, ac }) =>
+    args: { tokenId: v.id('tokens'), name: v.string(), size: sizeValidator, maxHp: v.number(), ac: v.number() },
+    handler: async (ctx, { tokenId, name, size, maxHp, ac }) =>
     {
         const userId = await requireUser(ctx);
         const summon = await ctx.db.get('tokens', tokenId);
@@ -247,10 +247,17 @@ export const edit = mutation({
 
         const stats = cleanStats({ hp: summon.hp ?? maxHp, maxHp, tempHp: summon.tempHp ?? 0, ac, perception: summon.perception ?? 10 });
 
-        await ctx.db.patch('tokens', tokenId, { name: renamed, ...stats });
+        // A new size moves it to the nearest room for its footprint, as setSize in play.ts does.
+        const scenario = size !== summon.size ? await scenarioOf(ctx, summon.sessionId, summon.scenarioId) : null;
+        const at = scenario ? resizedSpot(scenario, mapped(summon), size, (await tokensOn(ctx, summon.sessionId, summon.scenarioId)).map(mapped)) : null;
+
+        await ctx.db.patch('tokens', tokenId, { name: renamed, size, ...stats, ...at });
+
+        if (scenario)
+            await refreshSight(ctx, summon.sessionId, scenario);
 
         if (summon.companionId && (await ctx.db.get('companions', summon.companionId)))
-            await ctx.db.patch('companions', summon.companionId, { name: renamed, maxHp: stats.maxHp, ac: stats.ac });
+            await ctx.db.patch('companions', summon.companionId, { name: renamed, size, maxHp: stats.maxHp, ac: stats.ac });
 
         return null;
     },

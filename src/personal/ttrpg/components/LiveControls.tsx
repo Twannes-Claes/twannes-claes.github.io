@@ -72,6 +72,8 @@ interface PlayersProps
     onSetDetails?: (tokenId: string, details: { name: string; color: string }) => Promise<void>;
     /** Shows the QR code to join, only in a live session. */
     onQr?: () => void;
+    /** Ends the live session, at the foot of the list. */
+    onEnd?: () => void;
     /** See hidden on LiveControls. */
     hidden?: boolean;
 }
@@ -80,7 +82,7 @@ interface PlayersProps
  * The Players button and its pop-out: who is at the table, with their numbers to change. Live
  * it lists who joined; before that the GM view's test players, see demoTokens.
  */
-export function Players({ tokens, onSetStats, system, onSetConditions, onSetSize, grid, onKick, onAdd, onSetDetails, onQr, hidden = false }: PlayersProps)
+export function Players({ tokens, onSetStats, system, onSetConditions, onSetSize, grid, onKick, onAdd, onSetDetails, onQr, onEnd, hidden = false }: PlayersProps)
 {
     const [open, setOpen] = useState(false);
     // The one player opened under their row, and the one folding away.
@@ -184,6 +186,12 @@ export function Players({ tokens, onSetStats, system, onSetConditions, onSetSize
                             Add a test player
                         </button>
                     )}
+                    {onEnd && (
+                        <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={onEnd}>
+                            <FontAwesomeIcon icon={faStop} />
+                            End the session
+                        </button>
+                    )}
                 </Popover>
             )}
         </>
@@ -193,7 +201,7 @@ export function Players({ tokens, onSetStats, system, onSetConditions, onSetSize
 /**
  * Starting and ending a saved session, beside the mode switch. Start asks for the password
  * players join with; while live, the players at the table, with the QR code that leads to the
- * join page under them.
+ * join page above them and End below.
  */
 export function LiveControls({ live, scenarioId, grid, onStarted, hidden = false }: LiveControlsProps)
 {
@@ -306,12 +314,9 @@ export function LiveControls({ live, scenarioId, grid, onStarted, hidden = false
                 grid={grid}
                 onKick={kick}
                 onQr={() => setShowQr(true)}
+                onEnd={end}
                 hidden={hidden}
             />
-            <button type="button" className="ttrpg-segment" title="End for everyone" onClick={end}>
-                <FontAwesomeIcon icon={faStop} />
-                End
-            </button>
 
             {showQr && <QrCode path={live.joinPath} password={live.password} onClose={() => setShowQr(false)} />}
         </>

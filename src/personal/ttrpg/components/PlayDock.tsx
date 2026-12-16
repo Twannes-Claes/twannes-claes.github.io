@@ -6,11 +6,13 @@ import {
     faDiceD20,
     faDragon,
     faDrawPolygon,
+    faDungeon,
     faEye,
     faEyeSlash,
     faExpand,
     faForwardStep,
     faCircle,
+    faKhanda,
     faListCheck,
     faMusic,
     faNoteSticky,
@@ -18,6 +20,7 @@ import {
     faSnowflake,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { useState } from 'react';
 
 import type { Pen, Scenario } from '../types';
 
@@ -25,6 +28,8 @@ import { highlight } from '../map/colours';
 
 import { ChatButton } from './ChatPanel';
 import { DrawPicker } from './DrawPicker';
+import { Drawer } from './Drawer';
+import { Dropdown } from './Dropdown';
 import { AttackButton } from './HitSheet';
 import { RulerPicker } from './RulerPicker';
 import { useFullscreen } from './useScreen';
@@ -87,14 +92,17 @@ interface PlayDockProps
     onChat?: () => void;
     chatOpen?: boolean;
     chatUnread?: boolean;
+    /** Opening a drawer shuts the tool's pop-out and the dock panel, which sit in its spot. */
+    onDrawer: () => void;
 }
 
 /**
- * The game master's controls in the GM view, at the bottom: the map, the ruler, Draw, Reveal area,
- * Freeze, the fog and full screen. Ruler and Reveal toggle, and pressing the one that is on goes
- * back to opening doors with a click. While the ruler is on, a pop-out above it picks a line or a
- * circle, see RulerPicker.tsx. While Reveal is on, its pop-out picks uncover or hide, and a polygon
- * or a circle, for a torch thrown or a spell of light.
+ * The game master's controls in the GM view, at the bottom. What a turn needs comes first: the
+ * ruler, Draw, Reveal and Attack, then the initiative, dice, chat and music. The rest waits in two
+ * drawers, Fight for checks, monsters and Freeze, and Table for the map, fog, notes, blood and full
+ * screen. Ruler and Reveal toggle, and pressing the one that is on goes back to opening
+ * doors with a click. While Reveal is on, its pop-out picks uncover or hide, and a polygon or a
+ * circle, for a torch thrown or a spell of light.
  */
 export function PlayDock({
     tool,
@@ -127,31 +135,34 @@ export function PlayDock({
     onChat,
     chatOpen = false,
     chatUnread = false,
+    onDrawer,
 }: PlayDockProps)
 {
     const { fullscreen, toggle } = useFullscreen();
+    const [drawer, setDrawer] = useState<'fight' | 'table' | null>(null);
     const hiding = tool === 'hide' || tool === 'hide-circle';
     const circle = tool === 'reveal-circle' || tool === 'hide-circle';
     const revealing = hiding || circle || tool === 'reveal';
 
+    const openDrawer = (name: 'fight' | 'table', open: boolean) =>
+    {
+        setDrawer(open ? name : null);
+
+        if (open)
+            onDrawer();
+
+    };
+
+    // A control in a drawer that opens a panel or acts once shuts the drawer, as the panel opens
+    // where the drawer was. A switch like Freeze leaves it open, to show the switch flip.
+    const thenShut = (act: () => void) => () =>
+    {
+        setDrawer(null);
+        act();
+    };
+
     return (
         <div className={`ttrpg-panel ttrpg-dock${hidden ? ' ttrpg-hidden' : ''}`}>
-            {scenarios.length > 1 && (
-                <div className="ttrpg-dock__group">
-                    <select
-                        className="ttrpg-segment ttrpg-select"
-                        aria-label="Map"
-                        value={activeId}
-                        onChange={(event) => onScenario(event.target.value)}
-                    >
-                        {scenarios.map((scenario) => (
-                            <option key={scenario.id} value={scenario.id}>
-                                {scenario.name}
-                            </option>
-                        ))}
-                    </select>
-                </div>
-            )}
             <div className="ttrpg-dock__group">
                 <RulerPicker
                     tool={tool}
@@ -164,7 +175,6 @@ export function PlayDock({
                     onPen={onPen}
                     colour={highlight}
                 />
-                <AttackButton onClick={onAttack} />
                 <span className="ttrpg-pop">
                     <button
                         type="button"
@@ -227,6 +237,7 @@ export function PlayDock({
                         </span>
                     )}
                 </span>
+                <AttackButton onClick={onAttack} />
             </div>
             <div className="ttrpg-dock__group">
                 <button
@@ -246,98 +257,97 @@ export function PlayDock({
                         Next
                     </button>
                 )}
-                <button
-                    type="button"
-                    className="ttrpg-segment"
-                    aria-pressed={checkOpen}
-                    aria-expanded={checkOpen}
-                    title="Ask everyone to roll"
-                    onClick={onCheck}
-                >
-                    <FontAwesomeIcon icon={faListCheck} />
-                    Check
-                </button>
                 {onDice && (
                     <button type="button" className="ttrpg-segment" aria-pressed={diceOpen} aria-expanded={diceOpen} aria-label="Dice" title="Roll dice" onClick={onDice}>
                         <FontAwesomeIcon icon={faDice} />
                     </button>
                 )}
                 {onChat && <ChatButton open={chatOpen} unread={chatUnread} onClick={onChat} />}
+                <button type="button" className="ttrpg-segment" aria-pressed={musicOpen} aria-expanded={musicOpen} aria-label="Music" title="Music from YouTube" onClick={onMusic}>
+                    <FontAwesomeIcon icon={faMusic} />
+                </button>
             </div>
-            {onMonsters && (
-                <div className="ttrpg-dock__group">
-                    <button type="button" className="ttrpg-segment" aria-pressed={monstersOpen} aria-expanded={monstersOpen} title="Add, hide or remove monsters" onClick={onMonsters}>
-                        <FontAwesomeIcon icon={faDragon} />
-                        Monsters
-                    </button>
-                </div>
-            )}
             <div className="ttrpg-dock__group">
-                <button
-                    type="button"
-                    className="ttrpg-segment"
-                    aria-pressed={frozen}
-                    title={frozen ? 'Let players move' : 'Stop players moving'}
-                    onClick={onFreeze}
+                <Drawer
+                    icon={faKhanda}
+                    label="Fight"
+                    end
+                    title="Checks, monsters and freeze"
+                    open={drawer === 'fight'}
+                    onOpen={(open) => openDrawer('fight', open)}
+                    pressed={drawer === 'fight' || checkOpen || monstersOpen}
                 >
-                    <FontAwesomeIcon icon={faSnowflake} />
-                    Freeze
-                </button>
-                <button
-                    type="button"
-                    className="ttrpg-segment"
-                    aria-pressed={fogOpen}
-                    aria-expanded={fogOpen}
-                    aria-label="Fog of war"
-                    title="Fog look and reset"
-                    onClick={onFog}
-                >
-                    <FontAwesomeIcon icon={faCloud} />
-                </button>
-                {/* The notes layer, on or off on this screen. Notes are pinned in Edit. */}
-                <button
-                    type="button"
-                    className="ttrpg-segment"
-                    aria-pressed={notesShown}
-                    aria-label="Notes layer"
-                    title={notesShown ? 'Hide notes' : 'Show notes'}
-                    onClick={() => onNotesShown(!notesShown)}
-                >
-                    <FontAwesomeIcon icon={faNoteSticky} />
-                </button>
-                {onClearDecals && (
+                    <button type="button" className="ttrpg-segment" aria-pressed={checkOpen} title="Ask everyone to roll" onClick={thenShut(onCheck)}>
+                        <FontAwesomeIcon icon={faListCheck} />
+                        Check
+                    </button>
+                    {onMonsters && (
+                        <button type="button" className="ttrpg-segment" aria-pressed={monstersOpen} title="Add, hide or remove monsters" onClick={thenShut(onMonsters)}>
+                            <FontAwesomeIcon icon={faDragon} />
+                            Monsters
+                        </button>
+                    )}
                     <button
                         type="button"
                         className="ttrpg-segment"
-                        aria-label="Clear the blood"
-                        title="Clear blood"
-                        onClick={onClearDecals}
+                        aria-pressed={frozen}
+                        title={frozen ? 'Let players move' : 'Stop players moving'}
+                        onClick={onFreeze}
                     >
-                        <FontAwesomeIcon icon={faBroom} />
+                        <FontAwesomeIcon icon={faSnowflake} />
+                        Freeze
                     </button>
-                )}
-            </div>
-            <div className="ttrpg-dock__group">
-                <button
-                    type="button"
-                    className="ttrpg-segment"
-                    aria-pressed={musicOpen}
-                    aria-expanded={musicOpen}
-                    aria-label="Music"
-                    title="Music from YouTube"
-                    onClick={onMusic}
+                </Drawer>
+                <Drawer
+                    icon={faDungeon}
+                    label="Table"
+                    end
+                    title="Map, fog and screen"
+                    open={drawer === 'table'}
+                    onOpen={(open) => openDrawer('table', open)}
+                    pressed={drawer === 'table' || fogOpen}
                 >
-                    <FontAwesomeIcon icon={faMusic} />
-                </button>
-                <button
-                    type="button"
-                    className="ttrpg-segment"
-                    aria-label={fullscreen ? 'Leave full screen' : 'Full screen'}
-                    title={fullscreen ? 'Leave full screen' : 'Full screen'}
-                    onClick={toggle}
-                >
-                    <FontAwesomeIcon icon={fullscreen ? faCompress : faExpand} />
-                </button>
+                    {scenarios.length > 1 && (
+                        <div className="ttrpg-drawer__wide">
+                            <Dropdown
+                                label="Map"
+                                value={activeId}
+                                options={scenarios.map((scenario) => ({ value: scenario.id, label: scenario.name }))}
+                                onChange={(id) =>
+                                {
+                                    setDrawer(null);
+                                    onScenario(id);
+                                }}
+                            />
+                        </div>
+                    )}
+                    <button type="button" className="ttrpg-segment" aria-pressed={fogOpen} title="Fog look and reset" onClick={thenShut(onFog)}>
+                        <FontAwesomeIcon icon={faCloud} />
+                        Fog
+                    </button>
+                    {/* The notes layer, on or off on this screen. Notes are pinned in Edit. */}
+                    <button
+                        type="button"
+                        className="ttrpg-segment"
+                        aria-pressed={notesShown}
+                        title={notesShown ? 'Hide notes' : 'Show notes'}
+                        onClick={() => onNotesShown(!notesShown)}
+                    >
+                        <FontAwesomeIcon icon={faNoteSticky} />
+                        Notes
+                    </button>
+                    {onClearDecals && (
+                        <button type="button" className="ttrpg-segment" onClick={thenShut(onClearDecals)}>
+                            <FontAwesomeIcon icon={faBroom} />
+                            Clear blood
+                        </button>
+                    )}
+                    {/* One label either way, so it stays as short as the rest. Pressed while on. */}
+                    <button type="button" className="ttrpg-segment" aria-pressed={fullscreen} title={fullscreen ? 'Leave full screen' : undefined} onClick={thenShut(toggle)}>
+                        <FontAwesomeIcon icon={fullscreen ? faCompress : faExpand} />
+                        Full screen
+                    </button>
+                </Drawer>
             </div>
         </div>
     );

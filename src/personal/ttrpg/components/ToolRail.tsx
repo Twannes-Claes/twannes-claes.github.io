@@ -14,9 +14,11 @@ import {
     type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { useState } from 'react';
 
 import type { ToolId } from '../map/tools';
 
+import { Drawer } from './Drawer';
 import { typing, useKeydown } from './useKeys';
 
 /** The edit tools, with the key that picks each one. Space also picks Move around, see ToolRail. */
@@ -26,12 +28,21 @@ const tools: { id: ToolId; label: string; key: string; icon: IconDefinition }[] 
     { id: 'walls', label: 'Walls and doors', key: 'w', icon: faDrawPolygon },
     { id: 'erase', label: 'Erase', key: 'e', icon: faEraser },
     { id: 'props', label: 'Props', key: 'p', icon: faTree },
-    { id: 'monsters', label: 'Monsters', key: 'm', icon: faDragon },
     { id: 'mist', label: 'Mist', key: 'i', icon: faSmog },
+    { id: 'monsters', label: 'Monsters', key: 'm', icon: faDragon },
     { id: 'notes', label: 'Notes', key: 'n', icon: faNoteSticky },
     { id: 'spawn', label: 'Spawn point', key: 's', icon: faLocationDot },
     { id: 'align', label: 'Grid', key: 'g', icon: faBorderAll },
 ];
+
+/** The rail's drawers, by when a map needs them: moving about, building the room, filling it. */
+const groups: { name: string; tools: ToolId[] }[] = [
+    { name: 'Pick', tools: ['select', 'pick'] },
+    { name: 'Build', tools: ['walls', 'erase', 'props', 'mist'] },
+    { name: 'Place', tools: ['monsters', 'notes', 'spawn'] },
+];
+
+const grid = tools[tools.length - 1];
 
 interface ToolRailProps
 {
@@ -43,9 +54,20 @@ interface ToolRailProps
     onRedo: () => void;
 }
 
-/** The slim column of edit tools on the left, with undo and redo as one stacked control below. */
+/**
+ * The slim column of edit tools on the left: three drawers of tools and Grid, with undo and redo as
+ * one stacked control below. A drawer shows the tool picked in it, or else its first.
+ */
 export function ToolRail({ tool, onTool, canUndo, canRedo, onUndo, onRedo }: ToolRailProps)
 {
+    const [open, setOpen] = useState<string | null>(null);
+
+    const pick = (id: ToolId) =>
+    {
+        setOpen(null);
+        onTool(id);
+    };
+
     // A plain letter picks a tool, and Space Move around, unless it is typed into a field or held
     // with Ctrl or Cmd.
     useKeydown((event) =>
@@ -57,7 +79,7 @@ export function ToolRail({ tool, onTool, canUndo, canRedo, onUndo, onRedo }: Too
         if (event.key === ' ')
         {
             event.preventDefault();
-            onTool('select');
+            pick('select');
 
             return;
         }
@@ -65,25 +87,53 @@ export function ToolRail({ tool, onTool, canUndo, canRedo, onUndo, onRedo }: Too
         const picked = tools.find((entry) => entry.key === event.key.toLowerCase());
 
         if (picked)
-            onTool(picked.id);
+            pick(picked.id);
 
     });
 
     return (
         <nav className="ttrpg-panel ttrpg-rail" aria-label="Tools">
-            {tools.map((entry) => (
-                <button
-                    key={entry.id}
-                    type="button"
-                    className="ttrpg-icon-button"
-                    aria-pressed={tool === entry.id}
-                    aria-label={entry.label}
-                    title={`${entry.label} (${entry.id === 'select' ? 'V or Space' : entry.key.toUpperCase()})`}
-                    onClick={() => onTool(entry.id)}
-                >
-                    <FontAwesomeIcon icon={entry.icon} />
-                </button>
-            ))}
+            {groups.map((group) =>
+            {
+                const inGroup = tools.filter((entry) => group.tools.includes(entry.id));
+                const shown = inGroup.find((entry) => entry.id === tool) ?? inGroup[0];
+
+                return (
+                    <Drawer
+                        key={group.name}
+                        icon={shown.icon}
+                        label={group.name}
+                        side
+                        open={open === group.name}
+                        onOpen={(next) => setOpen(next ? group.name : null)}
+                        pressed={shown.id === tool}
+                    >
+                        {inGroup.map((entry) => (
+                            <button
+                                key={entry.id}
+                                type="button"
+                                className="ttrpg-segment"
+                                aria-pressed={tool === entry.id}
+                                onClick={() => pick(entry.id)}
+                            >
+                                <FontAwesomeIcon icon={entry.icon} />
+                                {entry.label}
+                                <kbd>{entry.id === 'select' ? 'V' : entry.key.toUpperCase()}</kbd>
+                            </button>
+                        ))}
+                    </Drawer>
+                );
+            })}
+            <button
+                type="button"
+                className="ttrpg-icon-button"
+                aria-pressed={tool === grid.id}
+                aria-label={grid.label}
+                title={`${grid.label} (G)`}
+                onClick={() => pick(grid.id)}
+            >
+                <FontAwesomeIcon icon={grid.icon} />
+            </button>
 
             <span className="ttrpg-rail__gap" />
 

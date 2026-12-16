@@ -1,4 +1,4 @@
-import { faCheck, faShield } from '@fortawesome/free-solid-svg-icons';
+import { faArrowUp, faBolt, faCheck, faEye, faHeart, faHeartCirclePlus, faHeartPulse, faShield, faShieldHalved } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useActionState } from 'react';
 
@@ -9,6 +9,7 @@ import { unhurried } from '../services/busy';
 import { fail } from '../services/notify';
 
 import { Spinner } from './Feedback';
+import { StatBox } from './StatBox';
 
 interface StatsFormProps
 {
@@ -81,38 +82,33 @@ export function StatsForm({ token, onSave }: StatsFormProps)
         <form
             key={[token.hp, token.maxHp, token.tempHp, token.ac, token.perception, token.initiative, token.elevation].join()}
             action={save}
-            className="ttrpg-stats-form ttrpg-settings"
+            className="ttrpg-stats-form"
         >
-            <label>
-                HP
-                <input name="hp" type="number" inputMode="numeric" min={0} max={9999} defaultValue={token.hp} />
-            </label>
-            <label>
-                Max HP
-                <input name="maxHp" type="number" inputMode="numeric" min={1} max={9999} defaultValue={token.maxHp} required />
-            </label>
-            <label>
-                Temp HP
-                <input name="tempHp" type="number" inputMode="numeric" min={0} max={999} defaultValue={token.tempHp ?? 0} />
-            </label>
-            <label>
-                AC
-                <input name="ac" type="number" inputMode="numeric" min={0} max={50} defaultValue={token.ac ?? 10} />
-            </label>
-            <label title="Passive Perception">
-                Perception
-                <input name="perception" type="number" inputMode="numeric" min={0} max={50} defaultValue={token.perception ?? 10} />
-            </label>
-            {token.kind === 'player' && (
-                <label title="Added to initiative rolls">
-                    Initiative
-                    <input name="initiative" type="number" inputMode="numeric" min={-20} max={30} placeholder="+0" defaultValue={token.initiative} />
-                </label>
-            )}
-            <label title="Feet off the ground">
-                Elevation
-                <input name="elevation" type="number" inputMode="numeric" min={0} max={9999} step={5} placeholder="0" defaultValue={token.elevation} />
-            </label>
+            <div className="ttrpg-stat-boxes ttrpg-stat-boxes--small">
+                <StatBox icon={faHeartPulse} label="HP">
+                    <input name="hp" type="number" inputMode="numeric" min={0} max={9999} defaultValue={token.hp} />
+                </StatBox>
+                <StatBox icon={faHeart} label="Max HP">
+                    <input name="maxHp" type="number" inputMode="numeric" min={1} max={9999} defaultValue={token.maxHp} required />
+                </StatBox>
+                <StatBox icon={faHeartCirclePlus} label="Temp HP">
+                    <input name="tempHp" type="number" inputMode="numeric" min={0} max={999} defaultValue={token.tempHp ?? 0} />
+                </StatBox>
+                <StatBox icon={faShieldHalved} label="AC" title="Armour class">
+                    <input name="ac" type="number" inputMode="numeric" min={0} max={50} defaultValue={token.ac ?? 10} />
+                </StatBox>
+                <StatBox icon={faEye} label="Perception" title="Passive Perception">
+                    <input name="perception" type="number" inputMode="numeric" min={0} max={50} defaultValue={token.perception ?? 10} />
+                </StatBox>
+                {token.kind === 'player' && (
+                    <StatBox icon={faBolt} label="Initiative" title="Added to initiative rolls">
+                        <input name="initiative" type="number" inputMode="numeric" min={-20} max={30} placeholder="+0" defaultValue={token.initiative} />
+                    </StatBox>
+                )}
+                <StatBox icon={faArrowUp} label="Elevation" title="Feet off the ground">
+                    <input name="elevation" type="number" inputMode="numeric" min={0} max={9999} step={5} placeholder="0" defaultValue={token.elevation} />
+                </StatBox>
+            </div>
             <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={saving}>
                 {saving ? <Spinner /> : <FontAwesomeIcon icon={faCheck} />}
                 {saving ? 'Saving' : 'Save'}

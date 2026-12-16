@@ -1414,6 +1414,25 @@ deliberate eases and timings shared by all, no stock bounce or slide on everythi
   bounced. Reduced motion zeroes the lift, so things only fade. One open panel per slot was there
   already; the last one leaves as the next comes in.
 
+**49. A calmer layout.** The panels and the motion are right; the button bars and plain pages are
+not yet. In the GM view above all, then Edit and the Player view, the bars hold too many buttons
+side by side and read as cluttered: group them, put what is used every turn first, tuck the rest
+behind fewer, clearer controls. Character creation and the settings are plain lists of options
+now: lay them out clean and readable, grouped, with the indie fantasy feel. A fresh styling pass
+over all of it against `CLAUDE.md`'s look and feel, in Modern and Medieval, Dark and Light.
+Nothing does less than before; it is only arranged and styled better.
+
+- **Built.** The GM dock keeps what a turn needs in front, Ruler, Draw, Reveal, Attack,
+  Initiative, Next, Dice, Chat and Music, and tucks the rest into two drawers: Fight for Check,
+  Monsters and Freeze, Table for the map, Fog, Notes, Clear blood and Full screen. End moved into
+  the Players pop-out. The edit rail is three drawers, Pick, Build and Place, showing the tool in
+  use, plus Grid, Undo and Redo, and every key still picks any tool. A player's screen and the
+  GM's Player view have a tab bar, Map, Dice, Chat and Me, with the map's tools above it. A new
+  character is made in three steps, Look, Numbers and Companions, the numbers as boxes like a
+  sheet. Size and other picks are a styled dropdown. The settings are named cards of rows with
+  switches, the keys folded away under Keys. Shared pieces: `Drawer`, `TabBar`, `SettingGroup`,
+  `StatBox`, `Dropdown` and `usePressOutside`, see `CLAUDE.md`.
+
 #### Under the hood
 
 **47. Faster loading.** Find out why opening a session sometimes takes very long, and fix it. Load
