@@ -1,9 +1,10 @@
 import { faArrowDown, faArrowUp, faBurst, faDice, faDiceD20, faForwardStep, faHeart, faPlay, faRotateLeft, faSkull, faStop, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 
 import type { DiceAsk, DiceRoll, GameSystem, Initiative, LoggedHit, Preset, Token } from '../types';
 
+import { inColour } from '../map/colours';
 import { diceName, rollDice } from '../map/dice';
 import { begun, cleanRoll, hasRolled, newFight, nextTurn, swapped, withoutRoll, withRoll } from '../map/initiative';
 import { initiativeBonus } from '../map/presets';
@@ -44,15 +45,6 @@ interface Throw
 {
     token?: Token;
     modifier: number;
-}
-
-/**
- * A name in its token's ring colour instead of a swatch beside it, a quarter mixed with the ink, so
- * a dark ring still reads on the dark theme and a pale one on the light.
- */
-function inColour(color: string)
-{
-    return { color: `color-mix(in srgb, ${color} 75%, var(--ttrpg-ink))` };
 }
 
 /** How long a monster's total shows before the dice throw for the next one. */
@@ -292,6 +284,8 @@ export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll,
             // Keyed on the roll, so a roll from a phone or a swap fills the field anew.
             key={`${token.id} ${roll ?? ''}`}
             className="ttrpg-initiative__roll"
+            // The token's colour tints the tile, in place of a dot beside the name.
+            style={{ '--ttrpg-who': token.color } as CSSProperties}
             inputMode="numeric"
             aria-label={`Roll of ${token.name}`}
             defaultValue={roll}
@@ -315,9 +309,7 @@ export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll,
                 {rollField(token)}
                 <span className="ttrpg-row__main">
                     <span className="ttrpg-row__text">
-                        <span className="ttrpg-row__name ttrpg-initiative__name" style={inColour(token.color)}>
-                            {token.name}
-                        </span>
+                        <span className="ttrpg-row__name" style={inColour(token.color)}>{token.name}</span>
                         <span className="ttrpg-row__detail">{token.kind === 'player' && !fight.begun ? 'No roll yet' : 'Sits out without a roll'}</span>
                     </span>
                 </span>
@@ -350,9 +342,7 @@ export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll,
                             <span className="ttrpg-row__main">
                                 {/* The name with its HP and AC under it, as in the Monsters panel. */}
                                 <span className="ttrpg-row__text">
-                                    <span className="ttrpg-row__name ttrpg-initiative__name" style={inColour(token.color)}>
-                                        {token.name}
-                                    </span>
+                                    <span className="ttrpg-row__name" style={inColour(token.color)}>{token.name}</span>
                                     <StatChips token={token} brief />
                                 </span>
                             </span>

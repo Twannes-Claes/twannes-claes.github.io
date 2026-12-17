@@ -45,7 +45,7 @@ into the shared piece, not beside it.
   `ttrpg-pop__hint`, and opening it closes the dock panel through `pickPlayTool`. A press beside
   a panel closes it with `usePressOutside` in `components/useKeys.ts`.
 - **Tucked away controls:** `Drawer` in `components/Drawer.tsx`, a button whose pop-out holds the
-  rarer ones, like the GM dock's Fight and Table and the edit rail's groups.
+  rarer ones, like the GM dock's Table and the edit rail's groups.
 - **A player's bar:** `TabBar` in `components/TabBar.tsx`, Map, Dice, Chat and Me, on a phone and
   in the GM's Player view.
 - **Settings:** `SettingGroup`, `SettingRow` and `SwitchRow` in `components/SettingGroup.tsx`,

@@ -766,3 +766,27 @@ describe('deleting a session', () =>
         expect(left).toEqual([]);
     });
 });
+
+describe('rest', () =>
+{
+    test('a player rests only themselves, the GM rests every player, and a stranger cannot', async () =>
+    {
+        const { t, gmAs, aliceAs, strangerAs, sessionId, aliceToken, bobToken, goblin, tokenAt } = await table();
+
+        await t.run((ctx) => ctx.db.patch('tokens', aliceToken, { hp: 3, tempHp: 4, conditions: [{ id: 'prone' }] }));
+        await t.run((ctx) => ctx.db.patch('tokens', bobToken, { hp: 5 }));
+        await t.run((ctx) => ctx.db.patch('tokens', goblin, { hp: 2 }));
+
+        await expect(strangerAs.mutation(api.play.rest, { sessionId })).rejects.toThrow(/Join the session/);
+
+        await aliceAs.mutation(api.play.rest, { sessionId });
+
+        expect(await tokenAt(aliceToken)).toMatchObject({ hp: 20, tempHp: 0, conditions: [] });
+        expect((await tokenAt(bobToken))?.hp).toBe(5);
+
+        await gmAs.mutation(api.play.rest, { sessionId });
+
+        expect((await tokenAt(bobToken))?.hp).toBe(20);
+        expect((await tokenAt(goblin))?.hp).toBe(2);
+    });
+});

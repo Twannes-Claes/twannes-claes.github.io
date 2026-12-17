@@ -1,6 +1,6 @@
 import { ConvexError, v } from 'convex/values';
 
-import { listName } from '../content/limits';
+import { capitalised, listName } from '../content/limits';
 import { demoOgre, demoScenario } from '../content/scenarios';
 import { demoOgreStatBlock } from '../content/statBlocks';
 import { sameCells } from '../map/grid';
@@ -109,7 +109,7 @@ export const list = query({
         return sessions
             .map((session) => ({
                 id: session._id,
-                name: session.name,
+                name: capitalised(session.name),
                 maps: session.order.length,
                 updatedAt: session.updatedAt,
                 live: session.live === true,
@@ -289,7 +289,7 @@ export const load = query({
             .take(1000);
         const library = pictures.map((picture) => ({
             id: picture._id,
-            name: picture.name,
+            name: capitalised(picture.name),
             src: picture.storageId,
             width: picture.width,
             height: picture.height,
@@ -306,7 +306,7 @@ export const load = query({
             backgrounds.push({ src: storageId, bytes: (await ctx.db.system.get('_storage', storageId))?.size ?? 0 });
 
         return {
-            name: session.name,
+            name: capitalised(session.name),
             scenarios: session.order.flatMap((id) => byId.get(id) ?? []),
             library,
             backgrounds,

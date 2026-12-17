@@ -3,6 +3,8 @@ import { ConvexError, v } from 'convex/values';
 
 import type { ChatMessage } from '../types';
 
+import { capitalised } from '../content/limits';
+
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
@@ -91,13 +93,13 @@ export const list = query({
             .sort((a, b) => a._creationTime - b._creationTime)
             .map((doc) => ({
                 id: doc._id,
-                name: doc.name,
+                name: capitalised(doc.name),
                 // The GM's own lines and whispers to the GM in the GM's colour as it is now.
                 color: doc.color ?? gm,
                 text: doc.text,
                 to: doc.to,
                 toGm: doc.toGm === true,
-                toName: doc.toName,
+                toName: doc.toName && capitalised(doc.toName),
                 toColor: doc.toGm ? gm : doc.toColor,
                 handout: doc.handout,
                 byGm: doc.userId === session.ownerId,

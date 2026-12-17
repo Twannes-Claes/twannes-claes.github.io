@@ -85,7 +85,7 @@ function Preview({ file }: { file: File })
 function endsOf(message: ChatMessage, host: boolean, own?: string)
 {
     const from = message.mine ? 'You' : message.byGm ? 'GM' : message.name;
-    const to = message.toGm ? (host ? 'You' : 'GM') : message.to === own ? 'You' : (message.toName ?? 'a player');
+    const to = message.toGm ? (host ? 'You' : 'GM') : message.to === own ? 'You' : (message.toName ?? 'A player');
 
     return { from, to, toColor: message.toColor ?? defaultAccent };
 }

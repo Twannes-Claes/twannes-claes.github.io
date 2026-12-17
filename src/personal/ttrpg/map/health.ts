@@ -72,6 +72,12 @@ export function hitOn(token: Pick<Token, 'kind' | 'hp' | 'maxHp' | 'tempHp' | 'd
     return { after, died: zero && !goesDown, downed: zero && goesDown && hp !== 0 };
 }
 
+/** A player's numbers after a rest: full HP, no temp HP and no conditions. Null without numbers. */
+export function restedOn(token: Pick<Token, 'maxHp'>): HitStats | null
+{
+    return token.maxHp === undefined ? null : { hp: token.maxHp, tempHp: 0, conditions: [] };
+}
+
 /** The numbers a hit changes, see hitOn and undoneOn. */
 export interface HitStats
 {

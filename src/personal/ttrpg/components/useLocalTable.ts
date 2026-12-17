@@ -10,7 +10,7 @@ import { demoOgrePreset } from '../content/statBlocks';
 import { defaultAccent, ringColours } from '../map/colours';
 import { rollDice } from '../map/dice';
 import { defaultFogSettings } from '../map/fog';
-import { cleanStats, conditionsAt, defaultBlood, downedPool, hitOn, undoneOn, type HitStats } from '../map/health';
+import { cleanStats, conditionsAt, defaultBlood, downedPool, hitOn, restedOn, undoneOn, type HitStats } from '../map/health';
 import { monsterFrom } from '../map/presets';
 import { regridSpots, resizedSpot, spawnSpots } from '../map/spawn';
 import { toAvatar } from '../services/images';
@@ -243,6 +243,12 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
         clearDecals: () =>
         {
             setDecals([]);
+
+            return done();
+        },
+        rest: () =>
+        {
+            setTokens((current) => current.map((token) => (token.kind === 'player' && !token.summonOf ? { ...token, ...restedOn(token) } : token)));
 
             return done();
         },

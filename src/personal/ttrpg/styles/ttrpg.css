@@ -1445,6 +1445,15 @@ html:has(.ttrpg[data-theme='light']) {
     gap: 1rem;
 }
 
+/* A number on the right of a row, a roll in a group check or the dice log, set like a roll in the
+   initiative order and as far in from the edge as the name. */
+.ttrpg-row__total {
+    margin-inline-end: 0.75rem;
+    font-family: var(--ttrpg-mono);
+    font-size: 1.125rem;
+    font-weight: 600;
+}
+
 /* Who a group check goes to: a chip per player, All and None beside the label. */
 .ttrpg-picks {
     display: flex;
@@ -1578,15 +1587,14 @@ html:has(.ttrpg[data-theme='light']) {
     animation: ttrpg-pop var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
-/* The total on the line of the dice, not between the name and them. Doubled up, so it wins over
-   the row further down. */
-.ttrpg-row.ttrpg-dice__roll {
-    align-items: last baseline;
-}
-
 /* The log scrolls on its own, so the form and the tray stay put. */
 .ttrpg-dice__log {
     max-height: 13rem;
+}
+
+/* Roomy like the token lists, see .ttrpg-initiative. */
+.ttrpg-dice__log .ttrpg-rows .ttrpg-row__main {
+    padding-block: 0.75rem;
 }
 
 /* The chat, see ChatPanel.tsx: bubbles, the screen's own on the right in the accent. Its log
@@ -1625,12 +1633,13 @@ html:has(.ttrpg[data-theme='light']) {
     justify-items: end;
 }
 
+/* In the sender's colour, mixed with the ink like a name in a panel, see inColour in map/colours.ts. */
 .ttrpg-chat__name {
     margin-top: 10px;
     padding: 0 0.6rem;
-    color: color-mix(in srgb, var(--ttrpg-who) 60%, var(--ttrpg-ink));
+    color: color-mix(in srgb, var(--ttrpg-who) 75%, var(--ttrpg-ink));
     font-size: 0.75rem;
-    font-weight: 700;
+    font-weight: 600;
 }
 
 /* In the sender's colour, see who in ChatPanel.tsx, darkened so white text reads on any ring. */
@@ -1662,7 +1671,7 @@ html:has(.ttrpg[data-theme='light']) {
 }
 
 .ttrpg-chat__end {
-    color: color-mix(in srgb, var(--ttrpg-to) 60%, var(--ttrpg-ink));
+    color: color-mix(in srgb, var(--ttrpg-to) 75%, var(--ttrpg-ink));
 }
 
 /* Hushed: the sender's colour faded into the panel, in the theme's ink, like a lowered voice. */
@@ -4877,20 +4886,10 @@ button.ttrpg-row__main {
     min-width: 0;
 }
 
-/* With numbers under the name, the swatch and the buttons line up with the name, not the middle
-   of both lines. */
-.ttrpg-row:has(.ttrpg-chips) {
-    align-items: flex-start;
-}
-
-.ttrpg-row:has(.ttrpg-chips) .ttrpg-swatch {
-    align-self: flex-start;
-    margin-top: calc((1lh - 12px) / 2);
-}
-
-/* The row's padding and half the name's line, less half the button. */
-.ttrpg-row:has(.ttrpg-chips) > .ttrpg-icon-button {
-    margin-top: calc(0.5rem + 10.5px - 16px);
+/* The name's line has room above its letters and the chips none below them, so 3px of the
+   padding moves down, and the name and its numbers sit in the middle of the row. */
+.ttrpg-row__main:has(.ttrpg-chips) {
+    padding-block: calc(0.5rem - 3px) calc(0.5rem + 3px);
 }
 
 .ttrpg-swatch {
@@ -4901,29 +4900,37 @@ button.ttrpg-row__main {
     border-radius: 50%;
 }
 
-/* Whose turn it is in the initiative order, in the purple of their ring on the map. */
+/* Whose turn it is in the initiative order, in the purple of their ring on the map. The tint is a
+   layer 4px in from the hairlines above and below, so the row keeps the same size as the others
+   and nothing moves when the turn passes. Rounded by the list's 14px corners less its 4px inset. */
 .ttrpg-row--turn {
-    /* A roll being typed in has 8px corners and an 8px inset, see .ttrpg-initiative__roll, which is
-       also the panel's own corner. */
-    border-radius: 16px;
-    background: var(--ttrpg-tint);
+    position: relative;
+    isolation: isolate;
 }
 
-/* A roll in the initiative order, before the name, wide enough for -99. Just the number, a field
-   only while it is typed in: then the row's height less an even inset, the turn's highlight
-   rounding by its corners plus the inset, so it sits in it neatly. */
+.ttrpg-row--turn::before {
+    position: absolute;
+    z-index: -1;
+    inset: 4px 0;
+    border-radius: 10px;
+    background: var(--ttrpg-tint);
+    content: '';
+}
+
+/* A roll in the initiative order, before the name, wide enough for -99: a small tile in its
+   token's colour. */
 .ttrpg-initiative__roll {
-    align-self: stretch;
-    width: 2.75rem;
-    min-height: 32px;
-    margin: 8px 0 8px 8px;
-    padding: 0.25rem 0.4rem;
-    border: 1px solid transparent;
-    border-radius: 8px;
-    background: none;
+    flex: none;
+    width: 2.25rem;
+    height: 1.75rem;
+    margin-inline-start: 8px;
+    padding: 0;
+    border: 1px solid color-mix(in srgb, var(--ttrpg-who) 45%, transparent);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--ttrpg-who) 20%, transparent);
     color: var(--ttrpg-ink);
     font-family: var(--ttrpg-mono);
-    font-size: 1.125rem;
+    font-size: 1rem;
     font-weight: 600;
     text-align: center;
     transition:
@@ -4936,16 +4943,36 @@ button.ttrpg-row__main {
     background: var(--ttrpg-well);
 }
 
-/* The roll and the buttons in the middle of the row, whatever is under the name. Only the swatch
-   stays with the name, as in the Monsters panel. */
-.ttrpg-initiative__order .ttrpg-row:has(.ttrpg-chips) {
-    align-items: center;
+/* The name as far from the tile as it is from the dot in the other lists. */
+.ttrpg-initiative__roll + .ttrpg-row__main {
+    padding-inline-start: calc(0.6rem - 4px);
 }
 
-/* A little wider than the other panels, so HP, temp HP and AC fit on one line under a name and a
-   hit on several tokens on one line. */
-.ttrpg-initiative {
+/* A little wider than the other panels, so a hit on several tokens fits on one line. */
+.ttrpg-check {
     width: min(24rem, calc(100% - 32px));
+}
+
+/* Wider again, so a long name keeps clear of its buttons. */
+.ttrpg-initiative,
+.ttrpg-players,
+.ttrpg-monsters {
+    width: min(28rem, calc(100% - 32px));
+}
+
+/* Roomier than other lists, the numbers right under the name. The name's line has room above its
+   letters and the chips none below them, so 3px of the padding moves down. */
+:is(.ttrpg-initiative, .ttrpg-players, .ttrpg-monsters) .ttrpg-row__main {
+    padding-block: calc(0.75rem - 3px) calc(0.75rem + 3px);
+}
+
+:is(.ttrpg-initiative, .ttrpg-players, .ttrpg-monsters) .ttrpg-row__text > .ttrpg-chips {
+    margin-top: 2px;
+}
+
+:is(.ttrpg-initiative, .ttrpg-players, .ttrpg-monsters, .ttrpg-check, .ttrpg-dice__log)
+    .ttrpg-row__name {
+    font-weight: 600;
 }
 
 /* Whose turn it is, its roll bold, in the accent on the light theme and the ink on the dark one,
@@ -4970,7 +4997,7 @@ button.ttrpg-row__main {
 .ttrpg-initiative__tools {
     display: flex;
     align-items: center;
-    margin-inline-end: 8px;
+    margin-inline-end: 4px;
 }
 
 .ttrpg-initiative__tools .ttrpg-icon-button {

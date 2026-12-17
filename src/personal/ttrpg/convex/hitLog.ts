@@ -2,6 +2,7 @@ import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v, type Infer } from 'convex/values';
 
 import type { LoggedHit } from '../types';
+import { capitalised } from '../content/limits';
 import { undoneOn } from '../map/health';
 
 import type { Doc, Id } from './_generated/dataModel';
@@ -68,11 +69,11 @@ export const list = query({
 
         return docs.map(({ _id, by, color, kind, amount, targets }) => ({
             id: _id,
-            by,
+            by: capitalised(by),
             color,
             kind,
             amount,
-            targets: targets.map(({ name, color, killed, trayed }) => ({ name, color, died: killed !== undefined || trayed === true })),
+            targets: targets.map(({ name, color, killed, trayed }) => ({ name: capitalised(name), color, died: killed !== undefined || trayed === true })),
         }));
     },
 });

@@ -1,6 +1,6 @@
 import { v } from 'convex/values';
 
-import { listName } from '../content/limits';
+import { capitalised, listName } from '../content/limits';
 
 import { internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
@@ -178,7 +178,7 @@ async function twinOf(ctx: QueryCtx, ownerId: Id<'users'>, hash: string)
 
     const { _id: id, name, storageId, width, height, bytes } = twin;
 
-    return { id, name, src: storageId, width, height, bytes };
+    return { id, name: capitalised(name), src: storageId, width, height, bytes };
 }
 
 /**

@@ -1,4 +1,4 @@
-import { faBookOpen, faBurst, faEye, faEyeSlash, faInbox, faTrash, faUpDownLeftRight, faUserXmark, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faBookOpen, faEye, faEyeSlash, faHeartPulse, faInbox, faTrash, faUpDownLeftRight, faUserXmark, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -179,8 +179,8 @@ export function TokenMenu({
             <div className="ttrpg-token-menu__actions">
                 {onHit && (
                     <button type="button" className="ttrpg-segment" title="Damage or heal" onClick={onHit}>
-                        <FontAwesomeIcon icon={faBurst} />
-                        Attack
+                        <FontAwesomeIcon icon={faHeartPulse} />
+                        Health
                     </button>
                 )}
                 {onHide && (

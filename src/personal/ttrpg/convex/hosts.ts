@@ -1,6 +1,8 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { v } from 'convex/values';
 
+import { capitalised } from '../content/limits';
+
 import type { Id } from './_generated/dataModel';
 import { mutation, query, type QueryCtx } from './_generated/server';
 import { isHost, isOwner, requireAccount, requireOwner } from './access';
@@ -13,7 +15,7 @@ async function profile(ctx: QueryCtx, userId: Id<'users'>)
 
     return {
         userId,
-        name: user?.name ?? 'Unknown',
+        name: capitalised(user?.name ?? 'Unknown'),
         image: user?.image ?? null,
         email: user?.email ?? null,
     };

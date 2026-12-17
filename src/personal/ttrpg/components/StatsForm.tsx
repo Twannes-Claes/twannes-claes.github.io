@@ -83,6 +83,8 @@ export function StatsForm({ token, onSave }: StatsFormProps)
             key={[token.hp, token.maxHp, token.tempHp, token.ac, token.perception, token.initiative, token.elevation].join()}
             action={save}
             className="ttrpg-stats-form"
+            // Selected on a tap, so the number typed replaces the old one.
+            onFocus={(event) => event.target instanceof HTMLInputElement && event.target.select()}
         >
             <div className="ttrpg-stat-boxes ttrpg-stat-boxes--small">
                 <StatBox icon={faHeartPulse} label="HP">

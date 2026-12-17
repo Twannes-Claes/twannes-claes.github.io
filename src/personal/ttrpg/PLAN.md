@@ -1512,6 +1512,46 @@ rather than the queries.
   `Live` does with the server's rules from `map/*.ts` and `content/*.ts`, so `MapEditor.tsx` calls
   one interface either way and lost about 350 lines and 25 states.
 
+#### Next
+
+**52. Rest.** A Rest button: the GM's rests every player, a player's rests themselves, back to
+full HP and without conditions, in one press.
+
+- **Built.** Rest sits in the dock's Table drawer for every player at once, and on a phone's Me
+  tab, under Your token, for that player alone. Both ask first. `play.rest` gives full HP, no
+  temp HP and no conditions, see `restedOn` in `map/health.ts`.
+
+**53. A map's own music.** Each map can keep a track that plays in the background while that map
+is open, unless the GM is playing something else. Switching maps switches it.
+
+**54. Auras.** A ring around a token that moves with it, like a paladin's 10 ft aura or a spell's
+range, drawn like the ruler's circle.
+
+**55. The player's numbers first.** On the phone's Me tab, HP, max HP and temp HP are the easiest
+thing to reach and change. The rarer numbers come after, and Leave table and Change picture move
+out of the way.
+
+- **Built.** Your numbers come first on the Me tab, then conditions and summons, with Change
+  picture and Leave table in Your token after them, beside Rest. Tapping a number selects it, so typing
+  replaces it.
+
+**56. Health names the GM by default.** When the GM uses Health outside a fight, the attacker is
+the GM unless another token is picked, instead of asking to pick one first.
+
+- **Built.** In a fight the sheet's From list starts on the token whose turn it is, outside one on
+  GM, and the crosshair still picks another token. The hit log names whoever it came from.
+
+**57. Healing yourself.** A player healing their own token gets a target ring that sits right on
+it, not the attack crosshair drawn over their own ring.
+
+- **Built.** A player's own token, picked as a target, gets the same red sight as any other,
+  without the attacker's ring drawn over it.
+
+**58. Health.** The Attack button also heals, so it is called Health.
+
+- **Built.** Health, with a heart, in the GM dock, the phones, the Player view and a token's menu.
+  The sheet's hints and the server's messages say damage or heal.
+
 #### Before prod
 
 **51. A clean database.** Before the first prod deploy, go through every table and file on dev

@@ -18,6 +18,7 @@ import { createPortal } from 'react-dom';
 
 import type { Condition, CreatureSize, GameSystem, Grid, Live, Stats, Token } from '../types';
 
+import { inColour } from '../map/colours';
 import { downPlayer } from '../map/health';
 import { confirmAction, kickPlayer } from '../services/confirm';
 import { fail, notify } from '../services/notify';
@@ -108,7 +109,7 @@ export function Players({ tokens, onSetStats, system, onSetConditions, onSetSize
             </button>
 
             {open && !hidden && (
-                <Popover title="Players" className="ttrpg-start" dismissOnOutside onClose={() => setOpen(false)}>
+                <Popover title="Players" className="ttrpg-start ttrpg-players" dismissOnOutside onClose={() => setOpen(false)}>
                     {/* First and always here live, the only way to the QR code, so late players can join. */}
                     {onQr && (
                         <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={onQr}>
@@ -124,14 +125,13 @@ export function Players({ tokens, onSetStats, system, onSetConditions, onSetSize
                                 <li key={player.id} className={`ttrpg-row${rows.open === player.id ? ' ttrpg-row--open' : ''}${player.summonOf ? ' ttrpg-row--companion' : ''}`}>
                                     <button
                                         type="button"
-                                        className="ttrpg-row__main ttrpg-row__main--swatch"
+                                        className="ttrpg-row__main"
                                         aria-expanded={rows.open === player.id}
                                         onClick={() => rows.toggle(player.id)}
                                     >
-                                        <span className="ttrpg-swatch" style={{ background: player.color }} />
                                         {/* The name, with the numbers under it. */}
                                         <span className="ttrpg-row__text">
-                                            <span className="ttrpg-row__name">
+                                            <span className="ttrpg-row__name" style={inColour(player.color)}>
                                                 {player.name}
                                                 {player.summonOf && <span className="ttrpg-tag">Companion</span>}
                                             </span>

@@ -1,4 +1,5 @@
 import {
+    faBed,
     faDiceD20,
     faForwardStep,
     faImage,
@@ -41,7 +42,7 @@ import { DrawPicker, type Sketch } from './DrawPicker';
 import { Loading, Spinner, Toast, Toasts } from './Feedback';
 import { FullscreenCorner } from './FullscreenCorner';
 import { MapCanvas } from './MapCanvas';
-import { AttackButton, HitSheet } from './HitSheet';
+import { HealthButton, HitSheet } from './HitSheet';
 import { MoveSheet } from './MoveSheet';
 import { ReportGroup } from './Report';
 import { RollSheet } from './RollSheet';
@@ -407,6 +408,7 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
     const move = useMutation(api.play.move);
     const sendPing = useMutation(api.play.sendPing);
     const leaveTable = useMutation(api.play.leave);
+    const takeRest = useMutation(api.play.rest);
     const draw = useMutation(api.play.draw);
     const saveFog = useMutation(api.play.saveFog);
     const saveStats = useMutation(api.play.setStats);
@@ -589,6 +591,17 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
         sendDoor(sessionId, { scenarioId: next.id, wallId: wall.id, open: wall.door.open });
     };
 
+    // Full HP again, without temp HP or conditions, see restedOn in map/health.ts.
+    const rest = () =>
+    {
+        void confirmAction('Rest? You get full HP and lose temp HP and conditions.', 'Rest').then((yes) =>
+        {
+            if (yes)
+                takeRest({ sessionId }).catch(fail());
+
+        });
+    };
+
     // The token goes, and the page turns back to the join form, see Player.
     const leave = () =>
     {
@@ -646,7 +659,7 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                         start
                     />
                     {/* Frozen, or waiting for their turn, players cannot attack, see play.hit. */}
-                    <AttackButton onClick={startTargets} disabled={held && !onTable} />
+                    <HealthButton onClick={startTargets} disabled={held && !onTable} />
                     {myTurn && (
                         <button
                             type="button"
@@ -686,31 +699,6 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
 
             {!onTable && !pending && !targets && (
                 <Settings settings={screen} onChange={setScreen} phone open={tab === 'me'} onOpen={(open) => setTab(open ? 'me' : 'map')} feedback={<ReportGroup onSend={sendFeedback} as={ownToken?.name} />}>
-                    <SettingGroup title="Your token">
-                        <label className="ttrpg-group__row ttrpg-group__row--action" aria-disabled={uploading}>
-                            <span className="ttrpg-group__label">
-                                <FontAwesomeIcon icon={faImage} />
-                                {uploading ? 'Uploading' : 'Change picture'}
-                            </span>
-                            <input
-                                type="file"
-                                accept="image/*"
-                                className="ttrpg-hidden-input"
-                                disabled={uploading}
-                                onChange={(event) =>
-                                {
-                                    changePicture(event.target.files?.[0]);
-                                    event.target.value = '';
-                                }}
-                            />
-                        </label>
-                        <button type="button" className="ttrpg-group__row ttrpg-group__row--action ttrpg-group__row--danger" onClick={leave}>
-                            <span className="ttrpg-group__label">
-                                <FontAwesomeIcon icon={faRightFromBracket} />
-                                Leave table
-                            </span>
-                        </button>
-                    </SettingGroup>
                     {token && mine && (
                         <SettingGroup title="Your numbers">
                             <StatsForm
@@ -745,6 +733,37 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                             />
                         </SettingGroup>
                     )}
+                    <SettingGroup title="Your token">
+                        <button type="button" className="ttrpg-group__row ttrpg-group__row--action" onClick={rest}>
+                            <span className="ttrpg-group__label">
+                                <FontAwesomeIcon icon={faBed} />
+                                Rest
+                            </span>
+                        </button>
+                        <label className="ttrpg-group__row ttrpg-group__row--action" aria-disabled={uploading}>
+                            <span className="ttrpg-group__label">
+                                <FontAwesomeIcon icon={faImage} />
+                                {uploading ? 'Uploading' : 'Change picture'}
+                            </span>
+                            <input
+                                type="file"
+                                accept="image/*"
+                                className="ttrpg-hidden-input"
+                                disabled={uploading}
+                                onChange={(event) =>
+                                {
+                                    changePicture(event.target.files?.[0]);
+                                    event.target.value = '';
+                                }}
+                            />
+                        </label>
+                        <button type="button" className="ttrpg-group__row ttrpg-group__row--action ttrpg-group__row--danger" onClick={leave}>
+                            <span className="ttrpg-group__label">
+                                <FontAwesomeIcon icon={faRightFromBracket} />
+                                Leave table
+                            </span>
+                        </button>
+                    </SettingGroup>
                 </Settings>
             )}
 

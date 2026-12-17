@@ -2,7 +2,7 @@ import { ConvexError, v } from 'convex/values';
 
 import type { Track } from '../types';
 
-import { byName, listName } from '../content/limits';
+import { byName, capitalised, listName } from '../content/limits';
 import { videoId } from '../content/music';
 
 import { mutation, query } from './_generated/server';
@@ -29,7 +29,7 @@ export const list = query({
             .take(maxTracks);
 
         return tracks
-            .map(({ _id, name, videoId }) => ({ id: _id, name, videoId }))
+            .map(({ _id, name, videoId }) => ({ id: _id, name: capitalised(name), videoId }))
             .sort(byName);
     },
 });

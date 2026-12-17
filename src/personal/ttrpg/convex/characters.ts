@@ -2,7 +2,7 @@ import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 
 import type { CreatureSize } from '../types';
-import { byName, maxCharacters, maxSummons, tokenName } from '../content/limits';
+import { byName, capitalised, maxCharacters, maxSummons, tokenName } from '../content/limits';
 import { colourPattern } from '../map/colours';
 import { cleanStats } from '../map/health';
 
@@ -57,7 +57,7 @@ export const mine = query({
                     .withIndex('by_characterId', (q) => q.eq('characterId', _id))
                     .take(10);
 
-                return { id: _id, name, color, size, maxHp, ac, perception, initiative, avatar, companions: companions.map((c) => ({ id: c._id, name: c.name, size: c.size, maxHp: c.maxHp, ac: c.ac, avatar: c.avatar })) };
+                return { id: _id, name: capitalised(name), color, size, maxHp, ac, perception, initiative, avatar, companions: companions.map((c) => ({ id: c._id, name: capitalised(c.name), size: c.size, maxHp: c.maxHp, ac: c.ac, avatar: c.avatar })) };
             }),
         );
 

@@ -4,6 +4,7 @@ import { useActionState, useState } from 'react';
 
 import type { MonsterControls, Token } from '../types';
 
+import { inColour } from '../map/colours';
 import { unhurried } from '../services/busy';
 import { fail } from '../services/notify';
 
@@ -105,14 +106,13 @@ export function MonsterList({ controls, monsters, onRemove, statBlockClass = 'tt
                     <li key={monster.id} className={`ttrpg-row${rows.open === monster.id ? ' ttrpg-row--open' : ''}`}>
                         <button
                             type="button"
-                            className="ttrpg-row__main ttrpg-row__main--swatch"
+                            className="ttrpg-row__main"
                             aria-expanded={rows.open === monster.id}
                             onClick={() => rows.toggle(monster.id)}
                         >
-                            <span className="ttrpg-swatch" style={{ background: monster.color }} />
                             {/* The name, with the numbers under it. */}
                             <span className="ttrpg-row__text">
-                                <span className="ttrpg-row__name">{monster.name}</span>
+                                <span className="ttrpg-row__name" style={inColour(monster.color)}>{monster.name}</span>
                                 <StatChips token={monster} />
                             </span>
                         </button>
@@ -192,7 +192,7 @@ export function MonsterList({ controls, monsters, onRemove, statBlockClass = 'tt
 export function Monsters({ controls, monsters, onClose, onRemove }: MonstersProps)
 {
     return (
-        <Popover title="Monsters" className="ttrpg-dock-panel" onClose={onClose}>
+        <Popover title="Monsters" className="ttrpg-dock-panel ttrpg-monsters" onClose={onClose}>
             <div className="ttrpg-popover__body">
                 {monsters.length === 0 ? (
                     <p className="ttrpg-empty">No monsters on this map.</p>

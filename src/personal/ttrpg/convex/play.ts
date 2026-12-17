@@ -3,11 +3,11 @@ import { ConvexError, v } from 'convex/values';
 
 import type { Decal, Draft, Drawing, Grid, Initiative, PlayerFight, Point, Scenario, SharedHit, SharedMark, Spell, Token } from '../types';
 import { cleanConditions, isSave } from '../content/conditions';
-import { maxPlayers, tokenName } from '../content/limits';
+import { capitalised, maxPlayers, tokenName } from '../content/limits';
 import { colourPattern, defaultAccent } from '../map/colours';
 import { maxDrawingPoints, maxDrawings, penWidths } from '../map/drawings';
 import { distance } from '../map/geometry';
-import { cleanStats, conditionsAt, downedPool, hitOn, mayHurt, withoutNumbers, withoutSaves } from '../map/health';
+import { cleanStats, conditionsAt, downedPool, hitOn, mayHurt, restedOn, withoutNumbers, withoutSaves } from '../map/health';
 import { cleanFight, cleanRoll, hasRolled, nextTurn, upNext, withRoll } from '../map/initiative';
 import { pathBlocked } from '../map/path';
 import { monsterFrom } from '../map/presets';
@@ -281,7 +281,7 @@ export const status = query({
 
         return {
             sessionId,
-            name: session.name,
+            name: capitalised(session.name),
             host,
             live: session.live === true,
             frozen: session.frozen === true,
@@ -377,7 +377,8 @@ export function tokenOf(doc: Doc<'tokens'>): Token
     return {
         id: doc._id,
         kind,
-        name,
+        // Always shown with a capital, also a name saved before tokenName gave it one.
+        name: capitalised(name),
         color,
         size,
         speed,
@@ -570,7 +571,7 @@ export const check = mutation({
         for (const player of players)
         {
             if (await takeable(ctx, player))
-                open.push({ id: player._id, name: player.name, color: player.color, avatar: player.avatar });
+                open.push({ id: player._id, name: capitalised(player.name), color: player.color, avatar: player.avatar });
 
         }
 
@@ -1736,6 +1737,33 @@ export const clearDecals = mutation({
     },
 });
 
+/** The host gives every player a rest, a player only themselves, see restedOn in map/health.ts. */
+export const rest = mutation({
+    args: { sessionId: v.id('sessions') },
+    handler: async (ctx, { sessionId }) =>
+    {
+        const userId = await requireUser(ctx);
+        const session = await sessionOf(ctx, sessionId);
+        const own = session.ownerId === userId ? null : await ownToken(ctx, sessionId, userId);
+
+        if (session.ownerId !== userId && !own)
+            throw new ConvexError('Join the session to rest.');
+
+        const players = own ? [own] : (await tokensOf(ctx, sessionId)).filter((token) => token.kind === 'player' && !token.summonOf);
+
+        for (const player of players)
+        {
+            const rested = restedOn(player);
+
+            if (rested)
+                await ctx.db.patch('tokens', player._id, rested);
+
+        }
+
+        return null;
+    },
+});
+
 /**
  * The last attack or heal on the map being played, for everyone at the table. Players only get
  * the targets they could see then, so a hit on a hidden monster gives nothing away. With asPlayer
@@ -1791,7 +1819,7 @@ export const hit = mutation({
         const own = host ? null : await ownToken(ctx, sessionId, userId);
 
         if (!host && !own)
-            throw new ConvexError('Join the session to attack or heal.');
+            throw new ConvexError('Join the session to damage or heal.');
 
         await limit(ctx, userId, 'hit');
 
@@ -1805,7 +1833,7 @@ export const hit = mutation({
             throw new ConvexError('Wait for your turn.');
 
         if (attackerId && !host)
-            throw new ConvexError('Only the GM attacks as another token.');
+            throw new ConvexError('Only the GM hits as another token.');
 
         const attacker = attackerId ? await ctx.db.get('tokens', attackerId) : null;
 

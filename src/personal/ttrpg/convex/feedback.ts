@@ -1,5 +1,7 @@
 import { ConvexError, v } from 'convex/values';
 
+import { capitalised } from '../content/limits';
+
 import { mutation, query } from './_generated/server';
 import { requireOwner, requireUser } from './access';
 import { limit } from './limits';
@@ -45,7 +47,7 @@ export const list = query({
             {
                 const user = await ctx.db.get('users', note.userId);
 
-                return { ...note, who: user?.name ?? (user?.isAnonymous ? 'A player' : 'Unknown') };
+                return { ...note, who: capitalised(user?.name ?? (user?.isAnonymous ? 'A player' : 'Unknown')) };
             }),
         );
     },

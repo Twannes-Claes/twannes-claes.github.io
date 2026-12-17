@@ -80,3 +80,13 @@ export function faded(colour: string, alpha: number): string
 {
     return colour + Math.round(alpha * 255).toString(16).padStart(2, '0');
 }
+
+/**
+ * A name in its token's ring colour instead of a swatch beside it, a quarter mixed with the ink, so
+ * a dark ring still reads on the dark theme and a pale one on the light.
+ */
+export function inColour(color: string)
+{
+    return { color: `color-mix(in srgb, ${color} 75%, var(--ttrpg-ink))` };
+}
+

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 
 import type { Cell, Drawing, GameSystem, Grid, Mark, Point, Scenario, Token, Wall } from '../types';
 import { cleanConditions } from '../content/conditions.ts';
+import { tokenName } from '../content/limits.ts';
 import {
     blocksOf,
     demoOgreStatBlock,
@@ -29,7 +30,7 @@ import {
     snapPoint,
     wrapOffset,
 } from './grid.ts';
-import { applyHit, cleanStats, healthState, hitOn, mayHurt, undoneOn, withoutNumbers } from './health.ts';
+import { applyHit, cleanStats, healthState, hitOn, mayHurt, restedOn, undoneOn, withoutNumbers } from './health.ts';
 import {
     begun,
     cleanRoll,
@@ -1023,6 +1024,12 @@ assert.deepEqual(applyHit({ hp: 20, maxHp: 30, tempHp: 5 }, 'attack', 8), { hp: 
 assert.deepEqual(applyHit({ hp: 20, maxHp: 30, tempHp: 5 }, 'attack', 3), { hp: 20, tempHp: 2 });
 assert.deepEqual(applyHit({ hp: 4, maxHp: 30 }, 'attack', 50), { hp: 0, tempHp: 0 });
 assert.deepEqual(applyHit({ hp: 25, maxHp: 30, tempHp: 2 }, 'heal', 10), { hp: 30, tempHp: 2 });
+
+// A rest gives full HP and clears temp HP and conditions.
+assert.deepEqual(restedOn({ maxHp: 30 }), { hp: 30, tempHp: 0, conditions: [] });
+assert.equal(restedOn({}), null);
+assert.equal(tokenName('  arya '), 'Arya');
+assert.equal(tokenName(' '), '');
 
 // Undo gives back exactly what a hit took from a token untouched since, and only the hit's own
 // change from one healed since.

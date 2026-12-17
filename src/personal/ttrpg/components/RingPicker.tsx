@@ -3,7 +3,6 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { ringColours } from '../map/colours';
 
-
 interface RingPickerProps
 {
     value: string;

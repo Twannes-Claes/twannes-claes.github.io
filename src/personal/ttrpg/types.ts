@@ -407,6 +407,8 @@ export interface Live
     decals: Decal[];
     /** Clears them off the map being played. */
     clearDecals: () => Promise<void>;
+    /** Gives every player a rest, see restedOn in map/health.ts. */
+    rest: () => Promise<void>;
     /** What the party has seen of the map being played, null until anything has been. */
     fog: SharedFog | null;
     /**

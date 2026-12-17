@@ -1,4 +1,5 @@
 import {
+    faBed,
     faBroom,
     faCloud,
     faDice,
@@ -10,7 +11,6 @@ import {
     faEyeSlash,
     faForwardStep,
     faCircle,
-    faKhanda,
     faListCheck,
     faMusic,
     faNoteSticky,
@@ -29,7 +29,7 @@ import { ChatButton } from './ChatPanel';
 import { DrawPicker } from './DrawPicker';
 import { Drawer } from './Drawer';
 import { Dropdown } from './Dropdown';
-import { AttackButton } from './HitSheet';
+import { HealthButton } from './HitSheet';
 import { RulerPicker } from './RulerPicker';
 import { SettingRow } from './SettingGroup';
 
@@ -70,9 +70,11 @@ interface PlayDockProps
     notesShown: boolean;
     onNotesShown: (shown: boolean) => void;
     /** Starts picking targets for an attack or a heal, see HitSheet.tsx. */
-    onAttack: () => void;
+    onHealth: () => void;
     /** Clears what killed monsters left on the map. Only while there is some, see Decal. */
     onClearDecals?: () => void;
+    /** Asks, then gives every player a rest, see rest in convex/play.ts. */
+    onRest: () => void;
     /** Opens or closes the initiative, see InitiativePanel.tsx. */
     onInitiative: () => void;
     initiativeOpen: boolean;
@@ -97,8 +99,8 @@ interface PlayDockProps
 
 /**
  * The game master's controls in the GM view, at the bottom. What a turn needs comes first: the
- * ruler, Draw, Reveal and Attack, then the initiative, dice, chat and music. The rest waits in two
- * drawers, Fight for checks, monsters and Freeze, and Table for the map, fog, notes and blood.
+ * ruler, Draw, Reveal and Health, then the initiative, dice, chat, music and Monsters. The rest
+ * waits in the Table drawer: the map, fog, notes, blood, Check, Freeze and Rest.
  * Ruler and Reveal toggle, and pressing the one that is on goes back to opening doors with a
  * click. While Reveal is on, its pop-out picks uncover or hide, and a polygon or a circle, for a
  * torch thrown or a spell of light.
@@ -120,8 +122,9 @@ export function PlayDock({
     fogOpen,
     notesShown,
     onNotesShown,
-    onAttack,
+    onHealth,
     onClearDecals,
+    onRest,
     onInitiative,
     initiativeOpen,
     onNextTurn,
@@ -137,12 +140,12 @@ export function PlayDock({
     onDrawer,
 }: PlayDockProps)
 {
-    const [drawer, setDrawer] = useState<'fight' | 'table' | null>(null);
+    const [drawer, setDrawer] = useState<'table' | null>(null);
     const hiding = tool === 'hide' || tool === 'hide-circle';
     const circle = tool === 'reveal-circle' || tool === 'hide-circle';
     const revealing = hiding || circle || tool === 'reveal';
 
-    const openDrawer = (name: 'fight' | 'table', open: boolean) =>
+    const openDrawer = (name: 'table', open: boolean) =>
     {
         setDrawer(open ? name : null);
 
@@ -238,7 +241,7 @@ export function PlayDock({
                         </span>
                     )}
                 </span>
-                <AttackButton onClick={onAttack} />
+                <HealthButton onClick={onHealth} />
             </div>
             <div className="ttrpg-dock__group">
                 <button
@@ -269,44 +272,20 @@ export function PlayDock({
                 </button>
             </div>
             <div className="ttrpg-dock__group">
-                <Drawer
-                    icon={faKhanda}
-                    label="Fight"
-                    end
-                    title="Checks, monsters and freeze"
-                    open={drawer === 'fight'}
-                    onOpen={(open) => openDrawer('fight', open)}
-                    pressed={drawer === 'fight' || checkOpen || monstersOpen}
-                >
-                    <button type="button" className="ttrpg-segment" aria-pressed={checkOpen} title="Ask everyone to roll" onClick={thenShut(onCheck)}>
-                        <FontAwesomeIcon icon={faListCheck} />
-                        Check
+                {onMonsters && (
+                    <button type="button" className="ttrpg-segment" aria-pressed={monstersOpen} title="Add, hide or remove monsters" onClick={thenShut(onMonsters)}>
+                        <FontAwesomeIcon icon={faDragon} />
+                        Monsters
                     </button>
-                    {onMonsters && (
-                        <button type="button" className="ttrpg-segment" aria-pressed={monstersOpen} title="Add, hide or remove monsters" onClick={thenShut(onMonsters)}>
-                            <FontAwesomeIcon icon={faDragon} />
-                            Monsters
-                        </button>
-                    )}
-                    <button
-                        type="button"
-                        className="ttrpg-segment"
-                        aria-pressed={frozen}
-                        title={frozen ? 'Let players move' : 'Stop players moving'}
-                        onClick={onFreeze}
-                    >
-                        <FontAwesomeIcon icon={faSnowflake} />
-                        Freeze
-                    </button>
-                </Drawer>
+                )}
                 <Drawer
                     icon={faDungeon}
                     label="Table"
                     end
-                    title="Map, fog and screen"
+                    title="Map, fog, checks, freeze and rest"
                     open={drawer === 'table'}
                     onOpen={(open) => openDrawer('table', open)}
-                    pressed={drawer === 'table' || fogOpen}
+                    pressed={drawer === 'table' || fogOpen || checkOpen}
                 >
                     {scenarios.length > 1 && (
                         <div className="ttrpg-drawer__wide">
@@ -343,6 +322,24 @@ export function PlayDock({
                             Clear blood
                         </button>
                     )}
+                    <button type="button" className="ttrpg-segment" aria-pressed={checkOpen} title="Ask everyone to roll" onClick={thenShut(onCheck)}>
+                        <FontAwesomeIcon icon={faListCheck} />
+                        Check
+                    </button>
+                    <button
+                        type="button"
+                        className="ttrpg-segment"
+                        aria-pressed={frozen}
+                        title={frozen ? 'Let players move' : 'Stop players moving'}
+                        onClick={onFreeze}
+                    >
+                        <FontAwesomeIcon icon={faSnowflake} />
+                        Freeze
+                    </button>
+                    <button type="button" className="ttrpg-segment" onClick={thenShut(onRest)}>
+                        <FontAwesomeIcon icon={faBed} />
+                        Rest
+                    </button>
                 </Drawer>
             </div>
         </div>

@@ -7,7 +7,7 @@ import type { DiceAsk, DiceRoll, GameSystem } from '../types';
 
 import { diceIcons } from '../content/diceIcons';
 import { diceName, diceSides, maxDice } from '../map/dice';
-import { lift } from '../map/colours';
+import { inColour, lift } from '../map/colours';
 import { colourSet, loadDiceBox, notationOf, scaleOf, spreadThrows } from '../services/diceBox';
 import { fail } from '../services/notify';
 import { useMediaQuery } from '../../../shared/hooks/useMediaQuery';
@@ -28,7 +28,7 @@ interface DicePanelProps
     host?: boolean;
     /** On a phone a press beside it closes it, like the settings. */
     phone?: boolean;
-    /** From the roll pop-up: the flat dice whatever this screen picked, and no log. */
+    /** From the roll pop-up: no log, and the GM's rolls start hidden. */
     quick?: boolean;
     /** What the Add field starts at, like a bonus the roll pop-up throws with. */
     modifier?: number;
@@ -315,7 +315,7 @@ export function DicePanel({ rolls, onRoll, system, host = false, phone = false, 
     // The GM's rolls from their initiative start hidden, as monsters' are.
     const [hidden, setHidden] = useState(quick);
     const [busy, setBusy] = useState(false);
-    const [threeD, setThreeD] = useState(() => !quick && readThreeD());
+    const [threeD, setThreeD] = useState(readThreeD);
     // Without motion the flat tray, which then shows the dice as they landed.
     const calm = useMediaQuery('(prefers-reduced-motion: reduce)');
     // The last roll when the tray emptied, on opening or a switch of look. It shows only later ones.
@@ -434,10 +434,9 @@ export function DicePanel({ rolls, onRoll, system, host = false, phone = false, 
                     <ul className="ttrpg-rows">
                         {rolls.map((entry) => (
                             <li key={entry.id} className="ttrpg-row ttrpg-dice__roll">
-                                <span className="ttrpg-row__main ttrpg-row__main--swatch">
-                                    <span className="ttrpg-swatch" style={{ background: colourOf(entry) }} />
+                                <span className="ttrpg-row__main">
                                     <span className="ttrpg-row__text">
-                                        <span className="ttrpg-row__name">
+                                        <span className="ttrpg-row__name" style={inColour(colourOf(entry))}>
                                             {entry.name}
                                             {entry.hidden && ', hidden'}
                                         </span>
@@ -449,7 +448,7 @@ export function DicePanel({ rolls, onRoll, system, host = false, phone = false, 
                                         </span>
                                     </span>
                                 </span>
-                                <strong>{entry.total}</strong>
+                                <strong className="ttrpg-row__total">{entry.total}</strong>
                             </li>
                         ))}
                     </ul>

@@ -2,6 +2,7 @@ import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 
 import type { DiceRoll } from '../types';
+import { capitalised } from '../content/limits';
 import { diceSides, maxDice, rollDice } from '../map/dice';
 import { cleanRoll } from '../map/initiative';
 
@@ -56,7 +57,7 @@ export const list = query({
             .order('desc')
             .take(maxRolls);
 
-        return docs.filter((doc) => host || !doc.hidden).map(({ _id, name, color, sides, count, modifier, edge, hidden, dice, total }) => ({ id: _id, name, color, sides, count, modifier, edge, hidden, dice, total }));
+        return docs.filter((doc) => host || !doc.hidden).map(({ _id, name, color, sides, count, modifier, edge, hidden, dice, total }) => ({ id: _id, name: capitalised(name), color, sides, count, modifier, edge, hidden, dice, total }));
     },
 });
 

@@ -1142,8 +1142,9 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             const from = tokens.find((token) => token.id === attacker);
             const striker = scene.tokens.find((token) => token.id === attacker);
 
-            // The attacker in the accent, so the GM sees which of many alike monsters it is.
-            if (striker)
+            // The attacker in the accent, so the GM sees which of many alike monsters it is. Not
+            // over its own target sight, when a player heals themselves.
+            if (striker && !targets.includes(striker.id))
             {
                 context.strokeStyle = accent;
                 context.lineWidth = 4 / camera.zoom;

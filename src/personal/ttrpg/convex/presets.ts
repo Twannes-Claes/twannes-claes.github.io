@@ -1,7 +1,7 @@
 import { ConvexError, v } from 'convex/values';
 
 import type { Preset } from '../types';
-import { byName, listName, maxMarkdown } from '../content/limits';
+import { byName, capitalised, listName, maxMarkdown } from '../content/limits';
 import { colourPattern } from '../map/colours';
 
 import type { Id } from './_generated/dataModel';
@@ -33,7 +33,7 @@ export const list = query({
             .take(maxPresets);
 
         return presets
-            .map(({ _id, name, markdown, downs, color, avatar }) => ({ id: _id, name, markdown, downs, color, avatar }))
+            .map(({ _id, name, markdown, downs, color, avatar }) => ({ id: _id, name: capitalised(name), markdown, downs, color, avatar }))
             .sort(byName);
     },
 });

@@ -4,6 +4,8 @@ import { useState, type FormEvent } from 'react';
 
 import type { GroupCheck, Token } from '../types';
 
+import { inColour } from '../map/colours';
+
 import { Popover } from './Popover';
 import { SettingRow } from './SettingGroup';
 
@@ -45,7 +47,7 @@ export function CheckPanel({ check, players, onSend, onClose }: CheckPanelProps)
         const toggle = (id: string) => setLeft((current) => (current.includes(id) ? current.filter((other) => other !== id) : [...current, id]));
 
         return (
-            <Popover title="Group check" className="ttrpg-dock-panel" onClose={onClose}>
+            <Popover title="Group check" className="ttrpg-dock-panel ttrpg-check" onClose={onClose}>
                 <form className="ttrpg-popover__body ttrpg-check-form" onSubmit={send}>
                     <div className="ttrpg-group__card">
                         <SettingRow label="What to roll" icon={faDiceD20} field stacked>
@@ -74,7 +76,6 @@ export function CheckPanel({ check, players, onSend, onClose }: CheckPanelProps)
                             <div className="ttrpg-picks">
                                 {players.map((token) => (
                                     <button key={token.id} type="button" className="ttrpg-pick" aria-pressed={!left.includes(token.id)} onClick={() => toggle(token.id)}>
-                                        <span className="ttrpg-swatch" style={{ background: token.color }} />
                                         {token.name}
                                     </button>
                                 ))}
@@ -95,21 +96,20 @@ export function CheckPanel({ check, players, onSend, onClose }: CheckPanelProps)
     const rows = players.filter((token) => check.asked.includes(token.id)).sort((a, b) => (rollOf(b) ?? -Infinity) - (rollOf(a) ?? -Infinity));
 
     return (
-        <Popover title="Group check" className="ttrpg-dock-panel" onClose={onClose}>
+        <Popover title="Group check" className="ttrpg-dock-panel ttrpg-check" onClose={onClose}>
             <div className="ttrpg-popover__body">
                 <p className="ttrpg-empty">{check.text}</p>
                 {rows.length === 0 && <p className="ttrpg-empty">Nobody asked is on this map.</p>}
                 <ul className="ttrpg-rows">
                     {rows.map((token) => (
                         <li key={token.id} className="ttrpg-row">
-                            <span className="ttrpg-row__main ttrpg-row__main--swatch">
-                                <span className="ttrpg-swatch" style={{ background: token.color }} />
+                            <span className="ttrpg-row__main">
                                 <span className="ttrpg-row__text">
-                                    <span className="ttrpg-row__name">{token.name}</span>
+                                    <span className="ttrpg-row__name" style={inColour(token.color)}>{token.name}</span>
                                     {rollOf(token) === undefined && <span className="ttrpg-row__detail">No roll yet</span>}
                                 </span>
                             </span>
-                            {rollOf(token) !== undefined && <strong>{rollOf(token)}</strong>}
+                            {rollOf(token) !== undefined && <strong className="ttrpg-row__total">{rollOf(token)}</strong>}
                         </li>
                     ))}
                 </ul>
