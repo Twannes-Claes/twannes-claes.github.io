@@ -21,7 +21,7 @@ interface TrayProps
 }
 
 /**
- * The open map's tray, bottom right in Edit and the GM view: monsters made ready off the grid,
+ * The open map's tray, bottom left in Edit and the GM view: monsters made ready off the grid,
  * hidden, to drag onto the map when they are needed, see Monster staging in PLAN.md. A monster
  * dragged off the map and let go over it goes onto it, see ontoTray in MapEditor.tsx. A click or
  * right click opens one's menu, as on the map.

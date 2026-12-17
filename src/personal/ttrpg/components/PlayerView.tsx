@@ -1,7 +1,5 @@
 import {
-    faCompress,
     faDiceD20,
-    faExpand,
     faForwardStep,
     faImage,
     faRightFromBracket,
@@ -41,6 +39,7 @@ import { ConditionPicker } from './ConditionPicker';
 import { DicePanel } from './DicePanel';
 import { DrawPicker, type Sketch } from './DrawPicker';
 import { Loading, Spinner, Toast, Toasts } from './Feedback';
+import { FullscreenCorner } from './FullscreenCorner';
 import { MapCanvas } from './MapCanvas';
 import { AttackButton, HitSheet } from './HitSheet';
 import { MoveSheet } from './MoveSheet';
@@ -53,7 +52,7 @@ import { StatsForm } from './StatsForm';
 import { SummonList } from './SummonList';
 import { TabBar, type PlayTab } from './TabBar';
 import { useUnread } from './useUnread';
-import { useFullscreen, useIdle, useWakeLock } from './useScreen';
+import { useIdle, useWakeLock } from './useScreen';
 import { useScreenSettings } from './useScreenSettings';
 
 interface PlayerViewProps
@@ -437,7 +436,6 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
     const [screen, setScreen] = useScreenSettings();
     const [stats, setStats] = useState<FrameStats | null>(null);
     const [uploading, setUploading] = useState(false);
-    const { fullscreen, toggle } = useFullscreen();
     const idle = useIdle(screen.hideAfter, onTable && screen.hideAfter > 0);
 
     useWakeLock(onTable);
@@ -631,20 +629,6 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
 
     return (
         <main className="ttrpg-player">
-            {onTable && (
-                <div className={`ttrpg-panel ttrpg-corner${idle ? ' ttrpg-hidden' : ''}`}>
-                    <button
-                        type="button"
-                        className="ttrpg-segment"
-                        aria-label={fullscreen ? 'Leave full screen' : 'Full screen'}
-                        title={fullscreen ? 'Leave full screen' : 'Full screen'}
-                        onClick={toggle}
-                    >
-                        <FontAwesomeIcon icon={fullscreen ? faCompress : faExpand} />
-                    </button>
-                </div>
-            )}
-
             {/* The bar makes way for the move sheet and the hit sheet at the bottom. */}
             {!pending && !targets && !rolling && !checking && (
                 <TabBar tab={tab} onTab={setTab} chatUnread={chatUnread} me={!onTable} hidden={idle}>
@@ -675,6 +659,8 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                     )}
                 </TabBar>
             )}
+
+            {onTable && <FullscreenCorner hidden={idle} />}
 
             {rolling && !pending && !targets && (
                 <RollSheet title="Roll initiative" note={system === 'pf2e' ? 'Usually your Perception' : undefined} rolls={rolls ?? []} system={system} own={ownColour} bonus={ownBonus} onDice={sendDice} onSend={sendRoll} />

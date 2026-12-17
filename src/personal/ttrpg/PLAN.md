@@ -917,7 +917,7 @@ Built into play mode neatly, it should look and feel good.
 - Monster presets (7) are what the tray is filled from.
 - What a monster killed in one session is at the next Start shows in testing.
 - **Built.** A monster on the tray is a token with `tray` set
-  (`components/Tray.tsx`): tiles like the presets', bottom right with the Move and Monsters tools.
+  (`components/Tray.tsx`): tiles like the presets', bottom left with the Move and Monsters tools.
   A preset dropped on it lands there (`placeMonster` without a point); a monster dragged off the
   map and let go over it, or **To tray** in its right-click menu, goes onto it, hidden
   (`play.stage`). Dragged from the tray onto the map it lines up with the grid, still hidden, and
@@ -1424,9 +1424,10 @@ Nothing does less than before; it is only arranged and styled better.
 
 - **Built.** The GM dock keeps what a turn needs in front, Ruler, Draw, Reveal, Attack,
   Initiative, Next, Dice, Chat and Music, and tucks the rest into two drawers: Fight for Check,
-  Monsters and Freeze, Table for the map, Fog, Notes, Clear blood and Full screen. End moved into
-  the Players pop-out. The edit rail is three drawers, Pick, Build and Place, showing the tool in
-  use, plus Grid, Undo and Redo, and every key still picks any tool. A player's screen and the
+  Monsters and Freeze, Table for the map, Fog, Notes and Clear blood. End moved into the Players
+  pop-out. Full screen is an icon in the bottom right corner of every play screen, as on the
+  table screen, and the monster tray moved to the bottom left, by the edit tools. The edit rail
+  is three drawers, Pick, Build and Place, showing the tool in use, plus Grid, Undo and Redo, and every key still picks any tool. A player's screen and the
   GM's Player view have a tab bar, Map, Dice, Chat and Me, with the map's tools above it. A new
   character is made in three steps, Look, Numbers and Companions, the numbers as boxes like a
   sheet. Size and other picks are a styled dropdown. The settings are named cards of rows with

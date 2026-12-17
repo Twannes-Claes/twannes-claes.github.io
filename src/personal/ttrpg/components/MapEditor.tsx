@@ -27,6 +27,7 @@ import { listenForDoors, type DoorChange } from '../services/tableChannel';
 import { DrawPicker } from './DrawPicker';
 import { Spinner, Toast, Toasts } from './Feedback';
 import { FogPanel } from './FogPanel';
+import { FullscreenCorner } from './FullscreenCorner';
 import { AttackButton, gmAttacker, HitSheet } from './HitSheet';
 import { GridPanel } from './GridPanel';
 import { CheckPanel } from './CheckPanel';
@@ -1363,6 +1364,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     carrying={carryingMonster}
                 />
             )}
+
+            {mode !== 'edit' && !pending && !targets && <FullscreenCorner hidden={idle} />}
 
             {menuToken && (
                 <TokenMenu

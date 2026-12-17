@@ -1,7 +1,6 @@
 import {
     faBroom,
     faCloud,
-    faCompress,
     faDice,
     faDiceD20,
     faDragon,
@@ -9,7 +8,6 @@ import {
     faDungeon,
     faEye,
     faEyeSlash,
-    faExpand,
     faForwardStep,
     faCircle,
     faKhanda,
@@ -34,7 +32,6 @@ import { Dropdown } from './Dropdown';
 import { AttackButton } from './HitSheet';
 import { RulerPicker } from './RulerPicker';
 import { SettingRow } from './SettingGroup';
-import { useFullscreen } from './useScreen';
 
 /** What a press on the map does in play mode, besides drawing paths and dragging monsters. */
 export type PlayTool = 'open-doors' | 'measure' | 'area' | 'cone' | 'reveal' | 'reveal-circle' | 'hide' | 'hide-circle' | 'draw' | 'rub-out';
@@ -101,10 +98,10 @@ interface PlayDockProps
 /**
  * The game master's controls in the GM view, at the bottom. What a turn needs comes first: the
  * ruler, Draw, Reveal and Attack, then the initiative, dice, chat and music. The rest waits in two
- * drawers, Fight for checks, monsters and Freeze, and Table for the map, fog, notes, blood and full
- * screen. Ruler and Reveal toggle, and pressing the one that is on goes back to opening
- * doors with a click. While Reveal is on, its pop-out picks uncover or hide, and a polygon or a
- * circle, for a torch thrown or a spell of light.
+ * drawers, Fight for checks, monsters and Freeze, and Table for the map, fog, notes and blood.
+ * Ruler and Reveal toggle, and pressing the one that is on goes back to opening doors with a
+ * click. While Reveal is on, its pop-out picks uncover or hide, and a polygon or a circle, for a
+ * torch thrown or a spell of light.
  */
 export function PlayDock({
     tool,
@@ -140,7 +137,6 @@ export function PlayDock({
     onDrawer,
 }: PlayDockProps)
 {
-    const { fullscreen, toggle } = useFullscreen();
     const [drawer, setDrawer] = useState<'fight' | 'table' | null>(null);
     const hiding = tool === 'hide' || tool === 'hide-circle';
     const circle = tool === 'reveal-circle' || tool === 'hide-circle';
@@ -347,11 +343,6 @@ export function PlayDock({
                             Clear blood
                         </button>
                     )}
-                    {/* One label either way, so it stays as short as the rest. Pressed while on. */}
-                    <button type="button" className="ttrpg-segment" aria-pressed={fullscreen} title={fullscreen ? 'Leave full screen' : undefined} onClick={thenShut(toggle)}>
-                        <FontAwesomeIcon icon={fullscreen ? faCompress : faExpand} />
-                        Full screen
-                    </button>
                 </Drawer>
             </div>
         </div>

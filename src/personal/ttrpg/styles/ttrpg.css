@@ -1364,23 +1364,23 @@ html:has(.ttrpg[data-theme='light']) {
     pointer-events: none;
 }
 
-/* The open map's tray of monsters made ready, bottom right in Edit, under the maps and as wide,
-   see Tray.tsx. Its tiles are the presets', four to a row. */
+/* The open map's tray of monsters made ready, bottom left on the editing side, see Tray.tsx. Its
+   tiles are the presets', four to a row. */
 .ttrpg-tray {
     position: fixed;
-    right: 16px;
+    left: max(16px, env(safe-area-inset-left));
     bottom: max(16px, env(safe-area-inset-bottom));
     z-index: 10;
     width: 17rem;
     padding: 1rem;
     transition:
         box-shadow var(--ttrpg-quick) var(--ttrpg-ease),
-        border-color var(--ttrpg-quick) var(--ttrpg-ease);
+        border-color var(--ttrpg-quick) var(--ttrpg-ease),
+        padding var(--ttrpg-swift) var(--ttrpg-ease);
     animation: ttrpg-drop var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
 .ttrpg-tray .ttrpg-subhead {
-    flex: 1;
     padding-top: 0;
     border-top: 0;
 }
@@ -2358,6 +2358,8 @@ html:has(.ttrpg[data-theme='light']) {
     display: flex;
     align-items: center;
     gap: 0.75rem;
+    min-height: calc(1lh + 1rem);
+    font-size: 0.875rem;
     cursor: pointer;
     list-style: none;
 }
@@ -2375,8 +2377,18 @@ html:has(.ttrpg[data-theme='light']) {
     transition: rotate var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
+/* The count sits by the title, the chevron at the far end. */
+.ttrpg-tray summary .ttrpg-usage__chevron {
+    margin-left: auto;
+}
+
 .ttrpg-tray summary:hover .ttrpg-usage__chevron {
     color: var(--ttrpg-ink);
+}
+
+/* Folded, as tall as the GM dock: a dock button's height inside the dock's padding. */
+.ttrpg-tray:has(details:not([open])) {
+    padding-block: 4px;
 }
 
 /* The tray opens upward from the bottom, so its chevron points the other way. */
@@ -2475,7 +2487,8 @@ html:has(.ttrpg[data-theme='light']) {
     pointer-events: none;
 }
 
-/* A phone's settings, in the bottom right where a thumb reaches, see PlayerView.tsx. */
+/* Full screen, in the bottom right of a play screen, see FullscreenCorner.tsx. On a phone above
+   the dock or the bar, which span the screen. A browser without anchors keeps it in the corner. */
 .ttrpg-corner {
     position: fixed;
     right: max(16px, env(safe-area-inset-right));
@@ -2485,6 +2498,35 @@ html:has(.ttrpg[data-theme='light']) {
     gap: 4px;
     padding: 4px;
     animation: ttrpg-fade var(--ttrpg-swift) var(--ttrpg-ease);
+    transition:
+        opacity var(--ttrpg-slow) var(--ttrpg-ease),
+        bottom var(--ttrpg-swift) var(--ttrpg-ease);
+}
+
+/* A square as tall as a dock button, whose line of text an icon alone does not fill. */
+.ttrpg-corner:not(.ttrpg-corner--left) .ttrpg-segment {
+    justify-content: center;
+    width: calc(1lh + 1rem);
+    height: calc(1lh + 1rem);
+    padding: 0;
+}
+
+/* Wider, the dock wraps short of the corner on both sides, so it stays centred. */
+@media (width >= 560px) {
+    .ttrpg-dock {
+        max-width: calc(100% - 148px);
+    }
+}
+
+@media (width < 560px) {
+    .ttrpg-dock,
+    .ttrpg-tabbar {
+        anchor-name: --ttrpg-bar;
+    }
+
+    .ttrpg-corner {
+        bottom: max(16px, env(safe-area-inset-bottom), calc(anchor(--ttrpg-bar top, 0px) + 8px));
+    }
 }
 
 /* The ruler of a phone or the Player view, bottom left, the other thumb's corner from the
@@ -5569,6 +5611,24 @@ button.ttrpg-row__main {
     color: var(--ttrpg-muted);
     font-size: 0.75rem;
     transition: color var(--ttrpg-quick) var(--ttrpg-ease);
+}
+
+/* Beside the monster tray, which shares its corner. A phone has no room for both side by side,
+   so there the tray stands on it instead. */
+@media (width >= 560px) {
+    main:has(.ttrpg-tray:not(.ttrpg-leaving)) .ttrpg-credit {
+        left: calc(16px + 17rem + 8px);
+    }
+}
+
+@media (width < 560px) {
+    .ttrpg-credit {
+        anchor-name: --ttrpg-credit;
+    }
+
+    .ttrpg-tray {
+        bottom: max(16px, env(safe-area-inset-bottom), calc(anchor(--ttrpg-credit top, 0px) + 8px));
+    }
 }
 
 .ttrpg-credit:hover,
