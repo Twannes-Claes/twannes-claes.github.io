@@ -13,6 +13,7 @@ import { Backend } from './Backend';
 import { Card } from './Card';
 import { CharacterList } from './CharacterList';
 import { Loading, Spinner } from './Feedback';
+import { FeedbackList } from './FeedbackList';
 import { HostList } from './HostList';
 import { RowLabel } from './SettingGroup';
 import { SessionList } from './SessionList';
@@ -136,18 +137,26 @@ function Storage()
 }
 
 /**
- * For the owner, in one folded card: who asks to host and the hosts, then the storage with the
- * free plan's other limits and the way to their live numbers. A request waiting says so beside
- * the title.
+ * For the owner, in one folded card: who asks to host and the hosts, the bugs and ideas sent, then
+ * the storage with the free plan's other limits and the way to their live numbers. A request
+ * waiting, or a note not done yet, says so beside the title.
  */
 function Admin()
 {
     const { usage, used } = useUsed();
     const asking = useQuery(api.hosts.overview)?.requests.length ?? 0;
+    const unread = useQuery(api.feedback.list)?.filter((note) => !note.done).length ?? 0;
+    let aside = used;
+
+    if (asking > 0)
+        aside = `${asking} asking to host`;
+    else if (unread > 0)
+        aside = `${unread} to read`;
 
     return (
-        <Card title="Admin" aside={asking > 0 ? `${asking} asking to host` : used} folded>
+        <Card title="Admin" aside={aside} folded>
             <HostList />
+            <FeedbackList />
             <h3 className="ttrpg-group__title">Storage and limits</h3>
             {usage ? <StorageMeter {...usage} plan /> : <Loading>Adding up the files</Loading>}
             <div className="ttrpg-plan">

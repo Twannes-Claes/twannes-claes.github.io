@@ -99,7 +99,8 @@ export function ToastHost({ children }: { children: ReactNode })
     }, [column, notice]);
 
     // How far the column reaches down, so a panel at the top opens under the toasts, see
-    // .ttrpg-start in styles/ttrpg.css. A top layer box cannot be an anchor for the page.
+    // .ttrpg-start in styles/ttrpg.css. A top layer box cannot be an anchor for the page. The 16 is
+    // the column starting 4px under that panel's top, and a 12px gap under the toasts.
     useEffect(() =>
     {
         const root = column?.closest<HTMLElement>('.ttrpg');
@@ -111,7 +112,7 @@ export function ToastHost({ children }: { children: ReactNode })
         {
             const height = column.offsetHeight;
 
-            root.style.setProperty('--ttrpg-toasts', height ? `${height + 8}px` : '0px');
+            root.style.setProperty('--ttrpg-toasts', height ? `${height + 16}px` : '0px');
         });
 
         observer.observe(column);

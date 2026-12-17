@@ -88,6 +88,8 @@ interface SettingsProps
     /** Opened from outside rather than by its own gear, like the Me tab, see TabBar.tsx. */
     open?: boolean;
     onOpen?: (open: boolean) => void;
+    /** Last, under the keys: a way to send a bug or an idea, see Report.tsx. Not in the demo. */
+    feedback?: ReactNode;
 }
 
 /**
@@ -95,7 +97,7 @@ interface SettingsProps
  * every shortcut folded away under Keys, or on a phone every gesture. With table, a Table tab
  * beside them for the whole table, whose cards the caller gives.
  */
-export function Settings({ settings, onChange, phone = false, children, table, hidden = false, open: openFromOutside, onOpen }: SettingsProps)
+export function Settings({ settings, onChange, phone = false, children, table, hidden = false, open: openFromOutside, onOpen, feedback }: SettingsProps)
 {
     const [ownOpen, setOwnOpen] = useState(false);
     const open = openFromOutside ?? ownOpen;
@@ -236,6 +238,7 @@ export function Settings({ settings, onChange, phone = false, children, table, h
                                         </Fold>
                                     </div>
                                 </section>
+                                {feedback}
                             </div>
                         </Fold>
                     </div>

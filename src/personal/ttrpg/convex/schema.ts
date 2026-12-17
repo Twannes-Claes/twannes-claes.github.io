@@ -23,6 +23,18 @@ export const fogSettingsValidator = v.object({
 /** Which blood shows, see BloodSettings in types.ts. */
 export const bloodSettingsValidator = v.object({ ground: v.boolean(), wounds: v.boolean() });
 
+/** Where a bug or an idea was sent from, so a bug can be found again, see feedback.ts. */
+export const whereValidator = v.object({
+    /** The address, with the session's id in `s` on a session's page. */
+    page: v.string(),
+    width: v.number(),
+    height: v.number(),
+    style: v.union(v.literal('modern'), v.literal('medieval')),
+    theme: v.union(v.literal('dark'), v.literal('light')),
+    /** A player's token name, as a player has no account name. */
+    as: v.optional(v.string()),
+});
+
 /** The game a session is played in, see GameSystem in types.ts. */
 export const systemValidator = v.union(v.literal('5e'), v.literal('pf2e'), v.literal('other'));
 
@@ -439,6 +451,14 @@ export default defineSchema({
         /** When the current window of counting began. */
         since: v.number(),
     }).index('by_userId_and_rate', ['userId', 'rate']),
+    /** Bugs and ideas sent from the gear, read in the owner's Admin card, see feedback.ts. */
+    feedback: defineTable({
+        userId: v.id('users'),
+        kind: v.union(v.literal('bug'), v.literal('idea')),
+        text: v.string(),
+        context: whereValidator,
+        done: v.boolean(),
+    }),
     /**
      * The map pictures uploaded for a session, so each file is deleted once nothing can bring it
      * back, see freeMaps in sessions.ts. Scenarios keep only the address.

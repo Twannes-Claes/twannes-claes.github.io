@@ -15,6 +15,7 @@ import { explain } from '../services/notify';
 import { Backend } from './Backend';
 import { Loading } from './Feedback';
 import { MapEditor } from './MapEditor';
+import { ReportGroup } from './Report';
 
 interface SessionEditorProps
 {
@@ -124,6 +125,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
     const monsters = useQuery(api.play.monsters, hosting ? { sessionId: id } : 'skip');
     const placeMonster = useMutation(api.play.placeMonster);
     const setMonster = useMutation(api.play.setMonster);
+    const sendFeedback = useMutation(api.feedback.send);
     const savePreset = useMutation(api.presets.save);
     const removePreset = useMutation(api.presets.remove);
     const tracks = useQuery(api.music.list, hosting ? {} : 'skip');
@@ -317,6 +319,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
                 store={store}
                 debug={debug}
                 live={live}
+                feedback={<ReportGroup onSend={sendFeedback} />}
             />
         );
     }

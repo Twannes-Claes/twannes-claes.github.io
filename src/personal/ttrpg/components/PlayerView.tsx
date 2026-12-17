@@ -43,6 +43,7 @@ import { Loading, Spinner, Toast, Toasts } from './Feedback';
 import { MapCanvas } from './MapCanvas';
 import { AttackButton, HitSheet } from './HitSheet';
 import { MoveSheet } from './MoveSheet';
+import { ReportGroup } from './Report';
 import { RollSheet } from './RollSheet';
 import { RulerPicker, type Measure } from './RulerPicker';
 import { SettingGroup } from './SettingGroup';
@@ -389,6 +390,7 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
     const lastHit = useQuery(api.play.lastHit, { sessionId, asPlayer: onTable });
     const decals = useQuery(api.play.decals, { sessionId, asPlayer: onTable });
     const hit = useMutation(api.play.hit);
+    const sendFeedback = useMutation(api.feedback.send);
     // The tokens picked for an attack or a heal, or null when not picking, see HitSheet.
     const [targets, setTargets] = useState<string[] | null>(null);
     const drafts = useQuery(api.play.drafts, { sessionId, asPlayer: onTable });
@@ -696,7 +698,7 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
             {check && checking && !pending && !targets && <RollSheet key={check.text} title={check.text} rolls={rolls ?? []} system={system} own={ownColour} onDice={sendDice} onSend={sendCheck} />}
 
             {!onTable && !pending && !targets && (
-                <Settings settings={screen} onChange={setScreen} phone open={tab === 'me'} onOpen={(open) => setTab(open ? 'me' : 'map')}>
+                <Settings settings={screen} onChange={setScreen} phone open={tab === 'me'} onOpen={(open) => setTab(open ? 'me' : 'map')} feedback={<ReportGroup onSend={sendFeedback} as={ownToken?.name} />}>
                     <SettingGroup title="Your token">
                         <label className="ttrpg-group__row ttrpg-group__row--action" aria-disabled={uploading}>
                             <span className="ttrpg-group__label">

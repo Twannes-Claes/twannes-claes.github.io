@@ -26,6 +26,8 @@ const rates = {
     cast: { max: 20, window: minute },
     /** Paths, rulers and lines, sent every 150 ms while dragging, see view.ts. */
     drag: { max: 600, window: minute },
+    /** Bugs and ideas, see feedback.ts. */
+    feedback: { max: 5, window: 10 * minute },
 };
 
 export type Rate = keyof typeof rates;

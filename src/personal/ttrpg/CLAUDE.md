@@ -54,6 +54,8 @@ into the shared piece, not beside it.
   slider. A list is a `ttrpg-rows`, which takes the same card look.
 - **Home page cards:** `Card` in `components/Card.tsx`, whose title folds it, with a short note
   beside the title for when it is folded. The owner's tools sit together in one Admin card.
+- **A few lines of text:** `ttrpg-group__text`, a text area straight in a settings card, as in
+  `components/Report.tsx`.
 - **Picking from a list:** `Dropdown` in `components/Dropdown.tsx`, never a native select, whose
   list cannot take the app's look.
 - **Numbers:** `StatBox` in `components/StatBox.tsx`, a number as a box on a sheet, in

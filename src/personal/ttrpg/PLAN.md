@@ -1433,6 +1433,20 @@ Nothing does less than before; it is only arranged and styled better.
   switches, the keys folded away under Keys. Shared pieces: `Drawer`, `TabBar`, `SettingGroup`,
   `StatBox`, `Dropdown` and `usePressOutside`, see `CLAUDE.md`.
 
+**50. Feedback and bug reports.** Anyone at the table, GM or player, can send a short note from
+the app: a bug or an idea, a few lines of text. The page, the screen size, the style and who sent
+it come along by themselves. They show up in the Admin card on the home page, newest first, where
+the admin can mark one done or delete it. Rate limited, so a stuck button can't flood it.
+
+- **Built.** A Feedback card at the bottom of the gear's settings, for the GM in a saved session
+  and for a player under Me, not in the demo: Bug or Idea, a note, Send. The page, window size,
+  style and theme, and a player's token name go along. `convex/feedback.ts` keeps them, up to
+  1000 letters, 5 per 10 minutes per user through `limits.ts`. The Admin card lists Bugs and Ideas
+  apart, newest first, with who and when, the screen, size and look as tags, and a link to the
+  session's row on the Convex dashboard. It marks one done or deletes it, and says how many wait
+  beside its title.
+  Reading, marking and deleting check `requireOwner` on the server.
+
 #### Under the hood
 
 **47. Faster loading.** Find out why opening a session sometimes takes very long, and fix it. Load

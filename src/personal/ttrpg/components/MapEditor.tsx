@@ -1,6 +1,6 @@
 import { faBell, faCheck, faDiceD20, faDroplet, faHatWizard, faHeartCrack, faPalette, faPen, faSkull, faSnowflake, faTriangleExclamation, faTv, faUserSecret } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useEffect, useEffectEvent, useRef, useState, type DragEvent, type MouseEvent } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react';
 
 import type { BloodSettings, ChatMessage, ChatSend, Decal, DiceAsk, DiceRoll, Drawing, FogSettings, GameSystem, GroupCheck, HitKind, Initiative, Live, LoggedHit, MonsterControls, MusicControls, PictureBytes, Pen, Ping, Point, Preset, PropPicture, Scenario, SharedHit, Spell, Store, Token, Track } from '../types';
 
@@ -181,6 +181,8 @@ interface MapEditorProps
     debug: boolean;
     /** A saved session's live play: starting it, and the players' tokens. Not in the demo. */
     live?: Live;
+    /** The way to send a bug or an idea, in the settings, see Report.tsx. Not in the demo. */
+    feedback?: ReactNode;
 }
 
 /**
@@ -188,7 +190,7 @@ interface MapEditorProps
  * importing .dd2vtt maps. The demo and a saved session both use it, with a different store; with
  * a save in the store it saves a second after the last change.
  */
-export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, backgrounds = [], store, debug, live }: MapEditorProps)
+export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, backgrounds = [], store, debug, live, feedback }: MapEditorProps)
 {
     const history = useHistory(() => (initial.length > 0 ? initial : [blankScenario('Map 1')]));
     const scenarios = history.present;
@@ -1400,6 +1402,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     settings={screen}
                     onChange={setScreen}
                     hidden={idle}
+                    feedback={feedback}
                     table={
                         <>
                             <SettingGroup title="Rules">

@@ -350,7 +350,7 @@ html:has(.ttrpg[data-theme='light']) {
    Feedback.tsx, so the browser's own popover look is undone here. */
 .ttrpg-toasts {
     position: fixed;
-    inset: 72px auto auto 50%;
+    inset: 76px auto auto 50%;
     display: grid;
     justify-items: center;
     gap: 8px;
@@ -777,6 +777,26 @@ html:has(.ttrpg[data-theme='light']) {
 /* What is not a row, like the companions or a player's numbers, gets room above and below. */
 .ttrpg-group__card > :not(.ttrpg-group__row, .ttrpg-fold) {
     padding-block: 0.75rem;
+}
+
+/* A few lines to write in a card, like a bug report, see Report.tsx. */
+.ttrpg-group__card > .ttrpg-group__text {
+    width: 100%;
+    margin-block: 0.6rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--ttrpg-edge);
+    border-radius: 10px;
+    background: var(--ttrpg-panel);
+    color: var(--ttrpg-ink);
+    font-size: 0.875rem;
+    resize: vertical;
+}
+
+/* A phone zooms in on a field under 16px when it gets focus. */
+@media (pointer: coarse) {
+    .ttrpg-group__card > .ttrpg-group__text {
+        font-size: 1rem;
+    }
 }
 
 /* In an opened row, itself a card in a list's well, the rows go flat, so cards do not stack. */
@@ -4748,6 +4768,55 @@ button.ttrpg-row__main {
 .ttrpg-row__detail {
     color: var(--ttrpg-muted);
     font-size: 0.8rem;
+}
+
+/* A bug or an idea in the Admin card, see FeedbackList.tsx: its whole text and where it came
+   from, wrapped rather than cut. */
+.ttrpg-report {
+    align-items: flex-start;
+    transition: opacity var(--ttrpg-swift) var(--ttrpg-ease);
+}
+
+.ttrpg-report > .ttrpg-row__main {
+    gap: 0.3rem;
+}
+
+.ttrpg-report > .ttrpg-icon-button {
+    margin-top: 0.35rem;
+}
+
+.ttrpg-report__text {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+/* The screen, size, look and session it came from, as small tags under the note. */
+.ttrpg-report__where {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+}
+
+.ttrpg-report__where .ttrpg-tag {
+    margin: 0;
+}
+
+.ttrpg-report__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    color: var(--ttrpg-ink);
+    text-decoration: none;
+}
+
+.ttrpg-report__link:hover,
+.ttrpg-report__link:focus-visible {
+    background: var(--ttrpg-pressed);
+}
+
+.ttrpg-report--done {
+    opacity: 0.55;
 }
 
 /* A name with the ring colour of its token in front, for players and monsters. */
