@@ -247,6 +247,7 @@ export default defineSchema({
      */
     tokens: defineTable(tokenValidator)
         .index('by_sessionId_and_userId', ['sessionId', 'userId'])
+        .index('by_userId', ['userId'])
         .index('by_sessionId_and_scenarioId', ['sessionId', 'scenarioId'])
         .index('by_avatarId', ['avatarId'])
         .index('by_presetId', ['presetId'])
@@ -448,9 +449,8 @@ export default defineSchema({
         toName: v.optional(v.string()),
         toColor: v.optional(v.string()),
         handout: v.boolean(),
-        /** A handout's picture, deleted with it. */
+        /** A picture sent in the chat or as a handout, deleted with it. */
         storageId: v.optional(v.id('_storage')),
-        picture: v.optional(v.string()),
     })
         .index('by_sessionId_and_handout', ['sessionId', 'handout'])
         .index('by_storageId', ['storageId']),
@@ -473,12 +473,11 @@ export default defineSchema({
     }),
     /**
      * The map pictures uploaded for a session, so each file is deleted once nothing can bring it
-     * back, see freeMaps in sessions.ts. Scenarios keep only the address.
+     * back, see freeMaps in sessions.ts. Scenarios keep only the storage id.
      */
     mapPictures: defineTable({
         sessionId: v.id('sessions'),
         storageId: v.id('_storage'),
-        src: v.string(),
     })
         .index('by_sessionId', ['sessionId'])
         .index('by_storageId', ['storageId']),
@@ -487,7 +486,6 @@ export default defineSchema({
         ownerId: v.id('users'),
         storageId: v.id('_storage'),
         name: v.string(),
-        src: v.string(),
         width: v.number(),
         height: v.number(),
         /** The stored file's size, for the storage meter. */

@@ -26,6 +26,7 @@ import { defaultBlood, downPlayer, mayHurt } from '../map/health';
 import { initiativeBonus } from '../map/presets';
 import { stuckAt } from '../map/spawn';
 import type { FrameStats, PendingMove } from '../map/view';
+import { pictureSrc } from '../services/config';
 import { confirmAction } from '../services/confirm';
 import { buzz } from '../services/haptics';
 import { uploadAvatar, uploadChatPicture } from '../services/backend';
@@ -335,7 +336,7 @@ function JoinForm({ sessionId, name }: JoinFormProps)
                                 onClick={() => takeBack(character.id)}
                             >
                                 <span className="ttrpg-sheet__avatar" style={{ borderColor: character.color }} aria-hidden="true">
-                                    {character.avatar ? <img src={character.avatar} alt="" /> : character.name.charAt(0)}
+                                    {character.avatar ? <img src={pictureSrc(character.avatar)} alt="" /> : character.name.charAt(0)}
                                 </span>
                                 <span className="ttrpg-character__name">{character.name}</span>
                                 {taking === character.id && <Spinner />}

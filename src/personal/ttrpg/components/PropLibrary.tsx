@@ -4,6 +4,7 @@ import type { ChangeEvent } from 'react';
 
 import type { PropPicture } from '../types';
 
+import { pictureSrc } from '../services/config';
 import { fileSize } from '../services/images';
 
 import { carry, readyCarry } from './carry';
@@ -72,7 +73,7 @@ export function PropLibrary({ pictures, placing, onPick, onUpload, onRemove, oth
                                 onDragEnd={() => carry(null, null)}
                                 onClick={() => onPick(placing?.id === picture.id ? null : picture)}
                             >
-                                <img src={picture.src} alt={picture.name} />
+                                <img src={pictureSrc(picture.src)} alt={picture.name} />
                             </button>
                             <button
                                 type="button"

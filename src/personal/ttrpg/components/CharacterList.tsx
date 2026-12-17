@@ -11,6 +11,7 @@ import { maxCharacters, maxSummons } from '../content/limits';
 import { api } from '../convex/_generated/api';
 import { ringColours } from '../map/colours';
 import { uploadAvatar } from '../services/backend';
+import { pictureSrc } from '../services/config';
 import { confirmAction } from '../services/confirm';
 import { toAvatar } from '../services/images';
 import { fail, notify } from '../services/notify';
@@ -45,7 +46,7 @@ export function PictureRing({ name, color, avatar }: PictureRingProps)
 
     return (
         <label className="ttrpg-piece-form__picture" style={{ borderColor: color }} title="Choose a picture">
-            {shown ? <img src={shown} alt="" /> : <span aria-hidden="true">{name.charAt(0)}</span>}
+            {shown ? <img src={pictureSrc(shown)} alt="" /> : <span aria-hidden="true">{name.charAt(0)}</span>}
             <span className="ttrpg-piece-form__camera" aria-hidden="true">
                 <FontAwesomeIcon icon={faCamera} />
             </span>
@@ -368,7 +369,7 @@ export function Avatar({ name, color, avatar, small }: AvatarProps)
 {
     return (
         <span className={`ttrpg-sheet__avatar${small ? ' ttrpg-sheet__avatar--small' : ''}`} style={{ borderColor: color }} aria-hidden="true">
-            {avatar ? <img src={avatar} alt="" /> : name.charAt(0)}
+            {avatar ? <img src={pictureSrc(avatar)} alt="" /> : name.charAt(0)}
         </span>
     );
 }

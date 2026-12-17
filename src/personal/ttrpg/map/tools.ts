@@ -10,6 +10,7 @@ import { fromLocal, newProp, propAt, propCorners, propHandles, snapCenter, snapS
 import { drawPill, drawRoute, tokenRadius } from './render.ts';
 import { insidePolygon, sightSegments, visibilityPolygon } from './visibility.ts';
 
+import { pictureSrc } from '../services/config.ts';
 import { confirmAction } from '../services/confirm.ts';
 
 /*
@@ -1519,7 +1520,7 @@ function propTool(change: Change, placing: PropPicture | null): MapTool
     /** The last pointer, for the cursor to say what a press there would do. */
     let at: ToolPointer | null = null;
     // The picked picture, faded under the pointer. The library has shown it, so it is cached.
-    const preview = placing ? Object.assign(new Image(), { src: placing.src }) : null;
+    const preview = placing ? Object.assign(new Image(), { src: pictureSrc(placing.src) }) : null;
 
     const replace = (scenario: Scenario, prop: Prop) =>
     {

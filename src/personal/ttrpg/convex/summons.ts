@@ -2,7 +2,7 @@ import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 
 import type { Token } from '../types';
-import { maxSummons } from '../content/limits';
+import { maxSummons, tokenName } from '../content/limits';
 import { cleanStats } from '../map/health';
 import { resizedSpot, spawnSpots } from '../map/spawn';
 
@@ -10,7 +10,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { requireUser } from './access';
 import { limit } from './limits';
-import { dropDraftOf, dropToken, mapped, ownToken, scenarioOf, tokenOf } from './play';
+import { dropDraftOf, dropToken, mapped, ownToken, requireTurn, scenarioOf, sessionOf, tokenOf } from './play';
 import { sizeValidator } from './schema';
 import { refreshSight, tokensOn } from './sight';
 import { dropFile } from './usage';
@@ -121,13 +121,15 @@ export const add = mutation({
     {
         const userId = await requireUser(ctx);
         const own = await ownToken(ctx, sessionId, userId);
-        const summon = name.trim().slice(0, 30);
+        const summon = tokenName(name);
 
         if (!own)
             throw new ConvexError('Join the table first.');
 
         if (!summon)
             throw new ConvexError('Your companion needs a name.');
+
+        await requireTurn(ctx, await sessionOf(ctx, sessionId), own._id);
 
         if ((await summonsOf(ctx, own._id)).length >= maxSummons)
             throw new ConvexError(`You can have ${maxSummons} companions at most.`);
@@ -172,6 +174,8 @@ export const setOn = mutation({
         if (!summon || !owner)
             throw new ConvexError('That is not your companion.');
 
+        await requireTurn(ctx, await sessionOf(ctx, owner.sessionId), owner._id);
+
         if (!on)
         {
             await ctx.db.patch('tokens', tokenId, { tray: true, path: undefined, movedAt: undefined });
@@ -208,6 +212,8 @@ export const resummon = mutation({
         if (!summon || !owner)
             throw new ConvexError('That is not your companion.');
 
+        await requireTurn(ctx, await sessionOf(ctx, owner.sessionId), owner._id);
+
         const { scenario, spot } = await besideOwner(ctx, owner, summon.size);
 
         await dropDraftOf(ctx, tokenId);
@@ -237,7 +243,7 @@ export const edit = mutation({
         const userId = await requireUser(ctx);
         const summon = await ctx.db.get('tokens', tokenId);
         const owner = summon?.summonOf ? await controllerOf(ctx, summon, userId) : null;
-        const renamed = name.trim().slice(0, 30);
+        const renamed = tokenName(name);
 
         if (!summon || !owner)
             throw new ConvexError('That is not your companion.');

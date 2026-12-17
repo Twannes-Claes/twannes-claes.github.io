@@ -1,5 +1,6 @@
 import type { BloodSettings, Cell, CreatureSize, Decal, Draft, Drawing, FogSettings, GameSystem, Mark, Pen, Point, Prop, PropPicture, Scenario, SharedFog, SharedHit, SharedMark, Spell, Token } from '../types';
 
+import { pictureSrc } from '../services/config.ts';
 import { buzz } from '../services/haptics.ts';
 
 import { centerOn, fitCamera, panBy, toWorld, zoomAt, type Camera } from './camera.ts';
@@ -83,6 +84,11 @@ const hitLife = 900;
 const arrivalSlack = 2000;
 /** At most this often a path being drawn goes to the server, so a fast drag sends a few updates, not one per cell. */
 const draftGap = 150;
+/**
+ * At most this often a line being drawn goes to the server. Longer than draftGap, because every
+ * send makes every screen read every line of the session again, see drawings in convex/play.ts.
+ */
+const lineGap = 400;
 /**
  * A badly hurt token walking leaves a drop of blood about every this many cells. Each lasts
  * dropLife, fading over the last dropFade, and a screen keeps at most maxDrops.
@@ -409,7 +415,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     /** The lines drawn on the map, see setDrawings. */
     let drawings: Drawing[] = [];
     let pen: Pen = { width: penWidths.start };
-    /** When this screen last sent its line, and the send waiting for draftGap to pass. */
+    /** When this screen last sent its line, and the send waiting for lineGap to pass. */
     let lineSentAt = 0;
     let lineTimer = 0;
     /** The token whose path this screen last shared, and how that path looked, see shareDraft. */
@@ -437,7 +443,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         {
             image = new Image();
             image.onload = () => redraw();
-            image.src = src;
+            image.src = pictureSrc(src);
             pictures.set(src, image);
         }
 
@@ -780,7 +786,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         options.onMark(mark);
     };
 
-    /** Hands this screen's line on as it grows, at most every draftGap like a ruler. Letting go goes at once. */
+    /** Hands this screen's line on as it grows, at most every lineGap. Letting go goes at once. */
     const shareLine = (key: string, points: Point[], final: boolean) =>
     {
         if (!options.onDrawLine)
@@ -788,7 +794,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
 
         window.clearTimeout(lineTimer);
 
-        const wait = lineSentAt + draftGap - performance.now();
+        const wait = lineSentAt + lineGap - performance.now();
 
         if (!final && wait > 0)
         {

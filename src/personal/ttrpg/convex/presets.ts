@@ -1,7 +1,7 @@
 import { ConvexError, v } from 'convex/values';
 
 import type { Preset } from '../types';
-import { maxMarkdown } from '../content/limits';
+import { byName, listName, maxMarkdown } from '../content/limits';
 import { colourPattern } from '../map/colours';
 
 import type { Id } from './_generated/dataModel';
@@ -34,7 +34,7 @@ export const list = query({
 
         return presets
             .map(({ _id, name, markdown, downs, color, avatar }) => ({ id: _id, name, markdown, downs, color, avatar }))
-            .sort((a, b) => a.name.localeCompare(b.name));
+            .sort(byName);
     },
 });
 
@@ -54,7 +54,7 @@ export const save = mutation({
     handler: async (ctx, { presetId, name, markdown, downs, color, storageId }) =>
     {
         const ownerId = await requireHost(ctx);
-        const preset = { name: name.trim().slice(0, 60) || 'Monster', markdown, downs, color };
+        const preset = { name: listName(name) || 'Monster', markdown, downs, color };
 
         if (markdown.length > maxMarkdown)
             throw new ConvexError('That stat block is too long.');

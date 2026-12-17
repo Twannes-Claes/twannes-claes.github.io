@@ -27,7 +27,7 @@ const rates = {
     picture: { max: 10, window: 10 * minute },
     /** Spell effects, each played on every screen for a few seconds, see play.cast. */
     cast: { max: 20, window: minute },
-    /** Paths, rulers and lines, sent every 150 ms while dragging, see view.ts. */
+    /** Paths and rulers, sent every 150 ms while dragging, and lines every 400 ms, see view.ts. */
     drag: { max: 600, window: minute },
     /** Bugs and ideas, see feedback.ts. */
     feedback: { max: 5, window: 10 * minute, pool: 20 },
@@ -38,7 +38,8 @@ export type Rate = keyof typeof rates;
 /**
  * Counts one try at something for a player, or says no once they are over its rate for the rest
  * of the window. A new anonymous sign-in is free and would start over, so the rates with a pool,
- * the two open to someone not at a table, also count every anonymous player together.
+ * the two open to someone not at a table, also count every anonymous player together. One who
+ * joined a table keeps only their own count, so a script filling the pool never locks them out.
  */
 export async function spend(ctx: MutationCtx, userId: Id<'users'>, rate: Rate): Promise<boolean>
 {
@@ -47,7 +48,15 @@ export async function spend(ctx: MutationCtx, userId: Id<'users'>, rate: Rate): 
     if (!(await counted(ctx, userId, rate, max, window)))
         return false;
 
-    return pool === undefined || !(await ctx.db.get('users', userId))?.isAnonymous || (await counted(ctx, undefined, rate, pool, window));
+    if (pool === undefined || !(await ctx.db.get('users', userId))?.isAnonymous)
+        return true;
+
+    const atTable = await ctx.db
+        .query('tokens')
+        .withIndex('by_userId', (q) => q.eq('userId', userId))
+        .first();
+
+    return atTable !== null || (await counted(ctx, undefined, rate, pool, window));
 }
 
 /** One try against a count, a player's or, without a user, every anonymous player's together. */

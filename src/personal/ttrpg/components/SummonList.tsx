@@ -9,6 +9,7 @@ import type { Condition, CreatureSize, GameSystem, Token } from '../types';
 import { conditionKind } from '../content/conditions';
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
+import { pictureSrc } from '../services/config';
 import { confirmAction } from '../services/confirm';
 import { uploadAvatar } from '../services/backend';
 import { toAvatar } from '../services/images';
@@ -169,7 +170,7 @@ export function SummonList({ sessionId, system }: SummonListProps)
                                 <li key={summon.id} className="ttrpg-summon">
                                     <div className="ttrpg-summon__head">
                                         <span className="ttrpg-sheet__avatar" style={{ borderColor: summon.color }} aria-hidden="true">
-                                            {summon.avatar ? <img src={summon.avatar} alt="" /> : summon.name.charAt(0)}
+                                            {summon.avatar ? <img src={pictureSrc(summon.avatar)} alt="" /> : summon.name.charAt(0)}
                                         </span>
                                         <span className="ttrpg-row__text">
                                             <span className="ttrpg-summon__name">

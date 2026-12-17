@@ -1,5 +1,6 @@
 import { ConvexError, v } from 'convex/values';
 
+import { listName } from '../content/limits';
 import { demoOgre, demoScenario } from '../content/scenarios';
 import { demoOgreStatBlock } from '../content/statBlocks';
 import { sameCells } from '../map/grid';
@@ -17,12 +18,6 @@ import { dropFile, totalBytes } from './usage';
 
 /** More maps than anyone plays in one session, and a cap on what one save can ask for. */
 const maxScenarios = 100;
-
-/** A name as typed, tidied and kept short enough for the dashboard. Empty when nothing was typed. */
-function tidyName(name: string): string
-{
-    return name.trim().slice(0, 60);
-}
 
 /** Every scenario document of a session, which is a handful, so one batch reads them all. */
 export function scenariosOf(ctx: QueryCtx, sessionId: Id<'sessions'>)
@@ -46,7 +41,7 @@ async function freeMaps(ctx: MutationCtx, sessionId: Id<'sessions'>, keep: Set<s
 
     for (const picture of pictures)
     {
-        if (keep.has(picture.src) || picture._creationTime > Date.now() - spare)
+        if (keep.has(picture.storageId) || picture._creationTime > Date.now() - spare)
             continue;
 
         await dropFile(ctx, picture.storageId);
@@ -131,7 +126,7 @@ export const create = mutation({
 
         return await ctx.db.insert('sessions', {
             ownerId,
-            name: tidyName(name) || 'New session',
+            name: listName(name) || 'New session',
             order: [],
             updatedAt: Date.now(),
         });
@@ -156,8 +151,8 @@ export const rename = mutation({
     {
         await requireSession(ctx, sessionId);
 
-        if (tidyName(name))
-            await ctx.db.patch('sessions', sessionId, { name: tidyName(name) });
+        if (listName(name))
+            await ctx.db.patch('sessions', sessionId, { name: listName(name) });
 
         return null;
     },
@@ -295,7 +290,7 @@ export const load = query({
         const library = pictures.map((picture) => ({
             id: picture._id,
             name: picture.name,
-            src: picture.src,
+            src: picture.storageId,
             width: picture.width,
             height: picture.height,
             bytes: picture.bytes,
@@ -307,8 +302,8 @@ export const load = query({
             .take(1000);
         const backgrounds = [];
 
-        for (const { src, storageId } of maps)
-            backgrounds.push({ src, bytes: (await ctx.db.system.get('_storage', storageId))?.size ?? 0 });
+        for (const { storageId } of maps)
+            backgrounds.push({ src: storageId, bytes: (await ctx.db.system.get('_storage', storageId))?.size ?? 0 });
 
         return {
             name: session.name,

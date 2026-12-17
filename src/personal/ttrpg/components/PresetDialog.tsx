@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import type { Preset } from '../types';
 
 import { statsOf } from '../content/statBlocks';
+import { pictureSrc } from '../services/config';
 import { confirmAction } from '../services/confirm';
 import { explain, notify } from '../services/notify';
 
@@ -28,7 +29,7 @@ export function PresetFace({ preset }: { preset: Pick<Preset, 'name' | 'color' |
 {
     return (
         <span className="ttrpg-preset-face" style={{ borderColor: preset.color, background: preset.avatar ? undefined : preset.color }}>
-            {preset.avatar ? <img src={preset.avatar} alt="" /> : preset.name.slice(0, 1).toUpperCase()}
+            {preset.avatar ? <img src={pictureSrc(preset.avatar)} alt="" /> : preset.name.slice(0, 1).toUpperCase()}
         </span>
     );
 }

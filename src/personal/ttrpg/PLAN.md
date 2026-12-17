@@ -1499,18 +1499,23 @@ rather than the queries.
   count every anonymous player together, so a new anonymous sign-in no longer starts them over.
   A player's chat picture goes through the `/chat-picture` route in `http.ts`, checked for the
   table, type and size before it is stored, instead of an upload address that took any size.
-  Left open:
-    - Drawing sends the whole line every 150 ms, and each send makes every screen read every line
-      of the session again. A longer gap, or lines in pieces, if the table draws a lot.
-    - `MapEditor.tsx` keeps a second copy of the server's rules for the demo and test players,
-      about 25 states and 400 lines. Driving the demo through the same calls as a live session
-      would take most of it away, but it is a rewrite.
-    - Pictures are saved as full addresses on the dev deployment, so a restore into another
-      deployment, such as a future prod, still points at dev's files. Rewrite them on the move.
-    - A player can call a summon back or bring one on beside them while frozen or out of turn.
-    - A script could use up the anonymous pool, 20 notes or 120 uploads per 10 minutes, and keep
-      real players from uploading for the rest of that window.
-    - `authRefreshTokens` holds 583 rows for 35 users and only grows.
+  A summon is called, sent off or summoned again only when its player may move, by the same
+  `requireTurn` as a move. A line being drawn goes every 400 ms instead of 150, since each send
+  makes every screen read every line again. A player who joined a table keeps their own count for
+  feedback and uploads, so a script filling the anonymous pool cannot lock them out. Every hourly
+  sign-in refresh adds a refresh token that @convex-dev/auth only deletes on sign-out, so a daily
+  cron in `crons.ts` deletes the expired and spent ones and the sign-ins that ran out. Pictures are
+  kept as storage ids, and the browser loads them through the `/picture` route on whichever
+  deployment it talks to, see `pictureSrc`; dev's few addresses were rewritten once. The demo and
+  the test players off the live map run on `useLocalTable.ts`, a table in the tab that answers as
+  `Live` does with the server's rules from `map/*.ts` and `content/*.ts`, so `MapEditor.tsx` calls
+  one interface either way and lost about 350 lines and 25 states.
+
+#### Before prod
+
+**51. A clean database.** Before the first prod deploy, go through every table and file on dev
+and decide what moves over: no test sessions, test players, demo uploads, old feedback, expired
+sign-ins or files nothing points at. Prod starts with only what a real table needs.
 
 ### Maybe later, very optional
 

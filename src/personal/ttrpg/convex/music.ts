@@ -2,6 +2,7 @@ import { ConvexError, v } from 'convex/values';
 
 import type { Track } from '../types';
 
+import { byName, listName } from '../content/limits';
 import { videoId } from '../content/music';
 
 import { mutation, query } from './_generated/server';
@@ -29,7 +30,7 @@ export const list = query({
 
         return tracks
             .map(({ _id, name, videoId }) => ({ id: _id, name, videoId }))
-            .sort((a, b) => a.name.localeCompare(b.name));
+            .sort(byName);
     },
 });
 
@@ -47,7 +48,7 @@ export const save = mutation({
         if (!id)
             throw new ConvexError('That is not a YouTube video link.');
 
-        const track = { name: name.trim().slice(0, 60) || 'Music', videoId: id };
+        const track = { name: listName(name) || 'Music', videoId: id };
 
         if (trackId)
         {

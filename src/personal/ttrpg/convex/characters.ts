@@ -2,7 +2,7 @@ import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 
 import type { CreatureSize } from '../types';
-import { maxCharacters, maxSummons } from '../content/limits';
+import { byName, maxCharacters, maxSummons, tokenName } from '../content/limits';
 import { colourPattern } from '../map/colours';
 import { cleanStats } from '../map/health';
 
@@ -18,7 +18,7 @@ import { dropFile } from './usage';
 /*
  * A player's saved characters, see "Player accounts" in PLAN.md. Only a player signed in with
  * Discord keeps them: joining a table saves the character, and next time it fills the join form.
- * The character owns its picture; a token joined as it only shows the address, so ending a
+ * The character owns its picture; a token joined as it only shows its id, so ending a
  * session never deletes it.
  */
 
@@ -61,7 +61,7 @@ export const mine = query({
             }),
         );
 
-        return withCompanions.sort((a, b) => a.name.localeCompare(b.name));
+        return withCompanions.sort(byName);
     },
 });
 
@@ -146,7 +146,7 @@ export const remove = mutation({
 /** Checks a name the way join in play.ts does. */
 function cleanName(name: string): string
 {
-    const clean = name.trim().slice(0, 30);
+    const clean = tokenName(name);
 
     if (!clean)
         throw new ConvexError('It needs a name.');
@@ -295,7 +295,7 @@ export const keepPicture = internalMutation({
 
         if (companion)
         {
-            // ponytail: a summon already at a table keeps showing the old address until the next
+            // ponytail: a summon already at a table keeps showing the old picture until the next
             // join; tokens have no index on companionId to find it by.
             await ctx.db.patch('companions', companion._id, { avatar, avatarId: storageId });
 
@@ -304,7 +304,7 @@ export const keepPicture = internalMutation({
 
         await ctx.db.patch('characters', character._id, { avatar, avatarId: storageId });
 
-        // Tokens at a table joined as it only show the address, which just changed.
+        // Tokens at a table joined as it only show its id, which just changed.
         const tokens = await ctx.db
             .query('tokens')
             .withIndex('by_characterId', (q) => q.eq('characterId', character._id))

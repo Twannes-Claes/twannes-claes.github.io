@@ -101,7 +101,7 @@ export const list = query({
                 toColor: doc.toGm ? gm : doc.toColor,
                 handout: doc.handout,
                 byGm: doc.userId === session.ownerId,
-                picture: doc.picture,
+                picture: doc.storageId,
                 // A player who joins again on a new sign-in has a new account, so their own lines
                 // are also known by their character. Only where a line sits, never who sees it.
                 mine: doc.userId === userId || (mine !== null && doc.userId !== session.ownerId && doc.name === mine.name),
@@ -169,7 +169,6 @@ export const send = mutation({
             toColor: player?.color,
             handout: kept,
             storageId,
-            picture,
         });
         await trim(ctx, sessionId, kept, kept ? maxHandouts : maxMessages);
 

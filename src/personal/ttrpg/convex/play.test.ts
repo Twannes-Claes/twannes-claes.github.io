@@ -4,7 +4,7 @@ import { describe, expect, test, vi } from 'vitest';
 
 import type { Scenario } from '../types';
 
-import { api } from './_generated/api';
+import { api, internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import schema from './schema';
 
@@ -250,6 +250,24 @@ describe('moves', () =>
 
         await expect(aliceAs.mutation(api.play.move, await stepRight(tokenAt, aliceToken))).rejects.toThrow(/paused/);
         await expect(aliceAs.mutation(api.play.freeze, { sessionId, frozen: false })).rejects.toThrow(/Only hosts/);
+    });
+
+    test('a summon comes and goes only when its player may move', async () =>
+    {
+        const { aliceAs, gmAs, sessionId } = await table();
+        const wolf = await aliceAs.mutation(api.summons.add, { sessionId, name: 'Wolf', size: 'medium', maxHp: 10, ac: 12 });
+
+        await gmAs.mutation(api.play.setInitiative, { sessionId, initiative: { begun: false, round: 1, order: [], turn: null } });
+        await expect(aliceAs.mutation(api.summons.setOn, { tokenId: wolf, on: false })).rejects.toThrow(/Wait for your turn/);
+        await expect(aliceAs.mutation(api.summons.add, { sessionId, name: 'Hawk', size: 'small', maxHp: 4, ac: 13 })).rejects.toThrow(/Wait for your turn/);
+
+        await gmAs.mutation(api.play.setInitiative, { sessionId, initiative: null });
+        await gmAs.mutation(api.play.freeze, { sessionId, frozen: true });
+        await expect(aliceAs.mutation(api.summons.setOn, { tokenId: wolf, on: false })).rejects.toThrow(/paused/);
+        await expect(aliceAs.mutation(api.summons.resummon, { tokenId: wolf })).rejects.toThrow(/paused/);
+
+        await gmAs.mutation(api.play.freeze, { sessionId, frozen: false });
+        await aliceAs.mutation(api.summons.setOn, { tokenId: wolf, on: false });
     });
 });
 
@@ -651,7 +669,7 @@ describe('rates', () =>
 {
     test('a new anonymous sign-in does not start the feedback count over', async () =>
     {
-        const { t, gmAs } = await table();
+        const { t, gmAs, aliceAs } = await table();
         const note = { kind: 'bug' as const, text: 'Spam', context: { page: '/ttrpg', width: 400, height: 800, style: 'modern' as const, theme: 'dark' as const } };
         const fresh = async () => t.withIdentity({ subject: `${await t.run((ctx) => ctx.db.insert('users', { isAnonymous: true }))}|test` });
 
@@ -660,8 +678,37 @@ describe('rates', () =>
 
         await expect((await fresh()).mutation(api.feedback.send, note)).rejects.toThrow(/Too many/);
 
-        // Someone signed in with Discord has their own count.
+        // Someone signed in with Discord, or a player at a table, has their own count.
         await gmAs.mutation(api.feedback.send, note);
+        await aliceAs.mutation(api.feedback.send, note);
+    });
+});
+
+describe('sign-ins', () =>
+{
+    test('the cleanup keeps live refresh tokens and drops spent ones and ended sign-ins', async () =>
+    {
+        const { t, alice } = await table();
+        const now = Date.now();
+        const day = 24 * 60 * 60 * 1000;
+        const ids = await t.run(async (ctx) =>
+        {
+            const live = await ctx.db.insert('authSessions', { userId: alice, expirationTime: now + day });
+            const ended = await ctx.db.insert('authSessions', { userId: alice, expirationTime: now - 1 });
+            const token = (sessionId: typeof live, firstUsedTime?: number) => ctx.db.insert('authRefreshTokens', { sessionId, expirationTime: now + day, firstUsedTime });
+
+            return { live, ended, active: await token(live), justUsed: await token(live, now - 1000), spent: await token(live, now - 2 * day), orphan: await token(ended) };
+        });
+
+        await t.mutation(internal.auth.cleanUp, { cursor: null });
+
+        const left = await t.run(async (ctx) => ({
+            tokens: (await ctx.db.query('authRefreshTokens').collect()).map((token) => token._id).sort(),
+            ended: await ctx.db.get('authSessions', ids.ended),
+        }));
+
+        expect(left.tokens).toEqual([ids.active, ids.justUsed].sort());
+        expect(left.ended).toBeNull();
     });
 });
 

@@ -10,6 +10,7 @@ import { Dropdown } from './Dropdown';
 import { Spinner } from './Feedback';
 import { Popover } from './Popover';
 import { MessageMenu } from './TokenMenu';
+import { pictureSrc } from '../services/config';
 import { fail } from '../services/notify';
 
 interface ChatPanelProps
@@ -62,7 +63,7 @@ function Handout({ message, onClose }: { message: ChatMessage; onClose: () => vo
 
     return (
         <dialog ref={dialog} className="ttrpg-handout" aria-label="Handout" onClose={onClose} onClick={onClose}>
-            {message.picture && <img src={message.picture} alt={message.text || 'Handout'} />}
+            {message.picture && <img src={pictureSrc(message.picture)} alt={message.text || 'Handout'} />}
             {message.text && !message.picture && <p className="ttrpg-handout__text">{message.text}</p>}
         </dialog>
     );
@@ -104,7 +105,7 @@ function Handouts({ messages, host, onOpen }: { messages: ChatMessage[]; host: b
                         className="ttrpg-chat__item"
                         onClick={() => onOpen(message)}
                     >
-                        {message.picture ? <img className="ttrpg-chat__thumb" src={message.picture} alt="" loading="lazy" /> : <span className="ttrpg-chat__thumb ttrpg-chat__note">{message.text}</span>}
+                        {message.picture ? <img className="ttrpg-chat__thumb" src={pictureSrc(message.picture)} alt="" loading="lazy" /> : <span className="ttrpg-chat__thumb ttrpg-chat__note">{message.text}</span>}
                         <span className="ttrpg-chat__about">
                             <strong>
                                 <FontAwesomeIcon icon={message.picture ? faImage : faFeather} />
@@ -245,7 +246,7 @@ export function ChatPanel({ messages, onSend, host = false, players = [], own, p
                                     {message.handout || message.picture ? (
                                         <button type="button" className="ttrpg-chat__bubble ttrpg-chat__handout" onClick={() => setOpened(message)}>
                                             {message.picture ? (
-                                                <img src={message.picture} alt="" loading="lazy" />
+                                                <img src={pictureSrc(message.picture)} alt="" loading="lazy" />
                                             ) : (
                                                 <span className="ttrpg-chat__letter">
                                                     <FontAwesomeIcon icon={faFeather} />

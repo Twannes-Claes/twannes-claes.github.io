@@ -125,6 +125,27 @@ http.route({
     }),
 });
 
+/**
+ * A stored picture by its storage id, as pictureSrc in services/config.ts asks for it: sends the
+ * browser on to the file's address on this deployment. Pictures are kept as ids rather than
+ * addresses, since an address names the deployment and a backup restored elsewhere would still
+ * point at the old one. The file behind an id never changes, so the browser keeps the answer.
+ */
+http.route({
+    pathPrefix: '/picture/',
+    method: 'GET',
+    handler: httpAction(async (ctx, request) =>
+    {
+        const id = new URL(request.url).pathname.slice('/picture/'.length);
+        const url = /^[a-z0-9]+$/.test(id) ? await ctx.storage.getUrl(id as Id<'_storage'>).catch(() => null) : null;
+
+        if (!url)
+            return new Response(null, { status: 404, headers: cors });
+
+        return new Response(null, { status: 302, headers: { ...cors, 'Location': url, 'Cache-Control': 'public, max-age=2592000' } });
+    }),
+});
+
 /** The browser's check before an upload, since it sends a sign-in token to another domain. */
 for (const path of ['/avatar', '/chat-picture'])
 {

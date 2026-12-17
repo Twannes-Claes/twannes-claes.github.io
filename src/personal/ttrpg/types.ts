@@ -68,7 +68,7 @@ export interface Wall
 export interface Prop
 {
     id: string;
-    /** Where the picture is loaded from. */
+    /** A stored picture's id or an address, see pictureSrc in services/config.ts. */
     src: string;
     /** The centre, in world pixels. */
     x: number;
@@ -107,7 +107,7 @@ export interface Token
     name: string;
     /** The ring around the picture. */
     color: string;
-    /** Address of a round picture, added when joining. Without one, the name's initial shows. */
+    /** A round picture, see pictureSrc in services/config.ts. Without one, the initial shows. */
     avatar?: string;
     size: CreatureSize;
     /** Feet per move. Past it the feet counter turns red, but the move is still allowed. */
@@ -348,7 +348,8 @@ export interface Store
 
 /**
  * A saved session being played, handed to the editor by components/SessionEditor.tsx, see
- * convex/play.ts. The demo has none and previews play mode with test players.
+ * convex/play.ts. The demo, and a map off the live one, answer the same from the tab, see
+ * components/useLocalTable.ts.
  */
 export interface Live
 {
@@ -489,12 +490,12 @@ export interface Live
     removeTrack: (id: string) => Promise<void>;
 }
 
-/** What the music panel works with: a saved session's, see Live, or the demo's, kept in the tab. */
+/** What the music panel works with: a saved session's, see Live, or the tab's own. */
 export type MusicControls = Pick<Live, 'tracks' | 'saveTrack' | 'removeTrack'>;
 
 /**
- * What the Monsters panels work with: a saved session's, see Live, or the demo's, kept in the tab
- * without any server, see demoMonsters in MapEditor.tsx.
+ * What the Monsters panels work with: a saved session's, see Live, or the tab's own,
+ * see useLocalTable in components/useLocalTable.ts.
  */
 export type MonsterControls = Pick<
     Live,
@@ -707,7 +708,7 @@ export interface Scenario
     /** The size of the map in world pixels, the background picture's size when it has one. */
     width: number;
     height: number;
-    /** Address of the background picture, or null for a plain floor, like the demo. */
+    /** The background picture, see pictureSrc in services/config.ts, or null for a plain floor. */
     background: string | null;
     /** The colour around the map on every screen, the default dark when missing. */
     outside?: string;

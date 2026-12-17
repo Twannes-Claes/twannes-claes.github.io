@@ -12,6 +12,7 @@ import type * as access from "../access.js";
 import type * as auth from "../auth.js";
 import type * as characters from "../characters.js";
 import type * as chat from "../chat.js";
+import type * as crons from "../crons.js";
 import type * as dice from "../dice.js";
 import type * as feedback from "../feedback.js";
 import type * as hitLog from "../hitLog.js";
@@ -38,6 +39,7 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   characters: typeof characters;
   chat: typeof chat;
+  crons: typeof crons;
   dice: typeof dice;
   feedback: typeof feedback;
   hitLog: typeof hitLog;

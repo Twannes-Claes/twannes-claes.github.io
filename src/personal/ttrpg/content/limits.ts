@@ -11,3 +11,21 @@ export const maxSummons = 4;
 export const maxCharacters = 20;
 /** A stat block's Markdown, far past the longest, a dragon with lair and legendary actions. */
 export const maxMarkdown = 20_000;
+
+/** A token's name as typed, tidied and cut to what its label shows. Empty when nothing was typed. */
+export function tokenName(name: string): string
+{
+    return name.trim().slice(0, 30);
+}
+
+/** A session's, a preset's, a track's or a picture's name, tidied the same way for its list. */
+export function listName(name: string): string
+{
+    return name.trim().slice(0, 60);
+}
+
+/** The order every list of named things shows in. */
+export function byName(a: { name: string }, b: { name: string }): number
+{
+    return a.name.localeCompare(b.name);
+}

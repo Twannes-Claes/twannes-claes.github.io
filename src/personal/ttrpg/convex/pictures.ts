@@ -1,5 +1,7 @@
 import { v } from 'convex/values';
 
+import { listName } from '../content/limits';
+
 import { internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
@@ -10,8 +12,8 @@ import { count, dropFile, totalBytes } from './usage';
 
 /*
  * Uploading map and prop pictures. The browser asks for an upload address, sends the file there
- * itself, then registers it here. Convex storage addresses do not expire, so scenarios keep the
- * address itself, like any other picture, see types.ts.
+ * itself, then registers it here. Scenarios, tokens and the rest keep the storage id, never the
+ * address, which names this deployment, see pictureSrc in services/config.ts.
  */
 
 /** A 3072 px WebP from services/images.ts stays well under this. */
@@ -63,9 +65,9 @@ async function claimed(ctx: QueryCtx, storageId: Id<'_storage'>): Promise<boolea
 }
 
 /**
- * The public address of an uploaded picture. Anyone with an upload address can send any file, so
- * what arrived is checked here: a missing file, one that is not a picture or one too big gives
- * null, and is deleted. A file that already belongs to something gives null and stays, see
+ * An uploaded picture's storage id, once it is kept. Anyone with an upload address can send any
+ * file, so what arrived is checked here: a missing file, one that is not a picture or one too big
+ * gives null, and is deleted. A file that already belongs to something gives null and stays, see
  * claimed. A kept file counts towards the storage meter, see usage.ts, since every caller keeps
  * it. Null rather than an error, since an error would undo the delete too.
  */
@@ -79,13 +81,13 @@ export async function storedPicture(
         return null;
 
     const file = await ctx.db.system.get('_storage', storageId);
-    const src = await ctx.storage.getUrl(storageId);
 
-    if (file && src && pictureTypes.includes(file.contentType ?? '') && file.size <= maxBytes)
+
+    if (file && pictureTypes.includes(file.contentType ?? '') && file.size <= maxBytes)
     {
         await count(ctx, file.size);
 
-        return src;
+        return storageId;
     }
 
     if (file)
@@ -157,7 +159,7 @@ export const addMap = mutation({
         const src = await storedPicture(ctx, storageId);
 
         if (src)
-            await ctx.db.insert('mapPictures', { sessionId, storageId, src });
+            await ctx.db.insert('mapPictures', { sessionId, storageId });
 
         return src;
     },
@@ -174,9 +176,9 @@ async function twinOf(ctx: QueryCtx, ownerId: Id<'users'>, hash: string)
     if (!twin)
         return null;
 
-    const { _id: id, name, src, width, height, bytes } = twin;
+    const { _id: id, name, storageId, width, height, bytes } = twin;
 
-    return { id, name, src, width, height, bytes };
+    return { id, name, src: storageId, width, height, bytes };
 }
 
 /**
@@ -223,7 +225,7 @@ export const addProp = mutation({
             return null;
 
         const bytes = (await ctx.db.system.get('_storage', storageId))?.size ?? 0;
-        const picture = { ownerId, storageId, name: name.trim().slice(0, 60) || 'Prop', src, width, height, hash, bytes };
+        const picture = { ownerId, storageId, name: listName(name) || 'Prop', width, height, hash, bytes };
         const id = await ctx.db.insert('pictures', picture);
 
         return { id, name: picture.name, src, width, height, bytes };
@@ -256,7 +258,7 @@ export const removeProp = mutation({
         {
             for (const doc of await scenariosOf(ctx, session._id))
             {
-                const props = doc.scenario.props.filter((prop) => prop.src !== picture.src);
+                const props = doc.scenario.props.filter((prop) => prop.src !== picture.storageId);
 
                 if (props.length < doc.scenario.props.length)
                     await ctx.db.patch('scenarios', doc._id, { scenario: { ...doc.scenario, props } });

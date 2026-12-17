@@ -2,31 +2,26 @@ import { faBell, faCheck, faDiceD20, faDroplet, faHatWizard, faHeartCrack, faPal
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEffect, useEffectEvent, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react';
 
-import type { BloodSettings, ChatMessage, ChatSend, Decal, DiceAsk, DiceRoll, Drawing, FogSettings, GameSystem, GroupCheck, HitKind, Initiative, Live, LoggedHit, MonsterControls, MusicControls, PictureBytes, Pen, Ping, Point, Preset, PropPicture, Scenario, SharedHit, Spell, Store, Token, Track } from '../types';
+import type { BloodSettings, ChatSend, DiceAsk, FogSettings, GameSystem, HitKind, Initiative, Live, PictureBytes, Pen, Point, PropPicture, Scenario, Store, Token } from '../types';
 
-import { cleanConditions } from '../content/conditions';
 import { maxPlayers } from '../content/limits';
-import { blankScenario, demoTokens } from '../content/scenarios';
-import { videoId } from '../content/music';
-import { demoOgrePreset } from '../content/statBlocks';
+import { blankScenario } from '../content/scenarios';
 import { gameSystems } from '../content/systems';
-import { defaultAccent, ringColours } from '../map/colours';
 import { penWidths } from '../map/drawings';
-import { rollDice } from '../map/dice';
 import { defaultFogSettings, mistColors, type MistLook } from '../map/fog';
-import { cleanStats, conditionsAt, defaultBlood, downedPool, hitOn, mayHurt, undoneOn, withoutNumbers, withoutSaves, type HitStats } from '../map/health';
+import { defaultBlood, mayHurt, withoutNumbers, withoutSaves } from '../map/health';
 import { nextTurn } from '../map/initiative';
-import { monsterFrom } from '../map/presets';
 import { newProp } from '../map/props';
 import { landingAt } from '../map/size';
 import { sameCells } from '../map/grid';
-import { regridSpawn, regridSpots, resizedSpot, roomAt, spawnSpots, stuckAt } from '../map/spawn';
+import { regridSpawn, regridSpots, roomAt, stuckAt } from '../map/spawn';
 import { toggleDoor, type ToolId } from '../map/tools';
 import { scenarioFromUvtt } from '../map/uvtt';
 import type { FrameStats, PendingMove } from '../map/view';
+import { pictureSrc } from '../services/config';
 import { confirmAction, kickPlayer } from '../services/confirm';
 import { fail, notify } from '../services/notify';
-import { baseName, toAvatar } from '../services/images';
+import { baseName } from '../services/images';
 import { listenForDoors, type DoorChange } from '../services/tableChannel';
 
 import { DrawPicker } from './DrawPicker';
@@ -58,6 +53,7 @@ import { PropMenu, TokenMenu } from './TokenMenu';
 import { Tray } from './Tray';
 import { ToolRail } from './ToolRail';
 import { useHistory } from './useHistory';
+import { useLocalTable } from './useLocalTable';
 import { useUnread } from './useUnread';
 import { useScreenSettings } from './useScreenSettings';
 import { useIdle, useWakeLock } from './useScreen';
@@ -90,26 +86,6 @@ function fightLine(fight: Initiative, tokens: Token[], asPlayers: boolean): stri
         return `Round ${fight.round}`;
 
     return `Round ${fight.round} · ${asPlayers && token.hidden ? 'Enemy' : token.name}'s turn`;
-}
-
-/** A walk along a path from now, which every screen plays, see setTokens in map/view.ts. */
-function walkFromNow(path: Point[]): Pick<Token, 'path' | 'movedAt'>
-{
-    return { path, movedAt: Date.now() };
-}
-
-/**
- * The first "Player n" from n on that no token has. Out here because the React Compiler skips a
- * component that counts up a variable a callback then reads.
- */
-function freePlayerName(names: Set<string>, from: number): string
-{
-    let number = from;
-
-    while (names.has(`Player ${number}`))
-        number++;
-
-    return `Player ${number}`;
 }
 
 /**
@@ -158,13 +134,6 @@ function SaveState({ unsaved, failed }: { unsaved: boolean; failed: boolean })
     );
 }
 
-/** A hit off a live map, with the tokens as they were and the pools it left, for undoHere. */
-interface DemoHit extends LoggedHit
-{
-    struck: { token: Token; after: HitStats | null; died: boolean }[];
-    pools: string[];
-}
-
 interface MapEditorProps
 {
     /** The scenarios it opens with. Empty starts with one blank map. */
@@ -199,7 +168,6 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const [activeId, setActiveId] = useState(scenarios[0].id);
     const [mode, setMode] = useState<Mode>('edit');
     const [tool, setTool] = useState<ToolId>('select');
-    const [tokens, setTokens] = useState(() => demoTokens(scenarios[0]));
     const [fogEpoch, setFogEpoch] = useState(0);
     // An upload or import on its way, shown with a spinner until it lands.
     const [busy, setBusy] = useState<string | null>(null);
@@ -215,40 +183,12 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     // Where the notes tool pressed, while the new note's words are written.
     const [noteDraft, setNoteDraft] = useState<Point | null>(null);
     const [pending, setPending] = useState<PendingMove | null>(null);
-    const [frozen, setFrozen] = useState(false);
     const [playTool, setPlayTool] = useState<PlayTool>('open-doors');
     // The one panel open above the play dock.
     const [panel, setPanel] = useState<'monsters' | 'fog' | 'initiative' | 'check' | 'music' | 'dice' | 'chat' | null>(null);
     // The music panel stays once opened, so it plays on in Edit and while closed.
     const [musicOpened, setMusicOpened] = useState(false);
-    // The demo's music, kept in this tab.
-    const [demoTracks, setDemoTracks] = useState<Track[]>([]);
-    // The fog's look: the session's when it is saved, this screen's in the demo. While a slider
-    // moves, the draft shows here only, and letting go saves it, see FogPanel.
-    const [demoFog, setDemoFog] = useState<FogSettings>(defaultFogSettings);
-    // Pings and hits off a live map stay on this screen.
-    const [localPing, setLocalPing] = useState<Ping | null>(null);
-    const [localSpell, setLocalSpell] = useState<Spell | null>(null);
-    const [localHit, setLocalHit] = useState<SharedHit | null>(null);
-    const [localDecals, setLocalDecals] = useState<Decal[]>([]);
-    // Which blood shows: the session's when it is saved, this tab's in the demo.
-    const [demoBlood, setDemoBlood] = useState(defaultBlood);
-    const [demoSecretSaves, setDemoSecretSaves] = useState(false);
-    const [demoGmColor, setDemoGmColor] = useState(defaultAccent);
-    const [demoPrivateWhispers, setDemoPrivateWhispers] = useState(false);
-    const [demoSystem, setDemoSystem] = useState<GameSystem>('5e');
-    // The demo's monster presets, kept in this tab, starting with the ogre on its map.
-    const [demoPresets, setDemoPresets] = useState<Preset[]>(() => [demoOgrePreset]);
-    // The fight off a live map, with the test players, and whether Up next is on in the demo.
-    const [localFight, setLocalFight] = useState<Initiative | null>(null);
-    const [localHits, setLocalHits] = useState<DemoHit[]>([]);
-    const [localCheck, setLocalCheck] = useState<GroupCheck | null>(null);
-    const [localRolls, setLocalRolls] = useState<DiceRoll[]>([]);
-    const [localChat, setLocalChat] = useState<ChatMessage[]>([]);
-    const [demoUpNext, setDemoUpNext] = useState(false);
-    // The lines drawn off a live map, in this tab, each on the map it was drawn on.
     const [pen, setPen] = useState<Pen>({ width: penWidths.start });
-    const [localDrawings, setLocalDrawings] = useState<(Drawing & { scenarioId: string })[]>([]);
     // The tokens picked for an attack or a heal, or null when not picking, see HitSheet.
     const [targets, setTargets] = useState<string[] | null>(null);
     // The token the GM picked to attack as, over the one whose turn it is, see attacker below.
@@ -408,6 +348,24 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
 
     // Undo can take away the open scenario, then the first one shows.
     const active = scenarios.find((scenario) => scenario.id === activeId) ?? scenarios[0];
+    // The map being played shows the players' tokens, live. Any other map, or a session not
+    // started, previews play mode with the test players.
+    const liveMap = live && live.live && live.activeScenarioId === active.id ? live : null;
+    // A saved session's monsters stand on their map whether it is played or not, beside the test
+    // players, see placeMonster in convex/play.ts. The demo's are in this tab with the players.
+    // The ones on the map's tray are off it, see Tray.tsx; the live map's tokens never hold them.
+    const sessionMonsters = live ? live.monsters.filter((monster) => monster.scenarioId === active.id) : [];
+    const savedGrid = saved.find((scenario) => scenario.id === active.id)?.grid;
+    const fromServer = live ? regridded(active, liveMap ? liveMap.tokens : sessionMonsters.filter((monster) => monster.tray !== true), savedGrid) : [];
+    // This tab's table, the demo's or the test players' off the live map, see useLocalTable.ts. The
+    // map's things come from the live map when there is one, the session's from the saved session.
+    const local = useLocalTable(active, liveMap ? [] : fromServer, live);
+    const table = liveMap ?? local;
+    const session = live ?? local;
+    const monstersOf = live ? sessionMonsters : local.monsters;
+    const tray = monstersOf.filter((monster) => monster.tray === true);
+    const monstersHere = liveMap ? fromServer.filter((token) => token.kind === 'npc') : live ? fromServer : monstersOf.filter((monster) => monster.tray !== true);
+    const shown = liveMap ? fromServer : local.standing;
     // The grid this tab's tokens stand on. Whatever changes it, the Grid panel, undo or redo, puts
     // them back on its cells. A saved session's tokens are moved by its save, see regrid in
     // convex/play.ts.
@@ -418,180 +376,17 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         setStandingOn({ id: active.id, grid: active.grid });
 
         if (standingOn.id === active.id && !sameCells(standingOn.grid, active.grid))
-        {
-            setTokens((current) =>
-            {
-                const here = current.filter((token) => token.tray !== true);
-                const spots = regridSpots(active, here, standingOn.grid);
+            local.regrid(standingOn.grid);
 
-                return current.map((token) => (here.includes(token) ? { ...token, ...spots[here.indexOf(token)], path: undefined, movedAt: undefined } : token));
-            });
-        }
     }
 
-    // The map being played shows the players' tokens, live. Any other map, or a session not
-    // started, previews play mode with the test players.
-    const liveMap = live && live.live && live.activeScenarioId === active.id ? live : null;
-    // A saved session's monsters stand on their map whether it is played or not, beside the test
-    // players, see placeMonster in convex/play.ts. The demo's are in this tab with the players.
-    // The ones on the map's tray are off it, see Tray.tsx; the live map's tokens never hold them.
-    const monstersOf = live ? live.monsters.filter((monster) => monster.scenarioId === active.id) : tokens.filter((token) => token.kind === 'npc');
-    const tray = monstersOf.filter((monster) => monster.tray === true);
-    const onMap = liveMap ? liveMap.tokens : monstersOf.filter((monster) => monster.tray !== true);
-    const fromServer = live ? regridded(active, onMap, saved.find((scenario) => scenario.id === active.id)?.grid) : onMap;
-    const monstersHere = liveMap ? fromServer.filter((token) => token.kind === 'npc') : fromServer;
-    const shown = liveMap
-        ? fromServer
-        : live
-            ? [...tokens.filter((token) => token.kind === 'player'), ...monstersHere]
-            : tokens.filter((token) => token.tray !== true);
-    const isFrozen = liveMap ? liveMap.frozen : frozen;
-
     const report = (promise: Promise<void>) => void promise.catch(fail());
-
-    const changeToken = (id: string, change: (token: Token) => Token) =>
-    {
-        setTokens((current) => current.map((token) => (token.id === id ? change(token) : token)));
-
-        return Promise.resolve();
-    };
-
-    // A token's numbers and size changed in this tab, as setStats and setSize in convex/play.ts do.
-    const setTestStats: Live['setStats'] = (id, stats) =>
-    {
-        const clean = cleanStats(stats);
-
-        return changeToken(id, (token) => ({ ...token, ...clean, initiative: clean.initiative, elevation: clean.elevation, conditions: conditionsAt(token.conditions, clean.hp) }));
-    };
-
-    const setTestSize: Live['setSize'] = (id, size) => changeToken(id, (token) => ({ ...token, size, ...resizedSpot(active, token, size, shown) }));
-
-    const deleteChat = (id: string) => (chatting ? report(chatting.deleteChat(id)) : setLocalChat((current) => current.filter((message) => message.id !== id)));
-
-    // The demo's presets and monsters, done here in the tab the way the server does them for a
-    // saved session, and never sent anywhere, so all of it can be tried without an account.
-    const demoMonsters: MonsterControls = {
-        system: demoSystem,
-        presets: demoPresets,
-        savePreset: async (preset, picture, id) =>
-        {
-            const avatar = picture ? URL.createObjectURL(await toAvatar(picture)) : undefined;
-            const saved = id ?? crypto.randomUUID();
-
-            setDemoPresets((current) =>
-            {
-                const was = current.find((other) => other.id === saved);
-                const next = { ...preset, id: saved, avatar: avatar ?? was?.avatar };
-
-                return (was ? current.map((other) => (other.id === saved ? next : other)) : [...current, next]).sort((a, b) => a.name.localeCompare(b.name));
-            });
-
-            if (avatar)
-                setTokens((current) => current.map((token) => (token.presetId === saved ? { ...token, avatar } : token)));
-
-            return saved;
-        },
-        removePreset: (id) =>
-        {
-            setDemoPresets((current) => current.filter((preset) => preset.id !== id));
-            setTokens((current) => current.map((token) => (token.presetId === id ? { ...token, presetId: undefined, avatar: undefined } : token)));
-
-            return Promise.resolve();
-        },
-        placeMonster: (presetId, scenarioId, at, stack) =>
-        {
-            const preset = demoPresets.find((other) => other.id === presetId);
-
-            // The demo's tokens are the open map's, so a drop only lands there.
-            if (preset && scenarioId === active.id)
-            {
-                setTokens((current) => [
-                    ...current,
-                    {
-                        id: crypto.randomUUID(),
-                        presetId,
-                        ...monsterFrom(preset, active, at ?? active.spawn, new Set(current.map((token) => token.name)), stack ? [] : current.filter((token) => token.tray !== true)),
-                        tray: at ? undefined : true,
-                    },
-                ]);
-            }
-
-            return Promise.resolve();
-        },
-        setMonster: (id, { name, color, downs }) =>
-            changeToken(id, (token) => ({ ...token, name: name.trim().slice(0, 30) || token.name, color, downs: downs || undefined })),
-        hide: (id, hidden) => changeToken(id, (token) => ({ ...token, hidden })),
-        stage: (id, at, hidden) =>
-            changeToken(id, (token) => ({ ...token, ...at, path: undefined, movedAt: undefined, tray: at ? undefined : true, hidden: at ? hidden : true })),
-        removeMonster: (id) =>
-        {
-            setTokens((current) => current.filter((token) => token.id !== id));
-
-            return Promise.resolve();
-        },
-        setStats: setTestStats,
-        setConditions: (id, conditions) => changeToken(id, (token) => ({ ...token, conditions: cleanConditions(demoSystem, conditions) })),
-        setSize: setTestSize,
-    };
-    const monsterControls = live ?? demoMonsters;
-
-    // The demo's music, checked and sorted here the way convex/music.ts does for a saved session.
-    const demoMusic: MusicControls = {
-        tracks: demoTracks,
-        saveTrack: async ({ name, link }, id) =>
-        {
-            const linked = videoId(link);
-
-            if (!linked)
-                throw new Error('That is not a YouTube video link.');
-
-            const track = { id: id ?? crypto.randomUUID(), name: name.trim().slice(0, 60) || 'Music', videoId: linked };
-
-            setDemoTracks((current) => [...current.filter((other) => other.id !== track.id), track].sort((a, b) => a.name.localeCompare(b.name)));
-        },
-        removeTrack: async (id) => setDemoTracks((current) => current.filter((track) => track.id !== id)),
-    };
-
-    // The test players off a live map, changed here in the tab.
-    const testPlayers: Pick<Live, 'setStats' | 'setConditions' | 'setSize'> = {
-        setStats: setTestStats,
-        setConditions: (id, conditions) => changeToken(id, (token) => ({ ...token, conditions })),
-        setSize: setTestSize,
-    };
-    const playerControls = liveMap ?? testPlayers;
-    const testCount = tokens.filter((token) => token.kind === 'player').length;
-
-    // One more at the spawn point, numbered after the ones there, up to a full table.
-    const addTestPlayer = () =>
-    {
-        const name = freePlayerName(new Set(tokens.map((token) => token.name)), testCount + 1);
-
-        setTokens((current) => [
-            ...current,
-            {
-                id: crypto.randomUUID(),
-                kind: 'player',
-                name,
-                color: ringColours[testCount % ringColours.length],
-                size: 'medium',
-                speed: 30,
-                hp: 20,
-                maxHp: 20,
-                tempHp: 0,
-                ac: 12,
-                perception: 10,
-                ...spawnSpots(active, [{ size: 'medium' }], shown)[0],
-            },
-        ]);
-    };
+    const monsterControls = session;
+    const playerControls = table;
+    const testCount = local.tokens.filter((token) => token.kind === 'player').length;
 
     // Across a wall, see stuckAt in map/spawn.ts; the map rings them too.
     const stuck = shown.filter((token) => stuckAt(active, token));
-
-    const removeTestPlayer = (id: string) => setTokens((current) => current.filter((token) => token.id !== id));
-
-    const setTestDetails = (id: string, { name, color }: { name: string; color: string }) =>
-        changeToken(id, (token) => ({ ...token, name: name.trim().slice(0, 30) || token.name, color }));
 
     // Where the last press let go on the page, to tell a monster dragged off the map onto the tray.
     // Heard before the map hears it, so the drag it ends is judged from where it ended.
@@ -647,17 +442,12 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     // session's monsters on any map, here for the test players and the demo.
     const moveToken = (id: string, to: Point, path?: Point[]) =>
     {
-        const saved = liveMap ?? (live && monstersHere.some((monster) => monster.id === id) ? live : null);
-        const walk = path ? walkFromNow(path) : {};
+        const mover = liveMap ?? (live && monstersHere.some((monster) => monster.id === id) ? live : local);
 
         if (!path && ontoTray(id))
             return;
 
-        if (saved)
-            report(saved.move(id, to, path));
-        else
-            setTokens((current) => current.map((token) => (token.id === id ? { ...token, ...to, ...walk } : token)));
-
+        report(mover.move(id, to, path));
     };
 
     // Monsters leave the map for good, unlike the walls and props undo brings back, so whatever
@@ -723,166 +513,43 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         setPending(null);
     };
 
-    const freeze = () =>
-    {
-        if (liveMap)
-            report(liveMap.freeze(!liveMap.frozen));
-        else
-            setFrozen((on) => !on);
-
-    };
-
-    // Off a live map, a hit lands here, as the server would land it, see hit in convex/play.ts, and
-    // in a fight it is logged with what undoHere needs.
-    const hitHere = (ids: string[], kind: HitKind, amount: number, by?: Token) =>
-    {
-        const struck = tokens.filter((token) => ids.includes(token.id)).map((token) => ({ token, ...hitOn(token, kind, amount) }));
-        const pools = struck.flatMap(({ token: { x, y, size }, died, downed }) =>
-            died ? [{ id: crypto.randomUUID(), x, y, size }] : downed ? [{ id: crypto.randomUUID(), x, y, size, scale: downedPool }] : [],
-        );
-
-        setLocalHit({ at: Date.now(), kind, targets: struck.map(({ token: { x, y, size }, died }) => ({ x, y, size, died })) });
-        setLocalDecals((current) => [...current, ...pools]);
-        setTokens((current) =>
-            current.flatMap((token) =>
-            {
-                const hit = struck.find((entry) => entry.token.id === token.id);
-
-                return hit?.died ? [] : [{ ...token, ...hit?.after }];
-            }),
-        );
-
-        if (!localFight)
-            return;
-
-        const logged: DemoHit = {
-            id: crypto.randomUUID(),
-            by: by?.name ?? 'GM',
-            color: by?.color ?? demoGmColor,
-            kind,
-            amount,
-            targets: struck.map(({ token: { name, color }, died }) => ({ name, color, died })),
-            struck,
-            pools: pools.map((pool) => pool.id),
-        };
-
-        setLocalHits((current) => [logged, ...current].slice(0, 20));
-    };
-
-    // Off a live map, the newest hit taken back, as undo in convex/hitLog.ts does.
-    const undoHere = () =>
-    {
-        const [last, ...rest] = localHits;
-
-        if (!last)
-            return;
-
-        setLocalDecals((current) => current.filter((decal) => !last.pools.includes(decal.id)));
-        setTokens((current) => [
-            ...current.map((token) =>
-            {
-                const hit = last.struck.find((entry) => entry.token.id === token.id);
-                const before: HitStats | null = hit?.after ? { hp: hit.token.hp ?? 0, tempHp: hit.token.tempHp ?? 0, conditions: hit.token.conditions } : null;
-                const back = hit?.after && before ? undoneOn(token, before, hit.after) : null;
-
-                return back ? { ...token, ...back } : token;
-            }),
-            ...last.struck.filter(({ token, died }) => died && !current.some((other) => other.id === token.id)).map(({ token }) => token),
-        ]);
-        setLocalHits(rest);
-    };
-
-    const decals = liveMap ? liveMap.decals : localDecals;
-    const drawings = liveMap ? liveMap.drawings : localDrawings.filter((drawing) => drawing.scenarioId === active.id);
+    const freeze = () => report(table.freeze(!table.frozen));
+    const decals = table.decals;
+    const drawings = table.drawings;
     // No message when a send fails: the map drops a refused line, see drawTool in map/tools.ts.
-    const drawLine = (key: string, points: Point[], used: Pen) =>
-        liveMap
-            ? liveMap.drawLine(key, points, used)
-            : setLocalDrawings((current) => [...current.filter((drawing) => drawing.id !== key), { id: key, points, ...used, erasable: true, scenarioId: active.id }]);
-    const eraseDrawings = (ids: string[]) => (liveMap ? report(liveMap.eraseDrawings(ids)) : setLocalDrawings((current) => current.filter((drawing) => !ids.includes(drawing.id))));
-    const blood = live ? (live.blood ?? defaultBlood) : demoBlood;
-    const secretSaves = live ? live.secretSaves : demoSecretSaves;
-    const setSecretSaves = (secret: boolean) => (live ? report(live.setSecretSaves(secret)) : setDemoSecretSaves(secret));
-    const gmColor = live ? live.gmColor : demoGmColor;
-    const setGmColor = (color: string) => (live ? report(live.setGmColor(color)) : setDemoGmColor(color));
-    const privateWhispers = live ? live.privateWhispers : demoPrivateWhispers;
+    const drawLine = (key: string, points: Point[], used: Pen) => table.drawLine(key, points, used);
+    const eraseDrawings = (ids: string[]) => report(table.eraseDrawings(ids));
+    const blood = session.blood ?? defaultBlood;
+    const secretSaves = session.secretSaves;
+    const setSecretSaves = (secret: boolean) => report(session.setSecretSaves(secret));
+    const gmColor = session.gmColor;
+    const setGmColor = (color: string) => report(session.setGmColor(color));
+    const privateWhispers = session.privateWhispers;
     // Read only means seen at the table: opened in the GM view of a live session, see readNote in convex/play.ts.
     const notesRead = live && live.live ? live.notesRead : [];
     const showNotes = (shown: boolean) => setScreen((current) => ({ ...current, notes: shown }));
-    const setPrivateWhispers = (secret: boolean) => (live ? report(live.setPrivateWhispers(secret)) : setDemoPrivateWhispers(secret));
-
-    const setBlood = (change: Partial<BloodSettings>) =>
-    {
-        if (live)
-            report(live.setBlood({ ...blood, ...change }));
-        else
-            setDemoBlood({ ...blood, ...change });
-
-    };
-
-    const system = live ? live.system : demoSystem;
-    const setSystem = (next: GameSystem) => (live ? report(live.setSystem(next)) : setDemoSystem(next));
-    const fight = liveMap ? liveMap.initiative : localFight;
-    const setFight = (next: Initiative | null) =>
-    {
-        if (liveMap)
-            report(liveMap.setInitiative(next));
-        else
-            setLocalFight(next);
-
-        if (!liveMap && !next)
-            setLocalHits([]);
-
-    };
-
-    const hitLog = liveMap ? liveMap.hitLog : localHits;
-    const undoHit = (id: string) => (liveMap ? liveMap.undoHit(id).catch(fail()) : Promise.resolve(undoHere()));
-    // Off a live map nobody can answer it, but the GM can still try the panel.
-    const check = liveMap ? liveMap.check : localCheck;
-    const setCheck = (next: { text: string; asked: string[] } | null) => (liveMap ? report(liveMap.setCheck(next)) : setLocalCheck(next && { ...next, rolls: [] }));
-    // Off a live map the GM rolls in this tab, to try the dice.
-    const rolls = liveMap ? liveMap.rolls : localRolls;
-    const roll = (ask: DiceAsk) =>
-    {
-        if (liveMap)
-            return liveMap.roll(ask);
-
-        const rolled = rollDice(ask, Math.random);
-
-        setLocalRolls((current) => [{ id: crypto.randomUUID(), name: 'GM', ...ask, ...rolled }, ...current].slice(0, 20));
-
-        return Promise.resolve(rolled);
-    };
-
+    const setPrivateWhispers = (secret: boolean) => report(session.setPrivateWhispers(secret));
+    const setBlood = (change: Partial<BloodSettings>) => report(session.setBlood({ ...blood, ...change }));
+    const system = session.system;
+    const setSystem = (next: GameSystem) => report(session.setSystem(next));
+    const fight = table.initiative;
+    const setFight = (next: Initiative | null) => report(table.setInitiative(next));
+    const hitLog = table.hitLog;
+    const undoHit = (id: string) => table.undoHit(id).catch(fail());
+    const check = table.check;
+    const setCheck = (next: { text: string; asked: string[] } | null) => report(table.setCheck(next));
+    const rolls = table.rolls;
+    const roll = (ask: DiceAsk) => table.roll(ask);
     // The chat is the session's whichever map is open. Off a live session it stays in this tab, to
     // try the panel, and a handout's picture with it.
-    const chatting = live?.live ? live : null;
-    const chat = chatting ? chatting.chat : localChat;
+    const chatting = live?.live ? live : local;
+    const chat = chatting.chat;
     const chatUnread = useUnread(chat, panel === 'chat');
-    const sendChat = (message: ChatSend) =>
-    {
-        if (chatting)
-            return chatting.sendChat(message);
-
-        const to = message.to ? tokens.find((token) => token.id === message.to) : undefined;
-        const picture = message.handout && message.picture ? URL.createObjectURL(message.picture) : undefined;
-
-        setLocalChat((current) => [...current, { id: crypto.randomUUID(), name: 'GM', color: gmColor, byGm: true, text: message.text.trim(), to: message.to, toName: to?.name, toColor: to?.color, handout: message.handout === true, picture, mine: true }].slice(-50));
-
-        return Promise.resolve();
-    };
-
-    const upNext = live ? live.upNext : demoUpNext;
-    const setUpNext = (on: boolean) => (live ? report(live.setUpNext(on)) : setDemoUpNext(on));
-
-    const clearDecals = () =>
-    {
-        if (liveMap)
-            report(liveMap.clearDecals());
-        else
-            setLocalDecals([]);
-
-    };
+    const sendChat = (message: ChatSend) => chatting.sendChat(message);
+    const deleteChat = (id: string) => report(chatting.deleteChat(id));
+    const upNext = session.upNext;
+    const setUpNext = (on: boolean) => report(session.setUpNext(on));
+    const clearDecals = () => report(table.clearDecals());
 
     // The Player view hurts like a player without a token of their own, see mayHurt in map/health.ts.
     const hurts = (token: Token) => mode !== 'players' || mayHurt(fight !== null, null, token);
@@ -905,13 +572,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     {
         const ids = shown.filter((token) => aimed?.includes(token.id) && (kind === 'heal' || hurts(token))).map((token) => token.id);
 
-        if (liveMap)
-            return liveMap.hit(ids, kind, amount, attacker?.id).then(() => setTargets(null));
+        return table.hit(ids, kind, amount, attacker?.id).then(() => setTargets(null));
 
-        hitHere(ids, kind, amount, attacker);
-        setTargets(null);
-
-        return Promise.resolve();
     };
 
     // Taps pick targets, never the attacker. After HitSheet's crosshairs, a tap picks the attacker.
@@ -971,7 +633,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             ? () => eraseMonster(menuToken)
             : liveMap
                 ? () => kickPlayer(liveMap, menuToken.id, menuToken.name)
-                : () => removeTestPlayer(menuToken.id);
+                : () => report(local.kick(menuToken.id));
 
     // A panel, a tool's pop-out and the attack sheet open over the dock in one spot, so opening
     // one puts the others away.
@@ -1006,7 +668,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         setTargets(null);
     };
 
-    const fogSettings = fogDraft ?? (live ? (live.fogLook ?? defaultFogSettings) : demoFog);
+    const fogSettings = fogDraft ?? session.fogLook ?? defaultFogSettings;
 
     // Saved for the session, and the draft dropped once the saved look has come back.
     const saveFog = (look: FogSettings | null) =>
@@ -1014,13 +676,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         if (!look)
             return;
 
-        if (live)
-            report(live.setFogLook(look).finally(() => setFogDraft(null)));
-        else
-        {
-            setDemoFog(look);
-            setFogDraft(null);
-        }
+        report(session.setFogLook(look).finally(() => setFogDraft(null)));
     };
 
     // Live, everyone forgets: the phones and every reload, not just this screen.
@@ -1029,9 +685,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         setFogEpoch((epoch) => epoch + 1);
         notify(liveMap ? 'Fog of war reset on every screen.' : 'Fog of war reset.', 'done');
 
-        if (liveMap)
-            report(liveMap.resetFog());
-
+        report(table.resetFog());
     };
 
     // Playing a live session shows the players the map open here.
@@ -1069,14 +723,12 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
 
     const changeScenario = (next: Scenario, merge = false) => updateScenario(next.id, () => next, merge);
 
-    // Every player starts over at the spawn point of the scenario that opens, see PLAN.md, but
-    // keeps their numbers, as respawn in convex/play.ts does live.
+    // Every player starts over at the spawn point of the scenario that opens, see reset in
+    // useLocalTable.ts and respawn in convex/play.ts.
     const open = (scenario: Scenario) =>
     {
         setActiveId(scenario.id);
-        setTokens((current) => demoTokens(scenario, current.filter((token) => token.kind === 'player')));
-        setLocalDecals([]);
-        setLocalFight(null);
+        local.reset(scenario);
         setPending(null);
         setTargets(null);
 
@@ -1159,7 +811,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 if (!scenario.background)
                     return scenario;
 
-                const picture = await fetch(scenario.background).then((response) => response.blob());
+                const picture = await fetch(pictureSrc(scenario.background)).then((response) => response.blob());
                 const { src } = await uploadMap(picture);
 
                 return { ...scenario, background: src };
@@ -1262,7 +914,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 mist={mistLook}
                 fogEpoch={fogEpoch}
                 pending={pending}
-                frozen={isFrozen}
+                frozen={table.frozen}
                 peek={mode === 'gm'}
                 onTokenMove={moveToken}
                 onMonstersErase={removeMonsters}
@@ -1277,10 +929,10 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 onToolCancel={putToolAway}
                 shared={liveMap ? liveMap.fog : null}
                 onExplored={liveMap ? (fog, forget) => report(liveMap.saveFog(fog, forget)) : undefined}
-                ping={liveMap ? liveMap.ping : localPing}
-                onPing={(at) => (liveMap ? report(liveMap.sendPing(at)) : setLocalPing({ ...at, at: Date.now() }))}
-                spell={liveMap ? liveMap.spell : localSpell}
-                onCast={(drawn, element) => (liveMap ? report(liveMap.cast(drawn, element)) : setLocalSpell({ ...drawn, element, at: Date.now() }))}
+                ping={table.ping}
+                onPing={(at) => report(table.sendPing(at))}
+                spell={table.spell}
+                onCast={(drawn, element) => report(table.cast(drawn, element))}
                 drafts={liveMap ? liveMap.drafts : undefined}
                 onDraft={liveMap ? (id, points, feet) => report(liveMap.draw(id, points, feet)) : undefined}
                 marks={liveMap ? liveMap.marks : undefined}
@@ -1294,7 +946,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 fogSource={liveMap ? 'live' : 'preview'}
                 // Only the demo has no session, see credit in MapCanvas.tsx.
                 credit={!live}
-                hit={liveMap ? liveMap.lastHit : localHit}
+                hit={table.lastHit}
                 decals={decals}
                 blood={blood}
                 system={system}
@@ -1386,15 +1038,15 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 {/* Before going live, the test players' numbers, to try how hurt tokens look. */}
                 {!(live && live.live) && (
                     <Players
-                        tokens={tokens}
-                        onSetStats={testPlayers.setStats}
+                        tokens={local.tokens}
+                        onSetStats={local.setStats}
                         system={system}
-                        onSetConditions={testPlayers.setConditions}
-                        onSetSize={testPlayers.setSize}
+                        onSetConditions={local.setConditions}
+                        onSetSize={local.setSize}
                         grid={active.grid}
-                        onKick={removeTestPlayer}
-                        onAdd={testCount < maxPlayers ? addTestPlayer : undefined}
-                        onSetDetails={setTestDetails}
+                        onKick={(id) => report(local.kick(id))}
+                        onAdd={testCount < maxPlayers ? local.addPlayer : undefined}
+                        onSetDetails={local.setPlayer}
                         hidden={idle}
                     />
                 )}
@@ -1449,7 +1101,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             </div>
 
             <Toasts>
-                {playing && isFrozen && (
+                {playing && table.frozen && (
                     <Toast kind="info" icon={faSnowflake}>
                         Movement paused by the GM
                     </Toast>
@@ -1584,7 +1236,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         onTool={pickPlayTool}
                         pen={pen}
                         onPen={setPen}
-                        frozen={isFrozen}
+                        frozen={table.frozen}
                         onFreeze={freeze}
                         scenarios={scenarios}
                         activeId={active.id}
@@ -1687,7 +1339,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             )}
 
             {musicOpened && (
-                <MusicPanel controls={live ?? demoMusic} shown={mode === 'gm' && !pending && !idle && panel === 'music'} onClose={() => setPanel(null)} />
+                <MusicPanel controls={session} shown={mode === 'gm' && !pending && !idle && panel === 'music'} onClose={() => setPanel(null)} />
             )}
 
             {mode === 'gm' && !pending && !idle && panel === 'monsters' && (
@@ -1743,7 +1395,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                             }
                             : undefined
                     }
-                    onSetDetails={menuMonster ? (details) => monsterControls.setMonster(menuToken.id, details) : liveMap ? undefined : (details) => setTestDetails(menuToken.id, details)}
+                    onSetDetails={menuMonster ? (details) => monsterControls.setMonster(menuToken.id, details) : liveMap ? undefined : (details) => local.setPlayer(menuToken.id, details)}
                     detailsAtZero={menuMonster}
                     onStatBlock={menuPreset ? () => setReading(reading === menuPreset.id ? null : menuPreset.id) : undefined}
                     statBlockOpen={Boolean(menuPreset) && reading === menuPreset?.id}

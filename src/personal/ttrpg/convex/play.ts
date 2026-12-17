@@ -3,7 +3,7 @@ import { ConvexError, v } from 'convex/values';
 
 import type { Decal, Draft, Drawing, Grid, Initiative, PlayerFight, Point, Scenario, SharedHit, SharedMark, Spell, Token } from '../types';
 import { cleanConditions, isSave } from '../content/conditions';
-import { maxPlayers } from '../content/limits';
+import { maxPlayers, tokenName } from '../content/limits';
 import { colourPattern, defaultAccent } from '../map/colours';
 import { maxDrawingPoints, maxDrawings, penWidths } from '../map/drawings';
 import { distance } from '../map/geometry';
@@ -58,7 +58,7 @@ function onScenario({ width, height, grid }: Scenario, { x, y }: Point): boolean
     return x >= -margin && y >= -margin && x <= width + margin && y <= height + margin;
 }
 
-async function sessionOf(ctx: QueryCtx, sessionId: Id<'sessions'>): Promise<Doc<'sessions'>>
+export async function sessionOf(ctx: QueryCtx, sessionId: Id<'sessions'>): Promise<Doc<'sessions'>>
 {
     const session = await ctx.db.get('sessions', sessionId);
 
@@ -114,6 +114,20 @@ function waitsTurn(fight: Initiative | undefined, tokenId: Id<'tokens'>): boolea
 {
     // Without a roll by Begin, a player sits the fight out and moves freely.
     return fight !== undefined && (!fight.begun || (hasRolled(fight, tokenId) && fight.turn !== tokenId));
+}
+
+/**
+ * Refuses a player's token moving while the GM pauses the table or it is not their turn: moves,
+ * and summons called or sent off in summons.ts, which are moves too.
+ */
+export async function requireTurn(ctx: QueryCtx, session: Doc<'sessions'>, ownerId: Id<'tokens'>)
+{
+    if (session.live !== true || session.frozen === true)
+        throw new ConvexError('Movement is paused by the GM.');
+
+    if (waitsTurn(await fightOf(ctx, session._id), ownerId))
+        throw new ConvexError('Wait for your turn.');
+
 }
 
 export function ownToken(ctx: QueryCtx, sessionId: Id<'sessions'>, userId: Id<'users'>)
@@ -636,7 +650,7 @@ export const join = mutation({
         // Joining at full health, with no temp HP yet.
         const stats = cleanStats({ hp: maxHp, maxHp, tempHp: 0, ac, perception, initiative });
         const session = await sessionOf(ctx, sessionId);
-        const character = name.trim().slice(0, 30);
+        const character = tokenName(name);
 
         if (session.live !== true || !session.activeScenarioId)
             throw new ConvexError('The session has not started yet.');
@@ -814,11 +828,7 @@ export const move = mutation({
             if (!owner)
                 throw new ConvexError('That is not your token.');
 
-            if (session.live !== true || session.frozen === true)
-                throw new ConvexError('Movement is paused by the GM.');
-
-            if (waitsTurn(await fightOf(ctx, token.sessionId), owner._id))
-                throw new ConvexError('Wait for your turn.');
+            await requireTurn(ctx, session, owner._id);
 
             if (token.scenarioId !== session.activeScenarioId)
                 throw new ConvexError('That map is not being played.');
@@ -1067,7 +1077,7 @@ export const setMonster = mutation({
     handler: async (ctx, { tokenId, name, color, downs }) =>
     {
         await requireMonster(ctx, tokenId);
-        const monster = name.trim().slice(0, 30);
+        const monster = tokenName(name);
 
         if (!monster)
             throw new ConvexError('The monster needs a name.');

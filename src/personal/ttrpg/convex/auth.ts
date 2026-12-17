@@ -1,6 +1,10 @@
 import Discord from '@auth/core/providers/discord';
 import { Anonymous } from '@convex-dev/auth/providers/Anonymous';
 import { convexAuth } from '@convex-dev/auth/server';
+import { v } from 'convex/values';
+
+import { internal } from './_generated/api';
+import { internalMutation } from './_generated/server';
 
 /**
  * Whether Discord may send the browser back to an address. The site's own always; while the site
@@ -37,5 +41,42 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
 
             return target.href;
         },
+    },
+});
+
+const day = 24 * 60 * 60 * 1000;
+
+/**
+ * Clears what @convex-dev/auth leaves behind, a page at a time, see crons.ts. Every hourly refresh
+ * of a sign-in adds a refresh token and keeps the used one, which the library only deletes on
+ * sign-out, and it never deletes a sign-in that ran out. A used token is only needed for a few
+ * seconds after, for a refresh whose answer got lost, so a day is plenty.
+ */
+export const cleanUp = internalMutation({
+    args: { cursor: v.union(v.string(), v.null()) },
+    handler: async (ctx, { cursor }): Promise<null> =>
+    {
+        const now = Date.now();
+        const { page, isDone, continueCursor } = await ctx.db.query('authRefreshTokens').paginate({ numItems: 200, cursor });
+
+        for (const token of page)
+        {
+            const session = await ctx.db.get('authSessions', token.sessionId);
+
+            // A refresh token outlives its sign-in, so every sign-in that ran out is found here.
+            if (session && session.expirationTime < now)
+                await ctx.db.delete('authSessions', session._id);
+
+            const used = token.firstUsedTime !== undefined && token.firstUsedTime < now - day;
+
+            if (!session || session.expirationTime < now || token.expirationTime < now || used)
+                await ctx.db.delete('authRefreshTokens', token._id);
+
+        }
+
+        if (!isDone)
+            await ctx.scheduler.runAfter(0, internal.auth.cleanUp, { cursor: continueCursor });
+
+        return null;
     },
 });

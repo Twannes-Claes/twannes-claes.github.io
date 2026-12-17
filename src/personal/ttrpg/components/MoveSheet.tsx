@@ -5,6 +5,7 @@ import type { CSSProperties } from 'react';
 import type { Token } from '../types';
 
 import type { PendingMove } from '../map/view';
+import { pictureSrc } from '../services/config';
 
 import { useKeydown } from './useKeys';
 
@@ -70,7 +71,7 @@ function Sheet({ move, token, onMove, onCancel }: SheetProps)
             <div className="ttrpg-sheet__head">
                 {/* The token as it is on the map: its picture, or its initial, in its ring colour. */}
                 <span className="ttrpg-sheet__avatar" style={{ borderColor: token.color }} aria-hidden="true">
-                    {token.avatar ? <img src={token.avatar} alt="" /> : token.name.charAt(0)}
+                    {token.avatar ? <img src={pictureSrc(token.avatar)} alt="" /> : token.name.charAt(0)}
                 </span>
                 <span className="ttrpg-sheet__who">
                     <strong>{token.name}</strong>

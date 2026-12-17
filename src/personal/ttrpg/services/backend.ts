@@ -6,7 +6,7 @@ import type { Store } from '../types';
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
 
-import { convexUrl } from './config';
+import { convexUrl, siteUrl } from './config';
 import { baseName, fingerprint, toWebp } from './images';
 
 /*
@@ -95,8 +95,6 @@ async function post(address: string, blob: Blob): Promise<Id<'_storage'>>
     return storageId;
 }
 
-/** Where the HTTP routes in convex/http.ts answer: the deployment's address on .site, not .cloud. */
-const siteUrl = import.meta.env.VITE_CONVEX_SITE_URL || convexUrl.replace(/\.cloud$/, '.site');
 
 /**
  * Sends a picture to the /avatar route in convex/http.ts, which checks it before it is stored and
