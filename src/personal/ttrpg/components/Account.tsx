@@ -1,45 +1,72 @@
 import { faDiscord } from '@fortawesome/free-brands-svg-icons';
-import { faArrowUpRightFromSquare, faChevronDown, faHourglassHalf, faRightFromBracket } from '@fortawesome/free-solid-svg-icons';
+import { faArrowUpRightFromSquare, faHandPointUp, faHourglassHalf, faRightFromBracket } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useAuthActions, useConvexAuth } from '@convex-dev/auth/react';
 import { useMutation, useQuery } from 'convex/react';
-import { useActionState, useState } from 'react';
+import { useActionState, useState, type ReactNode } from 'react';
 
 import { api } from '../convex/_generated/api';
 import { fileSize } from '../services/images';
 import { fail } from '../services/notify';
 
 import { Backend } from './Backend';
+import { Card } from './Card';
 import { CharacterList } from './CharacterList';
 import { Loading, Spinner } from './Feedback';
 import { HostList } from './HostList';
+import { RowLabel } from './SettingGroup';
 import { SessionList } from './SessionList';
 import { StorageMeter } from './StorageMeter';
 
 /**
  * The dashboard behind sign in: the host's sessions, the player's saved characters, asking to
- * host, and for the owner the hosts, see PLAN.md. Loaded on demand by pages/Dashboard.tsx, with Convex.
+ * host, and for the owner everything else in one Admin card, see PLAN.md. Loaded on demand by
+ * pages/Dashboard.tsx, with Convex.
  */
-export function Account()
+export function Account(slots: Slots)
 {
     return (
         <Backend>
-            <Home />
+            <Home {...slots} />
         </Backend>
     );
 }
 
-function Home()
+/** The page's cards for everyone, which the account places among its own. */
+interface Slots
+{
+    demo: ReactNode;
+    /** Last, under the owner's Admin. */
+    look: ReactNode;
+}
+
+function Home({ demo, look }: Slots)
 {
     const { isLoading, isAuthenticated } = useConvexAuth();
     const { signOut } = useAuthActions();
     const me = useQuery(api.hosts.me);
 
     if (isLoading || (isAuthenticated && me === undefined))
-        return <Loading>Checking your account</Loading>;
+    {
+        return (
+            <>
+                <Loading>Checking your account</Loading>
+                {demo}
+                {look}
+            </>
+        );
+    }
 
     if (!me)
-        return <SignIn />;
+    {
+        return (
+            <>
+                <SignIn />
+                {demo}
+                {look}
+            </>
+        );
+    }
 
     const hosting = me.role === 'host' || me.role === 'owner';
 
@@ -56,7 +83,6 @@ function Home()
 
             {hosting && <SessionList />}
             <CharacterList />
-            {me.role === 'owner' && <HostList />}
             {me.role === 'guest' && <AskToHost />}
             {me.role === 'asked' && (
                 <section className="ttrpg-panel ttrpg-card" aria-label="Waiting to host">
@@ -66,7 +92,9 @@ function Home()
                     </p>
                 </section>
             )}
-            {hosting && <Storage owner={me.role === 'owner'} />}
+            {demo}
+            {me.role === 'owner' ? <Admin /> : hosting && <Storage />}
+            {look}
         </>
     );
 }
@@ -86,45 +114,58 @@ const planLimits = [
 /** The usage page of the team's Convex dashboard, the only place that counts everything. */
 const usagePage = 'https://dashboard.convex.dev/t/twannes-claes/settings/usage';
 
-/**
- * The whole plan's storage, shared by every host, with this host's props marked in it. The owner
- * also sees the free plan's other limits, with the way to their live numbers.
- */
-function Storage({ owner }: { owner: boolean })
+/** How much of the plan's storage is used, said beside a folded card's title. */
+function useUsed()
 {
     const usage = useQuery(api.pictures.usage);
 
+    return { usage, used: usage && `${fileSize(usage.propBytes + usage.otherBytes)} used` };
+}
+
+/** For a host: the whole plan's storage, shared by every host, with this host's props marked in it. */
+function Storage()
+{
+    const { usage, used } = useUsed();
+
+    // Last and folded: worth a look now and then, not every visit.
     return (
-        <section className="ttrpg-panel ttrpg-card ttrpg-usage" aria-label="Storage">
-            {/* Last and folded: worth a look now and then, not every visit. */}
-            <details>
-                <summary>
-                    <h2>{owner ? 'Storage and limits' : 'Storage'}</h2>
-                    {usage && <span>{fileSize(usage.propBytes + usage.otherBytes)} used</span>}
-                    <FontAwesomeIcon icon={faChevronDown} className="ttrpg-usage__chevron" />
-                </summary>
-                <div className="ttrpg-usage__body">
-                    {usage ? <StorageMeter {...usage} plan /> : <Loading>Adding up the files</Loading>}
-                    {owner && (
-                        <div className="ttrpg-plan">
-                            <p className="ttrpg-storage__head">Free plan</p>
-                            <dl>
-                                {planLimits.map(({ name, limit, hint }) => (
-                                    <div key={name} title={hint}>
-                                        <dt>{name}</dt>
-                                        <dd>{limit}</dd>
-                                    </div>
-                                ))}
-                            </dl>
-                            <a href={usagePage} target="_blank" rel="noreferrer">
-                                See what is used on the Convex dashboard
-                                <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
-                            </a>
+        <Card title="Storage" aside={used} folded>
+            {usage ? <StorageMeter {...usage} plan /> : <Loading>Adding up the files</Loading>}
+        </Card>
+    );
+}
+
+/**
+ * For the owner, in one folded card: who asks to host and the hosts, then the storage with the
+ * free plan's other limits and the way to their live numbers. A request waiting says so beside
+ * the title.
+ */
+function Admin()
+{
+    const { usage, used } = useUsed();
+    const asking = useQuery(api.hosts.overview)?.requests.length ?? 0;
+
+    return (
+        <Card title="Admin" aside={asking > 0 ? `${asking} asking to host` : used} folded>
+            <HostList />
+            <h3 className="ttrpg-group__title">Storage and limits</h3>
+            {usage ? <StorageMeter {...usage} plan /> : <Loading>Adding up the files</Loading>}
+            <div className="ttrpg-plan">
+                <p className="ttrpg-storage__head">Free plan</p>
+                <dl>
+                    {planLimits.map(({ name, limit, hint }) => (
+                        <div key={name} title={hint}>
+                            <dt>{name}</dt>
+                            <dd>{limit}</dd>
                         </div>
-                    )}
-                </div>
-            </details>
-        </section>
+                    ))}
+                </dl>
+                <a href={usagePage} target="_blank" rel="noreferrer">
+                    See what is used on the Convex dashboard
+                    <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+                </a>
+            </div>
+        </Card>
     );
 }
 
@@ -144,13 +185,10 @@ function SignIn()
     return (
         <section className="ttrpg-panel ttrpg-card" aria-label="Sign in">
             <h2>Sign in</h2>
-            <p className="ttrpg-dashboard__note">
-                GMs sign in to build and run sessions. Players join with the QR code.
-            </p>
-            <div className="ttrpg-card__actions">
-                <button type="button" className="ttrpg-button" disabled={leaving} onClick={signInWithDiscord}>
-                    {leaving ? <Spinner /> : <FontAwesomeIcon icon={faDiscord} />}
-                    {leaving ? 'Opening Discord' : 'Sign in with Discord'}
+            <div className="ttrpg-group__card">
+                <button type="button" className="ttrpg-group__row ttrpg-group__row--action" disabled={leaving} onClick={signInWithDiscord}>
+                    <RowLabel label={leaving ? 'Opening Discord' : 'Sign in with Discord'} icon={faDiscord} hint="GMs build and run sessions. Players join with the QR code." />
+                    {leaving && <Spinner />}
                 </button>
             </div>
         </section>
@@ -170,12 +208,10 @@ function AskToHost()
     return (
         <form action={request} className="ttrpg-panel ttrpg-card" aria-label="Ask to host">
             <h2>Not a host yet</h2>
-            <p className="ttrpg-dashboard__note">
-                Hosts build maps and run sessions. Ask the owner to let you in.
-            </p>
-            <div className="ttrpg-card__actions">
-                <button type="submit" className="ttrpg-button ttrpg-button--confirm" disabled={asking}>
-                    {asking ? 'Asking' : 'Ask to host'}
+            <div className="ttrpg-group__card">
+                <button type="submit" className="ttrpg-group__row ttrpg-group__row--action" disabled={asking}>
+                    <RowLabel label={asking ? 'Asking' : 'Ask to host'} icon={faHandPointUp} hint="Hosts build maps and run sessions. The owner lets you in." />
+                    {asking && <Spinner />}
                 </button>
             </div>
         </form>

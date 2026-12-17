@@ -13,17 +13,17 @@ export function SettingGroup({ title, children }: { title: string; children: Rea
     );
 }
 
-interface RowLabelProps
+export interface RowLabelProps
 {
     label: string;
-    /** In a soft tile before the name. */
+    /** A muted glyph before the name. */
     icon?: IconDefinition;
     /** What it does, small under the name, so no tooltip is needed. */
     hint?: string;
 }
 
-/** A row's name, with its icon before it and its hint under it. */
-function RowLabel({ label, icon, hint }: RowLabelProps)
+/** A row's name, with its icon before it and its hint under it, also a slider's, see FogPanel.tsx. */
+export function RowLabel({ label, icon, hint }: RowLabelProps)
 {
     return (
         <span className="ttrpg-group__label">
@@ -44,17 +44,21 @@ interface SettingRowProps extends RowLabelProps
 {
     /** The control under its name rather than beside it, for a wide one like the ring colours. */
     stacked?: boolean;
+    /** A label rather than a box, for a field, so a press on the name focuses it. */
+    field?: boolean;
     children: ReactNode;
 }
 
 /** One setting in a card: its name on the left and its control on the right. */
-export function SettingRow({ label, icon, hint, stacked = false, children }: SettingRowProps)
+export function SettingRow({ label, icon, hint, stacked = false, field = false, children }: SettingRowProps)
 {
+    const Row = field ? 'label' : 'div';
+
     return (
-        <div className={`ttrpg-group__row${stacked ? ' ttrpg-group__row--stacked' : ''}`}>
+        <Row className={`ttrpg-group__row${stacked ? ' ttrpg-group__row--stacked' : ''}`}>
             <RowLabel label={label} icon={icon} hint={hint} />
             {children}
-        </div>
+        </Row>
     );
 }
 

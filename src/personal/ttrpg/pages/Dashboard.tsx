@@ -4,8 +4,10 @@ import { faDiceD20, faMap } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Link } from 'react-router-dom';
 
+import { Card } from '../components/Card';
 import { Loading } from '../components/Feedback';
 import { LookSettings } from '../components/LookSettings';
+import { RowLabel } from '../components/SettingGroup';
 import { Shell } from '../components/Shell';
 import { useModule } from '../components/useModule';
 import { convexUrl } from '../services/config';
@@ -20,6 +22,22 @@ function loadAccount()
 export default function Dashboard()
 {
     const account = useModule(loadAccount, Boolean(convexUrl));
+    const demo = (
+        <Card title="Try it first">
+            <div className="ttrpg-group__card">
+                <Link to="/ttrpg/edit?demo" className="ttrpg-group__row ttrpg-group__row--action">
+                    <RowLabel label="Open the demo map" icon={faMap} hint="Walls, fog of war and two test players. No account needed." />
+                </Link>
+            </div>
+        </Card>
+    );
+    const look = (
+        <Card title="Look">
+            <div className="ttrpg-group__card">
+                <LookSettings />
+            </div>
+        </Card>
+    );
 
     return (
         <Shell title="Sessions" home="/">
@@ -32,33 +50,16 @@ export default function Dashboard()
                     <p>Battle maps for the table.</p>
                 </header>
 
-                {account && <account.Account />}
-                {!account && convexUrl && <Loading>Loading</Loading>}
-                {!convexUrl && (
-                    <p className="ttrpg-dashboard__note">The backend is not set up yet, see README.md.</p>
+                {/* The account places the two among its own cards, the owner's Admin between them. */}
+                {account ? (
+                    <account.Account demo={demo} look={look} />
+                ) : (
+                    <>
+                        {convexUrl ? <Loading>Loading</Loading> : <p className="ttrpg-dashboard__note">The backend is not set up yet, see README.md.</p>}
+                        {demo}
+                        {look}
+                    </>
                 )}
-
-                <section className="ttrpg-panel ttrpg-card" aria-label="Demo">
-                    <h2>Try it first</h2>
-                    <p className="ttrpg-dashboard__note">
-                        A finished battle map with walls, fog of war and two test players.
-                        <br />
-                        No account needed.
-                    </p>
-                    <div className="ttrpg-card__actions">
-                        <Link to="/ttrpg/edit?demo" className="ttrpg-button">
-                            <FontAwesomeIcon icon={faMap} />
-                            Open the demo map
-                        </Link>
-                    </div>
-                </section>
-
-                <section className="ttrpg-panel ttrpg-card" aria-label="Look">
-                    <h2>Look</h2>
-                    <div className="ttrpg-group__card">
-                        <LookSettings />
-                    </div>
-                </section>
             </main>
         </Shell>
     );

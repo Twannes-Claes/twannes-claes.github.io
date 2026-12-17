@@ -1,4 +1,4 @@
-import { faArrowRightToBracket, faBolt, faCamera, faCheck, faEye, faHeart, faPen, faPlus, faShieldHalved, faTrashCan, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faArrowRightToBracket, faBolt, faCamera, faCheck, faEye, faHeart, faPalette, faPen, faPlus, faShieldHalved, faSignature, faTrashCan, faUpRightAndDownLeftFromCenter, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useAuthToken } from '@convex-dev/auth/react';
 import { useMutation, useQuery } from 'convex/react';
@@ -15,8 +15,10 @@ import { confirmAction } from '../services/confirm';
 import { toAvatar } from '../services/images';
 import { fail, notify } from '../services/notify';
 
+import { Card } from './Card';
 import { Loading, Spinner } from './Feedback';
 import { RingPicker } from './RingPicker';
+import { SettingRow } from './SettingGroup';
 import { SizePicker } from './SizePicker';
 import { StatBox } from './StatBox';
 
@@ -190,26 +192,25 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
         );
     }, undefined);
 
-    const nameField = (
-        <label className="ttrpg-field ttrpg-piece-form__name">
-            Name
-            <input name="name" maxLength={30} autoComplete="off" required autoFocus defaultValue={start.name} onChange={(event) => setName(event.target.value)} />
-        </label>
+    const picture = (
+        <div className="ttrpg-piece-form__portrait">
+            <PictureRing name={name} color={character ? color : (ring ?? ringColours[0])} avatar={start.avatar} />
+        </div>
     );
-    const picture = <PictureRing name={name} color={character ? color : (ring ?? ringColours[0])} avatar={start.avatar} />;
     const look = (
-        <>
+        <div className="ttrpg-group__card">
+            <SettingRow label="Name" icon={faSignature} field>
+                <input name="name" maxLength={30} autoComplete="off" required autoFocus defaultValue={start.name} onChange={(event) => setName(event.target.value)} />
+            </SettingRow>
             {character && (
-                <div className="ttrpg-field">
-                    Ring colour
+                <SettingRow label="Ring colour" icon={faPalette} stacked>
                     <RingPicker value={color} onChange={setColor} />
-                </div>
+                </SettingRow>
             )}
-            <div className="ttrpg-field">
-                Size
+            <SettingRow label="Size" icon={faUpRightAndDownLeftFromCenter}>
                 <SizePicker size={size} onChange={setSize} />
-            </div>
-        </>
+            </SettingRow>
+        </div>
     );
     const numbers = (
         <div className="ttrpg-stat-boxes">
@@ -264,13 +265,13 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
                         addCompanion();
                     }}
                 >
-                    <label className="ttrpg-field">
-                        Name
-                        <input maxLength={30} autoComplete="off" autoFocus value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
-                    </label>
-                    <div className="ttrpg-field">
-                        Size
-                        <SizePicker size={draft.size} onChange={(size) => setDraft({ ...draft, size })} />
+                    <div className="ttrpg-group__card">
+                        <SettingRow label="Name" icon={faSignature} field>
+                            <input maxLength={30} autoComplete="off" autoFocus value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+                        </SettingRow>
+                        <SettingRow label="Size" icon={faUpRightAndDownLeftFromCenter}>
+                            <SizePicker size={draft.size} onChange={(size) => setDraft({ ...draft, size })} />
+                        </SettingRow>
                     </div>
                     <div className="ttrpg-stat-boxes">
                         <StatBox icon={faHeart} label="Max HP">
@@ -316,8 +317,7 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
                     </ol>
                     <div ref={panes} className="ttrpg-panes">
                         <div className={pane(0)} inert={step !== 0}>
-                            <div className="ttrpg-piece-form__portrait">{picture}</div>
-                            {nameField}
+                            {picture}
                             {look}
                         </div>
                         <div className={pane(1)} inert={step !== 1}>
@@ -330,10 +330,7 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
                 </>
             ) : (
                 <>
-                    <div className="ttrpg-piece-form__top">
-                        {picture}
-                        {nameField}
-                    </div>
+                    {picture}
                     {look}
                     {numbers}
                 </>
@@ -414,16 +411,14 @@ export function CharacterList({ onJoin }: { onJoin?: (character: Character) => P
     if (!characters)
     {
         return (
-            <section className="ttrpg-panel ttrpg-card" aria-label="Your characters">
-                <h2>Your characters</h2>
+            <Card title="Your characters">
                 <Loading>Loading your characters</Loading>
-            </section>
+            </Card>
         );
     }
 
     return (
-        <section className="ttrpg-panel ttrpg-card" aria-label="Your characters">
-            <h2>Your characters</h2>
+        <Card title="Your characters">
             {characters.length === 0 && editing !== 'new' && <p className="ttrpg-dashboard__note">{onJoin ? 'Make a character to join with.' : 'Make one here, or join a table.'}</p>}
             <ul className="ttrpg-summons">
                 {characters.map((character) => (
@@ -567,6 +562,6 @@ export function CharacterList({ onJoin }: { onJoin?: (character: Character) => P
                     New character
                 </button>
             )}
-        </section>
+        </Card>
     );
 }

@@ -10,6 +10,7 @@ import type { Id } from '../convex/_generated/dataModel';
 import { confirmAction } from '../services/confirm';
 import { fail } from '../services/notify';
 
+import { Card } from './Card';
 import { Loading } from './Feedback';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -67,8 +68,7 @@ export function SessionList()
     };
 
     return (
-        <section className="ttrpg-panel ttrpg-card" aria-label="Sessions">
-            <h2>Sessions</h2>
+        <Card title="Sessions">
 
             {sessions === undefined && <Loading>Loading your sessions</Loading>}
 
@@ -164,6 +164,6 @@ export function SessionList()
                 <FontAwesomeIcon icon={faMap} />
                 {addingExample ? 'Adding the demo map' : 'Add the demo map'}
             </button>
-        </section>
+        </Card>
     );
 }

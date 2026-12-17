@@ -1,4 +1,4 @@
-import { faCheck, faMusic, faPause, faPen, faPlay, faPlus, faRepeat, faStop, faTrash, faVolumeHigh, faVolumeXmark } from '@fortawesome/free-solid-svg-icons';
+import { faCheck, faLink, faMusic, faPause, faPen, faPlay, faPlus, faRepeat, faSignature, faStop, faTrash, faVolumeHigh, faVolumeXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 
@@ -9,6 +9,7 @@ import { fail, notify } from '../services/notify';
 
 import { Fold } from './Fold';
 import { Popover } from './Popover';
+import { SettingRow } from './SettingGroup';
 
 /** The few calls of the YouTube IFrame API used here, see developers.google.com/youtube. */
 interface YouTubePlayer
@@ -337,14 +338,14 @@ export function MusicPanel({ controls, shown, onClose }: MusicPanelProps)
             </Fold>
             <Fold open={adding}>
                 <form className="ttrpg-popover__body ttrpg-check-form" onSubmit={add}>
-                    <label className="ttrpg-field">
-                        Name
-                        <input ref={nameField} value={name} maxLength={60} placeholder="Tavern" onChange={(event) => setName(event.target.value)} />
-                    </label>
-                    <label className="ttrpg-field">
-                        YouTube link
-                        <input value={link} placeholder="https://www.youtube.com/watch?v=..." onChange={(event) => setLink(event.target.value)} />
-                    </label>
+                    <div className="ttrpg-group__card">
+                        <SettingRow label="Name" icon={faSignature} field>
+                            <input ref={nameField} value={name} maxLength={60} placeholder="Tavern" onChange={(event) => setName(event.target.value)} />
+                        </SettingRow>
+                        <SettingRow label="YouTube link" icon={faLink} field stacked>
+                            <input value={link} placeholder="https://www.youtube.com/watch?v=..." onChange={(event) => setLink(event.target.value)} />
+                        </SettingRow>
+                    </div>
                     <button type="submit" className="ttrpg-segment ttrpg-segment--block" disabled={!link.trim()}>
                         <FontAwesomeIcon icon={editing ? faCheck : faPlus} />
                         {editing ? 'Save' : 'Add'}

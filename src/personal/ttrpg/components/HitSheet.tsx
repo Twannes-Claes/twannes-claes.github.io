@@ -1,4 +1,4 @@
-import { faBurst, faCrosshairs, faHeart } from '@fortawesome/free-solid-svg-icons';
+import { faBurst, faCrosshairs, faHeart, faHeartPulse } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useState, type FormEvent } from 'react';
 
@@ -6,6 +6,7 @@ import type { HitKind, Token } from '../types';
 
 import { Dropdown } from './Dropdown';
 import { Spinner } from './Feedback';
+import { SettingRow } from './SettingGroup';
 import { useKeydown } from './useKeys';
 import { fail } from '../services/notify';
 
@@ -123,10 +124,9 @@ export function HitSheet({ targets, hurts = () => true, attackers = [], attacker
                     </button>
                 </div>
             )}
-            {choosing ? (
-                <p className="ttrpg-hit__hint">Tap who attacks.</p>
-            ) : targets.length === 0 ? (
-                <p className="ttrpg-hit__hint">Tap the tokens to hit or heal.</p>
+            {choosing && <p className="ttrpg-hit__hint">Tap who attacks.</p>}
+            {targets.length === 0 ? (
+                !choosing && <p className="ttrpg-hit__hint">Tap the tokens to hit or heal.</p>
             ) : (
                 <ul className="ttrpg-hit__targets" aria-label="Targets">
                     {targets.map((token) => (
@@ -139,19 +139,20 @@ export function HitSheet({ targets, hurts = () => true, attackers = [], attacker
             )}
             {unarmed && !choosing && targets.length > 0 && <p className="ttrpg-hit__hint">Pick who attacks.</p>}
             {!damage && <p className="ttrpg-hit__hint">Outside a fight you only heal, or hurt your own.</p>}
-            <label className="ttrpg-field">
-                Amount
-                <input
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    max={9999}
-                    value={amount}
-                    // Selected, so the first digit typed replaces the 0.
-                    onFocus={(event) => event.target.select()}
-                    onChange={(event) => setAmount(event.target.value)}
-                />
-            </label>
+            <div className="ttrpg-group__card">
+                <SettingRow label="Amount" icon={faHeartPulse} field>
+                    <input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={9999}
+                        value={amount}
+                        // Selected, so the first digit typed replaces the 0.
+                        onFocus={(event) => event.target.select()}
+                        onChange={(event) => setAmount(event.target.value)}
+                    />
+                </SettingRow>
+            </div>
             <div className="ttrpg-popover__foot">
                 <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={onCancel}>
                     Cancel

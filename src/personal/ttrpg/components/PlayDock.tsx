@@ -17,6 +17,7 @@ import {
     faMusic,
     faNoteSticky,
     faObjectGroup,
+    faShapes,
     faSnowflake,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -32,6 +33,7 @@ import { Drawer } from './Drawer';
 import { Dropdown } from './Dropdown';
 import { AttackButton } from './HitSheet';
 import { RulerPicker } from './RulerPicker';
+import { SettingRow } from './SettingGroup';
 import { useFullscreen } from './useScreen';
 
 /** What a press on the map does in play mode, besides drawing paths and dragging monsters. */
@@ -212,26 +214,29 @@ export function PlayDock({
                                     Hide
                                 </button>
                             </span>
-                            <span className="ttrpg-subhead">Shape</span>
-                            <span className="ttrpg-settings__choices">
-                                <button
-                                    type="button"
-                                    className="ttrpg-segment"
-                                    aria-pressed={!circle}
-                                    onClick={() => onTool(fogTool(hiding, false))}
-                                >
-                                    <FontAwesomeIcon icon={faDrawPolygon} />
-                                    Polygon
-                                </button>
-                                <button
-                                    type="button"
-                                    className="ttrpg-segment"
-                                    aria-pressed={circle}
-                                    onClick={() => onTool(fogTool(hiding, true))}
-                                >
-                                    <FontAwesomeIcon icon={faCircle} />
-                                    Circle
-                                </button>
+                            <span className="ttrpg-group__card">
+                                <SettingRow label="Shape" icon={faShapes} stacked>
+                                    <span className="ttrpg-settings__choices">
+                                        <button
+                                            type="button"
+                                            className="ttrpg-segment"
+                                            aria-pressed={!circle}
+                                            onClick={() => onTool(fogTool(hiding, false))}
+                                        >
+                                            <FontAwesomeIcon icon={faDrawPolygon} />
+                                            Polygon
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="ttrpg-segment"
+                                            aria-pressed={circle}
+                                            onClick={() => onTool(fogTool(hiding, true))}
+                                        >
+                                            <FontAwesomeIcon icon={faCircle} />
+                                            Circle
+                                        </button>
+                                    </span>
+                                </SettingRow>
                             </span>
                             <span key={`${circle}`} className="ttrpg-pop__hint">{circle ? 'Drag from the middle out' : 'Click corners, then the first again'}</span>
                         </span>

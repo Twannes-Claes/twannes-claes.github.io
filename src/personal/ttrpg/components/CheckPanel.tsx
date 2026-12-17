@@ -1,10 +1,11 @@
-import { faPaperPlane, faStop } from '@fortawesome/free-solid-svg-icons';
+import { faDiceD20, faPaperPlane, faStop, faUsers } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useState, type FormEvent } from 'react';
 
 import type { GroupCheck, Token } from '../types';
 
 import { Popover } from './Popover';
+import { SettingRow } from './SettingGroup';
 
 interface CheckPanelProps
 {
@@ -46,32 +47,38 @@ export function CheckPanel({ check, players, onSend, onClose }: CheckPanelProps)
         return (
             <Popover title="Group check" className="ttrpg-dock-panel" onClose={onClose}>
                 <form className="ttrpg-popover__body ttrpg-check-form" onSubmit={send}>
-                    <label className="ttrpg-field">
-                        What to roll
-                        <input value={text} maxLength={200} placeholder="Reflex save, the floor gives way" autoFocus onChange={(event) => setText(event.target.value)} />
-                    </label>
-                    <div className="ttrpg-field" role="group" aria-label="Who rolls">
-                        <span className="ttrpg-picks__head">
-                            Who rolls
-                            {players.length > 1 && (
-                                <span className="ttrpg-picks__quick">
-                                    <button type="button" disabled={left.length === 0} onClick={() => setLeft([])}>
-                                        All
-                                    </button>
-                                    <button type="button" disabled={asked.length === 0} onClick={() => setLeft(players.map((token) => token.id))}>
-                                        None
-                                    </button>
+                    <div className="ttrpg-group__card">
+                        <SettingRow label="What to roll" icon={faDiceD20} field stacked>
+                            <input value={text} maxLength={200} placeholder="Reflex save, the floor gives way" autoFocus onChange={(event) => setText(event.target.value)} />
+                        </SettingRow>
+                        <div className="ttrpg-group__row ttrpg-group__row--stacked" role="group" aria-label="Who rolls">
+                            <span className="ttrpg-picks__head">
+                                <span className="ttrpg-group__label">
+                                    <span className="ttrpg-group__icon" aria-hidden="true">
+                                        <FontAwesomeIcon icon={faUsers} />
+                                    </span>
+                                    Who rolls
                                 </span>
-                            )}
-                        </span>
-                        {players.length === 0 && <p className="ttrpg-empty">No players on this map.</p>}
-                        <div className="ttrpg-picks">
-                            {players.map((token) => (
-                                <button key={token.id} type="button" className="ttrpg-pick" aria-pressed={!left.includes(token.id)} onClick={() => toggle(token.id)}>
-                                    <span className="ttrpg-swatch" style={{ background: token.color }} />
-                                    {token.name}
-                                </button>
-                            ))}
+                                {players.length > 1 && (
+                                    <span className="ttrpg-picks__quick">
+                                        <button type="button" disabled={left.length === 0} onClick={() => setLeft([])}>
+                                            All
+                                        </button>
+                                        <button type="button" disabled={asked.length === 0} onClick={() => setLeft(players.map((token) => token.id))}>
+                                            None
+                                        </button>
+                                    </span>
+                                )}
+                            </span>
+                            {players.length === 0 && <p className="ttrpg-empty">No players on this map.</p>}
+                            <div className="ttrpg-picks">
+                                {players.map((token) => (
+                                    <button key={token.id} type="button" className="ttrpg-pick" aria-pressed={!left.includes(token.id)} onClick={() => toggle(token.id)}>
+                                        <span className="ttrpg-swatch" style={{ background: token.color }} />
+                                        {token.name}
+                                    </button>
+                                ))}
+                            </div>
                         </div>
                     </div>
                     <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={!text.trim() || asked.length === 0}>

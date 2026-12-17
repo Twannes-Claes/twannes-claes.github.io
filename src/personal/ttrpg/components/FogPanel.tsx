@@ -1,4 +1,4 @@
-import { faClockRotateLeft, faCloud } from '@fortawesome/free-solid-svg-icons';
+import { faClockRotateLeft, faCloud, faDoorOpen, faFeather, faHourglassHalf, faSmog, faWind } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { CSSProperties } from 'react';
 
@@ -7,6 +7,7 @@ import type { FogSettings } from '../types';
 import { defaultFogSettings } from '../map/fog';
 
 import { Popover } from './Popover';
+import { RowLabel, type RowLabelProps } from './SettingGroup';
 
 interface FogPanelProps
 {
@@ -22,30 +23,23 @@ interface FogPanelProps
     onClose: () => void;
 }
 
-/** One slider of the panel, a row with its name, its value beside it, and what it does on hover. */
-export function Slider({
-    name,
-    hint,
-    shown,
-    value,
-    min,
-    max,
-    step,
-    onChange,
-}: {
-    name: string;
-    hint: string;
+interface SliderProps extends RowLabelProps
+{
+    /** The value in words beside the track, like 1.2 s or 40%. */
     shown: string;
     value: number;
     min: number;
     max: number;
     step: number;
     onChange: (value: number) => void;
-})
+}
+
+/** One slider in a card of settings, its track and value under its name, see SettingGroup.tsx. */
+export function Slider({ label, icon, hint, shown, value, min, max, step, onChange }: SliderProps)
 {
     return (
-        <label title={hint}>
-            {name}
+        <label className="ttrpg-group__row ttrpg-group__row--stacked">
+            <RowLabel label={label} icon={icon} hint={hint} />
             <span className="ttrpg-settings__line">
                 <input
                     type="range"
@@ -80,56 +74,63 @@ export function FogPanel({ settings, onChange, onCommit, onReset, onResetFog, on
     return (
         <Popover title="Fog of war" className="ttrpg-dock-panel" onClose={onClose}>
             <div className="ttrpg-popover__body ttrpg-settings" onPointerUp={onCommit} onKeyUp={onCommit}>
-                <Slider
-                    name="Clears in"
-                    hint="How fast the fog of war clears or closes in. 0 is instant."
-                    shown={`${(settings.fade / 1000).toFixed(1)} s`}
-                    value={settings.fade}
-                    min={0}
-                    max={2000}
-                    step={50}
-                    onChange={(fade) => set({ fade })}
-                />
-                <Slider
-                    name="Softness"
-                    hint="How soft the edges of sight are. Walls stay crisp."
-                    shown={percent(settings.softness)}
-                    value={settings.softness}
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    onChange={(softness) => set({ softness })}
-                />
-                <Slider
-                    name="Seen rooms"
-                    hint="How much of a room seen before still shows."
-                    shown={percent(settings.memory)}
-                    value={settings.memory}
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    onChange={(memory) => set({ memory })}
-                />
-                <Slider
-                    name="Far haze"
-                    hint="Fog of war far from the players, even where they can see."
-                    shown={percent(settings.haze)}
-                    value={settings.haze}
-                    min={0}
-                    max={0.8}
-                    step={0.05}
-                    onChange={(haze) => set({ haze })}
-                />
-                <Slider
-                    name="Smoke"
-                    hint="Smoke over the unseen and remembered map."
-                    shown={percent(settings.smoke)}
-                    value={settings.smoke}
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    onChange={(smoke) => set({ smoke })}
-                />
+                <div className="ttrpg-group__card">
+                    <Slider
+                        label="Clears in"
+                        icon={faHourglassHalf}
+                        hint="How fast sight opens and closes"
+                        shown={`${(settings.fade / 1000).toFixed(1)} s`}
+                        value={settings.fade}
+                        min={0}
+                        max={2000}
+                        step={50}
+                        onChange={(fade) => set({ fade })}
+                    />
+                    <Slider
+                        label="Softness"
+                        icon={faFeather}
+                        hint="The edges of sight"
+                        shown={percent(settings.softness)}
+                        value={settings.softness}
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        onChange={(softness) => set({ softness })}
+                    />
+                    <Slider
+                        label="Seen rooms"
+                        icon={faDoorOpen}
+                        hint="How much of them still shows"
+                        shown={percent(settings.memory)}
+                        value={settings.memory}
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        onChange={(memory) => set({ memory })}
+                    />
+                    <Slider
+                        label="Far haze"
+                        icon={faSmog}
+                        hint="Far from the players"
+                        shown={percent(settings.haze)}
+                        value={settings.haze}
+                        min={0}
+                        max={0.8}
+                        step={0.05}
+                        onChange={(haze) => set({ haze })}
+                    />
+                    <Slider
+                        label="Smoke"
+                        icon={faWind}
+                        hint="Over what is not in sight"
+                        shown={percent(settings.smoke)}
+                        value={settings.smoke}
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        onChange={(smoke) => set({ smoke })}
+                    />
+                </div>
             </div>
             <div className="ttrpg-popover__foot">
                 <button

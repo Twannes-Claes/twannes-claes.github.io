@@ -19,6 +19,15 @@ Every feature, fix or quality-of-life change follows these, without being asked.
   or hides part of a panel, glides with `Fold`, never a bare `{open && ...}`. A hint whose text
   changes fades in afresh. When a panel or pop-out opens where another is open, the other closes
   first or alongside. Respect `prefers-reduced-motion`.
+- **Cards of rows.** Every panel, form and list looks like the settings: a small heading over a
+  soft well, one row per setting with a muted icon glyph, its name, a short hint under it where
+  the name is not enough, and its control on the right or under it. Icons are plain glyphs in the
+  muted ink, never coloured tiles. A mode pick, like Draw or Eraser, sits above the card. Cards do
+  not stack: in an opened row they go flat.
+- **Everything fits.** No horizontal scroll, ever. Nothing squeezed, clipped or cut: a row too
+  narrow for its control stacks it under the name, and a hover never lifts out of a scrolling
+  panel. A list that drops open, like `Dropdown`, floats over the panel and never moves or grows
+  it. Check a phone at 375px wide too.
 - **Every style and theme.** Check Modern and Medieval, Dark and Light.
 
 ## Shared pieces
@@ -41,6 +50,10 @@ into the shared piece, not beside it.
   in the GM's Player view.
 - **Settings:** `SettingGroup`, `SettingRow` and `SwitchRow` in `components/SettingGroup.tsx`,
   named cards of rows, each with an icon and a short hint under its name rather than a tooltip.
+  Every form and panel uses them, `field` for a text box and `Slider` in `FogPanel.tsx` for a
+  slider. A list is a `ttrpg-rows`, which takes the same card look.
+- **Home page cards:** `Card` in `components/Card.tsx`, whose title folds it, with a short note
+  beside the title for when it is folded. The owner's tools sit together in one Admin card.
 - **Picking from a list:** `Dropdown` in `components/Dropdown.tsx`, never a native select, whose
   list cannot take the app's look.
 - **Numbers:** `StatBox` in `components/StatBox.tsx`, a number as a box on a sheet, in

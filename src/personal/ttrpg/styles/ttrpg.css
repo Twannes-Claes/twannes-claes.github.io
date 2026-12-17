@@ -28,7 +28,7 @@ html:has(.ttrpg) {
     --ttrpg-panel: color-mix(in srgb, var(--ttrpg-bg) 80%, transparent);
     --ttrpg-edge: color-mix(in srgb, var(--ttrpg-ink) 12%, transparent);
     /* Sunk into a panel: fields, checkboxes, picture tiles. */
-    --ttrpg-well: rgb(0 0 0 / 0.25);
+    --ttrpg-well: rgb(0 0 0 / 0.12);
     --ttrpg-font: 'Onest Variable', ui-sans-serif, system-ui, sans-serif;
     --ttrpg-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
     /* What a style lays over its panels and dialogs, and their edge. */
@@ -462,6 +462,19 @@ html:has(.ttrpg[data-theme='light']) {
     animation: ttrpg-drop-in var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
+/* On a phone the words would push the bar past the screen, so the buttons keep their icons. The
+   words stay in the page, at no size, as the buttons' names. */
+@media (width < 560px) {
+    .ttrpg-modes .ttrpg-segment {
+        gap: 0;
+        font-size: 0;
+    }
+
+    .ttrpg-modes .ttrpg-segment > :is(svg, span) {
+        font-size: 0.875rem;
+    }
+}
+
 /* ttrpg-drop for something centred with translate, which the keyframe has to keep. */
 @keyframes ttrpg-drop-in {
     from {
@@ -766,6 +779,12 @@ html:has(.ttrpg[data-theme='light']) {
     padding-block: 0.75rem;
 }
 
+/* In an opened row, itself a card in a list's well, the rows go flat, so cards do not stack. */
+:is(.ttrpg-row-edit, .ttrpg-rows) .ttrpg-group__card {
+    padding-inline: 0;
+    background: none;
+}
+
 /* A companion is a card in a card, so its own is an outline rather than a second well. */
 .ttrpg-group__card .ttrpg-summon {
     background: none;
@@ -787,6 +806,27 @@ html:has(.ttrpg[data-theme='light']) {
     max-width: 11rem;
 }
 
+/* A field beside its name, like a password or a cell size: as wide as it needs, at the right. */
+.ttrpg-group__row > input {
+    flex: 1;
+    max-width: 11rem;
+}
+
+/* Beats the fields' own full width, see .ttrpg-settings input. */
+.ttrpg .ttrpg-group__row > input[type='number'] {
+    flex: none;
+    width: 5.5rem;
+}
+
+.ttrpg-group__row--stacked > input {
+    max-width: none;
+}
+
+.ttrpg-group__row > .ttrpg-dropdown {
+    flex: 1;
+    max-width: 11rem;
+}
+
 /* Under its name, the slider and the choices take the whole row. */
 .ttrpg-group__row--stacked .ttrpg-settings__line {
     max-width: none;
@@ -801,7 +841,6 @@ html:has(.ttrpg[data-theme='light']) {
 .ttrpg-group__row--action {
     width: 100%;
     font: inherit;
-    font-size: 0.875rem;
     font-weight: 500;
     cursor: pointer;
 }
@@ -822,7 +861,7 @@ html:has(.ttrpg[data-theme='light']) {
     color: var(--ttrpg-ink);
 }
 
-.ttrpg-group__row--action[aria-disabled='true'] {
+.ttrpg-group__row--action:is([aria-disabled='true'], :disabled) {
     opacity: 0.6;
     pointer-events: none;
 }
@@ -1069,6 +1108,7 @@ html:has(.ttrpg[data-theme='light']) {
 .ttrpg-scenarios input,
 .ttrpg-field :is(input:not([type='color']), select),
 .ttrpg-card__form input,
+.ttrpg-group__row > input:not([type='range']),
 .ttrpg-row__input {
     width: 100%;
     min-width: 0;
@@ -1090,6 +1130,7 @@ html:has(.ttrpg[data-theme='light']) {
     .ttrpg-scenarios input,
     .ttrpg-field :is(input:not([type='color']), select),
     .ttrpg-card__form input,
+    .ttrpg-group__row > input:not([type='range']),
     .ttrpg-row__input {
         font-size: 1rem;
     }
@@ -1539,6 +1580,12 @@ html:has(.ttrpg[data-theme='light']) {
     height: 16rem;
 }
 
+/* A log that scrolls inside a popover's own scroll, like the chat's or the dice', stays in its
+   room: reaching into the padding as the outer one does would widen the panel sideways. */
+.ttrpg-popover__scroll .ttrpg-popover__scroll {
+    margin-right: 0;
+}
+
 /* At the bottom, like any chat. The log's fixed height would otherwise stretch every row. */
 .ttrpg-chat__lines {
     display: grid;
@@ -1706,14 +1753,12 @@ html:has(.ttrpg[data-theme='light']) {
     color: var(--ttrpg-ink);
     text-align: left;
     cursor: zoom-in;
-    transition:
-        border-color 0.15s,
-        transform 0.15s;
+    transition: border-color var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
+/* No lift, which the scrolling panel would clip at its top edge. */
 .ttrpg-chat__item:hover {
     border-color: var(--ttrpg-accent);
-    transform: translateY(-1px);
 }
 
 .ttrpg-chat__thumb {
@@ -2288,8 +2333,7 @@ html:has(.ttrpg[data-theme='light']) {
     background: var(--ttrpg-accent);
 }
 
-/* The dashboard's storage and plan limits, folded to a line until opened. */
-.ttrpg-usage summary,
+/* The tray, folded to a line until opened. */
 .ttrpg-tray summary {
     display: flex;
     align-items: center;
@@ -2298,22 +2342,12 @@ html:has(.ttrpg[data-theme='light']) {
     list-style: none;
 }
 
-.ttrpg-usage summary::-webkit-details-marker,
 .ttrpg-tray summary::-webkit-details-marker {
     display: none;
 }
 
-.ttrpg-usage summary h2,
 .ttrpg-tray summary h2 {
     margin: 0;
-}
-
-.ttrpg-usage summary span {
-    flex: 1;
-    color: var(--ttrpg-muted);
-    font-family: var(--ttrpg-mono);
-    font-size: 0.75rem;
-    text-align: right;
 }
 
 .ttrpg-usage__chevron {
@@ -2321,26 +2355,19 @@ html:has(.ttrpg[data-theme='light']) {
     transition: rotate var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
-.ttrpg-usage summary:hover .ttrpg-usage__chevron,
 .ttrpg-tray summary:hover .ttrpg-usage__chevron {
     color: var(--ttrpg-ink);
 }
 
 /* The tray opens upward from the bottom, so its chevron points the other way. */
-.ttrpg-usage details[open] .ttrpg-usage__chevron,
 .ttrpg-tray details:not([open]) .ttrpg-usage__chevron {
     rotate: 180deg;
-}
-
-.ttrpg-usage__body {
-    margin-top: 1rem;
 }
 
 /* The free plan's other limits, under the storage bar, for the owner. */
 .ttrpg-plan {
     display: grid;
     gap: 0.5rem;
-    margin-top: 1rem;
     padding-top: 1rem;
     border-top: 1px solid var(--ttrpg-edge);
     color: var(--ttrpg-muted);
@@ -2797,17 +2824,6 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
 .ttrpg-piece-form > .ttrpg-subhead {
     padding-top: 0;
     border-top: none;
-}
-
-.ttrpg-piece-form__top {
-    display: flex;
-    align-items: end;
-    gap: 1rem;
-}
-
-.ttrpg-piece-form__name {
-    flex: 1;
-    min-width: 0;
 }
 
 /* A new character's steps, see PieceForm in CharacterList.tsx: a dot and a word each, the one
@@ -3405,8 +3421,8 @@ details[open]::details-content {
     right: 16px;
     z-index: 10;
     display: grid;
-    /* Just wide enough for the three new map buttons in one row. */
-    width: 17rem;
+    /* Wide enough for the ring colours at full size in their row. */
+    width: 19rem;
     max-height: calc(100svh / var(--ttrpg-ui, 1) - 48px);
     padding: 1rem;
     overflow: hidden auto;
@@ -3419,7 +3435,7 @@ details[open]::details-content {
     max-height: 13rem;
     margin: 0;
     padding: 0;
-    overflow-y: auto;
+    overflow: hidden auto;
     list-style: none;
 }
 
@@ -3812,9 +3828,60 @@ details[open]::details-content {
 }
 
 .ttrpg-card {
+    --ttrpg-gap: 0.75rem;
+
     display: grid;
-    gap: 0.75rem;
+    gap: var(--ttrpg-gap);
     padding: 1.25rem;
+}
+
+/* A column, where the shut fold's negative margin takes back the gap above it, which a grid's
+   gap would keep. */
+.ttrpg-card--folds {
+    display: flex;
+    flex-direction: column;
+}
+
+/* A home page card's title, which folds it, see Card.tsx: the whole line is the button. */
+.ttrpg-card__toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: left;
+    text-transform: inherit;
+    cursor: pointer;
+}
+
+.ttrpg-card__aside {
+    flex: 1;
+    color: var(--ttrpg-muted);
+    font-family: var(--ttrpg-mono);
+    font-size: 0.75rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-align: right;
+    text-transform: none;
+}
+
+/* Down while folded, where it opens to, and up while open. */
+.ttrpg-card__chevron {
+    margin-left: auto;
+    color: var(--ttrpg-muted);
+    transition:
+        rotate var(--ttrpg-swift) var(--ttrpg-ease),
+        color var(--ttrpg-quick) var(--ttrpg-ease);
+}
+
+.ttrpg-card__toggle:hover .ttrpg-card__chevron {
+    color: var(--ttrpg-ink);
+}
+
+.ttrpg-card__toggle[aria-expanded='true'] .ttrpg-card__chevron {
+    rotate: 180deg;
 }
 
 /* Buttons share the row equally, so one alone fills it. */
@@ -4112,7 +4179,7 @@ details[open]::details-content {
     margin-bottom: -6px;
     padding-right: 0.4rem;
     padding-bottom: 6px;
-    overflow-y: auto;
+    overflow: hidden auto;
     /* Room for the scrollbar kept at all times, so a part folding open, like Keys, does not
        squeeze everything left when it starts to scroll. */
     scrollbar-gutter: stable;
@@ -4427,9 +4494,25 @@ details[open]::details-content {
     border-radius: 50%;
 }
 
+/* A list in the settings' look, see .ttrpg-group__card: a soft well, a hairline between rows. */
 .ttrpg-rows {
     display: grid;
-    gap: 2px;
+    padding: 0.25rem;
+    border-radius: 14px;
+    background: var(--ttrpg-well);
+}
+
+.ttrpg-rows:empty {
+    display: none;
+}
+
+.ttrpg-rows > li + li {
+    border-top: 1px solid var(--ttrpg-edge);
+}
+
+/* An opened row draws its own frame, so the hairlines beside it step aside. */
+.ttrpg-rows > li:is(.ttrpg-row--open, .ttrpg-row--open + li) {
+    border-top-color: transparent;
 }
 
 .ttrpg-row {
@@ -4565,7 +4648,7 @@ button.ttrpg-row__main {
 .ttrpg-pane--scrolls {
     height: 0;
     min-height: 100%;
-    overflow-y: auto;
+    overflow: hidden auto;
     scrollbar-width: thin;
 }
 
@@ -4805,7 +4888,7 @@ button.ttrpg-row__main {
 /* The fight's hits in the GM's initiative panel, newest on top, see InitiativePanel.tsx. */
 .ttrpg-hit-log {
     max-height: 13rem;
-    overflow-y: auto;
+    overflow: hidden auto;
 }
 
 /* "No hits yet." and the list stacked in one cell, so the panel is as tall as the taller and never
@@ -5025,11 +5108,20 @@ button.ttrpg-row__main {
 }
 
 /* The picture and ring every monster from it gets, above the stat block. */
+/* In a card like the settings' rows. The rings get room for full size, or wrap under. */
 .ttrpg-preset__look {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: 14px;
+    background: var(--ttrpg-well);
+}
+
+.ttrpg-preset__look .ttrpg-rings {
+    flex: 1 0 15rem;
+    justify-content: flex-end;
 }
 
 .ttrpg-preset__look .ttrpg-preset-face {
@@ -5064,7 +5156,7 @@ button.ttrpg-row__main {
     border: 1px solid var(--ttrpg-edge);
     border-radius: 12px;
     background: var(--ttrpg-well);
-    overflow-y: auto;
+    overflow: hidden auto;
 }
 
 .ttrpg-preset__markdown {
@@ -5272,6 +5364,7 @@ button.ttrpg-row__main {
 }
 
 .ttrpg-dropdown__detail {
+    flex: none;
     color: var(--ttrpg-muted);
     font-family: var(--ttrpg-mono);
     font-size: 0.75rem;
@@ -5288,21 +5381,22 @@ button.ttrpg-row__main {
     rotate: 180deg;
 }
 
-/* The well over the panel's own colour, as the list covers fields under it. */
+/* The well over the panel's own colour, as the list covers fields under it. In the top layer and
+   placed by floatList in Dropdown.tsx, so inset and margin give up the popover's centring. */
 .ttrpg-dropdown__list {
-    position: absolute;
-    z-index: 5;
-    top: calc(100% + 4px);
-    right: 0;
-    left: 0;
+    position: fixed;
+    inset: auto;
+    width: max-content;
+    max-width: calc(100vw - 16px);
     display: grid;
     gap: 2px;
     max-height: 14rem;
     margin: 0;
     padding: 4px;
-    overflow-y: auto;
+    overflow: hidden auto;
     border: 1px solid var(--ttrpg-edge);
     border-radius: 12px;
+    color: var(--ttrpg-ink);
     background: linear-gradient(var(--ttrpg-well), var(--ttrpg-well)), var(--ttrpg-bg);
     box-shadow: 0 10px 24px rgb(0 0 0 / 0.3);
     list-style: none;
@@ -5588,7 +5682,7 @@ button.ttrpg-row__main {
 .ttrpg-note__text {
     max-height: 16rem;
     margin: 0;
-    overflow-y: auto;
+    overflow: hidden auto;
     color: var(--ttrpg-muted);
     font-size: 0.875rem;
     white-space: pre-wrap;

@@ -8,6 +8,7 @@ import { diceName } from '../map/dice';
 
 import { DicePanel } from './DicePanel';
 import { Spinner } from './Feedback';
+import { SettingRow } from './SettingGroup';
 import { morph, readMs } from './morph';
 import { explain, fail, notify } from '../services/notify';
 
@@ -110,10 +111,11 @@ export function RollSheet({ title, note, rolls, system, own, bonus, onDice, onSe
                 {note && <span>{note}</span>}
             </p>
             {/* Typing first, but not back from the dice, where a phone's keyboard would jump up mid-morph. */}
-            <label className="ttrpg-field">
-                You rolled
-                <input type="number" inputMode="numeric" min={-99} max={99} value={typed} autoFocus={typed === ''} onChange={(event) => setTyped(event.target.value)} />
-            </label>
+            <div className="ttrpg-group__card">
+                <SettingRow label="You rolled" icon={faDiceD20} field>
+                    <input type="number" inputMode="numeric" min={-99} max={99} value={typed} autoFocus={typed === ''} onChange={(event) => setTyped(event.target.value)} />
+                </SettingRow>
+            </div>
             <div className="ttrpg-popover__foot">
                 {/* Not disabled without a bonus, which would keep the pointer and so the tip off it. */}
                 {bonus !== undefined && (

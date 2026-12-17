@@ -22,7 +22,7 @@ function Who({ person }: { person: Person })
     );
 }
 
-/** For the owner only: who asked to host, to approve or decline, and the hosts so far. */
+/** For the owner only, in the Admin card: who asked to host, to approve or decline, and the hosts so far. */
 export function HostList()
 {
     const overview = useQuery(api.hosts.overview);
@@ -39,8 +39,8 @@ export function HostList()
         return null;
 
     return (
-        <section className="ttrpg-panel ttrpg-card" aria-label="Hosts">
-            <h2>Asking to host</h2>
+        <>
+            <h3 className="ttrpg-group__title">Asking to host</h3>
             {overview.requests.length === 0 && <p className="ttrpg-dashboard__note">Nobody right now.</p>}
             <ul className="ttrpg-rows">
                 {overview.requests.map((person) => (
@@ -64,7 +64,7 @@ export function HostList()
                 ))}
             </ul>
 
-            <h2>Hosts</h2>
+            <h3 className="ttrpg-group__title">Hosts</h3>
             {overview.hosts.length === 0 && <p className="ttrpg-dashboard__note">Only you so far.</p>}
             <ul className="ttrpg-rows">
                 {overview.hosts.map((person) => (
@@ -80,6 +80,6 @@ export function HostList()
                     </li>
                 ))}
             </ul>
-        </section>
+        </>
     );
 }

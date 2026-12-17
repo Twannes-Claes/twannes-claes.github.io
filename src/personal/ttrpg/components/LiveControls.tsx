@@ -2,8 +2,10 @@ import {
     faArrowUpRightFromSquare,
     faCloud,
     faEye,
+    faKey,
     faPlay,
     faQrcode,
+    faSmog,
     faStop,
     faUserPlus,
     faUserXmark,
@@ -25,6 +27,7 @@ import { Spinner } from './Feedback';
 import { DetailsForm } from './Monsters';
 import { Popover } from './Popover';
 import { RowEditor } from './RowEditor';
+import { SettingRow } from './SettingGroup';
 import { SizePicker } from './SizePicker';
 import { useOpenRow } from './useOpenRow';
 import { StatChips, StatsForm } from './StatsForm';
@@ -258,34 +261,34 @@ export function LiveControls({ live, scenarioId, grid, onStarted, hidden = false
                 {asking && !hidden && (
                     <Popover title="Start the session" className="ttrpg-start" dismissOnOutside onClose={() => setAsking(false)}>
                         <form action={start} className="ttrpg-popover__body ttrpg-settings">
-                            <label title="What the players type to join">
-                                Password
-                                <input name="password" defaultValue={live.password} autoComplete="off" required autoFocus />
-                            </label>
-                            <div className="ttrpg-settings__group" role="group" aria-label="Fog of war">
-                                Fog of war
-                                <div className="ttrpg-settings__choices">
-                                    <button
-                                        type="button"
-                                        className="ttrpg-segment"
-                                        aria-pressed={freshFog}
-                                        title="Start with fresh fog"
-                                        onClick={() => setFreshFog(true)}
-                                    >
-                                        <FontAwesomeIcon icon={faCloud} />
-                                        Fresh
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="ttrpg-segment"
-                                        aria-pressed={!freshFog}
-                                        title="Pick up where they left off"
-                                        onClick={() => setFreshFog(false)}
-                                    >
-                                        <FontAwesomeIcon icon={faEye} />
-                                        Keep
-                                    </button>
-                                </div>
+                            <div className="ttrpg-group__card">
+                                <SettingRow label="Password" icon={faKey} hint="What players type to join" field>
+                                    <input name="password" defaultValue={live.password} autoComplete="off" required autoFocus />
+                                </SettingRow>
+                                <SettingRow label="Fog of war" icon={faSmog}>
+                                    <div className="ttrpg-settings__choices">
+                                        <button
+                                            type="button"
+                                            className="ttrpg-segment"
+                                            aria-pressed={freshFog}
+                                            title="Start with fresh fog"
+                                            onClick={() => setFreshFog(true)}
+                                        >
+                                            <FontAwesomeIcon icon={faCloud} />
+                                            Fresh
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="ttrpg-segment"
+                                            aria-pressed={!freshFog}
+                                            title="Pick up where they left off"
+                                            onClick={() => setFreshFog(false)}
+                                        >
+                                            <FontAwesomeIcon icon={faEye} />
+                                            Keep
+                                        </button>
+                                    </div>
+                                </SettingRow>
                             </div>
                             <div className="ttrpg-popover__foot">
                                 <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={() => setAsking(false)}>

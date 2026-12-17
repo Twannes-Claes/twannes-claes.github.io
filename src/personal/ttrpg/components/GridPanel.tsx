@@ -1,9 +1,13 @@
 import {
     faBorderAll,
     faBorderNone,
+    faArrowsUpDownLeftRight,
     faClockRotateLeft,
     faEye,
     faHexagonNodes,
+    faRulerCombined,
+    faTableCells,
+    faUpRightFromSquare,
     type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -15,6 +19,7 @@ import { defaultGrid } from '../content/scenarios';
 import { clampOffset, wrapOffset } from '../map/grid';
 
 import { Fold } from './Fold';
+import { RowLabel, SettingRow } from './SettingGroup';
 
 type GridKind = 'none' | 'square' | 'pointy' | 'flat';
 
@@ -60,6 +65,8 @@ const offsetStep = 0.5;
 interface NumberFieldProps
 {
     label: string;
+    /** Given, the field is a row of a card of settings, its name with this before it. */
+    icon?: IconDefinition;
     value: number;
     step: number;
     min?: number;
@@ -71,7 +78,7 @@ interface NumberFieldProps
  * A number field whose name drags like a slider, as in Unity: a step per pixel left or right,
  * ten with Shift. A click on the name without moving still focuses the field.
  */
-function NumberField({ label, value, step, min = -Infinity, onChange }: NumberFieldProps)
+function NumberField({ label, icon, value, step, min = -Infinity, onChange }: NumberFieldProps)
 {
     const drag = useRef<{ x: number; from: number; moved: boolean; pressed: boolean } | null>(null);
     // The text as typed while the field has focus, so it can be emptied or half typed; a whole
@@ -81,7 +88,7 @@ function NumberField({ label, value, step, min = -Infinity, onChange }: NumberFi
     const before = useRef(value);
 
     return (
-        <label>
+        <label className={icon && 'ttrpg-group__row'}>
             <span
                 className="ttrpg-settings__scrub"
                 // No text selection while dragging; the click that focuses the field still comes.
@@ -123,7 +130,7 @@ function NumberField({ label, value, step, min = -Infinity, onChange }: NumberFi
 
                 }}
             >
-                {label}
+                {icon ? <RowLabel label={label} icon={icon} /> : label}
             </span>
             <input
                 type="number"
@@ -178,87 +185,85 @@ export function GridPanel({ grid, onChange }: GridPanelProps)
         <section className="ttrpg-panel ttrpg-properties ttrpg-settings" aria-label="Grid">
             <h2>Grid</h2>
 
-            <div className="ttrpg-settings__group" role="group" aria-label="Type">
-                Type
-                <div className="ttrpg-settings__choices">
-                    {kinds.map((choice) => (
-                        <button
-                            key={choice.id}
-                            type="button"
-                            className="ttrpg-segment"
-                            aria-pressed={kindOf(grid) === choice.id}
-                            aria-label={choice.title}
-                            title={choice.title}
-                            // The type already on is no change, so it adds no step to undo.
-                            onClick={() => kindOf(grid) !== choice.id && onChange(wrapOffset(withKind(grid, choice.id)))}
-                        >
-                            <FontAwesomeIcon icon={choice.icon} rotation={choice.turned ? 90 : undefined} />
-                        </button>
-                    ))}
-                </div>
-            </div>
-            <Fold open={grid.type === 'square'}>
-                <div className="ttrpg-settings__group" role="group" aria-label="Diagonals">
-                    Diagonals
+            <div className="ttrpg-group__card">
+                <SettingRow label="Type" icon={faTableCells}>
                     <div className="ttrpg-settings__choices">
-                        {diagonalRules(grid.feetPerCell).map((choice) => (
+                        {kinds.map((choice) => (
                             <button
                                 key={choice.id}
                                 type="button"
                                 className="ttrpg-segment"
-                                aria-pressed={(grid.diagonals ?? 'alternate') === choice.id}
+                                aria-pressed={kindOf(grid) === choice.id}
+                                aria-label={choice.title}
                                 title={choice.title}
-                                onClick={() => (grid.diagonals ?? 'alternate') !== choice.id && set({ diagonals: choice.id })}
+                                // The type already on is no change, so it adds no step to undo.
+                                onClick={() => kindOf(grid) !== choice.id && onChange(wrapOffset(withKind(grid, choice.id)))}
                             >
-                                {choice.label}
+                                <FontAwesomeIcon icon={choice.icon} rotation={choice.turned ? 90 : undefined} />
                             </button>
                         ))}
                     </div>
-                </div>
-            </Fold>
-            {/* Only kept above 0, so typing 7 on the way to 70 does not jump to a bigger minimum. */}
-            <NumberField label="Cell size" value={grid.size} step={0.5} min={1} onChange={(size, merge) => set({ size }, merge)} />
-            <div className="ttrpg-settings__group" role="group" aria-label="Offset">
-                Offset
-                <div className="ttrpg-settings__pair">
-                    <NumberField label="X" value={grid.offsetX} step={offsetStep} onChange={(offsetX, merge) => set({ offsetX }, merge)} />
-                    <NumberField label="Y" value={grid.offsetY} step={offsetStep} onChange={(offsetY, merge) => set({ offsetY }, merge)} />
-                </div>
-            </div>
-            <div className="ttrpg-settings__group" role="group" aria-label="Lines">
-                Lines
-                <div className="ttrpg-settings__line">
-                    <input
-                        type="range"
-                        aria-label="How strong the lines are"
-                        min={0}
-                        max={1}
-                        step={0.05}
-                        value={grid.opacity}
-                        style={{ '--fill': `${grid.opacity * 100}%` } as CSSProperties}
-                        // Hidden lines have no strength to set.
-                        disabled={!grid.visible}
-                        onChange={(event) =>
-                        {
-                            set({ opacity: event.target.valueAsNumber }, sliding.current);
-                            sliding.current = true;
-                        }}
-                        onPointerUp={letGo}
-                        onKeyUp={letGo}
-                        onBlur={letGo}
-                    />
-                    <span className="ttrpg-settings__value">{`${Math.round(grid.opacity * 100)}%`}</span>
-                    <button
-                        type="button"
-                        className="ttrpg-icon-button ttrpg-icon-button--small"
-                        aria-pressed={grid.visible}
-                        aria-label="Show the grid"
-                        title={grid.visible ? 'Hide the grid' : 'Show the grid'}
-                        onClick={() => set({ visible: !grid.visible })}
-                    >
-                        <FontAwesomeIcon icon={faEye} />
-                    </button>
-                </div>
+                </SettingRow>
+                <Fold open={grid.type === 'square'}>
+                    <SettingRow label="Diagonals" icon={faUpRightFromSquare} stacked>
+                        <div className="ttrpg-settings__choices">
+                            {diagonalRules(grid.feetPerCell).map((choice) => (
+                                <button
+                                    key={choice.id}
+                                    type="button"
+                                    className="ttrpg-segment"
+                                    aria-pressed={(grid.diagonals ?? 'alternate') === choice.id}
+                                    title={choice.title}
+                                    onClick={() => (grid.diagonals ?? 'alternate') !== choice.id && set({ diagonals: choice.id })}
+                                >
+                                    {choice.label}
+                                </button>
+                            ))}
+                        </div>
+                    </SettingRow>
+                </Fold>
+                {/* Only kept above 0, so typing 7 on the way to 70 does not jump to a bigger minimum. */}
+                <NumberField label="Cell size" icon={faRulerCombined} value={grid.size} step={0.5} min={1} onChange={(size, merge) => set({ size }, merge)} />
+                <SettingRow label="Offset" icon={faArrowsUpDownLeftRight} stacked>
+                    <div className="ttrpg-settings__pair">
+                        <NumberField label="X" value={grid.offsetX} step={offsetStep} onChange={(offsetX, merge) => set({ offsetX }, merge)} />
+                        <NumberField label="Y" value={grid.offsetY} step={offsetStep} onChange={(offsetY, merge) => set({ offsetY }, merge)} />
+                    </div>
+                </SettingRow>
+                <SettingRow label="Lines" icon={faBorderAll}>
+                    <div className="ttrpg-settings__line">
+                        <input
+                            type="range"
+                            aria-label="How strong the lines are"
+                            min={0}
+                            max={1}
+                            step={0.05}
+                            value={grid.opacity}
+                            style={{ '--fill': `${grid.opacity * 100}%` } as CSSProperties}
+                            // Hidden lines have no strength to set.
+                            disabled={!grid.visible}
+                            onChange={(event) =>
+                            {
+                                set({ opacity: event.target.valueAsNumber }, sliding.current);
+                                sliding.current = true;
+                            }}
+                            onPointerUp={letGo}
+                            onKeyUp={letGo}
+                            onBlur={letGo}
+                        />
+                        <span className="ttrpg-settings__value">{`${Math.round(grid.opacity * 100)}%`}</span>
+                        <button
+                            type="button"
+                            className="ttrpg-icon-button ttrpg-icon-button--small"
+                            aria-pressed={grid.visible}
+                            aria-label="Show the grid"
+                            title={grid.visible ? 'Hide the grid' : 'Show the grid'}
+                            onClick={() => set({ visible: !grid.visible })}
+                        >
+                            <FontAwesomeIcon icon={faEye} />
+                        </button>
+                    </div>
+                </SettingRow>
             </div>
             <button
                 type="button"

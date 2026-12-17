@@ -1,4 +1,4 @@
-import { faBookOpen, faCheck, faEye, faEyeSlash, faSkull, faTrash } from '@fortawesome/free-solid-svg-icons';
+import { faBookOpen, faCheck, faEye, faEyeSlash, faHeartCrack, faPalette, faSignature, faSkull, faTrash } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useActionState, useState } from 'react';
 
@@ -12,6 +12,7 @@ import { Spinner } from './Feedback';
 import { Popover } from './Popover';
 import { RingPicker } from './RingPicker';
 import { RowEditor } from './RowEditor';
+import { SettingRow } from './SettingGroup';
 import { useOpenRow } from './useOpenRow';
 import { StatBlock } from './StatBlock';
 import { StatChips, StatsForm } from './StatsForm';
@@ -43,28 +44,27 @@ export function DetailsForm({ monster, onSave, atZero = true }: { monster: Token
 
     return (
         <form key={`${monster.name} ${monster.color}`} action={save} className="ttrpg-stats-form ttrpg-settings">
-            <label>
-                Name
-                <input name="name" maxLength={30} autoComplete="off" defaultValue={monster.name} required />
-            </label>
-            <div className="ttrpg-settings__group" role="group" aria-label="Ring">
-                Ring
-                <RingPicker value={color} onChange={setColor} />
+            <div className="ttrpg-group__card">
+                <SettingRow label="Name" icon={faSignature} field>
+                    <input name="name" maxLength={30} autoComplete="off" defaultValue={monster.name} required />
+                </SettingRow>
+                <SettingRow label="Ring" icon={faPalette} stacked>
+                    <RingPicker value={color} onChange={setColor} />
+                </SettingRow>
+                {atZero && (
+                    <SettingRow label="At 0 HP" icon={faHeartCrack} stacked>
+                        <div className="ttrpg-settings__choices">
+                            <button type="button" className="ttrpg-segment" aria-pressed={!downs} onClick={() => setDowns(false)}>
+                                Dies
+                            </button>
+                            <button type="button" className="ttrpg-segment" aria-pressed={downs} onClick={() => setDowns(true)}>
+                                <FontAwesomeIcon icon={faSkull} />
+                                Goes down
+                            </button>
+                        </div>
+                    </SettingRow>
+                )}
             </div>
-            {atZero && (
-                <div className="ttrpg-settings__group" role="group" aria-label="At 0 HP">
-                    At 0 HP
-                    <div className="ttrpg-settings__choices">
-                        <button type="button" className="ttrpg-segment" aria-pressed={!downs} onClick={() => setDowns(false)}>
-                            Dies
-                        </button>
-                        <button type="button" className="ttrpg-segment" aria-pressed={downs} onClick={() => setDowns(true)}>
-                            <FontAwesomeIcon icon={faSkull} />
-                            Goes down
-                        </button>
-                    </div>
-                </div>
-            )}
             <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={saving}>
                 {saving ? <Spinner /> : <FontAwesomeIcon icon={faCheck} />}
                 {saving ? 'Saving' : 'Save'}

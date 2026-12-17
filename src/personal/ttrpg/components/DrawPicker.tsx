@@ -1,13 +1,13 @@
-import { faEraser, faPen } from '@fortawesome/free-solid-svg-icons';
+import { faEraser, faPalette, faPen, faPenNib } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import type { CSSProperties } from 'react';
-
 import type { Pen } from '../types';
 
 import { penWidths } from '../map/drawings';
 
+import { Slider } from './FogPanel';
 import { Fold } from './Fold';
 import { RingPicker } from './RingPicker';
+import { SettingRow } from './SettingGroup';
 
 /** What the draw tool does: draw a line, or erase lines, see map/drawings.ts. */
 export type Sketch = 'draw' | 'rub-out';
@@ -62,21 +62,11 @@ export function DrawPicker({ tool, onSketch, pen, onPen, colour, start = false }
                         </button>
                     </span>
                     <Fold open={sketch === 'draw'}>
-                        <span className="ttrpg-subhead">Colour</span>
-                        <RingPicker value={pen.color ?? colour} onChange={(color) => onPen({ ...pen, color })} label="Pen colour" />
-                        <span className="ttrpg-subhead">Thickness</span>
-                        <span className="ttrpg-settings__line">
-                            <input
-                                type="range"
-                                aria-label="Thickness"
-                                min={penWidths.min}
-                                max={penWidths.max}
-                                step={1}
-                                value={pen.width}
-                                style={{ '--fill': `${((pen.width - penWidths.min) / (penWidths.max - penWidths.min)) * 100}%` } as CSSProperties}
-                                onChange={(event) => onPen({ ...pen, width: event.target.valueAsNumber })}
-                            />
-                            <span className="ttrpg-settings__value">{pen.width}</span>
+                        <span className="ttrpg-group__card">
+                            <SettingRow label="Colour" icon={faPalette} stacked>
+                                <RingPicker value={pen.color ?? colour} onChange={(color) => onPen({ ...pen, color })} label="Pen colour" />
+                            </SettingRow>
+                            <Slider label="Thickness" icon={faPenNib} shown={String(pen.width)} value={pen.width} min={penWidths.min} max={penWidths.max} step={1} onChange={(width) => onPen({ ...pen, width })} />
                         </span>
                     </Fold>
                     <span key={sketch} className="ttrpg-pop__hint">{sketch === 'draw' ? 'Drag on the map to draw' : 'Drag over lines to erase'}</span>

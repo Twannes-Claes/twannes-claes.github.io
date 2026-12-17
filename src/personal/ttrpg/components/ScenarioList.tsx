@@ -3,8 +3,10 @@ import {
     faCopy,
     faFileImport,
     faImage,
+    faPalette,
     faPen,
     faPlus,
+    faSmog,
     faTrashCan,
     faXmark,
 } from '@fortawesome/free-solid-svg-icons';
@@ -303,13 +305,12 @@ export function ScenarioList({
                             </span>
                         </div>
                         <div className="ttrpg-group__card">
-                            <SettingRow label="Background">
+                            <SettingRow label="Background" icon={faImage}>
                                 <span className="ttrpg-scenarios__background">
                                     <label
                                         className="ttrpg-segment"
                                         title={backgroundBytes === undefined ? 'Map picture' : `This map's picture, ${fileSize(backgroundBytes)}`}
                                     >
-                                        <FontAwesomeIcon icon={faImage} />
                                         {active.background ? 'Change' : 'Add'}
                                         <input
                                             type="file"
@@ -331,10 +332,10 @@ export function ScenarioList({
                                     )}
                                 </span>
                             </SettingRow>
-                            <SettingRow label="Around the map" stacked>
+                            <SettingRow label="Around the map" icon={faPalette} stacked>
                                 <RingPicker value={active.outside ?? defaultOutside} onChange={onOutside} label="Around the map" colours={outsideColours} />
                             </SettingRow>
-                            <SwitchRow label="Fog of war" hint="Players see what their tokens see" on={active.fogOff !== true} onChange={(on) => onFogOff(!on)} />
+                            <SwitchRow label="Fog of war" icon={faSmog} hint="Players see what their tokens see" on={active.fogOff !== true} onChange={(on) => onFogOff(!on)} />
                         </div>
                     </section>
                 </div>

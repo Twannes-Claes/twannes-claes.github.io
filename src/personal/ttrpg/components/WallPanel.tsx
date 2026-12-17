@@ -1,7 +1,8 @@
-import { faCircle, faDoorClosed, faDrawPolygon, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
+import { faCircle, faDoorClosed, faDrawPolygon, faMagnet, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { Fold } from './Fold';
+import { SettingRow } from './SettingGroup';
 
 /**
  * What the walls tool does: draw walls, drag round ones for trees and pillars, or step the wall
@@ -65,23 +66,24 @@ export function WallPanel({ kind, onKind, snap, onSnap }: WallPanelProps)
             </div>
 
             <Fold open={kind !== 'change'}>
-                <div className="ttrpg-settings__group" role="group" aria-label="Snap">
-                    Snap
-                    <div className="ttrpg-settings__choices">
-                        {snaps.map((choice) => (
-                            <button
-                                key={choice.steps}
-                                type="button"
-                                className="ttrpg-segment"
-                                aria-pressed={snap === choice.steps}
-                                aria-label={choice.title}
-                                title={choice.title}
-                                onClick={() => onSnap(choice.steps)}
-                            >
-                                {choice.label}
-                            </button>
-                        ))}
-                    </div>
+                <div className="ttrpg-group__card">
+                    <SettingRow label="Snap" icon={faMagnet} stacked>
+                        <div className="ttrpg-settings__choices">
+                            {snaps.map((choice) => (
+                                <button
+                                    key={choice.steps}
+                                    type="button"
+                                    className="ttrpg-segment"
+                                    aria-pressed={snap === choice.steps}
+                                    aria-label={choice.title}
+                                    title={choice.title}
+                                    onClick={() => onSnap(choice.steps)}
+                                >
+                                    {choice.label}
+                                </button>
+                            ))}
+                        </div>
+                    </SettingRow>
                 </div>
                 <ul className="ttrpg-keys" aria-label="Keys">
                     <li>

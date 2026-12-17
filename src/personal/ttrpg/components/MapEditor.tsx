@@ -913,9 +913,11 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
 
     };
 
+    // The attack sheet opens over the dock like a panel, so it puts the open one away.
     const startTargets = () =>
     {
         setPlayTool('open-doors');
+        setPanel(null);
         setChosen(null);
         setChoosing(false);
         setTargets([]);
@@ -960,23 +962,37 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 ? () => kickPlayer(liveMap, menuToken.id, menuToken.name)
                 : () => removeTestPlayer(menuToken.id);
 
-    // A panel and a tool's pop-out open over the dock in one spot, so opening either puts the
-    // other away.
+    // A panel, a tool's pop-out and the attack sheet open over the dock in one spot, so opening
+    // one puts the others away.
     const togglePanel = (next: 'monsters' | 'fog' | 'initiative' | 'check' | 'music' | 'dice' | 'chat') =>
     {
         if (panel !== next)
+        {
             setPlayTool('open-doors');
+            setTargets(null);
+        }
 
         setPanel((open) => (open === next ? null : next));
+    };
+
+    // A drawer or a pop-out from the top bar, like Players or the gear, opens over where the dock's
+    // own sit, so they go.
+    const putDockAway = () =>
+    {
+        setPanel(null);
+        setPlayTool('open-doors');
+        setTargets(null);
     };
 
     const pickPlayTool = (next: PlayTool) =>
     {
         setPlayTool(next);
 
-        if (next !== 'open-doors')
-            setPanel(null);
+        if (next === 'open-doors')
+            return;
 
+        setPanel(null);
+        setTargets(null);
     };
 
     const fogSettings = fogDraft ?? (live ? (live.fogLook ?? defaultFogSettings) : demoFog);
@@ -1303,6 +1319,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 className={`ttrpg-panel ttrpg-modes${idle ? ' ttrpg-hidden' : ''}`}
                 role="group"
                 aria-label="Mode"
+                // Its buttons only, not what happens inside a pop-out of theirs.
+                onClickCapture={(event) => !(event.target as Element).closest('.ttrpg-popover') && putDockAway()}
             >
                 {live && live.live && (
                     <span className="ttrpg-live" role="status" title="Players can join and move">
@@ -1584,11 +1602,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                             togglePanel('music');
                         }}
                         musicOpen={panel === 'music'}
-                        onDrawer={() =>
-                        {
-                            setPanel(null);
-                            setPlayTool('open-doors');
-                        }}
+                        onDrawer={putDockAway}
                     />
                 )
             )}

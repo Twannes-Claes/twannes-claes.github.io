@@ -38,14 +38,50 @@ function OptionFace({ option }: { option: DropdownOption })
 }
 
 /**
+ * Puts the open list in the top layer, under its button or over it where the screen has no room
+ * below, so no panel clips it or grows a scrollbar for it. Its lengths are in the zoom of the
+ * control size, see .ttrpg-popover, so the screen's pixels are divided by it. Scrolling or resizing
+ * would leave it behind, so either shuts it.
+ */
+function floatList(list: HTMLUListElement | null, button: HTMLButtonElement | null, shut: () => void)
+{
+    if (!list || !button)
+        return;
+
+    if (!list.matches(':popover-open'))
+        list.showPopover();
+
+    const zoom = list.currentCSSZoom || 1;
+    const box = button.getBoundingClientRect();
+    const tall = list.getBoundingClientRect().height;
+    const up = window.innerHeight - box.bottom < tall + 8 && box.top > window.innerHeight - box.bottom;
+
+    list.style.minWidth = `${box.width / zoom}px`;
+    list.style.top = up ? `${(box.top - tall - 4) / zoom}px` : `${(box.bottom + 4) / zoom}px`;
+    // Held inside the screen when wider than its button.
+    list.style.left = `${Math.max(8, Math.min(box.left, window.innerWidth - list.getBoundingClientRect().width - 8)) / zoom}px`;
+
+    const away = (event: Event) => !list.contains(event.target as Node) && shut();
+
+    window.addEventListener('scroll', away, true);
+    window.addEventListener('resize', shut);
+
+    return () =>
+    {
+        window.removeEventListener('scroll', away, true);
+        window.removeEventListener('resize', shut);
+    };
+}
+
+/**
  * A pick from a list, in place of the browser's select, whose list cannot take the app's look. The
- * list opens over what is under it, scrolled into view in a panel that scrolls. A pick, Esc or a
- * press beside it shuts it.
+ * list floats over everything, see floatList. A pick, Esc or a press beside it shuts it.
  */
 export function Dropdown({ value, options, onChange, label, placeholder = 'Pick one' }: DropdownProps)
 {
     const [open, setOpen] = useState(false);
     const dropdown = useRef<HTMLDivElement>(null);
+    const button = useRef<HTMLButtonElement>(null);
     const current = options.find((option) => option.value === value);
 
     usePressOutside(dropdown, () => setOpen(false), open);
@@ -68,6 +104,7 @@ export function Dropdown({ value, options, onChange, label, placeholder = 'Pick 
     return (
         <div ref={dropdown} className="ttrpg-dropdown">
             <button
+                ref={button}
                 type="button"
                 className="ttrpg-dropdown__button"
                 aria-label={label}
@@ -79,7 +116,7 @@ export function Dropdown({ value, options, onChange, label, placeholder = 'Pick 
                 <FontAwesomeIcon icon={faChevronDown} className="ttrpg-dropdown__chevron" />
             </button>
             {open && (
-                <ul ref={(list) => list?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })} className="ttrpg-dropdown__list" role="listbox" aria-label={label}>
+                <ul ref={(list) => floatList(list, button.current, () => setOpen(false))} popover="manual" className="ttrpg-dropdown__list" role="listbox" aria-label={label}>
                     {options.map((option) => (
                         <li key={option.value} role="option" aria-selected={option.value === value}>
                             <button type="button" className="ttrpg-dropdown__option" onClick={() => pick(option.value)}>

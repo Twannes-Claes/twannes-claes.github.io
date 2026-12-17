@@ -1,10 +1,11 @@
-import { faCircle, faDrawPolygon } from '@fortawesome/free-solid-svg-icons';
+import { faCircle, faDrawPolygon, faDroplet, faPalette } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { mistColors, type MistLook } from '../map/fog';
 
 import { Slider } from './FogPanel';
 import { RingPicker } from './RingPicker';
+import { SettingRow } from './SettingGroup';
 
 interface MistPanelProps
 {
@@ -48,21 +49,22 @@ export function MistPanel({ circle, onCircle, look, onLook }: MistPanelProps)
                 </button>
             </div>
 
-            <div className="ttrpg-settings__group" role="group" aria-label="Colour">
-                Colour
-                <RingPicker value={look.color} onChange={(color) => onLook({ ...look, color })} label="Mist colour" colours={mistColors} />
+            <div className="ttrpg-group__card">
+                <SettingRow label="Colour" icon={faPalette} stacked>
+                    <RingPicker value={look.color} onChange={(color) => onLook({ ...look, color })} label="Mist colour" colours={mistColors} />
+                </SettingRow>
+                <Slider
+                    label="Density"
+                    icon={faDroplet}
+                    hint="From a faint haze to hiding the map"
+                    shown={`${Math.round(look.density * 100)}%`}
+                    value={look.density}
+                    min={0.2}
+                    max={1}
+                    step={0.05}
+                    onChange={(density) => onLook({ ...look, density })}
+                />
             </div>
-
-            <Slider
-                name="Density"
-                hint="How thick the next area is, from a faint haze to hiding the map"
-                shown={`${Math.round(look.density * 100)}%`}
-                value={look.density}
-                min={0.2}
-                max={1}
-                step={0.05}
-                onChange={(density) => onLook({ ...look, density })}
-            />
 
             {!circle && (
                 <ul className="ttrpg-keys" aria-label="Keys">
