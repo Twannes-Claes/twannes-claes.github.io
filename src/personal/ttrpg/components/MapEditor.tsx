@@ -456,6 +456,16 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         return Promise.resolve();
     };
 
+    // A token's numbers and size changed in this tab, as setStats and setSize in convex/play.ts do.
+    const setTestStats: Live['setStats'] = (id, stats) =>
+    {
+        const clean = cleanStats(stats);
+
+        return changeToken(id, (token) => ({ ...token, ...clean, initiative: clean.initiative, elevation: clean.elevation, conditions: conditionsAt(token.conditions, clean.hp) }));
+    };
+
+    const setTestSize: Live['setSize'] = (id, size) => changeToken(id, (token) => ({ ...token, size, ...resizedSpot(active, token, size, shown) }));
+
     const deleteChat = (id: string) => (chatting ? report(chatting.deleteChat(id)) : setLocalChat((current) => current.filter((message) => message.id !== id)));
 
     // The demo's presets and monsters, done here in the tab the way the server does them for a
@@ -519,9 +529,9 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
 
             return Promise.resolve();
         },
-        setStats: (id, stats) => changeToken(id, (token) => ({ ...token, ...cleanStats(stats), elevation: cleanStats(stats).elevation })),
+        setStats: setTestStats,
         setConditions: (id, conditions) => changeToken(id, (token) => ({ ...token, conditions: cleanConditions(demoSystem, conditions) })),
-        setSize: (id, size) => changeToken(id, (token) => ({ ...token, size, ...resizedSpot(active, token, size, shown) })),
+        setSize: setTestSize,
     };
     const monsterControls = live ?? demoMonsters;
 
@@ -542,12 +552,11 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         removeTrack: async (id) => setDemoTracks((current) => current.filter((track) => track.id !== id)),
     };
 
-
     // The test players off a live map, changed here in the tab.
     const testPlayers: Pick<Live, 'setStats' | 'setConditions' | 'setSize'> = {
-        setStats: (id, stats) => changeToken(id, (token) => ({ ...token, ...cleanStats(stats), initiative: cleanStats(stats).initiative, elevation: cleanStats(stats).elevation, conditions: conditionsAt(token.conditions, cleanStats(stats).hp) })),
+        setStats: setTestStats,
         setConditions: (id, conditions) => changeToken(id, (token) => ({ ...token, conditions })),
-        setSize: (id, size) => changeToken(id, (token) => ({ ...token, size, ...resizedSpot(active, token, size, shown) })),
+        setSize: setTestSize,
     };
     const playerControls = liveMap ?? testPlayers;
     const testCount = tokens.filter((token) => token.kind === 'player').length;

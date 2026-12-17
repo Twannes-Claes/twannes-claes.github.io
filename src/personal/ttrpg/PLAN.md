@@ -1483,6 +1483,31 @@ rather than the queries.
 - What can go or be simpler, `MapEditor.tsx` above all (`ponytail-audit`).
 - A backup and a restore tried once (`convex-backup`).
 
+- **Built.** `npm test` runs `map.check.ts` and `convex/play.test.ts`, 30 convex-test cases on
+  turns, sight, hits, moves, the GM attacking as a monster, chat, dice and joining, each with the
+  wrong caller refused: another player, a stranger, another host. Every public function was read
+  for access; no hole let a player act for another token or read hidden tokens, GM notes or fog
+  they should not. A player's chat picture is now capped at 8 MB instead of 15. The fight's part
+  of `status` reads only the token whose turn it is, so a move no longer reruns it on every
+  screen. In `MapEditor.tsx` the demo's monsters and test players share one stats and size
+  handler, which also matches the server's. A snapshot of dev was restored into a throwaway local
+  deployment: all 786 documents and 4 files came back with their ids. Left open:
+    - Every write to the session document, a turn ending, an initiative roll or a note opened,
+      reruns every query of every screen at the table, the map and fog too. Moving the fight, the
+      check and `notesRead` to their own tables would stop that; the biggest quota win left.
+    - Drawing sends the whole line every 150 ms, and each send makes every screen read every line
+      of the session again. A longer gap, or lines in pieces, if the table draws a lot.
+    - `MapEditor.tsx` keeps a second copy of the server's rules for the demo and test players,
+      about 25 states and 400 lines. Driving the demo through the same calls as a live session
+      would take most of it away, but it is a rewrite.
+    - Pictures are saved as full addresses on the dev deployment, so a restore into another
+      deployment, such as a future prod, still points at dev's files. Rewrite them on the move.
+    - A player can call a summon back or bring one on beside them while frozen or out of turn.
+    - The GM's rulers show on players' screens, so measuring from a hidden monster gives it away.
+    - Anonymous sign-ins are free, so the per-player rates on feedback and uploads restart with a
+      new one. The chat's upload address takes a file of any size until the sweep, an hour later.
+    - `authRefreshTokens` holds 583 rows for 35 users and only grows.
+
 ### Maybe later, very optional
 
 - **Decals from uploaded art.** Blood and loot from art the GM uploads, instead of drawn in code.

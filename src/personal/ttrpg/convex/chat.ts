@@ -25,6 +25,12 @@ const maxHandouts = 30;
 
 const maxText = 1000;
 
+/**
+ * A player's picture, shrunk to 1600 px by uploadChatPicture in services/backend.ts, is well under
+ * this even as PNG. The GM's handouts take the 15 MB of a map, see pictures.ts.
+ */
+const maxPlayerPictureBytes = 8 * 1024 * 1024;
+
 function latest(ctx: QueryCtx, sessionId: Id<'sessions'>, handout: boolean, count: number)
 {
     return ctx.db
@@ -144,7 +150,7 @@ export const send = mutation({
 
         await limit(ctx, userId, 'chat');
 
-        const picture = storageId ? await storedPicture(ctx, storageId) : undefined;
+        const picture = storageId ? await storedPicture(ctx, storageId, host ? undefined : maxPlayerPictureBytes) : undefined;
         // A player's picture is a line of the chat, gone with the oldest. The GM's is a handout.
         const kept = handout || (host && storageId !== undefined);
 

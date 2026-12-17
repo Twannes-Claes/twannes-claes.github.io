@@ -190,16 +190,19 @@ async function fightFor(ctx: QueryCtx, session: Doc<'sessions'>, mine: Id<'token
     if (!fight || !session.activeScenarioId)
         return null;
 
-    const here = await tokensOn(ctx, session._id, session.activeScenarioId);
-    const current = here.find((token) => token._id === fight.turn);
+    // Only the token whose turn it is, so a move elsewhere does not rerun this on every screen.
+    const turnId = fight.turn ? ctx.db.normalizeId('tokens', fight.turn) : null;
+    const turnToken = turnId ? await ctx.db.get('tokens', turnId) : null;
+    const current = turnToken && turnToken.sessionId === session._id && turnToken.scenarioId === session.activeScenarioId && turnToken.tray !== true ? turnToken : null;
     const shown = current && (current.kind === 'player' || (current.inSight === true && current.hidden !== true));
+    const here = mine !== null && session.upNext === true ? await tokensOn(ctx, session._id, session.activeScenarioId) : [];
     const alive = (id: string) => here.some((token) => token._id === id);
 
     return {
         begun: fight.begun,
         rolled: mine !== null && hasRolled(fight, mine),
         turn: current ? (shown ? current._id : 'enemy') : null,
-        upNext: mine !== null && session.upNext === true && upNext(fight, alive) === mine,
+        upNext: here.length > 0 && upNext(fight, alive) === mine,
     };
 }
 
