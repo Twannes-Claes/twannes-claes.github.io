@@ -6,9 +6,10 @@ import type { Id } from './_generated/dataModel';
 import { httpAction } from './_generated/server';
 import { auth } from './auth';
 import { pictureTypes } from './pictures';
+import { maxPlayerPictureBytes } from './chat';
 import { maxAvatarBytes } from './play';
 
-/** The address Discord sends people back to after signing in, and the players' picture upload. */
+/** The address Discord sends people back to after signing in, and the players' picture uploads. */
 const http = httpRouter();
 
 auth.addHttpRoutes(http);
@@ -81,20 +82,66 @@ http.route({
     }),
 });
 
-/** The browser's check before the upload, since it sends a sign-in token to another domain. */
+/**
+ * A player's picture for the chat, sent by uploadChatPicture in services/backend.ts. Checked like
+ * /avatar before it is stored, where a Convex upload address would take a file of any size. Answers
+ * the storage id for chat.send, or 400, 401, 403, 413, 415 or 429.
+ */
 http.route({
-    path: '/avatar',
-    method: 'OPTIONS',
-    handler: httpAction(async () =>
-        new Response(null, {
-            status: 204,
-            headers: {
-                ...cors,
-                'Access-Control-Allow-Methods': 'POST',
-                'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-                'Access-Control-Max-Age': '86400',
-            },
-        })),
+    path: '/chat-picture',
+    method: 'POST',
+    handler: httpAction(async (ctx, request) =>
+    {
+        const answer = (status: number) => new Response(null, { status, headers: cors });
+        const userId = await getAuthUserId(ctx);
+        const sessionId = new URL(request.url).searchParams.get('session');
+
+        if (!userId)
+            return answer(401);
+
+        if (!sessionId)
+            return answer(400);
+
+        if (!pictureTypes.includes(request.headers.get('Content-Type') ?? ''))
+            return answer(415);
+
+        if (Number(request.headers.get('Content-Length') ?? Infinity) > maxPlayerPictureBytes)
+            return answer(413);
+
+        // A session id that is not one fails the arguments check, like someone not at the table.
+        const allowed = await ctx.runMutation(internal.chat.allowPicture, { sessionId: sessionId as Id<'sessions'>, userId }).catch(() => 'not joined' as const);
+
+        if (allowed !== 'allowed')
+            return answer(allowed === 'too many' ? 429 : 403);
+
+        const picture = await request.blob();
+
+        if (picture.size > maxPlayerPictureBytes)
+            return answer(413);
+
+        const storageId = await ctx.storage.store(picture);
+
+        return Response.json({ storageId }, { headers: cors });
+    }),
 });
+
+/** The browser's check before an upload, since it sends a sign-in token to another domain. */
+for (const path of ['/avatar', '/chat-picture'])
+{
+    http.route({
+        path,
+        method: 'OPTIONS',
+        handler: httpAction(async () =>
+            new Response(null, {
+                status: 204,
+                headers: {
+                    ...cors,
+                    'Access-Control-Allow-Methods': 'POST',
+                    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+                    'Access-Control-Max-Age': '86400',
+                },
+            })),
+    });
+}
 
 export default http;

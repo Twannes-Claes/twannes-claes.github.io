@@ -4,6 +4,9 @@ import { internalMutation, type MutationCtx } from './_generated/server';
 
 const minute = 60 * 1000;
 
+/** Tries per window, and for a pool, how many every anonymous player may make together. */
+interface Rule { max: number; window: number; pool?: number }
+
 /**
  * How often one player may do each thing, as tries per window, well above what a table does. They
  * keep a script from eating the free plan's quota. Pings and wrong passwords have their own, see
@@ -13,32 +16,43 @@ const rates = {
     /** Joining, making characters and companions, calling summons, music links. */
     make: { max: 30, window: 10 * minute },
     /** Map, prop and player pictures. */
-    upload: { max: 60, window: 10 * minute },
+    upload: { max: 60, window: 10 * minute, pool: 120 },
     move: { max: 60, window: minute },
     hit: { max: 60, window: minute },
     /** Dice rolls, see dice.ts. */
     roll: { max: 30, window: minute },
     /** Chat messages and handouts, see chat.ts. */
     chat: { max: 30, window: minute },
-    /** A player's pictures in the chat, on top of chat: each one is stored, see chat.uploadUrl. */
+    /** A player's pictures in the chat, on top of chat: each one is stored, see chat.allowPicture. */
     picture: { max: 10, window: 10 * minute },
     /** Spell effects, each played on every screen for a few seconds, see play.cast. */
     cast: { max: 20, window: minute },
     /** Paths, rulers and lines, sent every 150 ms while dragging, see view.ts. */
     drag: { max: 600, window: minute },
     /** Bugs and ideas, see feedback.ts. */
-    feedback: { max: 5, window: 10 * minute },
-};
+    feedback: { max: 5, window: 10 * minute, pool: 20 },
+} satisfies Record<string, Rule>;
 
 export type Rate = keyof typeof rates;
 
 /**
  * Counts one try at something for a player, or says no once they are over its rate for the rest
- * of the window. Per player: someone signing in anonymously again and again starts over.
+ * of the window. A new anonymous sign-in is free and would start over, so the rates with a pool,
+ * the two open to someone not at a table, also count every anonymous player together.
  */
 export async function spend(ctx: MutationCtx, userId: Id<'users'>, rate: Rate): Promise<boolean>
 {
-    const { max, window } = rates[rate];
+    const { max, window, pool }: Rule = rates[rate];
+
+    if (!(await counted(ctx, userId, rate, max, window)))
+        return false;
+
+    return pool === undefined || !(await ctx.db.get('users', userId))?.isAnonymous || (await counted(ctx, undefined, rate, pool, window));
+}
+
+/** One try against a count, a player's or, without a user, every anonymous player's together. */
+async function counted(ctx: MutationCtx, userId: Id<'users'> | undefined, rate: Rate, max: number, window: number): Promise<boolean>
+{
     const doc = await ctx.db
         .query('limits')
         .withIndex('by_userId_and_rate', (q) => q.eq('userId', userId).eq('rate', rate))

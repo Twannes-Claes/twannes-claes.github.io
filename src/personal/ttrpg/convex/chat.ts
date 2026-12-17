@@ -5,9 +5,9 @@ import type { ChatMessage } from '../types';
 
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
-import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { requireUser } from './access';
-import { limit } from './limits';
+import { limit, spend } from './limits';
 import { storedPicture, sweepDelay } from './pictures';
 import { gmColorOf, ownToken } from './play';
 import { dropFile } from './usage';
@@ -29,7 +29,7 @@ const maxText = 1000;
  * A player's picture, shrunk to 1600 px by uploadChatPicture in services/backend.ts, is well under
  * this even as PNG. The GM's handouts take the 15 MB of a map, see pictures.ts.
  */
-const maxPlayerPictureBytes = 8 * 1024 * 1024;
+export const maxPlayerPictureBytes = 8 * 1024 * 1024;
 
 function latest(ctx: QueryCtx, sessionId: Id<'sessions'>, handout: boolean, count: number)
 {
@@ -112,7 +112,7 @@ export const list = query({
 /**
  * Sends to everyone or, as a whisper, to one player or from a player to the host. Only the host
  * sends handouts, with a picture uploaded through pictures.uploadUrl. A player sends a picture
- * uploaded through uploadUrl here. False when that picture was refused, see storedPicture.
+ * stored by the /chat-picture route in http.ts. False when that picture was refused, see storedPicture.
  */
 export const send = mutation({
     args: {
@@ -199,22 +199,24 @@ export const remove = mutation({
 });
 
 /**
- * An address for a player to upload a picture for the chat to, ten every ten minutes ('picture' in
- * limits.ts). A file nothing claims is swept away, see pictures.sweep.
+ * Whether someone at the table may store a picture for the chat, ten every ten minutes ('picture'
+ * in limits.ts), asked by the /chat-picture route in http.ts before it stores anything. A file
+ * nothing claims is swept away, see pictures.sweep.
  */
-export const uploadUrl = mutation({
-    args: { sessionId: v.id('sessions') },
-    handler: async (ctx, { sessionId }) =>
+export const allowPicture = internalMutation({
+    args: { sessionId: v.id('sessions'), userId: v.id('users') },
+    handler: async (ctx, { sessionId, userId }): Promise<'allowed' | 'not joined' | 'too many'> =>
     {
-        const userId = await requireUser(ctx);
         const session = await ctx.db.get('sessions', sessionId);
 
         if (!session || (session.ownerId !== userId && !(await ownToken(ctx, sessionId, userId))))
-            throw new ConvexError('Join the session to chat.');
+            return 'not joined';
 
-        await limit(ctx, userId, 'picture');
+        if (!(await spend(ctx, userId, 'picture')))
+            return 'too many';
+
         await ctx.scheduler.runAfter(sweepDelay, internal.pictures.sweep, { since: Date.now() });
 
-        return await ctx.storage.generateUploadUrl();
+        return 'allowed';
     },
 });

@@ -1,7 +1,7 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 
-import type { Decal, Draft, Drawing, Grid, PlayerFight, Point, Scenario, SharedHit, SharedMark, Spell, Token } from '../types';
+import type { Decal, Draft, Drawing, Grid, Initiative, PlayerFight, Point, Scenario, SharedHit, SharedMark, Spell, Token } from '../types';
 import { cleanConditions, isSave } from '../content/conditions';
 import { maxPlayers } from '../content/limits';
 import { colourPattern, defaultAccent } from '../map/colours';
@@ -11,7 +11,7 @@ import { cleanStats, conditionsAt, downedPool, hitOn, mayHurt, withoutNumbers, w
 import { cleanFight, cleanRoll, hasRolled, nextTurn, upNext, withRoll } from '../map/initiative';
 import { pathBlocked } from '../map/path';
 import { monsterFrom } from '../map/presets';
-import { ridesOn } from '../map/size';
+import { cellsAcross, ridesOn } from '../map/size';
 import { regridSpots, resizedSpot, spawnSpots } from '../map/spawn';
 import { startWalk } from '../map/walk';
 
@@ -68,11 +68,50 @@ async function sessionOf(ctx: QueryCtx, sessionId: Id<'sessions'>): Promise<Doc<
     return session;
 }
 
-/** A player held by the fight: everyone while the rolls come in, then all but whose turn it is. */
-function waitsTurn(session: Doc<'sessions'>, tokenId: Id<'tokens'>): boolean
+/**
+ * Whether a GM's ruler, area or spell starting or ending at these points lands on a monster the
+ * players cannot see, so sharing it would give the monster away, see marks and spell.
+ */
+async function givesAway(ctx: QueryCtx, sessionId: Id<'sessions'>, scenario: Scenario, points: Point[]): Promise<boolean>
 {
-    const fight = session.initiative;
+    const unseen = (await tokensOn(ctx, sessionId, scenario.id)).filter((token) => token.kind === 'npc' && (token.inSight !== true || token.hidden === true));
 
+    return unseen.some((token) => points.some((point) => distance(point, token) <= (scenario.grid.size * cellsAcross(token.size)) / 2));
+}
+
+/**
+ * What changes often at a live table: the fight, the group check and the notes read. Kept off the
+ * session, which every query at the table reads, so a turn ending only reruns status.
+ */
+function stateOf(ctx: QueryCtx, sessionId: Id<'sessions'>)
+{
+    return ctx.db
+        .query('tableState')
+        .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
+        .unique();
+}
+
+/** The fight on the map being played, if there is one. */
+export async function fightOf(ctx: QueryCtx, sessionId: Id<'sessions'>): Promise<Initiative | undefined>
+{
+    return (await stateOf(ctx, sessionId))?.initiative;
+}
+
+/** Changes the table's state, see stateOf. An undefined field is cleared. */
+export async function setState(ctx: MutationCtx, sessionId: Id<'sessions'>, change: Partial<Pick<Doc<'tableState'>, 'initiative' | 'check' | 'notesRead'>>)
+{
+    const doc = await stateOf(ctx, sessionId);
+
+    if (doc)
+        await ctx.db.patch('tableState', doc._id, change);
+    else
+        await ctx.db.insert('tableState', { sessionId, ...change });
+
+}
+
+/** A player held by the fight: everyone while the rolls come in, then all but whose turn it is. */
+function waitsTurn(fight: Initiative | undefined, tokenId: Id<'tokens'>): boolean
+{
     // Without a roll by Begin, a player sits the fight out and moves freely.
     return fight !== undefined && (!fight.begun || (hasRolled(fight, tokenId) && fight.turn !== tokenId));
 }
@@ -155,7 +194,8 @@ async function respawn(ctx: MutationCtx, session: Doc<'sessions'>, scenarioId: s
     }
 
     // A fight stays on the map it was fought on.
-    await ctx.db.patch('sessions', session._id, { activeScenarioId: scenarioId, initiative: undefined });
+    await ctx.db.patch('sessions', session._id, { activeScenarioId: scenarioId });
+    await setState(ctx, session._id, { initiative: undefined });
     await clearHitLog(ctx, session._id);
     await refreshSight(ctx, session._id, scenario);
 }
@@ -183,10 +223,8 @@ export async function regrid(ctx: MutationCtx, sessionId: Id<'sessions'>, scenar
  * A fight as a phone or the Player view hears of it, see PlayerFight: a monster's turn names it
  * only when players can see it. Null while there is none.
  */
-async function fightFor(ctx: QueryCtx, session: Doc<'sessions'>, mine: Id<'tokens'> | null): Promise<PlayerFight | null>
+async function fightFor(ctx: QueryCtx, session: Doc<'sessions'>, fight: Initiative | undefined, mine: Id<'tokens'> | null): Promise<PlayerFight | null>
 {
-    const fight = session.initiative;
-
     if (!fight || !session.activeScenarioId)
         return null;
 
@@ -224,6 +262,8 @@ export const status = query({
 
         const host = session.ownerId === userId;
         const mine = await ownToken(ctx, sessionId, userId);
+        const state = await stateOf(ctx, sessionId);
+        const check = state?.check;
 
         return {
             sessionId,
@@ -242,16 +282,16 @@ export const status = query({
             system: session.system ?? '5e',
             upNext: session.upNext === true,
             // The whole fight only for the GM view; everyone else hears only what concerns them.
-            initiative: host ? (session.initiative ?? null) : null,
-            fight: await fightFor(ctx, session, mine?._id ?? null),
+            initiative: host ? (state?.initiative ?? null) : null,
+            fight: await fightFor(ctx, session, state?.initiative, mine?._id ?? null),
             // Like the fight: the numbers only for the GM, an asked phone hears what to roll.
-            check: host ? (session.check ?? null) : null,
+            check: host ? (check ?? null) : null,
             playerCheck:
-                mine && session.check && session.check.asked.includes(mine._id)
-                    ? { text: session.check.text, rolled: session.check.rolls.some((entry) => entry.tokenId === mine._id) }
+                mine && check && check.asked.includes(mine._id)
+                    ? { text: check.text, rolled: check.rolls.some((entry) => entry.tokenId === mine._id) }
                     : null,
             password: host ? (session.password ?? '') : null,
-            notesRead: host ? (session.notesRead ?? []) : [],
+            notesRead: host ? (state?.notesRead ?? []) : [],
         };
     },
 });
@@ -777,7 +817,7 @@ export const move = mutation({
             if (session.live !== true || session.frozen === true)
                 throw new ConvexError('Movement is paused by the GM.');
 
-            if (waitsTurn(session, owner._id))
+            if (waitsTurn(await fightOf(ctx, token.sessionId), owner._id))
                 throw new ConvexError('Wait for your turn.');
 
             if (token.scenarioId !== session.activeScenarioId)
@@ -871,7 +911,8 @@ export const start = mutation({
             throw new ConvexError('Keep the password under 50 characters.');
 
         // Starting again forgives whoever was removed: they still need the password.
-        await ctx.db.patch('sessions', sessionId, { live: true, password: secret, frozen: false, kicked: undefined, initiative: undefined, check: undefined, notesRead: undefined });
+        await ctx.db.patch('sessions', sessionId, { live: true, password: secret, frozen: false, kicked: undefined });
+        await setState(ctx, sessionId, { initiative: undefined, check: undefined, notesRead: undefined });
         await clearHitLog(ctx, sessionId);
 
         if (session.activeScenarioId !== scenarioId)
@@ -1246,11 +1287,11 @@ export const readNote = mutation({
     handler: async (ctx, { sessionId, noteId }) =>
     {
         const session = await requireSession(ctx, sessionId);
-        const read = session.notesRead ?? [];
+        const read = (await stateOf(ctx, sessionId))?.notesRead ?? [];
 
         // ponytail: past 500 notes opened in one session the rest stay at full strength.
         if (session.live === true && !read.includes(noteId) && read.length < 500 && noteId.length <= 64)
-            await ctx.db.patch('sessions', sessionId, { notesRead: [...read, noteId] });
+            await setState(ctx, sessionId, { notesRead: [...read, noteId] });
 
         return null;
     },
@@ -1314,7 +1355,7 @@ export const setInitiative = mutation({
     handler: async (ctx, { sessionId, initiative }) =>
     {
         await requireSession(ctx, sessionId);
-        await ctx.db.patch('sessions', sessionId, { initiative: initiative ? cleanFight(initiative) : undefined });
+        await setState(ctx, sessionId, { initiative: initiative ? cleanFight(initiative) : undefined });
 
         if (!initiative)
             await clearHitLog(ctx, sessionId);
@@ -1342,24 +1383,24 @@ export const rollInitiative = mutation({
         const userId = await requireUser(ctx);
         const session = await sessionOf(ctx, sessionId);
         const own = await ownToken(ctx, sessionId, userId);
+        const fight = await fightOf(ctx, sessionId);
         const value = cleanRoll(roll);
 
-        if (!own || !session.initiative || own.scenarioId !== session.activeScenarioId)
+        if (!own || !fight || own.scenarioId !== session.activeScenarioId)
             throw new ConvexError('There is no fight to roll for.');
 
         if (value === null)
             throw new ConvexError('Type the number you rolled.');
 
-        if (session.initiative.begun)
+        if (fight.begun)
             throw new ConvexError('The turns have begun. Ask the GM to add your roll.');
 
-        if (hasRolled(session.initiative, own._id))
+        if (hasRolled(fight, own._id))
             return null;
 
         const kinds = await kindsOn(ctx, session);
-        const fight = withRoll(session.initiative, { id: own._id, kind: own.kind }, value, (id) => kinds.get(id), session.system ?? '5e');
 
-        await ctx.db.patch('sessions', sessionId, { initiative: fight });
+        await setState(ctx, sessionId, { initiative: withRoll(fight, { id: own._id, kind: own.kind }, value, (id) => kinds.get(id), session.system ?? '5e') });
 
         return null;
     },
@@ -1373,13 +1414,14 @@ export const endTurn = mutation({
         const userId = await requireUser(ctx);
         const session = await sessionOf(ctx, sessionId);
         const own = await ownToken(ctx, sessionId, userId);
+        const fight = await fightOf(ctx, sessionId);
 
-        if (!own || !session.initiative || session.initiative.turn !== own._id)
+        if (!own || !fight || fight.turn !== own._id)
             return null;
 
         const kinds = await kindsOn(ctx, session);
 
-        await ctx.db.patch('sessions', sessionId, { initiative: nextTurn(session.initiative, (id) => kinds.has(id)) });
+        await setState(ctx, sessionId, { initiative: nextTurn(fight, (id) => kinds.has(id)) });
 
         return null;
     },
@@ -1397,7 +1439,7 @@ export const setCheck = mutation({
 
         if (!check)
         {
-            await ctx.db.patch('sessions', sessionId, { check: undefined });
+            await setState(ctx, sessionId, { check: undefined });
 
             return null;
         }
@@ -1411,7 +1453,7 @@ export const setCheck = mutation({
         if (asked.length === 0)
             throw new ConvexError('Pick who rolls.');
 
-        await ctx.db.patch('sessions', sessionId, { check: { text, asked, rolls: [] } });
+        await setState(ctx, sessionId, { check: { text, asked, rolls: [] } });
 
         return null;
     },
@@ -1423,20 +1465,23 @@ export const rollCheck = mutation({
     handler: async (ctx, { sessionId, roll }) =>
     {
         const userId = await requireUser(ctx);
-        const session = await sessionOf(ctx, sessionId);
+
+        await sessionOf(ctx, sessionId);
+
         const own = await ownToken(ctx, sessionId, userId);
+        const check = (await stateOf(ctx, sessionId))?.check;
         const value = cleanRoll(roll);
 
-        if (!own || !session.check || !session.check.asked.includes(own._id))
+        if (!own || !check || !check.asked.includes(own._id))
             throw new ConvexError('There is no check to roll for.');
 
         if (value === null)
             throw new ConvexError('Type the number you rolled.');
 
-        if (session.check.rolls.some((entry) => entry.tokenId === own._id))
+        if (check.rolls.some((entry) => entry.tokenId === own._id))
             return null;
 
-        await ctx.db.patch('sessions', sessionId, { check: { ...session.check, rolls: [...session.check.rolls, { tokenId: own._id, roll: value }] } });
+        await setState(ctx, sessionId, { check: { ...check, rolls: [...check.rolls, { tokenId: own._id, roll: value }] } });
 
         return null;
     },
@@ -1456,7 +1501,8 @@ export const end = mutation({
         for (const player of players)
             await dropToken(ctx, player);
 
-        await ctx.db.patch('sessions', sessionId, { live: false, frozen: false, initiative: undefined, check: undefined, notesRead: undefined });
+        await ctx.db.patch('sessions', sessionId, { live: false, frozen: false });
+        await setState(ctx, sessionId, { initiative: undefined, check: undefined, notesRead: undefined });
 
         const scenario = session.activeScenarioId ? await scenarioOf(ctx, sessionId, session.activeScenarioId) : null;
 
@@ -1560,10 +1606,11 @@ export const sendPing = mutation({
 
 /** The last spell effect on the map being played, played like a ping, see Spell in types.ts. */
 export const spell = query({
-    args: { sessionId: v.id('sessions') },
-    handler: async (ctx, { sessionId }): Promise<Spell | null> =>
+    args: { sessionId: v.id('sessions'), asPlayer: v.optional(v.boolean()) },
+    handler: async (ctx, { sessionId, asPlayer }): Promise<Spell | null> =>
     {
         const session = await memberOf(ctx, sessionId);
+        const userId = await getAuthUserId(ctx);
         const doc = session
             ? await ctx.db
                 .query('casts')
@@ -1572,6 +1619,9 @@ export const spell = query({
             : null;
 
         if (!session || !doc || !session.live || doc.scenarioId !== session.activeScenarioId)
+            return null;
+
+        if (doc.secret === true && (session.ownerId !== userId || asPlayer === true))
             return null;
 
         return { kind: doc.kind, from: doc.from, to: doc.to, element: doc.element, at: doc.at };
@@ -1610,7 +1660,8 @@ export const cast = mutation({
             .query('casts')
             .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
             .unique();
-        const row = { sessionId, scenarioId, ...shape, at: Date.now() };
+        const secret = session.ownerId === userId && (await givesAway(ctx, sessionId, scenario, [shape.from, shape.to]));
+        const row = { sessionId, scenarioId, ...shape, secret: secret || undefined, at: Date.now() };
 
         if (doc)
             await ctx.db.replace('casts', doc._id, row);
@@ -1726,7 +1777,7 @@ export const hit = mutation({
         const session = await sessionOf(ctx, sessionId);
         const host = session.ownerId === userId;
         const scenarioId = session.activeScenarioId;
-
+        const fight = await fightOf(ctx, sessionId);
         const own = host ? null : await ownToken(ctx, sessionId, userId);
 
         if (!host && !own)
@@ -1740,7 +1791,7 @@ export const hit = mutation({
         if (!host && session.frozen === true)
             throw new ConvexError('The GM froze the table.');
 
-        if (own && waitsTurn(session, own._id))
+        if (own && waitsTurn(fight, own._id))
             throw new ConvexError('Wait for your turn.');
 
         if (attackerId && !host)
@@ -1769,7 +1820,7 @@ export const hit = mutation({
             if (!host && !seen)
                 continue;
 
-            if (own && kind === 'attack' && !mayHurt(session.initiative !== undefined, own._id, { id: token._id, summonOf: token.summonOf }))
+            if (own && kind === 'attack' && !mayHurt(fight !== undefined, own._id, { id: token._id, summonOf: token.summonOf }))
                 continue;
 
             const { after, died, downed } = hitOn(token, kind, points);
@@ -1812,7 +1863,7 @@ export const hit = mutation({
         if (targets.length === 0)
             return null;
 
-        if (session.initiative)
+        if (fight)
             await logHit(ctx, { sessionId, by: by ? by.name : 'GM', color: by ? by.color : gmColorOf(session), kind, amount: points, targets: logged });
 
         const doc = await ctx.db
@@ -1914,7 +1965,7 @@ export const draw = mutation({
         if (!host && !owner)
             throw new ConvexError('That is not your token.');
 
-        const allowed = session.live === true && token.scenarioId === session.activeScenarioId && (host || (session.frozen !== true && !waitsTurn(session, owner?._id ?? tokenId)));
+        const allowed = session.live === true && token.scenarioId === session.activeScenarioId && (host || (session.frozen !== true && !waitsTurn(await fightOf(ctx, token.sessionId), owner?._id ?? tokenId)));
         const scenario = points && allowed ? await scenarioOf(ctx, token.sessionId, token.scenarioId) : null;
 
         if (!points || !scenario)
@@ -2003,9 +2054,10 @@ export const marks = query({
             .query('marks')
             .withIndex('by_sessionId_and_userId', (q) => q.eq('sessionId', sessionId))
             .take(maxPlayers + 1);
+        const host = session.ownerId === userId && asPlayer !== true;
 
         return docs
-            .filter((doc) => doc.scenarioId === session.activeScenarioId && (asPlayer === true || doc.userId !== userId))
+            .filter((doc) => doc.scenarioId === session.activeScenarioId && (asPlayer === true || doc.userId !== userId) && (host || doc.secret !== true))
             .map(({ _id, kind, from, to, rise, color }) => ({ id: _id, kind, from, to, rise, color }));
     },
 });
@@ -2051,11 +2103,14 @@ export const mark = mutation({
         if (!(await spend(ctx, userId, 'drag')))
             return null;
 
+        const scenario = token === null ? await scenarioOf(ctx, sessionId, session.activeScenarioId) : null;
+        const secret = scenario !== null && (await givesAway(ctx, sessionId, scenario, [mark.from, mark.to]));
         const row = {
             sessionId,
             scenarioId: session.activeScenarioId,
             userId,
             ...mark,
+            secret: secret || undefined,
             rise: mark.rise === undefined || !Number.isFinite(mark.rise) ? undefined : Math.min(9999, Math.abs(Math.round(mark.rise))),
             color: token?.color ?? gmColorOf(session),
             at: Date.now(),

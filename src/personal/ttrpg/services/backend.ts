@@ -44,15 +44,38 @@ export async function upload(blob: Blob): Promise<Id<'_storage'>>
     return post(await client.mutation(api.pictures.uploadUrl, {}), blob);
 }
 
-/** A player's picture for the chat: shrunk enough to fill a phone, see uploadUrl in convex/chat.ts. */
-export async function uploadChatPicture(sessionId: Id<'sessions'>, picture: File): Promise<Id<'_storage'>>
+/**
+ * A player's picture for the chat: shrunk enough to fill a phone, then sent to the /chat-picture
+ * route in convex/http.ts, which checks it before storing. authToken is the sign in, from
+ * useAuthToken.
+ */
+export async function uploadChatPicture(sessionId: Id<'sessions'>, picture: File, authToken: string | null): Promise<Id<'_storage'>>
 {
     const { blob } = await toWebp(picture, 1600).catch(() =>
     {
         throw new ConvexError('That picture could not be read. Pick another one.');
     });
+    const response = await fetch(`${siteUrl}/chat-picture?${new URLSearchParams({ session: sessionId }).toString()}`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${authToken ?? ''}`, 'Content-Type': blob.type },
+        body: blob,
+    });
 
-    return post(await client.mutation(api.chat.uploadUrl, { sessionId }), blob);
+    if (response.status === 413 || response.status === 415)
+        throw new ConvexError(refused);
+
+    if (response.status === 429)
+        throw new ConvexError('Too many pictures. Wait a moment and try again.');
+
+    if (response.status === 403)
+        throw new ConvexError('Join the session to chat.');
+
+    if (!response.ok)
+        throw new Error('The picture did not upload. Check the connection and try again.');
+
+    const { storageId } = (await response.json()) as { storageId: Id<'_storage'> };
+
+    return storageId;
 }
 
 /** Sends a file to a one-time upload address from Convex. */

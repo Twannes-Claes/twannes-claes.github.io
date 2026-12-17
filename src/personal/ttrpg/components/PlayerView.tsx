@@ -385,7 +385,7 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
     const tokens = useQuery(api.play.tokens, { sessionId, asPlayer: onTable });
     const fog = useQuery(api.play.fog, { sessionId });
     const ping = useQuery(api.play.ping, { sessionId });
-    const spell = useQuery(api.play.spell, { sessionId });
+    const spell = useQuery(api.play.spell, { sessionId, asPlayer: onTable });
     const cast = useMutation(api.play.cast);
     const lastHit = useQuery(api.play.lastHit, { sessionId, asPlayer: onTable });
     const decals = useQuery(api.play.decals, { sessionId, asPlayer: onTable });
@@ -522,7 +522,7 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
 
     // A player's picture is uploaded first, then sent like a line. Never a handout, see convex/chat.ts.
     const sendMessage = ({ text, to, toGm, picture }: ChatSend) =>
-        (picture ? uploadChatPicture(sessionId, picture) : Promise.resolve(undefined))
+        (picture ? uploadChatPicture(sessionId, picture, authToken) : Promise.resolve(undefined))
             .then((storageId) => sendChat({ sessionId, text, to: to as Id<'tokens'> | undefined, toGm, storageId }))
             .then((sent) =>
             {

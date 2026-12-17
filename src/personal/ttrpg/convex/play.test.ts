@@ -378,6 +378,91 @@ describe('hits', () =>
     });
 });
 
+describe('rulers and spells', () =>
+{
+    const from = (x: number) => ({ kind: 'ruler' as const, from: { x, y: 125 }, to: { x: 125, y: 300 } });
+
+    test('a GM ruler from or to a monster players cannot see stays on GM screens', async () =>
+    {
+        const { aliceAs, gmAs, sessionId } = await table();
+
+        // From the hidden Imp.
+        await gmAs.mutation(api.play.mark, { sessionId, mark: from(325) });
+        expect(await aliceAs.query(api.play.marks, { sessionId })).toEqual([]);
+        expect(await gmAs.query(api.play.marks, { sessionId, asPlayer: true })).toEqual([]);
+
+        // To the Ogre behind the wall.
+        await gmAs.mutation(api.play.mark, { sessionId, mark: { kind: 'ruler', from: { x: 125, y: 300 }, to: { x: 775, y: 125 } } });
+        expect(await aliceAs.query(api.play.marks, { sessionId })).toEqual([]);
+
+        // From the Goblin in plain sight.
+        await gmAs.mutation(api.play.mark, { sessionId, mark: from(275) });
+        expect(await aliceAs.query(api.play.marks, { sessionId })).toHaveLength(1);
+    });
+
+    test('a GM spell cast from a hidden monster plays only on GM screens', async () =>
+    {
+        const { aliceAs, gmAs, sessionId } = await table();
+        const spell = { sessionId, kind: 'cone' as const, from: { x: 325, y: 125 }, to: { x: 125, y: 125 }, element: 'fire' as const };
+
+        await gmAs.mutation(api.play.cast, spell);
+        expect(await aliceAs.query(api.play.spell, { sessionId })).toBeNull();
+        expect(await gmAs.query(api.play.spell, { sessionId, asPlayer: true })).toBeNull();
+        expect(await gmAs.query(api.play.spell, { sessionId })).not.toBeNull();
+
+        await gmAs.mutation(api.play.cast, { ...spell, from: { x: 275, y: 125 } });
+        expect(await aliceAs.query(api.play.spell, { sessionId })).not.toBeNull();
+    });
+
+    test('a player\'s ruler is shared as before', async () =>
+    {
+        const { aliceAs, bobAs, sessionId } = await table();
+
+        await aliceAs.mutation(api.play.mark, { sessionId, mark: from(325) });
+        expect(await bobAs.query(api.play.marks, { sessionId })).toHaveLength(1);
+    });
+});
+
+describe('the session document', () =>
+{
+    test('turns, rolls, checks and notes read leave it untouched, so other queries do not rerun', async () =>
+    {
+        const { aliceAs, bobAs, gmAs, t, sessionId, aliceToken, bobToken } = await table();
+        const session = () => t.run((ctx) => ctx.db.get('sessions', sessionId));
+        const status = () => gmAs.query(api.play.status, { sessionId: sessionId as string });
+        const before = await session();
+
+        await gmAs.mutation(api.play.setInitiative, { sessionId, initiative: { begun: false, round: 1, order: [], turn: null } });
+        await aliceAs.mutation(api.play.rollInitiative, { sessionId, roll: 18 });
+        await bobAs.mutation(api.play.rollInitiative, { sessionId, roll: 7 });
+
+        const rolled = (await status())?.initiative;
+
+        await gmAs.mutation(api.play.setInitiative, { sessionId, initiative: { ...rolled!, begun: true, turn: aliceToken } });
+        await aliceAs.mutation(api.play.endTurn, { sessionId });
+        await gmAs.mutation(api.play.setCheck, { sessionId, check: { text: 'Stealth', asked: [aliceToken] } });
+        await aliceAs.mutation(api.play.rollCheck, { sessionId, roll: 14 });
+        await gmAs.mutation(api.play.readNote, { sessionId, noteId: 'trap' });
+
+        expect(await session()).toEqual(before);
+
+        const after = await status();
+
+        expect(after?.initiative?.turn).toBe(bobToken);
+        expect(after?.check?.rolls).toEqual([{ tokenId: aliceToken, roll: 14 }]);
+        expect(after?.notesRead).toEqual(['trap']);
+        expect((await aliceAs.query(api.play.status, { sessionId: sessionId as string }))?.playerCheck).toEqual({ text: 'Stealth', rolled: true });
+
+        await gmAs.mutation(api.play.end, { sessionId });
+
+        const ended = await status();
+
+        expect(ended?.initiative).toBeNull();
+        expect(ended?.check).toBeNull();
+        expect(ended?.notesRead).toEqual([]);
+    });
+});
+
 describe('the GM only', () =>
 {
     test('a player changes only their own numbers and conditions', async () =>
@@ -496,5 +581,141 @@ describe('chat and dice', () =>
         vi.stubEnv('OWNER_ID', gm);
         expect(await gmAs.query(api.feedback.list, {})).toHaveLength(1);
         vi.unstubAllEnvs();
+    });
+});
+
+describe('every other door', () =>
+{
+    test('a player cannot reach the GM\'s sessions, music, monsters, uploads or the owner\'s lists', async () =>
+    {
+        const { aliceAs, sessionId } = await table();
+        const refused = [
+            () => aliceAs.query(api.sessions.list, {}),
+            () => aliceAs.mutation(api.sessions.create, { name: 'Mine now' }),
+            () => aliceAs.mutation(api.sessions.rename, { sessionId, name: 'Mine now' }),
+            () => aliceAs.mutation(api.sessions.remove, { sessionId }),
+            () => aliceAs.query(api.music.list, {}),
+            () => aliceAs.mutation(api.music.save, { name: 'Song', link: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }),
+            () => aliceAs.query(api.presets.list, {}),
+            () => aliceAs.mutation(api.presets.save, { name: 'Wolf', markdown: '', downs: true, color: '#aa0000' }),
+            () => aliceAs.mutation(api.pictures.uploadUrl, {}),
+            () => aliceAs.query(api.hosts.overview, {}),
+            () => aliceAs.query(api.feedback.list, {}),
+        ];
+
+        for (const call of refused)
+            await expect(call()).rejects.toThrow();
+
+        expect(await aliceAs.query(api.play.status, { sessionId: sessionId as string })).not.toBeNull();
+    });
+
+    test('a host who is not the owner cannot approve hosts or read feedback', async () =>
+    {
+        const { gmAs } = await table();
+
+        await expect(gmAs.query(api.hosts.overview, {})).rejects.toThrow();
+        await expect(gmAs.query(api.feedback.list, {})).rejects.toThrow();
+    });
+
+    test('nobody signed in gets nothing and changes nothing', async () =>
+    {
+        const { t, sessionId, goblin } = await table();
+
+        expect(await t.query(api.play.status, { sessionId: sessionId as string })).toBeNull();
+        await expect(t.mutation(api.play.hide, { tokenId: goblin, hidden: true })).rejects.toThrow();
+        await expect(t.mutation(api.chat.send, { sessionId, text: 'hi' })).rejects.toThrow();
+        await expect(t.mutation(api.hosts.ask, {})).rejects.toThrow();
+    });
+
+    test('saved characters need Discord and stay their owner\'s', async () =>
+    {
+        const { t, aliceAs } = await table();
+        const character = { name: 'Vex', color: '#3366ff', size: 'medium' as const, maxHp: 20, ac: 14, perception: 12 };
+        const [carol, dave] = await t.run(async (ctx) => [await ctx.db.insert('users', { name: 'Carol' }), await ctx.db.insert('users', { name: 'Dave' })]);
+        const carolAs = t.withIdentity({ subject: `${carol}|test` });
+        const daveAs = t.withIdentity({ subject: `${dave}|test` });
+
+        await expect(aliceAs.mutation(api.characters.save, character)).rejects.toThrow(/Discord/);
+
+        const characterId = await carolAs.mutation(api.characters.save, character);
+
+        await expect(daveAs.mutation(api.characters.remove, { characterId })).rejects.toThrow();
+        await expect(daveAs.mutation(api.characters.save, { ...character, characterId, name: 'Stolen' })).rejects.toThrow();
+        await expect(daveAs.mutation(api.characters.saveCompanion, { characterId, name: 'Wolf', size: 'medium', maxHp: 10, ac: 12 })).rejects.toThrow();
+        expect(await daveAs.query(api.characters.mine, {})).toHaveLength(0);
+        expect(await carolAs.query(api.characters.mine, {})).toHaveLength(1);
+    });
+});
+
+describe('rates', () =>
+{
+    test('a new anonymous sign-in does not start the feedback count over', async () =>
+    {
+        const { t, gmAs } = await table();
+        const note = { kind: 'bug' as const, text: 'Spam', context: { page: '/ttrpg', width: 400, height: 800, style: 'modern' as const, theme: 'dark' as const } };
+        const fresh = async () => t.withIdentity({ subject: `${await t.run((ctx) => ctx.db.insert('users', { isAnonymous: true }))}|test` });
+
+        for (let sent = 0; sent < 20; sent++)
+            await (await fresh()).mutation(api.feedback.send, note);
+
+        await expect((await fresh()).mutation(api.feedback.send, note)).rejects.toThrow(/Too many/);
+
+        // Someone signed in with Discord has their own count.
+        await gmAs.mutation(api.feedback.send, note);
+    });
+});
+
+describe('chat pictures', () =>
+{
+    const post = (as: { fetch: (path: string, init?: RequestInit) => Promise<Response> }, sessionId: string, bytes: number, type = 'image/webp') =>
+        as.fetch(`/chat-picture?session=${sessionId}`, { method: 'POST', headers: { 'Content-Type': type, 'Content-Length': String(bytes) }, body: new Uint8Array(bytes) });
+    const stored = (t: Awaited<ReturnType<typeof table>>['t']) => t.run(async (ctx) => (await ctx.db.system.query('_storage').collect()).length);
+
+    test('are checked before anything is stored', async () =>
+    {
+        const { t, aliceAs, strangerAs, sessionId } = await table();
+
+        expect((await t.fetch(`/chat-picture?session=${sessionId}`, { method: 'POST' })).status).toBe(401);
+        expect((await post(strangerAs, sessionId, 100)).status).toBe(403);
+        expect((await post(aliceAs, 'nonsense', 100)).status).toBe(403);
+        expect((await post(aliceAs, sessionId, 100, 'image/svg+xml')).status).toBe(415);
+        expect((await post(aliceAs, sessionId, 9 * 1024 * 1024)).status).toBe(413);
+        expect(await stored(t)).toBe(0);
+    });
+
+    test('a player\'s picture goes into the chat', async () =>
+    {
+        const { t, aliceAs, bobAs, sessionId } = await table();
+        const response = await post(aliceAs, sessionId, 100);
+        const { storageId } = (await response.json()) as { storageId: Id<'_storage'> };
+
+        expect(await stored(t)).toBe(1);
+        expect(await aliceAs.mutation(api.chat.send, { sessionId, text: '', storageId })).toBe(true);
+        expect((await bobAs.query(api.chat.list, { sessionId })).some((message) => message.picture)).toBe(true);
+    });
+});
+
+describe('deleting a session', () =>
+{
+    test('takes its chat, pictures, rulers and table state with it', async () =>
+    {
+        const { t, aliceAs, gmAs, sessionId } = await table();
+        const response = await aliceAs.fetch(`/chat-picture?session=${sessionId}`, { method: 'POST', headers: { 'Content-Type': 'image/webp', 'Content-Length': '100' }, body: new Uint8Array(100) });
+        const { storageId } = (await response.json()) as { storageId: Id<'_storage'> };
+
+        await aliceAs.mutation(api.chat.send, { sessionId, text: '', storageId });
+        await aliceAs.mutation(api.play.mark, { sessionId, mark: { kind: 'ruler', from: { x: 125, y: 125 }, to: { x: 225, y: 125 } } });
+        await gmAs.mutation(api.play.readNote, { sessionId, noteId: 'trap' });
+        await gmAs.mutation(api.sessions.remove, { sessionId });
+
+        const left = await t.run(async (ctx) => [
+            ...(await ctx.db.query('messages').collect()),
+            ...(await ctx.db.query('marks').collect()),
+            ...(await ctx.db.query('tableState').collect()),
+            ...(await ctx.db.query('tokens').collect()),
+            ...(await ctx.db.system.query('_storage').collect()),
+        ]);
+
+        expect(left).toEqual([]);
     });
 });

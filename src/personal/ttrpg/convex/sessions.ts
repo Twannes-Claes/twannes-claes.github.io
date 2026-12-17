@@ -201,6 +201,14 @@ export const remove = mutation({
         if (guesses)
             await ctx.db.delete('guesses', guesses._id);
 
+        const state = await ctx.db
+            .query('tableState')
+            .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
+            .unique();
+
+        if (state)
+            await ctx.db.delete('tableState', state._id);
+
         const ping = await ctx.db
             .query('pings')
             .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
@@ -248,6 +256,14 @@ export const remove = mutation({
 
         for (const decal of decals)
             await ctx.db.delete('decals', decal._id);
+
+        const marks = await ctx.db
+            .query('marks')
+            .withIndex('by_sessionId_and_userId', (q) => q.eq('sessionId', sessionId))
+            .take(100);
+
+        for (const mark of marks)
+            await ctx.db.delete('marks', mark._id);
 
         await clearRolls(ctx, sessionId);
         await clearHitLog(ctx, sessionId);

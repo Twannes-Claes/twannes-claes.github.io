@@ -7,7 +7,7 @@ import { undoneOn } from '../map/health';
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { requireSession } from './access';
-import { scenarioOf } from './play';
+import { fightOf, scenarioOf, setState } from './play';
 import { tokenValidator } from './schema';
 import { refreshSight } from './sight';
 
@@ -93,7 +93,7 @@ export const undo = mutation({
         if (!doc || doc._id !== hitId)
             throw new ConvexError('Only the last hit can be undone.');
 
-        let fight = session.initiative;
+        let fight = await fightOf(ctx, sessionId);
         let revived = false;
 
         for (const target of doc.targets)
@@ -129,7 +129,7 @@ export const undo = mutation({
 
         if (revived)
         {
-            await ctx.db.patch('sessions', sessionId, { initiative: fight });
+            await setState(ctx, sessionId, { initiative: fight });
 
             const scenario = session.activeScenarioId ? await scenarioOf(ctx, sessionId, session.activeScenarioId) : null;
 

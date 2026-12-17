@@ -221,19 +221,26 @@ export default defineSchema({
         secretSaves: v.optional(v.boolean()),
         /** The game it is played in. Missing is 5e. */
         system: v.optional(systemValidator),
-        /** The fight on the map being played, only for the host, see Initiative in types.ts. */
-        initiative: v.optional(initiativeValidator),
-        /** The group check out to the players, only whole for the host, see GroupCheck in types.ts. */
-        check: v.optional(checkValidator),
         /** Whoever comes after the current turn hears so, see Up next in PLAN.md. */
         upNext: v.optional(v.boolean()),
         /** The GM's colour on every screen: their chat, pings, rulers and lines. Missing is the app's purple. */
         gmColor: v.optional(v.string()),
         /** Players' whispers to each other stay between them, the GM does not see them. */
         privateWhispers: v.optional(v.boolean()),
+    }).index('by_ownerId', ['ownerId']),
+    /**
+     * What changes often while a session is played, one row each, kept off the session document
+     * that every query at the table reads, see stateOf in play.ts.
+     */
+    tableState: defineTable({
+        sessionId: v.id('sessions'),
+        /** The fight on the map being played, only for the host, see Initiative in types.ts. */
+        initiative: v.optional(initiativeValidator),
+        /** The group check out to the players, only whole for the host, see GroupCheck in types.ts. */
+        check: v.optional(checkValidator),
         /** The notes the host opened while live, drawn paler, cleared by Start and End session. */
         notesRead: v.optional(v.array(v.string())),
-    }).index('by_ownerId', ['ownerId']),
+    }).index('by_sessionId', ['sessionId']),
     /**
      * Who stands where while a session is played. Players' tokens carry their anonymous user, so a
      * phone that comes back finds its own. Not part of the scenario, so a move never rewrites the map.
@@ -281,6 +288,8 @@ export default defineSchema({
         from: v.object({ x: v.number(), y: v.number() }),
         to: v.object({ x: v.number(), y: v.number() }),
         element: v.union(v.literal('fire'), v.literal('frost'), v.literal('lightning'), v.literal('acid'), v.literal('radiant')),
+        /** Like a mark's: a GM's that would give away a monster the players cannot see. */
+        secret: v.optional(v.boolean()),
         at: v.number(),
     }).index('by_sessionId', ['sessionId']),
     /**
@@ -378,6 +387,8 @@ export default defineSchema({
         rise: v.optional(v.number()),
         /** The player's ring colour. Missing for the host, drawn in the GM's colour. */
         color: v.optional(v.string()),
+        /** A GM's that lands on a monster the players cannot see, so only GM screens get it, see givesAway. */
+        secret: v.optional(v.boolean()),
         /** The last change, so one left by a closed phone still goes, see dropMark. */
         at: v.number(),
     }).index('by_sessionId_and_userId', ['sessionId', 'userId']),
@@ -445,7 +456,8 @@ export default defineSchema({
         .index('by_storageId', ['storageId']),
     /** How often each player did something lately, so a script cannot spam it, see limits.ts. */
     limits: defineTable({
-        userId: v.id('users'),
+        /** None for the count every anonymous player shares, see spend in limits.ts. */
+        userId: v.optional(v.id('users')),
         rate: v.string(),
         count: v.number(),
         /** When the current window of counting began. */
