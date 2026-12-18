@@ -259,9 +259,9 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
 
             return done();
         },
-        rest: () =>
+        rest: (tokenId) =>
         {
-            setTokens((current) => current.map((token) => (token.kind === 'player' && !token.summonOf ? { ...token, ...restedOn(token) } : token)));
+            setTokens((current) => current.map((token) => (token.kind === 'player' && !token.summonOf && (!tokenId || token.id === tokenId) ? { ...token, ...restedOn(token) } : token)));
 
             return done();
         },

@@ -1,6 +1,6 @@
 import { faArrowUp, faEyeSlash, faShield, faSkull, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
 
-import type { Cell, CreatureSize, Decal, Grid, HealthState, Point, Scenario, Token } from '../types';
+import type { Cell, CreatureSize, Decal, Grid, HealthState, Point, Scenario, Token, Wall } from '../types';
 import { conditionKind, type ConditionKind } from '../content/conditions.ts';
 
 import { toWorld, type Camera } from './camera.ts';
@@ -51,6 +51,8 @@ export interface Scene
     tokens: (Lifted & { alpha?: number })[];
     /** Edit mode: walls and the spawn point show. */
     editing: boolean;
+    /** The GM view: every door is marked, never on a screen the players see. */
+    doors: boolean;
     /** On a phone, the player's own token, which gets a pulsing ring. */
     own: string | null;
     /** When the own token last came to rest, on the clock frames are drawn with. Its ring waits a
@@ -1289,6 +1291,33 @@ function drawSpawn(ctx: CanvasRenderingContext2D, at: Point, radius: number)
     ctx.fill();
 }
 
+/** A thin line on every door, dark at the edge to read on any picture, dashed while open. */
+function markDoors(ctx: CanvasRenderingContext2D, walls: Wall[], zoom: number)
+{
+    ctx.save();
+    ctx.lineCap = 'butt';
+
+    for (const wall of walls)
+    {
+        if (!wall.door)
+            continue;
+
+        ctx.beginPath();
+        ctx.moveTo(wall.x1, wall.y1);
+        ctx.lineTo(wall.x2, wall.y2);
+        ctx.setLineDash([]);
+        ctx.strokeStyle = faded(ground, 0.75);
+        ctx.lineWidth = 7 / zoom;
+        ctx.stroke();
+        ctx.setLineDash(wall.door.open ? [6 / zoom, 6 / zoom] : []);
+        ctx.strokeStyle = doorColour;
+        ctx.lineWidth = 3 / zoom;
+        ctx.stroke();
+    }
+
+    ctx.restore();
+}
+
 /**
  * Draws one frame: the background or a plain floor, the grid, the walls, the tokens, the fog and
  * the mist.
@@ -1297,7 +1326,7 @@ function drawSpawn(ctx: CanvasRenderingContext2D, at: Point, radius: number)
  */
 export function render(
     ctx: CanvasRenderingContext2D,
-    { scenario, background, picture, tokens, editing, own, ownRestedAt, motion, fog, fogLook, time, beneath, decals = [], drops = [], wounds = true, turn = null }: Scene,
+    { scenario, background, picture, tokens, editing, doors, own, ownRestedAt, motion, fog, fogLook, time, beneath, decals = [], drops = [], wounds = true, turn = null }: Scene,
     camera: Camera,
     viewport: Viewport,
 )
@@ -1455,6 +1484,10 @@ export function render(
 
     if (fog)
         drawFog(ctx, fog, scenario, time, fogLook);
+
+    // Over the fog, or the GM could not make out a door the players have not found.
+    if (doors)
+        markDoors(ctx, scenario.walls, camera.zoom);
 
     // Over the fog of war, so a poison cloud shows where the players have not been.
     drawMists(ctx, scenario, motion ? time : 0);

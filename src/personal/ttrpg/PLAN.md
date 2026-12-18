@@ -1815,6 +1815,34 @@ snowflakes looked like a cartoon, and it stuttered.
   the weather fades in once it is ready. The least intensity is 5%. Snow over 50% builds into a storm:
   a hard wind, twice the flakes and a white haze.
 
+**82. Token numbers and blood in the new look.** In `map/render.ts`:
+
+- **AC and HP:** the label the GM sees on a token looks dated next to the rest of the app. Redraw it in
+  the new style, still readable at a glance and at any zoom, in every style and theme.
+- **Blood:** nicer looking, both on hurt tokens (the red and its drips) and on the ground (trails and
+  the pools under a body).
+
+- **Built.** AC and HP sit on a small dark card in the look of the tooltips: AC behind a muted shield, HP
+  over a slim bar in the colour of how hurt it is, temp HP as a blue +4. A hurt token reddens from the rim,
+  with drops running down once bloodied. Pools have splashes, and trail drops are solid, so a smear has no
+  seams.
+
+**83. Doors at a glance.** In the GM view a door only shows under the pointer. Mark every door all the
+time with something small and quiet, a line or a door icon on its wall, in `map/render.ts` or
+`map/tools.ts`. Open and closed read apart, and the hover stays as it is. Only the GM sees it: never
+on a player's screen or the table screen.
+
+- **Built.** A thin line in the door colour on every door (`markDoors` in `map/render.ts`), dark at the
+  edge to read on any picture, whole when closed and dashed when open. Over the fog, so doors the players
+  have not found show too.
+
+**84. Rest one player.** A Rest button on each player in the GM's Players panel, beside the Rest for
+everyone in the Table drawer. It does the same for that one player: full HP, no temp HP and no
+conditions (`restedOn` in `map/health.ts`).
+
+- **Built.** A bed button on each player's row, asking first. `rest` in `convex/play.ts` takes the one
+  player, and only the host may name someone else.
+
 ### Dropped
 
 - **Rectangle wall tool.** Chains of walls and the `.dd2vtt` import cover rooms.

@@ -1157,6 +1157,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         onSetAura={local.setAura}
                         onSetSize={local.setSize}
                         grid={active.grid}
+                        onRest={local.rest}
                         onKick={(id) => report(local.kick(id))}
                         onAdd={testCount < maxPlayers ? local.addPlayer : undefined}
                         onSetDetails={local.setPlayer}

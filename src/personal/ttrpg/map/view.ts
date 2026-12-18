@@ -1180,6 +1180,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             picture: loaded,
             tokens: withRings(scenario, landing ? [...fadeTokens(visible, time), landing] : fadeTokens(visible, time), time),
             editing: !fogEnabled,
+            doors: peek,
             own,
             ownRestedAt,
             motion: !calm.matches,

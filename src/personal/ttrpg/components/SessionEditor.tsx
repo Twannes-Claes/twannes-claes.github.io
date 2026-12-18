@@ -280,7 +280,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
             undoHit: (hitId) => friendly(undoHit({ sessionId: id, hitId: hitId as Id<'hitLog'> })),
             decals: decals ?? noDecals,
             clearDecals: () => friendly(clearDecals({ sessionId: id })),
-            rest: () => friendly(rest({ sessionId: id })),
+            rest: (tokenId) => friendly(rest({ sessionId: id, tokenId: tokenId as Id<'tokens'> | undefined })),
             fog: fog ?? null,
             saveFog: (shared, forget) => friendly(saveFog({ sessionId: id, ...shared, forget })),
             resetFog: () => friendly(resetFog({ sessionId: id })),

@@ -1183,6 +1183,26 @@ describe('rest', () =>
         expect((await tokenAt(bobToken))?.hp).toBe(20);
         expect((await tokenAt(goblin))?.hp).toBe(2);
     });
+
+    test('the GM rests one player, and a player nobody else', async () =>
+    {
+        const { t, gmAs, aliceAs, sessionId, aliceToken, bobToken, goblin, tokenAt } = await table();
+
+        await t.run((ctx) => ctx.db.patch('tokens', aliceToken, { hp: 3 }));
+        await t.run((ctx) => ctx.db.patch('tokens', bobToken, { hp: 5, tempHp: 4, conditions: [{ id: 'prone' }] }));
+        await t.run((ctx) => ctx.db.patch('tokens', goblin, { hp: 2 }));
+
+        await expect(aliceAs.mutation(api.play.rest, { sessionId, tokenId: bobToken })).rejects.toThrow(/Only the GM/);
+
+        expect((await tokenAt(bobToken))?.hp).toBe(5);
+
+        await gmAs.mutation(api.play.rest, { sessionId, tokenId: bobToken });
+        await gmAs.mutation(api.play.rest, { sessionId, tokenId: goblin });
+
+        expect(await tokenAt(bobToken)).toMatchObject({ hp: 20, tempHp: 0, conditions: [] });
+        expect((await tokenAt(aliceToken))?.hp).toBe(3);
+        expect((await tokenAt(goblin))?.hp).toBe(2);
+    });
 });
 
 type Table = Awaited<ReturnType<typeof table>>;

@@ -2863,6 +2863,17 @@ html:has(.ttrpg[data-theme='light']) {
         anchor-name: --ttrpg-bar;
     }
 
+    /* One bar that wraps anywhere, as a group of labelled buttons is wider than a phone. */
+    .ttrpg-dock__group {
+        display: contents;
+    }
+
+    .ttrpg-dock__group > .ttrpg-segment,
+    .ttrpg-dock__group > * > .ttrpg-segment {
+        gap: 0.4rem;
+        padding-inline: 0.6rem;
+    }
+
     .ttrpg-corner {
         bottom: max(16px, env(safe-area-inset-bottom), calc(anchor(--ttrpg-bar top, 0px) + 8px));
     }

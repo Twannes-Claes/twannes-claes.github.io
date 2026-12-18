@@ -1843,10 +1843,13 @@ export const clearDecals = mutation({
     },
 });
 
-/** The host gives every player a rest, a player only themselves, see restedOn in map/health.ts. */
+/**
+ * The host gives every player a rest, or only the one given, a player only themselves, see restedOn
+ * in map/health.ts.
+ */
 export const rest = mutation({
-    args: { sessionId: v.id('sessions') },
-    handler: async (ctx, { sessionId }) =>
+    args: { sessionId: v.id('sessions'), tokenId: v.optional(v.id('tokens')) },
+    handler: async (ctx, { sessionId, tokenId }) =>
     {
         const userId = await requireUser(ctx);
         const session = await sessionOf(ctx, sessionId);
@@ -1855,7 +1858,12 @@ export const rest = mutation({
         if (session.ownerId !== userId && !own)
             throw new ConvexError('Join the session to rest.');
 
-        const players = own ? [own] : (await tokensOf(ctx, sessionId)).filter((token) => token.kind === 'player' && !token.summonOf);
+        if (own && tokenId && tokenId !== own._id)
+            throw new ConvexError('Only the GM can rest someone else.');
+
+        const players = own
+            ? [own]
+            : (await tokensOf(ctx, sessionId)).filter((token) => token.kind === 'player' && !token.summonOf && (!tokenId || token._id === tokenId));
 
         for (const player of players)
         {

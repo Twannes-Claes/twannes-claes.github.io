@@ -1,5 +1,6 @@
 import {
     faArrowUpRightFromSquare,
+    faBed,
     faKey,
     faPlay,
     faQrcode,
@@ -67,6 +68,8 @@ interface PlayersProps
     onSetSize: (tokenId: string, size: CreatureSize) => Promise<void>;
     /** The open map's grid, to show how much of it each size takes. */
     grid: Grid;
+    /** Gives one a rest, see rest in convex/play.ts. */
+    onRest: (tokenId: string) => Promise<void>;
     /** Removes one from the table, or a test player from this screen. */
     onKick?: (tokenId: string, name: string) => void;
     /** Adds a test player, only before the session is live. */
@@ -85,7 +88,7 @@ interface PlayersProps
  * The Players button and its pop-out: who is at the table, with their numbers to change. Live
  * it lists who joined; before that the GM view's test players, see demoTokens.
  */
-export function Players({ tokens, onSetStats, system, onSetConditions, onSetAura, onSetSize, grid, onKick, onAdd, onSetDetails, onQr, onEnd, hidden = false }: PlayersProps)
+export function Players({ tokens, onSetStats, system, onSetConditions, onSetAura, onSetSize, grid, onRest, onKick, onAdd, onSetDetails, onQr, onEnd, hidden = false }: PlayersProps)
 {
     const [open, setOpen] = useState(false);
     // The one player opened under their row, and the one folding away.
@@ -93,6 +96,11 @@ export function Players({ tokens, onSetStats, system, onSetConditions, onSetAura
     const players = tokens.filter((token) => token.kind === 'player' && !token.summonOf);
     // Each player's companions right under them, so the GM sees their numbers too.
     const rowsShown = players.flatMap((player) => [player, ...tokens.filter((token) => token.summonOf === player.id)]);
+
+    const rest = ({ id, name }: Token) =>
+        void confirmAction(`Rest ${name}? They get full HP and lose temp HP and conditions.`, 'Rest')
+            .then((yes) => (yes ? onRest(id) : undefined))
+            .catch(fail());
 
     return (
         <>
@@ -137,6 +145,17 @@ export function Players({ tokens, onSetStats, system, onSetConditions, onSetAura
                                             <StatChips token={player} />
                                         </span>
                                     </button>
+                                    {!player.summonOf && player.maxHp !== undefined && (
+                                        <button
+                                            type="button"
+                                            className="ttrpg-icon-button ttrpg-icon-button--small"
+                                            aria-label={`Rest ${player.name}`}
+                                            title="Rest"
+                                            onClick={() => rest(player)}
+                                        >
+                                            <FontAwesomeIcon icon={faBed} />
+                                        </button>
+                                    )}
                                     {onKick && (
                                         <button
                                             type="button"
@@ -324,6 +343,7 @@ export function LiveControls({ live, scenarioId, grid, onSave, onContinued, hidd
                 onSetAura={live.setAura}
                 onSetSize={live.setSize}
                 grid={grid}
+                onRest={live.rest}
                 onKick={kick}
                 onQr={() => setShowQr(true)}
                 onEnd={end}
