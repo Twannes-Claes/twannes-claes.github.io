@@ -64,7 +64,7 @@ export interface Wall
     ring?: string;
 }
 
-/** A picture placed on the map, like a tree or a barrel. Uploaded by game masters, see PLAN.md. */
+/** A picture placed on the map, like a tree or a barrel. Uploaded by game masters. */
 export interface Prop
 {
     id: string;
@@ -773,8 +773,8 @@ export interface Draft
 }
 
 /**
- * An area of mist the GM puts on the map, see PLAN.md: drawn over the fog of war on every screen,
- * only a look, so it never blocks sight.
+ * An area of mist the GM puts on the map, see Mist and weather in PLAN.md: drawn over the fog of
+ * war on every screen, only a look, so it never blocks sight.
  */
 export interface Mist
 {
@@ -789,7 +789,7 @@ export interface Mist
 /** What drifts over a map on every screen, only a look, see map/weather.ts. */
 export type Weather = 'rain' | 'snow' | 'ash' | 'sand' | 'fireflies';
 
-/** One battle map of a session, see PLAN.md. */
+/** One battle map of a session. */
 export interface Scenario
 {
     id: string;

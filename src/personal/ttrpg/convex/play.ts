@@ -1446,7 +1446,7 @@ export const setBlood = mutation({
     },
 });
 
-/** The host turns Up next on or off, see PLAN.md. */
+/** The host turns Up next on or off, see Initiative in PLAN.md. */
 export const setUpNext = mutation({
     args: { sessionId: v.id('sessions'), upNext: v.boolean() },
     handler: async (ctx, { sessionId, upNext: on }) =>

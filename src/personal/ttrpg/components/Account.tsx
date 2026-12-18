@@ -22,7 +22,7 @@ import { StorageMeter } from './StorageMeter';
 
 /**
  * The dashboard behind sign in: the host's sessions, the player's saved characters, asking to
- * host, and for the owner everything else in one Admin card, see PLAN.md. Loaded on demand by
+ * host, and for the owner everything else in one Admin card. Loaded on demand by
  * pages/Dashboard.tsx, with Convex.
  */
 export function Account(slots: Slots)

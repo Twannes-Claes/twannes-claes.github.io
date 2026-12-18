@@ -1,10 +1,10 @@
 # TTRPG
 
 Battle maps for tabletop sessions, at `/ttrpg`. A game master builds scenarios in the editor and
-runs them in play mode on a screen on the table; players join from their phone with a QR code and
-a password. Not linked from the portfolio and marked `noindex`.
+runs them from a laptop, with the players' view on a screen on the table; players join from their
+phone with a QR code and a password. Not linked from the portfolio and marked `noindex`.
 
-The full design and build order is in [PLAN.md](PLAN.md).
+How it works and why is in [PLAN.md](PLAN.md), and what is left to build in [TODO.md](TODO.md).
 
 The demo's map, `public/assets/ttrpg/home-in-the-reeds.webp`, is
 [Home in the Reeds](https://explorersguildpublishing.itch.io/free-battlemap-1-home-in-the-reeds)

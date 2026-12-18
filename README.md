@@ -43,7 +43,7 @@ src/portfolio/       The portfolio itself
   content/           All copy and project data, typed
   components/        Cards, carousel, gallery, footer
   pages/             Home, ProjectPage
-src/personal/        Private side projects, one folder each (skylanders/)
+src/personal/        Private side projects, one folder each (skylanders/, ttrpg/)
 src/styles/          Design tokens and component classes
 public/assets/       Images, PDFs, cursors
 ```

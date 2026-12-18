@@ -3,10 +3,10 @@ import type { FogSettings, Mist, Point, Scenario, Wall } from '../types';
 import { inSight, insidePolygon, visibilityPolygon, type Segment } from './visibility.ts';
 
 /*
- * The fog of war, see PLAN.md. Never seen is a smoky shadow, seen before is dimmed, seen now is
- * clear with a light haze far away. The fog is painted in world space on its own small canvas,
- * only when what is seen changes, so panning and zooming just draw that canvas again, stretched
- * and smoothed. The smoke drifts on top every frame, cut to the fog's shape.
+ * The fog of war, see Fog of war in PLAN.md. Never seen is a smoky shadow, seen before is dimmed,
+ * seen now is clear with a light haze far away. The fog is painted in world space on its own small
+ * canvas, only when what is seen changes, so panning and zooming just draw that canvas again,
+ * stretched and smoothed. The smoke drifts on top every frame, cut to the fog's shape.
  */
 
 /**

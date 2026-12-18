@@ -9,7 +9,7 @@ import { coneSpread } from './tools.ts';
  * Spell effects, drawn by a fragment shader over a ruler's shape for a few seconds, see Spell in
  * types.ts. The shader paints a small WebGL2 canvas off screen, as big as the shape on screen or
  * half, and at most shaderSize across, which the map's own 2D canvas then draws like a picture: one
- * stretch per effect, inside the frame budget in PLAN.md's renderer notes. Its noise is seeded
+ * stretch per effect, see Performance and the renderer in PLAN.md. Its noise is seeded
  * by the cast's time, so every screen plays the same one. Without WebGL2, and with reduced
  * motion, only a glow over the shape shows.
  */

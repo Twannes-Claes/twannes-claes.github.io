@@ -54,7 +54,7 @@ interface PlayDockProps
     onPen: (pen: Pen) => void;
     frozen: boolean;
     onFreeze: () => void;
-    /** The maps of the session, to switch between. Players follow, see PLAN.md. */
+    /** The maps of the session, to switch between. Players follow. */
     scenarios: Scenario[];
     activeId: string;
     onScenario: (id: string) => void;

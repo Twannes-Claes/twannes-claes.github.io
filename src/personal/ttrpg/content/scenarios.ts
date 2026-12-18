@@ -40,7 +40,8 @@ export const defaultGrid: Grid = {
 
 /**
  * Who made the demo's picture. Free to use with attribution, so the public demo shows this on
- * screen, see components/MapCanvas.tsx. Only human-made art goes into the app, see PLAN.md.
+ * screen, see components/MapCanvas.tsx. Only human-made art goes into the app, see Props in
+ * PLAN.md.
  */
 export const demoCredit = {
     text: 'Map: Home in the Reeds by Explorer\'s Guild Publishing',

@@ -70,7 +70,8 @@ import { NotePins } from './NotePins';
 
 /**
  * Both play modes show the map in play. The GM view dims the fog and shows every monster, with
- * the GM's controls; the Player view shows only what the players may see, see PLAN.md.
+ * the GM's controls; the Player view shows only what the players may see, see GM view
+ * and Player view in PLAN.md.
  */
 type Mode = 'edit' | 'gm' | 'players';
 

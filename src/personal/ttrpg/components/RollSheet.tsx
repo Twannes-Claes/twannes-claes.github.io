@@ -37,9 +37,10 @@ interface RollSheetProps
 
 /**
  * Asks a phone for one number it rolled, at the bottom where a thumb reaches, like the move sheet.
- * For initiative and the GM's group checks, see PLAN.md. The player types their own roll, or opens
- * the dice in its place, flat on one d20. Once a roll there lands, its total fills the field and
- * the sheet comes back. Both sit at the bottom of the screen, so only one shows at a time.
+ * For initiative and the GM's group checks, see Group checks in PLAN.md. The player types their own
+ * roll, or opens the dice in its place, flat on one d20. Once a roll there lands, its total fills
+ * the field and the sheet comes back. Both sit at the bottom of the screen, so only one shows at a
+ * time.
  */
 export function RollSheet({ title, note, rolls, system, own, bonus, onDice, onSend }: RollSheetProps)
 {

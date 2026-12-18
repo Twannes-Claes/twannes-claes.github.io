@@ -204,7 +204,7 @@ export const scenarioValidator = v.object({
 });
 
 /**
- * The tables, see PLAN.md. The users and sign-in tables come from Convex Auth. A host row is the
+ * The tables. The users and sign-in tables come from Convex Auth. A host row is the
  * permission to make sessions; the owner, set with OWNER_ID, is always one, see access.ts.
  */
 export default defineSchema({
@@ -246,7 +246,7 @@ export default defineSchema({
         secretSaves: v.optional(v.boolean()),
         /** The game it is played in. Missing is 5e. */
         system: v.optional(systemValidator),
-        /** Whoever comes after the current turn hears so, see Up next in PLAN.md. */
+        /** Whoever comes after the current turn hears so, see Initiative in PLAN.md. */
         upNext: v.optional(v.boolean()),
         /** The GM's colour on every screen: their chat, pings, rulers and lines. Missing is the app's purple. */
         gmColor: v.optional(v.string()),

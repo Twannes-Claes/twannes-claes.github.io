@@ -32,7 +32,7 @@ import { useOpenRow } from './useOpenRow';
 import { StatChips, StatsForm } from './StatsForm';
 import { useKeydown } from './useKeys';
 
-/** The QR code maker, loaded when the code is first shown, see PLAN.md. */
+/** The QR code maker, loaded when the code is first shown. */
 function loadQr()
 {
     return import('uqr');

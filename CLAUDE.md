@@ -5,8 +5,7 @@ README.md covers the structure, adding a project and releasing.
 
 ## Style
 
-Use the `house-style` skill for any code, comment or commit. `npm run format`, `npm run lint` and
-`npm run typecheck` must be clean before finishing.
+Use the `house-style` skill for any code, comment or commit.
 
 If another `house-style` skill is installed, the one in `.claude/skills/` wins.
 

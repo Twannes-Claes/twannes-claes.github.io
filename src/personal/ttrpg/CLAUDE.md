@@ -1,7 +1,8 @@
 # TTRPG
 
-A battle map app at `/ttrpg`. `TODO.md` is what is left to build, `PLAN.md` the spec of what is built:
-search it, never read it whole. The `feature` skill is how an item gets built. Say GM, never DM or D&D.
+A battle map app at `/ttrpg`. `TODO.md` is what is left to build, `PLAN.md` the rules and reasons the
+code does not show: read the part you are changing first. The `feature` skill is how an item gets
+built. Say GM, never DM or D&D.
 
 ## Look and feel
 

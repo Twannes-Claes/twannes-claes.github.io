@@ -39,9 +39,10 @@ export function applyHit(stats: { hp: number; maxHp: number; tempHp?: number }, 
 }
 
 /**
- * Whether a player may damage a token, see PLAN.md 25: anyone while a fight is on, out of one only
- * themselves and their own summons, for a trap or a potion gone wrong. Healing is always allowed,
- * and the GM hits anything. Without an own token, the GM's own Player view, only in a fight.
+ * Whether a player may damage a token, see Health and stats in PLAN.md: anyone while a fight is
+ * on, out of one only themselves and their own summons, for a trap or a potion gone wrong. Healing is
+ * always allowed, and the GM hits anything. Without an own token, the GM's own Player view, only in
+ * a fight.
  */
 export function mayHurt(fighting: boolean, own: string | null, target: Pick<Token, 'id' | 'summonOf'>): boolean
 {

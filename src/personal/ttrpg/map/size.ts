@@ -6,10 +6,10 @@ import { distance, onMap } from './geometry.ts';
 import { cellAt, cellCenter, cellKey, neighbours, stepBlocked } from './grid.ts';
 
 /*
- * How much of the grid a creature takes, see PLAN.md: Tiny to Medium one cell, Large 2 by 2,
- * Huge 3 by 3, Gargantuan 4 by 4, and on a hex grid 1, 3, 7 and 19 hexes. A creature's place is
- * its anchor cell: the top left of its square, or on a hex grid the first hex of the triangle or
- * the middle of the ring. Paths are paths of anchors, so every size walks the same way.
+ * How much of the grid a creature takes, see Creature sizes in PLAN.md: Tiny to Medium one cell,
+ * Large 2 by 2, Huge 3 by 3, Gargantuan 4 by 4, and on a hex grid 1, 3, 7 and 19 hexes. A creature's
+ * place is its anchor cell: the top left of its square, or on a hex grid the first hex of the
+ * triangle or the middle of the ring. Paths are paths of anchors, so every size walks the same way.
  */
 
 /** Cells across for each size. Tiny shares a cell in the rules; here it takes one, like Small. */

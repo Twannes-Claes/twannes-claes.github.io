@@ -65,9 +65,9 @@ const foldMs = 420;
 /**
  * The GM's initiative, above the play dock: start a fight, and every phone asks for its roll. The
  * order fills in as the rolls come; the GM types any roll, a monster's to bring it in, and swaps
- * neighbours to settle a tie otherwise. Begin starts the turns, Next passes them on, see PLAN.md.
- * A token can also be rolled for with the dice, which the panel turns into and back from, like
- * the phone's roll pop-up, see morph.ts.
+ * neighbours to settle a tie otherwise. Begin starts the turns, Next passes them on, see
+ * Initiative in PLAN.md. A token can also be rolled for with the dice, which the panel turns into
+ * and back from, like the phone's roll pop-up, see morph.ts.
  */
 export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll, onChange, tracks, onMusic, hits, onUndo, onClose }: InitiativePanelProps)
 {

@@ -5,8 +5,8 @@ import type { Doc, Id } from './_generated/dataModel';
 import type { MutationCtx, QueryCtx } from './_generated/server';
 
 /*
- * Who may do what, checked at the start of every call, see PLAN.md. Mutations get a QueryCtx
- * here too, since these only read.
+ * Who may do what, checked at the start of every call, see Accounts and access in PLAN.md.
+ * Mutations get a QueryCtx here too, since these only read.
  */
 
 /** The signed-in user, or an error for the page to show. */

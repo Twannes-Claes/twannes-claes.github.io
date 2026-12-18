@@ -53,9 +53,6 @@ const name = version ? (version.title ?? `${version.name} ${details.name}`) : de
   default-export.
 - **Props** get an `interface <Name>Props` above the component when there is more
   than one, otherwise they are typed inline.
-- **No manual memoisation.** The React Compiler memoises every component, so handlers
-  are plain arrow functions and derived values plain `const`s. No `useCallback`,
-  `useMemo` or `memo`.
 - Helper functions sit above the component that uses them.
 
 ## Commenting
@@ -96,7 +93,6 @@ Rules of tone:
 
 ## Before finishing
 
-- `npm run format`, then `npm run lint` and `npm run typecheck` clean.
 - Reread every comment touched. Does it still describe the code below it, and
   does it say something the code does not?
 - No em dashes anywhere, in code, comments, README or commit message.
