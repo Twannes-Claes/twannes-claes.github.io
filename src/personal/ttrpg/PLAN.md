@@ -1324,21 +1324,22 @@ radiant) and it plays there on every screen, drawn in code, a few seconds long.
   elements at its far end (`components/SpellPicker.tsx`), until the next press, another tool or a
   pick. A pick plays the effect in that shape on every screen for three seconds, a line one cell
   wide (`drawSpell` in `map/spells.ts`):
-    - **Fire** bursts white-hot and billows outwards, filling the shape, then burns down.
-    - **Frost** lands in a blast of cold, a flash and a ring rushing out with ice racing after it
-      into a cracked, streaked sheet, cold mist curling over it the whole time.
+    - **Fire** bursts white-hot and billows outwards in ragged, crackling flames that throw sparks,
+      then burns down to a deep red.
+    - **Frost** lands in a blast of cold, a flash and a ring rushing out, then fronds of ice
+      grow and branch over a thin sheet, cold mist curling over it the whole time.
     - **Lightning** strikes forking bolts, each on its own beat, shooting out and dimming, with
       crackle flickering over the area, arcs crawling along the edge and the area lighting up on a
       strike.
-    - **Acid** is a murky green cloud filling it, matte and lumpy, its billows shaded like smoke,
-      with popping specks and a fizzing edge.
+    - **Acid** is a thin, see-through film of liquid running together into pools with a bright lip,
+      with glints, bubbles that swell and burst and a fizzing edge.
     - **Radiant** lands in a blinding golden flash and two rings of light rushing out, then blazes
       with rays round a pulsing heart, motes rising and a halo spilling past the edge.
 - Each spreads out from where the shape starts, then fades. It is one WebGL2 fragment shader, the
   renderer's first, painting a canvas off screen as big as the shape on screen, at most 1024
-  pixels, which the map's 2D canvas draws like a picture. Fire, acid and radiant are soft and drawn
-  at half that, a quarter of the cost; frost's cracks and the bolts are kept at least a pixel
-  wide, so a big area stays smooth. Bolts have round ends, and every effect fades out before the
+  pixels, which the map's 2D canvas draws like a picture. Radiant is soft and drawn at half
+  that, a quarter of the cost, fire and acid at three quarters; frost's fronds and the bolts are
+  kept at least a pixel wide, so a big area stays smooth. Bolts have round ends, and every effect fades out before the
   edge of its picture, so none is cut off in a straight line. Its noise is seeded by the cast's
   time, so every screen plays the same one; a 20 ft area costs 2 to 5 ms a frame at 4K. Reduced
   motion, or no WebGL2, shows a glow over the shape alone, fading in and out.
@@ -1778,6 +1779,26 @@ nothing.
 - **Built.** `Shell` covers the page with what is opening, like Opening the session, while the router
   downloads the next one, and ignores presses until then. The words stay put until the map shows. A
   player's join page starts with Connecting instead of asking for a scan.
+
+**78. Nicer spell effects.** A pass over the elements of the ruler, in `map/spells.ts`:
+
+- **Frost:** good, but its corners and cracks look square and stiff. They should branch and grow.
+- **Acid:** too thick. Thinner and more liquid.
+- **Fire:** has the force, but is too smooth. It should crackle, with sparks and ragged flames.
+- **Lightning and radiant:** already good, a small touch at most.
+
+- **Built.** Frost grows as branching fronds instead of cracks, acid is a thin film of liquid instead of
+  a cloud, and fire has ragged flames, flares and sparks, see 36. Lightning's glow no longer ends in
+  faint straight lines on a big area. On a laptop's built-in graphics a 900 pixel circle takes 2 ms a
+  frame for fire and acid, 1 ms more than before at most, and 3 ms for frost, as before.
+
+**80. Tidy new map buttons.** Blank, Import, Picture and Add maps under the map names in Edit
+(`ttrpg-scenarios__new` in `components/ScenarioList.tsx`) are four loose buttons, out of line. They
+become one **New map** button that folds open into a card of four rows, each with its icon, name and
+a short hint: Blank, Import, Picture and From a session.
+
+- **Built.** New map folds open into a card of rows, and shuts once a map is on its way. From a session
+  opens Add maps and leaves the card open, so the same row can close it again.
 
 ### Dropped
 

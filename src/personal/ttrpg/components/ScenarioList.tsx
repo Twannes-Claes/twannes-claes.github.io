@@ -2,6 +2,7 @@ import {
     faChevronDown,
     faCloudRain,
     faCopy,
+    faFile,
     faFileImport,
     faGauge,
     faImage,
@@ -29,7 +30,7 @@ import { Dropdown } from './Dropdown';
 import { Slider } from './FogPanel';
 import { Fold } from './Fold';
 import { RingPicker } from './RingPicker';
-import { SettingRow, SwitchRow } from './SettingGroup';
+import { RowLabel, SettingRow, SwitchRow } from './SettingGroup';
 
 interface ScenarioListProps
 {
@@ -120,8 +121,9 @@ const noChange = () => () => undefined;
  * one under it. While the session is live, a button on each map moves the players there, whichever
  * map is open here. Then its background, its colour around, its fog of war switch, its weather and its
  * music. Rename swaps the dropdown for the name, saved on Enter or a click away, and Esc keeps the old one. The last
- * map cannot be deleted. Below, new maps: blank, imported from Dungeondraft or Dungeon Alchemist,
- * from a picture, or copied from another session. The title folds it to the open map's name, remembered in this browser.
+ * map cannot be deleted. New map below folds open to its ways: blank, imported from Dungeondraft or
+ * Dungeon Alchemist, from a picture, or copied from another session. The title folds it to the open
+ * map's name, remembered in this browser.
  */
 export function ScenarioList({
     scenarios,
@@ -151,6 +153,7 @@ export function ScenarioList({
 {
     const active = scenarios.find((scenario) => scenario.id === activeId) ?? scenarios[0];
     const [renaming, setRenaming] = useState(false);
+    const [making, setMaking] = useState(false);
     // The map being dragged and the row it hovers, which shows where it lands.
     const [dragged, setDragged] = useState<string | null>(null);
     const [over, setOver] = useState<string | null>(null);
@@ -162,6 +165,13 @@ export function ScenarioList({
     const letGo = () =>
     {
         sliding.current = false;
+    };
+
+    // Shuts New map once a map is on its way.
+    const make = (start: () => void) =>
+    {
+        setMaking(false);
+        start();
     };
 
     const picked = (handle: (file: File) => void) => (event: ChangeEvent<HTMLInputElement>) =>
@@ -292,43 +302,41 @@ export function ScenarioList({
                             </ol>
                         )}
                         <div className="ttrpg-scenarios__new" role="group" aria-label="New map">
-                            <button type="button" className="ttrpg-segment" title="A new blank map" onClick={onNew}>
+                            <button type="button" className="ttrpg-fold-title" aria-expanded={making} onClick={() => setMaking(!making)}>
                                 <FontAwesomeIcon icon={faPlus} />
-                                Blank
+                                New map
+                                <FontAwesomeIcon icon={faChevronDown} className="ttrpg-fold-title__chevron" />
                             </button>
-                            <label className="ttrpg-segment" title="From Dungeondraft or Dungeon Alchemist">
-                                <FontAwesomeIcon icon={faFileImport} />
-                                Import
-                                <input
-                                    type="file"
-                                    accept=".dd2vtt,.uvtt,.json"
-                                    className="ttrpg-hidden-input"
-                                    onChange={picked(onImport)}
-                                />
-                            </label>
-                            <label className="ttrpg-segment" title="A new map from a picture">
-                                <FontAwesomeIcon icon={faImage} />
-                                Picture
-                                <input
-                                    type="file"
-                                    accept="image/png,image/webp,image/jpeg"
-                                    className="ttrpg-hidden-input"
-                                    onChange={picked(onPicture)}
-                                />
-                            </label>
-                            {onAddMaps && (
-                                <button
-                                    type="button"
-                                    className="ttrpg-segment ttrpg-scenarios__add"
-                                    title="From your other sessions"
-                                    aria-expanded={addingMaps}
-                                    aria-pressed={addingMaps}
-                                    onClick={onAddMaps}
-                                >
-                                    <FontAwesomeIcon icon={faLayerGroup} />
-                                    Add maps
-                                </button>
-                            )}
+                            <Fold open={making}>
+                                <div className="ttrpg-group__card">
+                                    <button type="button" className="ttrpg-group__row ttrpg-group__row--action" onClick={() => make(onNew)}>
+                                        <RowLabel label="Blank" icon={faFile} hint="An empty map" />
+                                    </button>
+                                    <label className="ttrpg-group__row ttrpg-group__row--action">
+                                        <RowLabel label="Import" icon={faFileImport} hint="From Dungeondraft or Dungeon Alchemist" />
+                                        <input
+                                            type="file"
+                                            accept=".dd2vtt,.uvtt,.json"
+                                            className="ttrpg-hidden-input"
+                                            onChange={picked((file) => make(() => onImport(file)))}
+                                        />
+                                    </label>
+                                    <label className="ttrpg-group__row ttrpg-group__row--action">
+                                        <RowLabel label="Picture" icon={faImage} hint="Any image as the map" />
+                                        <input
+                                            type="file"
+                                            accept="image/png,image/webp,image/jpeg"
+                                            className="ttrpg-hidden-input"
+                                            onChange={picked((file) => make(() => onPicture(file)))}
+                                        />
+                                    </label>
+                                    {onAddMaps && (
+                                        <button type="button" className="ttrpg-group__row ttrpg-group__row--action" aria-expanded={addingMaps} onClick={onAddMaps}>
+                                            <RowLabel label="From a session" icon={faLayerGroup} hint="Copy maps you made before" />
+                                        </button>
+                                    )}
+                                </div>
+                            </Fold>
                         </div>
                     </section>
                     {/* Its own actions beside the heading, so the card holds only its settings. */}

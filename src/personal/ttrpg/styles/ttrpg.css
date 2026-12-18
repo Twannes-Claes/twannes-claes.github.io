@@ -567,7 +567,8 @@ html:has(.ttrpg[data-theme='light']) {
 }
 
 .ttrpg-segment:has(.ttrpg-hidden-input:focus-visible),
-.ttrpg-icon-button:has(.ttrpg-hidden-input:focus-visible) {
+.ttrpg-icon-button:has(.ttrpg-hidden-input:focus-visible),
+.ttrpg-group__row:has(.ttrpg-hidden-input:focus-visible) {
     outline: 2px solid var(--ttrpg-accent);
     outline-offset: 2px;
 }
@@ -4058,32 +4059,29 @@ details[open]::details-content {
     font-size: 0.875rem;
 }
 
-/* New map's three ways under the list, as quiet words a third each, lit under the pointer. */
+/* New map under the list, and the card of its ways. A column for the shut fold's margin. */
 .ttrpg-scenarios__new {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 2px;
-    margin-top: 0.4rem;
+    --ttrpg-gap: 0.4rem;
+
+    display: flex;
+    flex-direction: column;
+    gap: var(--ttrpg-gap);
 }
 
-.ttrpg-scenarios__new .ttrpg-segment {
-    justify-content: center;
-    gap: 0.35rem;
-    padding-inline: 0.25rem;
-    font-size: 0.8rem;
-}
-
-.ttrpg-scenarios__new .ttrpg-segment:not([aria-pressed='true']) {
+/* As tall and round as the maps above it. */
+.ttrpg-scenarios__new .ttrpg-fold-title {
+    gap: 0.6rem;
+    padding: 0.5rem 0.7rem;
+    border: 1px solid var(--ttrpg-edge);
+    border-radius: 10px;
     color: var(--ttrpg-muted);
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition: color var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
-.ttrpg-scenarios__new .ttrpg-segment:hover {
+.ttrpg-scenarios__new .ttrpg-fold-title:is(:hover, [aria-expanded='true']) {
     color: var(--ttrpg-ink);
-}
-
-/* Maps from another session, a line of its own under the three. */
-.ttrpg-scenarios__new .ttrpg-scenarios__add {
-    grid-column: 1 / -1;
 }
 
 /* This map's heading with its rename, copy and delete at the right, small and muted. */

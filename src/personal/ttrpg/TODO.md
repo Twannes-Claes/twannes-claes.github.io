@@ -5,21 +5,9 @@ What is still to build, in order. Built items move to [PLAN.md](PLAN.md). Start 
 
 ## Next
 
-**78. Nicer spell effects.** A pass over the elements of the ruler, in `map/spells.ts`:
-
-- **Frost:** good, but its corners and cracks look square and stiff. They should branch and grow.
-- **Acid:** too thick. Thinner and more liquid.
-- **Fire:** has the force, but is too smooth. It should crackle, with sparks and ragged flames.
-- **Lightning and radiant:** already good, a small touch at most.
-
 **79. More realistic weather.** A pass over all five in `map/weather.ts`. Snow most: its drawn
 snowflakes look like a cartoon, and it seems to stutter (it is drawn at 30 frames a second, check if
 that is why). Intensity goes down to 5% instead of 10%. Still light on a phone.
-
-**80. Tidy new map buttons.** Blank, Import, Picture and Add maps under the map names in Edit
-(`ttrpg-scenarios__new` in `components/ScenarioList.tsx`) are four loose buttons, out of line. They
-become one **New map** button that folds open into a card of four rows, each with its icon, name and
-a short hint: Blank, Import, Picture and From a session.
 
 ## Before prod
 
