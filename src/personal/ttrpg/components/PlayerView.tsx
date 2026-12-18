@@ -418,6 +418,7 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
     const rolls = useQuery(api.dice.list, { sessionId, asPlayer: onTable });
     const rollDice = useMutation(api.dice.roll);
     const chat = useQuery(api.chat.list, { sessionId, asPlayer: onTable });
+    const people = useQuery(api.chat.people, { sessionId });
     const sendChat = useMutation(api.chat.send);
     const [tab, setTab] = useState<PlayTab>('map');
     const chatUnread = useUnread(chat, tab === 'chat', !onTable);
@@ -687,7 +688,7 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                 <ChatPanel
                     messages={chat ?? []}
                     onSend={sendMessage}
-                    players={mine ? (tokens ?? []).filter((token) => token.kind === 'player' && !token.summonOf && token.id !== mine) : []}
+                    players={people}
                     own={mine ?? undefined}
                     phone={!onTable}
                     onClose={() => setTab('map')}

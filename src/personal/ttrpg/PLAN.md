@@ -712,7 +712,8 @@ A player at 0 is down and stays on the map, and in 5e makes death saves.
 - A fixed list per game system (11): the 5e conditions with exhaustion's levels, or the
   Pathfinder 2e ones with their values, like Frightened 2. Other uses the 5e list.
 - Shown as small round badges on the token's edge, Font Awesome icons, the name on hover or tap.
-  Everyone sees them on any token they can see, monsters too, as at the table.
+  Everyone sees them on any token they can see, monsters too, as at the table. Invisible hides the
+  token itself from the other players (59).
 - The GM sets them on anyone. A player only on themselves and their summons.
 - No durations: a condition stays until it is taken off. Counting rounds down was dropped, see
   Dropped.
@@ -1551,6 +1552,16 @@ it, not the attack crosshair drawn over their own ring.
 
 - **Built.** Health, with a heart, in the GM dock, the phones, the Player view and a token's menu.
   The sheet's hints and the server's messages say damage or heal.
+
+**59. Invisible hides the token.** A token with the Invisible condition, a player's or a monster's,
+is not shown to the other players. Its own player and the GM still see it, faded. Taking the
+condition off shows it again. The same rule as a hidden monster: the other phones never get it.
+
+- **Built.** One rule, `shownTo` in `convex/sight.ts`, decides what a player gets of a token: the
+  token, its turn (an enemy turn to the others), its drawn path, rulers from or to it, and hits on
+  it. `shows` in `map/view.ts` does the same for the editor's Player view and the demo. The GM's
+  Hide stays its own switch. An invisible player's sight still clears the fog, as seen before, and
+  the others can still whisper to them (`chat.people`).
 
 #### Before prod
 

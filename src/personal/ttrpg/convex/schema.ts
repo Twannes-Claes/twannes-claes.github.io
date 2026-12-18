@@ -304,10 +304,11 @@ export default defineSchema({
         at: v.number(),
         /**
          * Where each target stood, whether players could see it then, and whether it died of it.
-         * At most maxTargets, see convex/play.ts.
+         * ownerId is the player it belongs to, who sees it hit even while it is invisible. At most
+         * maxTargets, see convex/play.ts.
          */
         targets: v.array(
-            v.object({ x: v.number(), y: v.number(), size: sizeValidator, seen: v.boolean(), died: v.boolean() }),
+            v.object({ x: v.number(), y: v.number(), size: sizeValidator, seen: v.boolean(), ownerId: v.optional(v.id('tokens')), died: v.boolean() }),
         ),
     }).index('by_sessionId', ['sessionId']),
     /**
@@ -388,7 +389,7 @@ export default defineSchema({
         rise: v.optional(v.number()),
         /** The player's ring colour. Missing for the host, drawn in the GM's colour. */
         color: v.optional(v.string()),
-        /** A GM's that lands on a monster the players cannot see, so only GM screens get it, see givesAway. */
+        /** Lands on a token the other players do not get, so only GM screens get it, see givesAway. */
         secret: v.optional(v.boolean()),
         /** The last change, so one left by a closed phone still goes, see dropMark. */
         at: v.number(),

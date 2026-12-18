@@ -206,6 +206,89 @@ describe('sight', () =>
     });
 });
 
+describe('invisible', () =>
+{
+    const invisible = [{ id: 'invisible' }];
+
+    type Table = Awaited<ReturnType<typeof table>>;
+    const namesFor = async (as: Table['aliceAs'], sessionId: Id<'sessions'>, asPlayer?: boolean) =>
+        ((await as.query(api.play.tokens, { sessionId, asPlayer })) ?? []).map((token) => token.name).sort();
+
+    test('a player goes off the other phones and the Player view, not their own or the GM\'s', async () =>
+    {
+        const { aliceAs, bobAs, gmAs, sessionId, aliceToken } = await table();
+
+        await aliceAs.mutation(api.play.setConditions, { tokenId: aliceToken, conditions: invisible });
+        expect(await namesFor(bobAs, sessionId)).toEqual(['Bob', 'Goblin']);
+        expect(await namesFor(gmAs, sessionId, true)).toEqual(['Bob', 'Goblin']);
+        expect(await namesFor(aliceAs, sessionId)).toContain('Alice');
+        expect(await namesFor(gmAs, sessionId)).toContain('Alice');
+        // Still someone to whisper to.
+        expect((await bobAs.query(api.chat.people, { sessionId })).map((person) => person.name)).toEqual(['Alice']);
+
+        await aliceAs.mutation(api.play.setConditions, { tokenId: aliceToken, conditions: [] });
+        expect(await namesFor(bobAs, sessionId)).toContain('Alice');
+    });
+
+    test('a summon stays with its own player only', async () =>
+    {
+        const { aliceAs, bobAs, sessionId } = await table();
+        const tokenId = await aliceAs.mutation(api.summons.add, { sessionId, name: 'Owl', size: 'tiny', maxHp: 1, ac: 11 });
+
+        await aliceAs.mutation(api.play.setConditions, { tokenId, conditions: invisible });
+        expect(await namesFor(aliceAs, sessionId)).toContain('Owl');
+        expect(await namesFor(bobAs, sessionId)).not.toContain('Owl');
+    });
+
+    test('a monster comes back when it ends, unless the GM hides it', async () =>
+    {
+        const { aliceAs, gmAs, sessionId, goblin, imp } = await table();
+
+        for (const tokenId of [goblin, imp])
+            await gmAs.mutation(api.play.setConditions, { tokenId, conditions: invisible });
+
+        expect(await namesFor(aliceAs, sessionId)).toEqual(['Alice', 'Bob']);
+        expect(await namesFor(gmAs, sessionId)).toEqual(['Alice', 'Bob', 'Goblin', 'Imp', 'Ogre']);
+
+        for (const tokenId of [goblin, imp])
+            await gmAs.mutation(api.play.setConditions, { tokenId, conditions: [] });
+
+        expect(await namesFor(aliceAs, sessionId)).toEqual(['Alice', 'Bob', 'Goblin']);
+    });
+
+    test('its turn, path, ruler and hits reach only its own player and the GM', async () =>
+    {
+        const { aliceAs, bobAs, gmAs, sessionId, aliceToken, bobToken, tokenAt } = await table();
+        const at = await tokenAt(aliceToken);
+        const here = { x: at?.x ?? 0, y: at?.y ?? 0 };
+
+        await aliceAs.mutation(api.play.setConditions, { tokenId: aliceToken, conditions: invisible });
+        await aliceAs.mutation(api.play.draw, { tokenId: aliceToken, points: [here, { x: here.x + 50, y: here.y }], feet: 5 });
+        await aliceAs.mutation(api.play.mark, { sessionId, mark: { kind: 'ruler', from: here, to: { x: here.x, y: here.y + 200 } } });
+        expect(await bobAs.query(api.play.drafts, { sessionId })).toEqual([]);
+        expect(await gmAs.query(api.play.drafts, { sessionId, asPlayer: true })).toEqual([]);
+        expect(await gmAs.query(api.play.drafts, { sessionId })).toHaveLength(1);
+        expect(await bobAs.query(api.play.marks, { sessionId })).toEqual([]);
+        expect(await gmAs.query(api.play.marks, { sessionId })).toHaveLength(1);
+
+        const fight = (turn: Id<'tokens'>) => ({ begun: true, round: 1, order: [{ tokenId: aliceToken, roll: 12 }, { tokenId: bobToken, roll: 8 }], turn });
+        const turnFor = async (as: Table['aliceAs']) => (await as.query(api.play.status, { sessionId: sessionId as string }))?.fight?.turn;
+
+        await gmAs.mutation(api.play.setInitiative, { sessionId, initiative: fight(aliceToken) });
+        expect(await turnFor(aliceAs)).toBe(aliceToken);
+        expect(await turnFor(bobAs)).toBe('enemy');
+
+        await gmAs.mutation(api.play.hit, { sessionId, tokenIds: [aliceToken], kind: 'attack', amount: 3 });
+        expect((await aliceAs.query(api.play.lastHit, { sessionId }))?.targets).toHaveLength(1);
+        expect(await bobAs.query(api.play.lastHit, { sessionId })).toBeNull();
+
+        // Bob cannot hit who his phone does not have.
+        await gmAs.mutation(api.play.setInitiative, { sessionId, initiative: fight(bobToken) });
+        await bobAs.mutation(api.play.hit, { sessionId, tokenIds: [aliceToken], kind: 'attack', amount: 3 });
+        expect((await tokenAt(aliceToken))?.hp).toBe(17);
+    });
+});
+
 describe('moves', () =>
 {
     test('a player walks their own token along a drawn path', async () =>

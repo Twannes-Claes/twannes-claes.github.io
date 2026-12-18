@@ -1,7 +1,8 @@
 import type { Scenario } from '../types';
+import { isConcealed } from '../content/conditions';
 import { inSight } from '../map/visibility';
 
-import type { Id } from './_generated/dataModel';
+import type { Doc, Id } from './_generated/dataModel';
 import type { MutationCtx, QueryCtx } from './_generated/server';
 
 /** Every token of a session, a table full at most. */
@@ -28,11 +29,24 @@ export async function tokensOn(ctx: QueryCtx, sessionId: Id<'sessions'>, scenari
 }
 
 /**
+ * Whether a player gets a token: their own and their summons always, and of the rest what is not
+ * concealed and, for a monster, in sight. viewer is the player's own token, or null for what
+ * every player sees, as the Player view shows. The one rule for all a phone hears of a token.
+ */
+export function shownTo(token: Doc<'tokens'>, viewer: Id<'tokens'> | null): boolean
+{
+    if (viewer !== null && (token._id === viewer || token.summonOf === viewer))
+        return true;
+
+    return !isConcealed(token) && (token.kind === 'player' || token.inSight === true);
+}
+
+/**
  * Marks which monsters on a scenario a player can see right now, so the players' tokens query
  * leaves out the rest without reading the map, see play.ts. Run by every write that changes
  * sight: a move, a join, a respawn, a new monster, a removed player, a door, wall or fog of war
  * switch saved. With the fog of war off every monster on the map counts as seen; the GM's
- * hidden ones still stay off the players' screens, see tokens in play.ts.
+ * hidden ones still stay off the players' screens, see shownTo.
  * ponytail: it judges from where tokens end up. A monster glimpsed only halfway along a walk is
  * not sent; check points along the path if that ever matters at the table. One walking out of
  * sight stays seen until its walk ends, see leavingUntil.

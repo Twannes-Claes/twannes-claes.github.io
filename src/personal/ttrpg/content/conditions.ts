@@ -42,7 +42,7 @@ import {
     type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
 
-import type { Condition, GameSystem } from '../types';
+import type { Condition, GameSystem, Token } from '../types';
 
 /** A condition a token can have, see Conditions in PLAN.md. max is set for one with a value. */
 export interface ConditionKind
@@ -144,6 +144,15 @@ export function conditionKind(id: string): ConditionKind | undefined
 export function isSave(condition: Condition)
 {
     return conditionKind(condition.id)?.save === true;
+}
+
+/**
+ * Kept off the other players' screens: a monster the GM hides, or any token with Invisible. Its own
+ * player still gets it, see shownTo in convex/sight.ts.
+ */
+export function isConcealed(token: Pick<Token, 'hidden' | 'conditions'>): boolean
+{
+    return token.hidden === true || token.conditions?.some((condition) => condition.id === 'invisible') === true;
 }
 
 /**

@@ -1,5 +1,6 @@
 import type { BloodSettings, Cell, CreatureSize, Decal, Draft, Drawing, FogSettings, GameSystem, Mark, Pen, Point, Prop, PropPicture, Scenario, SharedFog, SharedHit, SharedMark, Spell, Token } from '../types';
 
+import { isConcealed } from '../content/conditions.ts';
 import { pictureSrc } from '../services/config.ts';
 import { buzz } from '../services/haptics.ts';
 
@@ -498,11 +499,11 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
 
     /**
      * How far each token's stuck ring, see stuckAt in map/spawn.ts, and hidden look are in, so
-     * they fade rather than blink, as a token is dragged across a wall or the GM hides one.
+     * they fade rather than blink, as a token is dragged across a wall or one is hidden.
      * Reduced motion jumps.
      */
     const withRings = (map: Scenario, tokens: Lifted[], time: number): Lifted[] =>
-        tokens.map((token) => ({ ...token, stuck: ringAt(`${token.id} stuck`, stuckAt(map, token), time), hiding: ringAt(`${token.id} hidden`, token.hidden === true, time) }));
+        tokens.map((token) => ({ ...token, stuck: ringAt(`${token.id} stuck`, stuckAt(map, token), time), hiding: ringAt(`${token.id} hidden`, isConcealed(token), time) }));
 
     /** Starts a token fading. One fading the other way turns round from where it is, no jump. */
     const startFade = (id: string, fadingIn: boolean, time: number, token?: Lifted) =>
@@ -618,12 +619,16 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         return [...visible.map((token) => ({ ...token, alpha: alphaOf(token.id) })), ...going];
     };
 
+    /** A phone's own token or one of its summons, see setOwn. */
+    const isOwn = (token: Token) => own !== null && (token.id === own || token.summonOf === own);
+
     /**
-     * Monsters stay hidden from players until a player can see them, or anywhere with the fog of
-     * war off, and while the GM hides them.
+     * Whether this screen shows a token: every one in Edit and the GM view. Elsewhere, as shownTo
+     * in convex/sight.ts, the phone's own always, never one hidden or invisible, and a monster only
+     * where a player can see it, or anywhere with the fog of war off.
      */
-    const seenByPlayers = (token: Token) =>
-        token.kind === 'player' || (!token.hidden && (scenario?.fogOff === true || lit.some((polygon) => insidePolygon(token, polygon))));
+    const shows = (token: Token) =>
+        !fogEnabled || peek || isOwn(token) || (!isConcealed(token) && (token.kind === 'player' || scenario?.fogOff === true || lit.some((polygon) => insidePolygon(token, polygon))));
 
     /**
      * Hands what has been seen on to be shared, once it has stopped changing for a moment, or at
@@ -714,7 +719,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             {
                 const origin = { x: token.x, y: token.y };
 
-                return { origin, polygon: visibilityPolygon(origin, segments) };
+                return { origin, polygon: visibilityPolygon(origin, segments), shown: shows(token) };
             });
 
         let more = false;
@@ -725,8 +730,11 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         if (more)
             shareExplored();
 
-        lit = viewers.map((viewer) => viewer.polygon);
-        composeFog(layers, scenario, explored, viewers, segments, fogSettings);
+        // What an invisible player sees is remembered, but light around it would give it away.
+        const lights = viewers.filter((viewer) => viewer.shown);
+
+        lit = lights.map((viewer) => viewer.polygon);
+        composeFog(layers, scenario, explored, lights, segments, fogSettings);
         redraw();
     };
 
@@ -1035,7 +1043,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         {
             const token = shown.find((candidate) => candidate.id === draft.id);
 
-            if (!token || draft.id === path?.id)
+            if (!token || !shows(token) || draft.id === path?.id)
                 return [];
 
             const over = draft.feet > token.speed;
@@ -1047,7 +1055,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
 
         // Peeking, the GM view, the game master sees every monster too, and the fog at half
         // strength: clear enough to see through, dark enough to tell what the players see.
-        const visible = easeMounts(perched(fogEnabled && !peek ? shown.filter(seenByPlayers) : shown, scenario.grid, walksNow), time, scenario.grid);
+        const visible = easeMounts(perched(shown.filter(shows), scenario.grid, walksNow), time, scenario.grid);
 
         layDrops(visible, time);
 
@@ -1321,7 +1329,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     const tokenAt = (screen: Point, current: Scenario): Token | undefined =>
     {
         const world = toWorld(camera, screen);
-        const shown = perched(fogEnabled && !peek ? tokens.filter(seenByPlayers) : tokens, current.grid, walksNow);
+        const shown = perched(tokens.filter(shows), current.grid, walksNow);
 
         // Last drawn is on top. The project targets ES2022, which has no findLast. A press reaches
         // a bit past the token's edge, as tokens leave room in their cell and fingers are wide, and
@@ -1338,11 +1346,9 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     /** Names the condition badge under a screen point, or none with null, redrawing on a change. */
     const showBadgeAt = (screen: Point | null) =>
     {
-        const shown = fogEnabled && !peek ? tokens.filter(seenByPlayers) : tokens;
-
         badgePoint = screen && toWorld(camera, screen);
 
-        const badge = badgePoint && scenario ? conditionBadgeAt(perched(shown, scenario.grid, walksNow), scenario.grid, badgePoint) : undefined;
+        const badge = badgePoint && scenario ? conditionBadgeAt(perched(tokens.filter(shows), scenario.grid, walksNow), scenario.grid, badgePoint) : undefined;
         const key = badge ? `${badge.tokenId} ${badge.kind.id}` : '';
 
         if (key !== badgeKey)
@@ -1467,14 +1473,14 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     };
 
     /**
-     * Whether a route would end on top of someone. Outside the GM view a monster the players cannot
+     * Whether a route would end on top of someone. Outside the GM view a token the players do not
      * see does not count, or saying no would give away where it hides.
      */
     const endTaken = (current: Scenario, token: Token, end: Point) =>
     {
         const { grid } = current;
         // A player and their companion share a space, see ridesOn in map/size.ts.
-        const others = tokens.filter((other) => other.id !== token.id && !partners(token, other) && (peek || !fogEnabled || seenByPlayers(other)));
+        const others = tokens.filter((other) => other.id !== token.id && !partners(token, other) && shows(other));
 
         if (grid.type === 'none')
         {
@@ -1632,7 +1638,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         const point = local(event);
         const pressed = idle && scenario ? tokenAt(point, scenario) : undefined;
         // On a phone its own token answers, and its summons, see convex/summons.ts.
-        const token = own === null || pressed?.id === own || (pressed?.summonOf !== undefined && pressed.summonOf === own) ? pressed : undefined;
+        const token = own === null || (pressed && isOwn(pressed)) ? pressed : undefined;
 
         // In play mode a token draws a path, a player's unless the game master froze movement, so
         // the GM sees how far a monster gets too. On the GM's screens any token with Alt held drags
@@ -2111,7 +2117,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
 
                 // One that only now arrives still walks if its walk has not long ended: a monster
                 // walking out of the fog reaches a phone once it stands in sight, and comes out of
-                // the fog as it walks, see seenByPlayers. ponytail: trusts this screen's clock to
+                // the fog as it walks, see shows. ponytail: trusts this screen's clock to
                 // within arrivalSlack of the server's; one far ahead shows it standing there.
                 if (previous || Date.now() - token.movedAt < walk.duration + arrivalSlack)
                     walks.set(token.id, walk);
@@ -2305,12 +2311,15 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         setPeek: (next) =>
         {
             peek = next;
+            // The Player view is not lit around an invisible player, the GM view is.
+            refreshFog(tokensAt(performance.now()));
             redraw();
         },
         setOwn: (id) =>
         {
             own = id;
             focusOwn();
+            refreshFog();
             redraw();
         },
         setFrozen: (next) =>

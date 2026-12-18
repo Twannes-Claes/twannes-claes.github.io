@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState, type DragEvent, type Mouse
 
 import type { BloodSettings, ChatSend, DiceAsk, FogSettings, GameSystem, HitKind, Initiative, Live, PictureBytes, Pen, Point, PropPicture, Scenario, Store, Token } from '../types';
 
+import { isConcealed } from '../content/conditions';
 import { maxPlayers } from '../content/limits';
 import { blankScenario } from '../content/scenarios';
 import { gameSystems } from '../content/systems';
@@ -74,7 +75,7 @@ const wallTools: Record<WallKind, ToolId> = { wall: 'walls', ring: 'rings', chan
 
 /**
  * The fight in a line, for its toast: rolling, or the round and whose turn it is. The Player view
- * says Enemy for a hidden monster, as the players' screens do.
+ * says Enemy for one hidden or invisible, as the players' screens do.
  */
 function fightLine(fight: Initiative, tokens: Token[], asPlayers: boolean): string
 {
@@ -86,7 +87,7 @@ function fightLine(fight: Initiative, tokens: Token[], asPlayers: boolean): stri
     if (!token)
         return `Round ${fight.round}`;
 
-    return `Round ${fight.round} · ${asPlayers && token.hidden ? 'Enemy' : token.name}'s turn`;
+    return `Round ${fight.round} · ${asPlayers && isConcealed(token) ? 'Enemy' : token.name}'s turn`;
 }
 
 /**

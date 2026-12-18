@@ -12,6 +12,7 @@ import { requireUser } from './access';
 import { limit, spend } from './limits';
 import { storedPicture, sweepDelay } from './pictures';
 import { gmColorOf, ownToken } from './play';
+import { tokensOf } from './sight';
 import { dropFile } from './usage';
 
 /*
@@ -108,6 +109,26 @@ export const list = query({
                 // are also known by their character. Only where a line sits, never who sees it.
                 mine: doc.userId === userId || (mine !== null && doc.userId !== session.ownerId && doc.name === mine.name),
             }));
+    },
+});
+
+/**
+ * The other players at the table, to whisper to. Names only and apart from play.tokens, which
+ * leaves out a player gone invisible.
+ */
+export const people = query({
+    args: { sessionId: v.id('sessions') },
+    handler: async (ctx, { sessionId }): Promise<{ id: Id<'tokens'>; name: string }[]> =>
+    {
+        const userId = await getAuthUserId(ctx);
+        const mine = userId ? await ownToken(ctx, sessionId, userId) : null;
+
+        if (!mine)
+            return [];
+
+        return (await tokensOf(ctx, sessionId))
+            .filter((token) => token.kind === 'player' && !token.summonOf && token._id !== mine._id)
+            .map((token) => ({ id: token._id, name: capitalised(token.name) }));
     },
 });
 

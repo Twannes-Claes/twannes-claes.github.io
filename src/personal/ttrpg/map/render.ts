@@ -993,8 +993,9 @@ function drawStuck(ctx: CanvasRenderingContext2D, token: Lifted, radius: number,
 }
 
 /**
- * A monster the GM keeps from the players, as only the GM's screens get it: dimmed, an eye struck
- * through over it, unless the skull of a downed one is there already, and a dashed line around it.
+ * A token kept from the other players, see isConcealed in content/conditions.ts, as only the GM's
+ * screens and its own player's get it: dimmed, an eye struck through over it, unless the skull of
+ * a downed one is there already, and a dashed line around it.
  */
 function drawHidden(ctx: CanvasRenderingContext2D, token: Lifted, inner: number, radius: number, amount: number)
 {

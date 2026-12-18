@@ -25,7 +25,7 @@ import { clearRolls } from './dice';
 import { clearHitLog, logHit, standing } from './hitLog';
 import { limit, spend } from './limits';
 import { bloodSettingsValidator, conditionValidator, fogSettingsValidator, initiativeValidator, sizeValidator } from './schema';
-import { refreshSight, tokensOf, tokensOn } from './sight';
+import { refreshSight, shownTo, tokensOf, tokensOn } from './sight';
 import { bringCompanions, controllerOf, dropSummonsOf } from './summons';
 import { dropFile } from './usage';
 import { storedPicture } from './pictures';
@@ -69,14 +69,17 @@ export async function sessionOf(ctx: QueryCtx, sessionId: Id<'sessions'>): Promi
 }
 
 /**
- * Whether a GM's ruler, area or spell starting or ending at these points lands on a monster the
- * players cannot see, so sharing it would give the monster away, see marks and spell.
+ * Whether a ruler, area or spell starting or ending at these points lands on a token its maker
+ * gets and the other players do not, so sharing it would give the token away, see marks and spell.
+ * maker is a player's own token, or null for the GM, who gets every token.
  */
-async function givesAway(ctx: QueryCtx, sessionId: Id<'sessions'>, scenario: Scenario, points: Point[]): Promise<boolean>
+async function givesAway(ctx: QueryCtx, sessionId: Id<'sessions'>, scenarioId: string, points: Point[], maker: Id<'tokens'> | null): Promise<boolean>
 {
-    const unseen = (await tokensOn(ctx, sessionId, scenario.id)).filter((token) => token.kind === 'npc' && (token.inSight !== true || token.hidden === true));
+    const unseen = (await tokensOn(ctx, sessionId, scenarioId)).filter((token) => !shownTo(token, null) && (maker === null || shownTo(token, maker)));
+    // The map is big, and a ruler asks with every cell, so it is only read when it matters.
+    const scenario = unseen.length > 0 ? await scenarioOf(ctx, sessionId, scenarioId) : null;
 
-    return unseen.some((token) => points.some((point) => distance(point, token) <= (scenario.grid.size * cellsAcross(token.size)) / 2));
+    return scenario !== null && unseen.some((token) => points.some((point) => distance(point, token) <= (scenario.grid.size * cellsAcross(token.size)) / 2));
 }
 
 /**
@@ -234,8 +237,8 @@ export async function regrid(ctx: MutationCtx, sessionId: Id<'sessions'>, scenar
 }
 
 /**
- * A fight as a phone or the Player view hears of it, see PlayerFight: a monster's turn names it
- * only when players can see it. Null while there is none.
+ * A fight as a phone or the Player view hears of it, see PlayerFight: a turn names its token only
+ * when they get that token. Null while there is none.
  */
 async function fightFor(ctx: QueryCtx, session: Doc<'sessions'>, fight: Initiative | undefined, mine: Id<'tokens'> | null): Promise<PlayerFight | null>
 {
@@ -246,14 +249,13 @@ async function fightFor(ctx: QueryCtx, session: Doc<'sessions'>, fight: Initiati
     const turnId = fight.turn ? ctx.db.normalizeId('tokens', fight.turn) : null;
     const turnToken = turnId ? await ctx.db.get('tokens', turnId) : null;
     const current = turnToken && turnToken.sessionId === session._id && turnToken.scenarioId === session.activeScenarioId && turnToken.tray !== true ? turnToken : null;
-    const shown = current && (current.kind === 'player' || (current.inSight === true && current.hidden !== true));
     const here = mine !== null && session.upNext === true ? await tokensOn(ctx, session._id, session.activeScenarioId) : [];
     const alive = (id: string) => here.some((token) => token._id === id);
 
     return {
         begun: fight.begun,
         rolled: mine !== null && hasRolled(fight, mine),
-        turn: current ? (shown ? current._id : 'enemy') : null,
+        turn: current ? (shownTo(current, mine) ? current._id : 'enemy') : null,
         upNext: here.length > 0 && upNext(fight, alive) === mine,
     };
 }
@@ -328,11 +330,10 @@ export const scenario = query({
 
 /**
  * The tokens on the map being played, live on every screen. Null for anyone not at the table.
- * Players only get the monsters a player can see and the GM has not hidden, so the dev tools on
- * a phone show nothing the table does not; the host gets them all, for the GM view. The same goes
- * for the numbers: a player gets their own token's, and of the rest only how hurt each looks. With
- * asPlayer the host gets what players get, for the Player view on the table screen, see
- * PlayerView.tsx.
+ * Players only get what shownTo in sight.ts lets them see, so the dev tools on a phone show
+ * nothing the table does not; the host gets them all, for the GM view. The same goes for the
+ * numbers: a player gets their own token's, and of the rest only how hurt each looks. With asPlayer
+ * the host gets what players get, for the Player view on the table screen, see PlayerView.tsx.
  */
 export const tokens = query({
     args: { sessionId: v.id('sessions'), asPlayer: v.optional(v.boolean()) },
@@ -354,7 +355,7 @@ export const tokens = query({
         const hideSaves = !host && session.secretSaves === true;
 
         return here
-            .filter((token) => host || token.kind === 'player' || (token.inSight === true && token.hidden !== true))
+            .filter((token) => host || shownTo(token, mine?._id ?? null))
             .map((doc) =>
             {
                 // Only the host can open a stat block, so only the host hears which.
@@ -1671,7 +1672,7 @@ export const cast = mutation({
             .query('casts')
             .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
             .unique();
-        const secret = session.ownerId === userId && (await givesAway(ctx, sessionId, scenario, [shape.from, shape.to]));
+        const secret = session.ownerId === userId && (await givesAway(ctx, sessionId, scenarioId, [shape.from, shape.to], null));
         const row = { sessionId, scenarioId, ...shape, secret: secret || undefined, at: Date.now() };
 
         if (doc)
@@ -1766,8 +1767,8 @@ export const rest = mutation({
 
 /**
  * The last attack or heal on the map being played, for everyone at the table. Players only get
- * the targets they could see then, so a hit on a hidden monster gives nothing away. With asPlayer
- * the host gets what players get, like tokens.
+ * the targets they could see then and their own, so a hit on a hidden monster or an invisible
+ * player gives nothing away. With asPlayer the host gets what players get, like tokens.
  */
 export const lastHit = query({
     args: { sessionId: v.id('sessions'), asPlayer: v.optional(v.boolean()) },
@@ -1786,7 +1787,8 @@ export const lastHit = query({
             return null;
 
         const host = session.ownerId === userId && asPlayer !== true;
-        const targets = doc.targets.filter((target) => host || target.seen).map(({ x, y, size, died }) => ({ x, y, size, died }));
+        const mine = userId && !host ? await ownToken(ctx, sessionId, userId) : null;
+        const targets = doc.targets.filter((target) => host || target.seen || (mine && target.ownerId === mine._id)).map(({ x, y, size, died }) => ({ x, y, size, died }));
 
         return targets.length > 0 ? { at: doc.at, kind: doc.kind, targets } : null;
     },
@@ -1853,17 +1855,17 @@ export const hit = mutation({
             if (!token || token.sessionId !== sessionId || token.scenarioId !== scenarioId || token.tray === true)
                 continue;
 
-            const seen = token.kind === 'player' || (token.inSight === true && token.hidden !== true);
-
-            if (!host && !seen)
+            if (own && !shownTo(token, own._id))
                 continue;
 
             if (own && kind === 'attack' && !mayHurt(fight !== undefined, own._id, { id: token._id, summonOf: token.summonOf }))
                 continue;
 
             const { after, died, downed } = hitOn(token, kind, points);
+            const seen = shownTo(token, null);
+            const ownerId = token.kind === 'player' ? (token.summonOf ?? token._id) : undefined;
 
-            targets.push({ x: token.x, y: token.y, size: token.size, seen, died });
+            targets.push({ x: token.x, y: token.y, size: token.size, seen, ownerId, died });
 
             const entry: Doc<'hitLog'>['targets'][number] = {
                 tokenId,
@@ -1952,7 +1954,8 @@ export async function dropToken(ctx: MutationCtx, token: Doc<'tokens'>)
 /**
  * The paths players are drawing on the map being played, or waiting to walk, for everyone at the
  * table but whoever draws each one, whose own screen shows it already. Only players' paths are
- * shared: a monster's is the GM's plan, and only the GM view shows it. With asPlayer the host
+ * shared: a monster's is the GM's plan, and only the GM view shows it. A path starts at its
+ * token, so one of a token a player does not get stays off their phone. With asPlayer the host
  * gets the ones they draw too: the Player view on the table screen runs as the host, but does
  * not show what the GM view draws, see PlayerView.tsx.
  */
@@ -1963,7 +1966,7 @@ export const drafts = query({
         const session = await memberOf(ctx, sessionId);
         const userId = await getAuthUserId(ctx);
 
-        if (!session || !session.live)
+        if (!userId || !session || !session.live)
             return [];
 
         const docs = await ctx.db
@@ -1971,9 +1974,23 @@ export const drafts = query({
             .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
             .take(maxPlayers * 2);
 
-        return docs
-            .filter((doc) => doc.scenarioId === session.activeScenarioId && (asPlayer === true || doc.userId !== userId))
-            .map(({ tokenId, points, feet }) => ({ id: tokenId, points, feet }));
+        const host = session.ownerId === userId && asPlayer !== true;
+        const mine = await ownToken(ctx, sessionId, userId);
+        const shared: Draft[] = [];
+
+        for (const { scenarioId, userId: drawnBy, tokenId, points, feet } of docs)
+        {
+            if (scenarioId !== session.activeScenarioId || (asPlayer !== true && drawnBy === userId))
+                continue;
+
+            const token = host ? null : await ctx.db.get('tokens', tokenId);
+
+            if (host || (token && shownTo(token, mine?._id ?? null)))
+                shared.push({ id: tokenId, points, feet });
+
+        }
+
+        return shared;
     },
 });
 
@@ -2141,8 +2158,7 @@ export const mark = mutation({
         if (!(await spend(ctx, userId, 'drag')))
             return null;
 
-        const scenario = token === null ? await scenarioOf(ctx, sessionId, session.activeScenarioId) : null;
-        const secret = scenario !== null && (await givesAway(ctx, sessionId, scenario, [mark.from, mark.to]));
+        const secret = await givesAway(ctx, sessionId, session.activeScenarioId, [mark.from, mark.to], token?._id ?? null);
         const row = {
             sessionId,
             scenarioId: session.activeScenarioId,
