@@ -8,7 +8,7 @@ import { capitalised } from '../content/limits';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { requireUser } from './access';
+import { requireUser, touch } from './access';
 import { limit, spend } from './limits';
 import { storedPicture, sweepDelay } from './pictures';
 import { gmColorOf, ownToken } from './play';
@@ -55,7 +55,7 @@ async function trim(ctx: MutationCtx, sessionId: Id<'sessions'>, handout: boolea
     }
 }
 
-/** Every message and handout of a session, when it ends or is deleted. */
+/** Every message and handout of a session, when it is deleted. */
 export async function clearChat(ctx: MutationCtx, sessionId: Id<'sessions'>)
 {
     await trim(ctx, sessionId, false, 0);
@@ -187,6 +187,9 @@ export const send = mutation({
 
         if (picture === null)
             return false;
+
+        if (host)
+            await touch(ctx, session);
 
         await ctx.db.insert('messages', {
             sessionId,

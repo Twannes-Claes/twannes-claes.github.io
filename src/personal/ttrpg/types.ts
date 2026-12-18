@@ -238,7 +238,7 @@ export interface SharedMark extends Mark
 
 /**
  * A line drawn freehand on the map being played, seen on every screen at the table and gone when
- * the session ends, see drawings in convex/play.ts and map/drawings.ts.
+ * the table closes, see drawings in convex/play.ts and map/drawings.ts.
  */
 export interface Drawing
 {
@@ -355,6 +355,15 @@ export interface Store
     save?: (scenarios: Scenario[], changed: Scenario[], held: string[]) => Promise<void>;
     /** Frees the map pictures only undo could still bring back, as the editor closes. */
     release?: () => Promise<void>;
+    /** Copies maps from the GM's other sessions into this one, and gives the copies. Not in the demo. */
+    addMaps?: (picks: MapPick[]) => Promise<Scenario[]>;
+}
+
+/** Maps picked from one session to copy into another, see AddMaps.tsx. */
+export interface MapPick
+{
+    sessionId: string;
+    scenarioIds: string[];
 }
 
 /**
@@ -366,10 +375,14 @@ export interface Live
 {
     /** For the table screen's door changes, see services/tableChannel.ts. */
     sessionId: string;
-    /** Started and not ended: players can join and move. */
+    /** A game copied from a prepared session by Start, see start in convex/play.ts. */
+    played: boolean;
+    /** A player ever joined it, so closing the table keeps it. */
+    joined: boolean;
+    /** The table is open: players can join and move. */
     live: boolean;
     frozen: boolean;
-    /** The last password used, to start again with. */
+    /** What players type to join. */
     password: string;
     /** The map everyone plays on. */
     activeScenarioId: string | null;
@@ -377,15 +390,18 @@ export interface Live
     tokens: Token[];
     /** The join page with this session, what the QR code holds. */
     joinPath: string;
-    /** freshFog forgets what the party saw of every map, for a new night. */
-    start: (password: string, scenarioId: string, freshFog: boolean) => Promise<void>;
-    end: () => Promise<void>;
+    /** Copies the prepared session into a game, and opens that in the editor. */
+    start: (password: string, scenarioId: string) => Promise<void>;
+    /** Opens a game's table again, on scenarioId only when the map it was on is gone. */
+    resume: (scenarioId: string) => Promise<void>;
+    /** Closes the table. A game nobody joined is deleted, once discard says so if the GM changed it. */
+    end: (discard: boolean) => Promise<'closed' | 'deleted' | 'changed'>;
     freeze: (frozen: boolean) => Promise<void>;
     /** Switches the map everyone plays on, and every player starts over at its spawn point. */
     open: (scenarioId: string) => Promise<void>;
     /** With a path the token walks it on every screen, without one it is put down there. */
     move: (id: string, to: Point, path?: Point[]) => Promise<void>;
-    /** Removes a player from the table until the session starts again. */
+    /** Removes a player from the table until it opens again. */
     kick: (tokenId: string) => Promise<void>;
     /** Every monster of the session on all its maps, for Edit and a GM view not yet started. */
     monsters: (Token & { scenarioId: string })[];

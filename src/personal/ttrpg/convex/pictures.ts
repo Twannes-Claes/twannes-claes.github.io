@@ -8,7 +8,7 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { requireHost, requireSession } from './access';
 import { limit } from './limits';
 import { scenariosOf } from './sessions';
-import { count, dropFile, totalBytes } from './usage';
+import { claimed, count, dropFile, totalBytes } from './usage';
 
 /*
  * Uploading map and prop pictures. The browser asks for an upload address, sends the file there
@@ -26,52 +26,9 @@ const maxPictureBytes = 15 * 1024 * 1024;
 export const pictureTypes = ['image/webp', 'image/png', 'image/jpeg'];
 
 /**
- * Whether a stored file already belongs to a prop, a map, a token, a preset, a handout or a sound. A storage id is part
- * of the file's public address, so without this a host could register someone else's file as their
- * own and then delete it.
- */
-async function claimed(ctx: QueryCtx, storageId: Id<'_storage'>): Promise<boolean>
-{
-    const prop = await ctx.db
-        .query('pictures')
-        .withIndex('by_storageId', (q) => q.eq('storageId', storageId))
-        .first();
-    const map = await ctx.db
-        .query('mapPictures')
-        .withIndex('by_storageId', (q) => q.eq('storageId', storageId))
-        .first();
-    const avatar = await ctx.db
-        .query('tokens')
-        .withIndex('by_avatarId', (q) => q.eq('avatarId', storageId))
-        .first();
-    const preset = await ctx.db
-        .query('presets')
-        .withIndex('by_avatarId', (q) => q.eq('avatarId', storageId))
-        .first();
-    const character = await ctx.db
-        .query('characters')
-        .withIndex('by_avatarId', (q) => q.eq('avatarId', storageId))
-        .first();
-    const companion = await ctx.db
-        .query('companions')
-        .withIndex('by_avatarId', (q) => q.eq('avatarId', storageId))
-        .first();
-    const handout = await ctx.db
-        .query('messages')
-        .withIndex('by_storageId', (q) => q.eq('storageId', storageId))
-        .first();
-    const sound = await ctx.db
-        .query('sounds')
-        .withIndex('by_storageId', (q) => q.eq('storageId', storageId))
-        .first();
-
-    return prop !== null || map !== null || avatar !== null || preset !== null || character !== null || companion !== null || handout !== null || sound !== null;
-}
-
-/**
  * An uploaded file's storage id, once it is kept. Anyone with an upload address can send any file,
  * so what arrived is checked here: a missing file, one of another type or one too big gives null, and is deleted. A file that already belongs to something gives null and stays, see
- * claimed. A kept file counts towards the storage meter, see usage.ts, since every caller keeps
+ * claimed in usage.ts. A kept file counts towards the storage meter, see usage.ts, since every caller keeps
  * it. Null rather than an error, since an error would undo the delete too.
  */
 export async function storedFile(ctx: MutationCtx, storageId: Id<'_storage'>, types: string[], maxBytes: number): Promise<string | null>
@@ -238,7 +195,7 @@ export const addProp = mutation({
 
 /**
  * Takes a prop picture out of the host's library and deletes its file, which frees the storage.
- * Its placed copies on every map of the host go too, as they would only leave a hole. The open
+ * Its placed copies on every map of the host go too, right after, see takeOff. The open
  * editor takes them off its own maps as well, see removePicture in MapEditor.tsx, because it
  * saves a changed map back whole.
  */
@@ -256,22 +213,37 @@ export const removeProp = mutation({
         const sessions = await ctx.db
             .query('sessions')
             .withIndex('by_ownerId', (q) => q.eq('ownerId', ownerId))
-            .take(200);
-
-        for (const session of sessions)
-        {
-            for (const doc of await scenariosOf(ctx, session._id))
-            {
-                const props = doc.scenario.props.filter((prop) => prop.src !== picture.storageId);
-
-                if (props.length < doc.scenario.props.length)
-                    await ctx.db.patch('scenarios', doc._id, { scenario: { ...doc.scenario, props } });
-
-            }
-        }
+            .take(1000);
 
         await dropFile(ctx, picture.storageId);
         await ctx.db.delete('pictures', pictureId);
+
+        if (sessions.length > 0)
+            await ctx.scheduler.runAfter(0, internal.pictures.takeOff, { sessionIds: sessions.map((session) => session._id), src: picture.storageId });
+
+        return null;
+    },
+});
+
+/**
+ * Takes a deleted prop's placed copies off every map, one session at a time: with a copy of a
+ * session for every game played, all their maps together are too much for one mutation.
+ */
+export const takeOff = internalMutation({
+    args: { sessionIds: v.array(v.id('sessions')), src: v.string() },
+    handler: async (ctx, { sessionIds: [sessionId, ...rest], src }) =>
+    {
+        for (const doc of await scenariosOf(ctx, sessionId))
+        {
+            const props = doc.scenario.props.filter((prop) => prop.src !== src);
+
+            if (props.length < doc.scenario.props.length)
+                await ctx.db.patch('scenarios', doc._id, { scenario: { ...doc.scenario, props } });
+
+        }
+
+        if (rest.length > 0)
+            await ctx.scheduler.runAfter(0, internal.pictures.takeOff, { sessionIds: rest, src });
 
         return null;
     },

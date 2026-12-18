@@ -6,7 +6,7 @@ import { changedLoot } from '../content/loot';
 
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { requireUser } from './access';
+import { requireUser, touch } from './access';
 import { say } from './chat';
 import { limit } from './limits';
 import { memberOf, ownToken } from './play';
@@ -25,7 +25,7 @@ function lootOf(ctx: QueryCtx, sessionId: Id<'sessions'>)
         .unique();
 }
 
-/** The loot for everyone at the table, and for the host also before it starts. */
+/** The loot for everyone at the table, and for the host also while it is closed. */
 export const list = query({
     args: { sessionId: v.id('sessions') },
     handler: async (ctx, { sessionId }): Promise<Loot | null> =>
@@ -71,6 +71,9 @@ export const change = mutation({
         if (!said)
             return null;
 
+        if (host)
+            await touch(ctx, session);
+
         if (doc)
             await ctx.db.patch('loot', doc._id, { gold, things });
         else
@@ -84,9 +87,9 @@ export const change = mutation({
 });
 
 /**
- * A player's token leaves the table, by leaving, a kick or the end of the session. A saved
- * character keeps its things for when it joins again, see claimLoot. An anonymous one cannot be
- * known again, so its things go back to the party.
+ * A player's token leaves the table, by leaving or a kick. A saved character keeps its things for
+ * when it joins again, see claimLoot. An anonymous one cannot be known again, so its things go back
+ * to the party.
  */
 export async function releaseLoot(ctx: MutationCtx, token: Doc<'tokens'>)
 {

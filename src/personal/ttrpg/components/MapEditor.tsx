@@ -2,7 +2,7 @@ import { faBell, faCheck, faDiceD20, faDroplet, faHatWizard, faHeartCrack, faPal
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEffect, useEffectEvent, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react';
 
-import type { BloodSettings, ChatSend, DiceAsk, FogSettings, GameSystem, HitKind, Initiative, Live, PictureBytes, Pen, Point, PropPicture, Scenario, Store, Token, Track } from '../types';
+import type { BloodSettings, ChatSend, DiceAsk, FogSettings, GameSystem, HitKind, Initiative, Live, MapPick, PictureBytes, Pen, Point, PropPicture, Scenario, Store, Token, Track } from '../types';
 
 import { isConcealed } from '../content/conditions';
 import { maxPlayers } from '../content/limits';
@@ -156,6 +156,8 @@ interface MapEditorProps
     debug: boolean;
     /** A saved session's live play: starting it, and the players' tokens. Not in the demo. */
     live?: Live;
+    /** Add maps, the list of the GM's other sessions, see AddMaps.tsx. Not in the demo. */
+    mapSources?: (onAdd: (picks: MapPick[]) => Promise<void>, onClose: () => void) => ReactNode;
     /** The way to send a bug or an idea, in the settings, see Report.tsx. Not in the demo. */
     feedback?: ReactNode;
 }
@@ -165,14 +167,16 @@ interface MapEditorProps
  * importing .dd2vtt maps. The demo and a saved session both use it, with a different store; with
  * a save in the store it saves a second after the last change.
  */
-export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, backgrounds = [], store, debug, live, feedback }: MapEditorProps)
+export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, backgrounds = [], store, debug, live, mapSources, feedback }: MapEditorProps)
 {
     const history = useHistory(() => (initial.length > 0 ? initial : [blankScenario('Map 1')]));
     const scenarios = history.present;
     // What the server has, to tell what changed. An empty session saves its blank map at once.
     const [saved, setSaved] = useState(initial);
-    const [activeId, setActiveId] = useState(scenarios[0].id);
-    const [mode, setMode] = useState<Mode>('edit');
+    // A game opens on the map its table is on, and an open table in the GM view.
+    const [activeId, setActiveId] = useState((live?.played && live.activeScenarioId) || scenarios[0].id);
+    const [mode, setMode] = useState<Mode>(live?.live ? 'gm' : 'edit');
+    const [addingMaps, setAddingMaps] = useState(false);
     const [tool, setTool] = useState<ToolId>('select');
     const [fogEpoch, setFogEpoch] = useState(0);
     // An upload or import on its way, shown with a spinner until it lands.
@@ -226,32 +230,42 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
 
     useWakeLock(playing);
 
-    // The backgrounds undo and redo can still bring back, so the save keeps their pictures. Read
-    // when the save goes, rather than a dependency, so a render alone never delays it.
-    const held = useEffectEvent(() => [
-        ...new Set(history.states.flatMap((state) => state.flatMap((scenario) => scenario.background ?? []))),
-    ]);
+    // Sends only the scenarios that changed. Undo and every edit make new objects, so comparing them
+    // by identity is enough. Also run at once before the session is copied, opened or closed.
+    const saveChanges = (): Promise<void> =>
+    {
+        if (!store.save || !unsaved)
+            return Promise.resolve();
 
-    // Saves a moment after the last change, sending only the scenarios that changed. Undo and
-    // every edit make new objects, so comparing them by identity is enough.
+        const changed = scenarios.filter((scenario) => !saved.includes(scenario));
+        // The backgrounds undo and redo can still bring back, so the save keeps their pictures.
+        const held = [...new Set(history.states.flatMap((state) => state.flatMap((scenario) => scenario.background ?? [])))];
+
+        return store.save(scenarios, changed, held).then(
+            () =>
+            {
+                setSaved(scenarios);
+                setSaveFailed(false);
+            },
+            () =>
+            {
+                setSaveFailed(true);
+
+                throw new Error('Your last changes did not save. Check the connection and try again.');
+            },
+        );
+    };
+
+    // SaveState says when it failed. An effect event, so a render alone never delays it.
+    const autosave = useEffectEvent(() => void saveChanges().catch(() => undefined));
+
+    // Saves a moment after the last change.
     useEffect(() =>
     {
         if (!store.save || scenarios === saved)
             return;
 
-        const save = store.save;
-        const timer = window.setTimeout(() =>
-        {
-            const changed = scenarios.filter((scenario) => !saved.includes(scenario));
-
-            save(scenarios, changed, held())
-                .then(() =>
-                {
-                    setSaved(scenarios);
-                    setSaveFailed(false);
-                })
-                .catch(() => setSaveFailed(true));
-        }, saveDelay);
+        const timer = window.setTimeout(() => autosave(), saveDelay);
 
         return () => window.clearTimeout(timer);
     }, [scenarios, saved, store]);
@@ -585,16 +599,15 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const setCheck = (next: { text: string; asked: string[] } | null) => report(table.setCheck(next));
     const rolls = table.rolls;
     const roll = (ask: DiceAsk) => table.roll(ask);
-    // The chat is the session's whichever map is open. Off a live session it stays in this tab, to
-    // try the panel, and a handout's picture with it.
-    const chatting = live?.live ? live : local;
+    // The chat and the loot are a game's, whichever map is open and while its table is closed too. In
+    // a prepared session they stay in this tab, to try the panel, and a handout's picture with them.
+    const chatting = live?.played ? live : local;
     const chat = chatting.chat;
     const chatUnread = useUnread(chat, panel === 'chat');
     const sendChat = (message: ChatSend) => chatting.sendChat(message);
     const deleteChat = (id: string) => report(chatting.deleteChat(id));
-    // The session's own also before it starts, when its players are not there yet: the tokens shown
-    // are this tab's test players.
-    const lootPlayers = live && !live.live ? [] : shown.filter((token) => token.kind === 'player' && !token.summonOf);
+    // While a game's table is closed the tokens shown are this tab's test players, not its own.
+    const lootPlayers = live?.played && !live.live ? [] : shown.filter((token) => token.kind === 'player' && !token.summonOf);
     const upNext = session.upNext;
     const setUpNext = (on: boolean) => report(session.setUpNext(on));
     const clearDecals = () => report(table.clearDecals());
@@ -812,6 +825,30 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         history.commit((current) => [...current, scenario]);
         open(scenario);
     };
+
+    // The table opened again on the map it was on, whichever was open here.
+    const showTable = () =>
+    {
+        const at = scenarios.find((scenario) => scenario.id === live?.activeScenarioId);
+
+        if (at)
+            open(at);
+
+        setMode('gm');
+    };
+
+    // The copies are on the server already. Not counted as saved here, so an autosave that crossed
+    // them without knowing them is put right by the next.
+    const addMaps = (picks: MapPick[]) =>
+        saveChanges()
+            .then(() => store.addMaps?.(picks) ?? [])
+            .then((added) =>
+            {
+                history.commit((current) => [...current, ...added]);
+                open(added[0]);
+                setAddingMaps(false);
+                notify(added.length === 1 ? `Added ${added[0].name}.` : `Added ${added.length} maps.`, 'done');
+            });
 
     const select = (id: string) =>
     {
@@ -1131,7 +1168,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         live={live}
                         scenarioId={active.id}
                         grid={active.grid}
-                        onStarted={() => setMode('gm')}
+                        onSave={saveChanges}
+                        onContinued={showTable}
                         hidden={idle}
                     />
                 )}
@@ -1300,6 +1338,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         onNew={() => add(blankScenario('New map'))}
                         onImport={load}
                         onPicture={loadPicture}
+                        onAddMaps={mapSources && (() => setAddingMaps((open) => !open))}
+                        addingMaps={addingMaps}
                         onBackground={setBackground}
                         onRemoveBackground={removeBackground}
                         onOutside={(colour) => updateScenario(active.id, (scenario) => ({ ...scenario, outside: colour }))}
@@ -1310,6 +1350,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         onMusic={(music) => updateScenario(active.id, (scenario) => ({ ...scenario, music }))}
                         backgroundBytes={active.background ? pictureBytes.get(active.background) : undefined}
                     />
+                    {addingMaps && mapSources?.(addMaps, () => setAddingMaps(false))}
                     {store.save && <SaveState unsaved={unsaved} failed={saveFailed} />}
                 </>
             ) : (
@@ -1414,7 +1455,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     host={mode === 'gm'}
                     onDelete={mode === 'gm' ? deleteChat : undefined}
                     players={mode === 'gm' ? shown.filter((token) => token.kind === 'player' && !token.summonOf) : []}
-                    loot={<LootList loot={session.loot} host={mode === 'gm'} players={lootPlayers} onChange={(change) => session.changeLoot(change)} />}
+                    loot={<LootList loot={chatting.loot} host={mode === 'gm'} players={lootPlayers} onChange={(change) => chatting.changeLoot(change)} />}
                     onClose={() => setPanel(null)}
                 />
             )}

@@ -1,11 +1,8 @@
 import {
     faArrowUpRightFromSquare,
-    faCloud,
-    faEye,
     faKey,
     faPlay,
     faQrcode,
-    faSmog,
     faStop,
     faUserPlus,
     faUserXmark,
@@ -47,9 +44,10 @@ interface LiveControlsProps
     scenarioId: string;
     /** That map's grid, for the players' sizes. */
     grid: Grid;
-    /** Hears that the session started, so the editor can switch to the GM view. */
-    onStarted: () => void;
-    /** Hears what worked, for the editor's toast. */
+    /** Saves what the editor still holds, before the session is copied, opened or closed. */
+    onSave: () => Promise<void>;
+    /** Hears that the table opened again, so the editor can show the map it is on. */
+    onContinued: () => void;
     /**
      * The bar faded out after the mouse rested. Its pop-outs live outside it, so they hide here
      * and come back as they were, like the settings, see Settings.tsx.
@@ -77,7 +75,7 @@ interface PlayersProps
     onSetDetails?: (tokenId: string, details: { name: string; color: string }) => Promise<void>;
     /** Shows the QR code to join, only in a live session. */
     onQr?: () => void;
-    /** Ends the live session, at the foot of the list. */
+    /** Closes the table, at the foot of the list. */
     onEnd?: () => void;
     /** See hidden on LiveControls. */
     hidden?: boolean;
@@ -193,7 +191,7 @@ export function Players({ tokens, onSetStats, system, onSetConditions, onSetAura
                     {onEnd && (
                         <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={onEnd}>
                             <FontAwesomeIcon icon={faStop} />
-                            End the session
+                            Close the table
                         </button>
                     )}
                 </Popover>
@@ -202,46 +200,79 @@ export function Players({ tokens, onSetStats, system, onSetConditions, onSetAura
     );
 }
 
+const opened = () => notify('The table is open. The QR code to join is under Players.', 'done');
+
 /**
- * Starting and ending a saved session, beside the mode switch. Start asks for the password
- * players join with; while live, the players at the table, with the QR code that leads to the
- * join page above them and End below.
+ * Closes the table, asking first when players are sent off. When nobody ever joined the game goes
+ * too, which the server only does unasked while nothing in it changed, see end in convex/play.ts.
  */
-export function LiveControls({ live, scenarioId, grid, onStarted, hidden = false }: LiveControlsProps)
+async function closeTable(live: Live, save: () => Promise<void>)
+{
+    if (live.joined && !(await confirmAction('Close the table? Players go offline until you continue.', 'Close')))
+        return;
+
+    await save();
+
+    let result = await live.end(false);
+
+    if (result === 'changed')
+    {
+        if (!(await confirmAction('Nobody joined. Delete this game with the changes you made in it?', 'Delete')))
+            return;
+
+        result = await live.end(true);
+    }
+
+    notify(result === 'deleted' ? 'Nobody joined, so the game is gone.' : 'The table is closed.', 'done');
+}
+
+/**
+ * Opening and closing the table, beside the mode switch. Start, on a prepared session, asks for the
+ * password players join with and plays in a copy; Continue opens a played one again. While open,
+ * the players at the table, with the QR code that leads to the join page above them and Close below.
+ */
+export function LiveControls({ live, scenarioId, grid, onSave, onContinued, hidden = false }: LiveControlsProps)
 {
     const [asking, setAsking] = useState(false);
     const [showQr, setShowQr] = useState(false);
-    const [freshFog, setFreshFog] = useState(true);
+    const [opening, setOpening] = useState(false);
 
     const [, start, starting] = useActionState(
         (_: void, form: FormData) =>
-            live
-                .start(String(form.get('password')), scenarioId, freshFog)
-                .then(() =>
-                {
-                    setAsking(false);
-                    onStarted();
-                    notify('The session is live. The QR code to join is under Players.', 'done');
-                })
+            onSave()
+                .then(() => live.start(String(form.get('password')), scenarioId))
+                .then(opened)
                 .catch(fail()),
         undefined,
     );
 
+    const resume = () =>
+    {
+        setOpening(true);
+        onSave()
+            .then(() => live.resume(scenarioId))
+            .then(() =>
+            {
+                onContinued();
+                opened();
+            })
+            .catch(fail())
+            .finally(() => setOpening(false));
+    };
+
     const kick = (id: string, name: string) => kickPlayer(live, id, name);
 
-    const end = () =>
-    {
-        void confirmAction('End the session? Players can no longer move until it starts again.', 'End')
-            .then(async (yes) =>
-            {
-                if (!yes)
-                    return;
+    const end = () => void closeTable(live, onSave).catch(fail());
 
-                await live.end();
-                notify('The session has ended.', 'done');
-            })
-            .catch(fail());
-    };
+    if (!live.live && live.played)
+    {
+        return (
+            <button type="button" className="ttrpg-segment" title="Open the table again" disabled={opening} onClick={resume}>
+                {opening ? <Spinner /> : <FontAwesomeIcon icon={faPlay} />}
+                Continue
+            </button>
+        );
+    }
 
     if (!live.live)
     {
@@ -264,31 +295,7 @@ export function LiveControls({ live, scenarioId, grid, onStarted, hidden = false
                         <form action={start} className="ttrpg-popover__body ttrpg-settings">
                             <div className="ttrpg-group__card">
                                 <SettingRow label="Password" icon={faKey} hint="What players type to join" field>
-                                    <input name="password" defaultValue={live.password} autoComplete="off" required autoFocus />
-                                </SettingRow>
-                                <SettingRow label="Fog of war" icon={faSmog}>
-                                    <div className="ttrpg-settings__choices">
-                                        <button
-                                            type="button"
-                                            className="ttrpg-segment"
-                                            aria-pressed={freshFog}
-                                            title="Start with fresh fog"
-                                            onClick={() => setFreshFog(true)}
-                                        >
-                                            <FontAwesomeIcon icon={faCloud} />
-                                            Fresh
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="ttrpg-segment"
-                                            aria-pressed={!freshFog}
-                                            title="Pick up where they left off"
-                                            onClick={() => setFreshFog(false)}
-                                        >
-                                            <FontAwesomeIcon icon={faEye} />
-                                            Keep
-                                        </button>
-                                    </div>
+                                    <input name="password" autoComplete="off" maxLength={50} required autoFocus />
                                 </SettingRow>
                             </div>
                             <div className="ttrpg-popover__foot">

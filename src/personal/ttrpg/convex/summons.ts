@@ -23,15 +23,12 @@ import { dropFile } from './usage';
  * are kept with the character as companions and come along, off, to the next table.
  */
 
-/** The player's own token a token answers to: itself, or the one that summoned it. */
+/** The player's own token a token answers to while the table is open: itself, or the one that summoned it. */
 export async function controllerOf(ctx: QueryCtx, token: Doc<'tokens'>, userId: Id<'users'>): Promise<Doc<'tokens'> | null>
 {
-    if (token.userId === userId)
-        return token;
+    const own = await ownToken(ctx, token.sessionId, userId);
 
-    const owner = token.summonOf ? await ctx.db.get('tokens', token.summonOf) : null;
-
-    return owner && owner.userId === userId ? owner : null;
+    return own && (own._id === token._id || own._id === token.summonOf) ? own : null;
 }
 
 function summonsOf(ctx: QueryCtx, ownerId: Id<'tokens'>)

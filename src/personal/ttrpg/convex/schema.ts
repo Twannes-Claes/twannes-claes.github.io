@@ -222,7 +222,13 @@ export default defineSchema({
         /** The scenario ids in the order the editor lists them. */
         order: v.array(v.string()),
         updatedAt: v.number(),
-        /** Started and not ended: players can join and move. */
+        /** A game, copied from a prepared session by start in play.ts. Missing for a prepared one. */
+        played: v.optional(v.boolean()),
+        /** A player ever joined this game, so closing its table keeps it. */
+        joined: v.optional(v.boolean()),
+        /** The GM changed something in this game, so closing it without players asks, see touch in access.ts. */
+        touched: v.optional(v.boolean()),
+        /** The table is open: players can join and move. */
         live: v.optional(v.boolean()),
         /** Asked when joining. Only the session's host reads it, see play.ts. */
         password: v.optional(v.string()),
@@ -230,7 +236,7 @@ export default defineSchema({
         frozen: v.optional(v.boolean()),
         /** The scenario everyone plays on. */
         activeScenarioId: v.optional(v.string()),
-        /** Players the host removed, who cannot join again until the session starts again. */
+        /** Players the host removed, who cannot join again until the table opens again. */
         kicked: v.optional(v.array(v.id('users'))),
         /** How the fog looks on every screen. Missing is the look in map/fog.ts. */
         fogLook: v.optional(fogSettingsValidator),
@@ -257,7 +263,7 @@ export default defineSchema({
         initiative: v.optional(initiativeValidator),
         /** The group check out to the players, only whole for the host, see GroupCheck in types.ts. */
         check: v.optional(checkValidator),
-        /** The notes the host opened while live, drawn paler, cleared by Start and End session. */
+        /** The notes the host opened while live, drawn paler from then on. */
         notesRead: v.optional(v.array(v.string())),
     }).index('by_sessionId', ['sessionId']),
     /**
@@ -364,7 +370,7 @@ export default defineSchema({
     }).index('by_sessionId', ['sessionId']),
     /**
      * The blood a killed monster or a downed player left on the ground, until the host clears the
-     * map or starts the session again, see Decal in types.ts.
+     * map, see Decal in types.ts.
      */
     decals: defineTable({
         sessionId: v.id('sessions'),
@@ -415,7 +421,7 @@ export default defineSchema({
         /** The last change, so one left by a closed phone still goes, see dropMark. */
         at: v.number(),
     }).index('by_sessionId_and_userId', ['sessionId', 'userId']),
-    /** A line drawn freehand on a map in play, gone when the session ends, see Drawing in types.ts. */
+    /** A line drawn freehand on a map in play, gone when the table closes, see Drawing in types.ts. */
     drawings: defineTable({
         sessionId: v.id('sessions'),
         scenarioId: v.string(),
@@ -478,7 +484,7 @@ export default defineSchema({
     })
         .index('by_sessionId_and_handout', ['sessionId', 'handout'])
         .index('by_storageId', ['storageId']),
-    /** The party's gold and at most maxLoot things, one row per session, kept when it ends, see loot.ts. */
+    /** The party's gold and at most maxLoot things, one row per session, see loot.ts. */
     loot: defineTable({
         sessionId: v.id('sessions'),
         gold: v.number(),

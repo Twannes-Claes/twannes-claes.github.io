@@ -3,7 +3,7 @@ import { useConvex, useMutation, useQuery } from 'convex/react';
 import type { FunctionArgs } from 'convex/server';
 import { ConvexError } from 'convex/values';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import type { ChatMessage, ChatSend, Decal, DiceRoll, Draft, Drawing, Live, LoggedHit, PictureBytes, Preset, PropPicture, Scenario, SharedMark, Sound, Token, Track } from '../types';
 
@@ -14,6 +14,7 @@ import { baseName, toAvatar, toWebp } from '../services/images';
 import { explain } from '../services/notify';
 import { checkSound } from '../services/sounds';
 
+import { AddMaps } from './AddMaps';
 import { Backend } from './Backend';
 import { Loading } from './Feedback';
 import { MapEditor } from './MapEditor';
@@ -35,17 +36,23 @@ interface Opened
     backgrounds: PictureBytes[];
 }
 
-/** Waits for a call, and turns its failure into a message the editor can show. */
+/** What a call gives, or its failure as a message the editor can show. */
+function explained<T>(call: Promise<T>): Promise<T>
+{
+    return call.catch((reason: unknown) =>
+    {
+        throw new Error(explain(reason, 'That did not work. Check the connection and try again.'));
+    });
+}
+
+/** explained for a call that gives nothing back. */
 function friendly(call: Promise<unknown>): Promise<void>
 {
-    return call.then(
-        () => undefined,
-        (reason: unknown) =>
-        {
-            throw new Error(explain(reason, 'That did not work. Check the connection and try again.'));
-        },
-    );
+    return explained(call).then(() => undefined);
 }
+
+/** The day in a game's name, as the list of sessions writes it. */
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 /** A preset's picture, shrunk like a player's and uploaded, or nothing without one. */
 function presetPicture(picture: Blob | null): Promise<Id<'_storage'> | undefined>
@@ -103,6 +110,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
 {
     const { isLoading, isAuthenticated } = useConvexAuth();
     const convex = useConvex();
+    const navigate = useNavigate();
     const id = sessionId as Id<'sessions'>;
     const [store] = useState(() => sessionStore(id));
     const [opened, setOpened] = useState<Opened | null>(null);
@@ -159,6 +167,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
     const loot = useQuery(api.loot.list, hosting ? { sessionId: id } : 'skip');
     const changeLoot = useMutation(api.loot.change);
     const startSession = useMutation(api.play.start);
+    const resumeSession = useMutation(api.play.resume);
     const endSession = useMutation(api.play.end);
     const freezeSession = useMutation(api.play.freeze);
     const openScenario = useMutation(api.play.open);
@@ -213,15 +222,31 @@ function Session({ sessionId, debug }: SessionEditorProps)
     const live: Live | undefined = status
         ? {
             sessionId,
+            played: status.played,
+            joined: status.joined,
             live: status.live,
             frozen: status.frozen,
             password: status.password ?? '',
             activeScenarioId: status.activeScenarioId,
             tokens: tokens ?? noTokens,
             joinPath: `/ttrpg/join?s=${sessionId}`,
-            start: (password, scenarioId, freshFog) =>
-                friendly(startSession({ sessionId: id, password, scenarioId, freshFog })),
-            end: () => friendly(endSession({ sessionId: id })),
+            // The table plays in the copy, so the editor goes on there.
+            start: (password, scenarioId) =>
+                friendly(
+                    startSession({ sessionId: id, password, scenarioId, date: dateFormat.format(new Date()) })
+                        .then((gameId) => navigate(`/ttrpg/edit?s=${gameId}`)),
+                ),
+            resume: (scenarioId) => friendly(resumeSession({ sessionId: id, scenarioId })),
+            end: (discard) =>
+                explained(
+                    endSession({ sessionId: id, discard }).then((result) =>
+                    {
+                        if (result === 'deleted')
+                            navigate('/ttrpg');
+
+                        return result;
+                    }),
+                ),
             freeze: (frozen) => friendly(freezeSession({ sessionId: id, frozen })),
             open: (scenarioId) => friendly(openScenario({ sessionId: id, scenarioId })),
             move: (tokenId, to, path) =>
@@ -278,11 +303,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
             check: status.check,
             setCheck: (check) => friendly(setCheck({ sessionId: id, check })),
             rolls: rolls ?? noRolls,
-            roll: (ask) =>
-                roll({ sessionId: id, ...ask }).catch((reason: unknown) =>
-                {
-                    throw new Error(explain(reason, 'That did not work. Check the connection and try again.'));
-                }),
+            roll: (ask) => explained(roll({ sessionId: id, ...ask })),
             chat: chat ?? noChat,
             deleteChat: (messageId) => friendly(removeChat({ messageId: messageId as Id<'messages'> })),
             sendChat: ({ text, to, handout, picture }: ChatSend) =>
@@ -336,7 +357,8 @@ function Session({ sessionId, debug }: SessionEditorProps)
         }
         : undefined;
 
-    if (opened && !notHost)
+    // Also once the live status is there, as it says which map and view to open on.
+    if (opened && status !== undefined && !notHost)
     {
         return (
             <MapEditor
@@ -347,6 +369,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
                 store={store}
                 debug={debug}
                 live={live}
+                mapSources={(onAdd, onClose) => <AddMaps sessionId={id} onAdd={onAdd} onClose={onClose} />}
                 feedback={<ReportGroup onSend={sendFeedback} />}
             />
         );

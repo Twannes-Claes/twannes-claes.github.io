@@ -1,8 +1,8 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError } from 'convex/values';
 
-import type { Id } from './_generated/dataModel';
-import type { QueryCtx } from './_generated/server';
+import type { Doc, Id } from './_generated/dataModel';
+import type { MutationCtx, QueryCtx } from './_generated/server';
 
 /*
  * Who may do what, checked at the start of every call, see PLAN.md. Mutations get a QueryCtx
@@ -84,6 +84,24 @@ export async function requireSession(ctx: QueryCtx, sessionId: Id<'sessions'>)
 
     if (!session || session.ownerId !== userId)
         throw new ConvexError('That session does not exist.');
+
+    return session;
+}
+
+/** Remembers that the GM changed something in a game no player joined yet, see end in play.ts. */
+export async function touch(ctx: MutationCtx, session: Doc<'sessions'>)
+{
+    if (session.played === true && session.joined !== true && session.touched !== true)
+        await ctx.db.patch('sessions', session._id, { touched: true });
+
+}
+
+/** requireSession for a change worth asking about before it goes with the game, see touch. */
+export async function changeSession(ctx: MutationCtx, sessionId: Id<'sessions'>)
+{
+    const session = await requireSession(ctx, sessionId);
+
+    await touch(ctx, session);
 
     return session;
 }

@@ -19,8 +19,8 @@ import { dropFile } from './usage';
 /*
  * A player's saved characters, see "Player accounts" in PLAN.md. Only a player signed in with
  * Discord keeps them: joining a table saves the character, and next time it fills the join form.
- * The character owns its picture; a token joined as it only shows its id, so ending a
- * session never deletes it.
+ * The character owns its picture; a token joined as it only shows its id, so a
+ * token leaving never deletes it.
  */
 
 /** What the join form sends, already checked by join in play.ts. */
@@ -117,7 +117,7 @@ export const remove = mutation({
         await ctx.db.delete('characters', characterId);
         await clearNotes(ctx, characterId);
 
-        // Its summons go with it, see summons.ts; at a table they stay until the session ends.
+        // Its summons go with it, see summons.ts; at a table they stay.
         const companions = await ctx.db
             .query('companions')
             .withIndex('by_characterId', (q) => q.eq('characterId', characterId))
@@ -245,7 +245,7 @@ export const saveCompanion = mutation({
     },
 });
 
-/** A player deletes a saved summon and its picture. One at a table stays until the session ends. */
+/** A player deletes a saved summon and its picture. One at a table stays. */
 export const removeCompanion = mutation({
     args: { companionId: v.id('companions') },
     handler: async (ctx, { companionId }) =>

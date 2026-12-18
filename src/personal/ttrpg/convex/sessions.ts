@@ -1,5 +1,6 @@
 import { ConvexError, v } from 'convex/values';
 
+import type { Scenario } from '../types';
 import { capitalised, listName } from '../content/limits';
 import { demoOgre, demoScenario } from '../content/scenarios';
 import { demoOgreStatBlock } from '../content/statBlocks';
@@ -8,15 +9,15 @@ import { sameCells } from '../map/grid';
 
 import type { Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { requireHost, requireSession } from './access';
+import { changeSession, requireHost, requireSession } from './access';
 import { clearChat } from './chat';
-import { clearRolls } from './dice';
+import { copyMaps, mapPicturesOf } from './copies';
 import { clearHitLog } from './hitLog';
 import { clearLoot } from './loot';
-import { regrid } from './play';
+import { clearPassing, regrid } from './play';
 import { scenarioValidator, systemValidator } from './schema';
 import { refreshSight, tokensOf } from './sight';
-import { dropFile, totalBytes } from './usage';
+import { dropShared, totalBytes } from './usage';
 
 /** More maps than anyone plays in one session, and a cap on what one save can ask for. */
 const maxScenarios = 100;
@@ -31,23 +32,18 @@ export function scenariosOf(ctx: QueryCtx, sessionId: Id<'sessions'>)
 }
 
 /**
- * Deletes the session's map pictures that are not in keep, and their files, see addMap in
- * pictures.ts. Ones younger than spare stay too, see save.
+ * Takes the session's map pictures that are not in keep off it, see addMap in pictures.ts, and
+ * deletes their files unless another session shows them. Ones younger than spare stay too, see save.
  */
 async function freeMaps(ctx: MutationCtx, sessionId: Id<'sessions'>, keep: Set<string>, spare = 0)
 {
-    const pictures = await ctx.db
-        .query('mapPictures')
-        .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
-        .take(1000);
-
-    for (const picture of pictures)
+    for (const picture of await mapPicturesOf(ctx, sessionId))
     {
         if (keep.has(picture.storageId) || picture._creationTime > Date.now() - spare)
             continue;
 
-        await dropFile(ctx, picture.storageId);
         await ctx.db.delete('mapPictures', picture._id);
+        await dropShared(ctx, picture.storageId);
     }
 }
 
@@ -97,7 +93,7 @@ export const example = mutation({
     handler: async (ctx) => await addExample(ctx, await requireHost(ctx)),
 });
 
-/** The signed-in host's sessions, last edited first, for the dashboard. */
+/** The signed-in host's sessions, prepared and played, last edited first, for the dashboard. */
 export const list = query({
     args: {},
     handler: async (ctx) =>
@@ -106,6 +102,7 @@ export const list = query({
         const sessions = await ctx.db
             .query('sessions')
             .withIndex('by_ownerId', (q) => q.eq('ownerId', ownerId))
+            .order('desc')
             .take(200);
 
         return sessions
@@ -115,6 +112,7 @@ export const list = query({
                 maps: session.order.length,
                 updatedAt: session.updatedAt,
                 live: session.live === true,
+                played: session.played === true,
             }))
             .sort((a, b) => b.updatedAt - a.updatedAt);
     },
@@ -140,7 +138,7 @@ export const setSystem = mutation({
     args: { sessionId: v.id('sessions'), system: systemValidator },
     handler: async (ctx, { sessionId, system }) =>
     {
-        await requireSession(ctx, sessionId);
+        await changeSession(ctx, sessionId);
         await ctx.db.patch('sessions', sessionId, { system });
 
         return null;
@@ -161,114 +159,113 @@ export const rename = mutation({
 });
 
 /**
- * Deletes a session with everything in it, the files of its map and token pictures too. Its
- * placed props stay, they belong to the host's library.
+ * Deletes a session with everything in it, and the files of its map and token pictures that no other
+ * session shows. Its placed props stay, they belong to the host's library. The caller checks whose
+ * it is.
  */
+export async function dropSession(ctx: MutationCtx, sessionId: Id<'sessions'>)
+{
+    await freeMaps(ctx, sessionId, new Set());
+
+    for (const doc of await scenariosOf(ctx, sessionId))
+        await ctx.db.delete('scenarios', doc._id);
+
+    for (const token of await tokensOf(ctx, sessionId))
+    {
+        await ctx.db.delete('tokens', token._id);
+
+        if (token.avatarId)
+            await dropShared(ctx, token.avatarId);
+
+    }
+
+    const fog = await ctx.db
+        .query('fog')
+        .withIndex('by_sessionId_and_scenarioId', (q) => q.eq('sessionId', sessionId))
+        .take(maxScenarios);
+
+    for (const doc of fog)
+        await ctx.db.delete('fog', doc._id);
+
+    for (const table of ['guesses', 'tableState'] as const)
+    {
+        const doc = await ctx.db
+            .query(table)
+            .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
+            .unique();
+
+        if (doc)
+            await ctx.db.delete(table, doc._id);
+
+    }
+
+    const decals = await ctx.db
+        .query('decals')
+        .withIndex('by_sessionId_and_scenarioId', (q) => q.eq('sessionId', sessionId))
+        .take(200);
+
+    for (const decal of decals)
+        await ctx.db.delete('decals', decal._id);
+
+    await clearPassing(ctx, sessionId);
+    await clearHitLog(ctx, sessionId);
+    await clearChat(ctx, sessionId);
+    await clearLoot(ctx, sessionId);
+    await ctx.db.delete('sessions', sessionId);
+}
+
+/** The host deletes a session, prepared or played, see dropSession. */
 export const remove = mutation({
     args: { sessionId: v.id('sessions') },
     handler: async (ctx, { sessionId }) =>
     {
         await requireSession(ctx, sessionId);
-        await freeMaps(ctx, sessionId, new Set());
-
-        for (const doc of await scenariosOf(ctx, sessionId))
-            await ctx.db.delete('scenarios', doc._id);
-
-        for (const token of await tokensOf(ctx, sessionId))
-        {
-            if (token.avatarId)
-                await dropFile(ctx, token.avatarId);
-
-            await ctx.db.delete('tokens', token._id);
-        }
-
-        const fog = await ctx.db
-            .query('fog')
-            .withIndex('by_sessionId_and_scenarioId', (q) => q.eq('sessionId', sessionId))
-            .take(maxScenarios);
-
-        for (const doc of fog)
-            await ctx.db.delete('fog', doc._id);
-
-        const guesses = await ctx.db
-            .query('guesses')
-            .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
-            .unique();
-
-        if (guesses)
-            await ctx.db.delete('guesses', guesses._id);
-
-        const state = await ctx.db
-            .query('tableState')
-            .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
-            .unique();
-
-        if (state)
-            await ctx.db.delete('tableState', state._id);
-
-        const ping = await ctx.db
-            .query('pings')
-            .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
-            .unique();
-
-        if (ping)
-            await ctx.db.delete('pings', ping._id);
-
-        const cast = await ctx.db
-            .query('casts')
-            .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
-            .unique();
-
-        if (cast)
-            await ctx.db.delete('casts', cast._id);
-
-        const hit = await ctx.db
-            .query('hits')
-            .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
-            .unique();
-
-        if (hit)
-            await ctx.db.delete('hits', hit._id);
-
-        const drafts = await ctx.db
-            .query('drafts')
-            .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
-            .take(100);
-
-        for (const draft of drafts)
-            await ctx.db.delete('drafts', draft._id);
-
-        const drawings = await ctx.db
-            .query('drawings')
-            .withIndex('by_sessionId_and_key', (q) => q.eq('sessionId', sessionId))
-            .take(500);
-
-        for (const drawing of drawings)
-            await ctx.db.delete('drawings', drawing._id);
-
-        const decals = await ctx.db
-            .query('decals')
-            .withIndex('by_sessionId_and_scenarioId', (q) => q.eq('sessionId', sessionId))
-            .take(200);
-
-        for (const decal of decals)
-            await ctx.db.delete('decals', decal._id);
-
-        const marks = await ctx.db
-            .query('marks')
-            .withIndex('by_sessionId_and_userId', (q) => q.eq('sessionId', sessionId))
-            .take(100);
-
-        for (const mark of marks)
-            await ctx.db.delete('marks', mark._id);
-
-        await clearRolls(ctx, sessionId);
-        await clearHitLog(ctx, sessionId);
-        await clearChat(ctx, sessionId);
-        await clearLoot(ctx, sessionId);
-        await ctx.db.delete('sessions', sessionId);
+        await dropSession(ctx, sessionId);
 
         return null;
+    },
+});
+
+/** The maps of one of the host's sessions by name, to pick from in Add maps. */
+export const maps = query({
+    args: { sessionId: v.id('sessions') },
+    handler: async (ctx, { sessionId }) =>
+    {
+        const session = await requireSession(ctx, sessionId);
+        const names = new Map((await scenariosOf(ctx, sessionId)).map(({ scenario }) => [scenario.id, capitalised(scenario.name)]));
+
+        return session.order.flatMap((id) =>
+        {
+            const name = names.get(id);
+
+            return name === undefined ? [] : { id, name };
+        });
+    },
+});
+
+/**
+ * Copies maps from the host's other sessions to the end of this one, while its table is open too,
+ * see copyMaps. Gives the copies, for the open editor to show.
+ */
+export const addMaps = mutation({
+    args: { sessionId: v.id('sessions'), picks: v.array(v.object({ sessionId: v.id('sessions'), scenarioIds: v.array(v.string()) })) },
+    handler: async (ctx, { sessionId, picks }): Promise<Scenario[]> =>
+    {
+        const session = await changeSession(ctx, sessionId);
+        const added: Scenario[] = [];
+
+        if (session.order.length + picks.reduce((sum, pick) => sum + pick.scenarioIds.length, 0) > maxScenarios)
+            throw new ConvexError(`A session holds at most ${maxScenarios} maps.`);
+
+        for (const pick of picks)
+            added.push(...(await copyMaps(ctx, await requireSession(ctx, pick.sessionId), sessionId, pick.scenarioIds)).values());
+
+        if (added.length === 0)
+            throw new ConvexError('Those maps are gone. Pick others.');
+
+        await ctx.db.patch('sessions', sessionId, { order: [...session.order, ...added.map((scenario) => scenario.id)], updatedAt: Date.now() });
+
+        return added;
     },
 });
 
@@ -299,13 +296,9 @@ export const load = query({
             bytes: picture.bytes,
         }));
         const total = await totalBytes(ctx);
-        const maps = await ctx.db
-            .query('mapPictures')
-            .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
-            .take(1000);
         const backgrounds = [];
 
-        for (const { storageId } of maps)
+        for (const { storageId } of await mapPicturesOf(ctx, sessionId))
             backgrounds.push({ src: storageId, bytes: (await ctx.db.system.get('_storage', storageId))?.size ?? 0 });
 
         return {
@@ -345,7 +338,7 @@ export const save = mutation({
     },
     handler: async (ctx, { sessionId, order, changed, held }) =>
     {
-        const session = await requireSession(ctx, sessionId);
+        const session = await changeSession(ctx, sessionId);
 
         if (order.length > maxScenarios)
             throw new ConvexError(`A session holds at most ${maxScenarios} maps.`);

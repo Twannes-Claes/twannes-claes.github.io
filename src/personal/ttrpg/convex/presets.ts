@@ -109,11 +109,12 @@ export const save = mutation({
  */
 async function repaint(ctx: MutationCtx, presetId: Id<'presets'>, avatar: string | undefined)
 {
-    // ponytail: the session limit of monsters per preset in practice, far under mutation limits.
+    // ponytail: every game played keeps a copy of its monsters, so this is many games' worth, still
+    // under what one mutation may write. Page through them past that.
     const placed = await ctx.db
         .query('tokens')
         .withIndex('by_presetId', (q) => q.eq('presetId', presetId))
-        .take(1000);
+        .take(5000);
 
     for (const token of placed)
     {

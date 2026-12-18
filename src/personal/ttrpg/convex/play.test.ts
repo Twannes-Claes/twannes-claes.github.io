@@ -37,7 +37,7 @@ const cave: Scenario = {
 const password = 'moon';
 
 /**
- * A live session on the cave with Alice and Bob joined, anonymous like real players, and three
+ * A game with its table open on the cave with Alice and Bob joined, anonymous like real players, and three
  * monsters: the Goblin in plain sight, the Ogre behind the wall, the Imp in sight but hidden.
  */
 async function table()
@@ -52,7 +52,7 @@ async function table()
 
         await ctx.db.insert('hosts', { userId: gm, approvedAt: 0 });
 
-        const sessionId = await ctx.db.insert('sessions', { ownerId: gm, name: 'Night', order: [cave.id], updatedAt: 0 });
+        const sessionId = await ctx.db.insert('sessions', { ownerId: gm, name: 'Night', order: [cave.id], updatedAt: 0, played: true, password, activeScenarioId: cave.id });
 
         await ctx.db.insert('scenarios', { sessionId, scenario: cave });
 
@@ -64,7 +64,7 @@ async function table()
     const as = (userId: Id<'users'>) => t.withIdentity({ subject: `${userId}|test` });
     const { sessionId } = seed;
 
-    await as(seed.gm).mutation(api.play.start, { sessionId, password, scenarioId: cave.id, freshFog: true });
+    await as(seed.gm).mutation(api.play.resume, { sessionId, scenarioId: cave.id });
 
     const join = async (userId: Id<'users'>, name: string) =>
     {
@@ -556,13 +556,14 @@ describe('the session document', () =>
         expect(after?.notesRead).toEqual(['trap']);
         expect((await aliceAs.query(api.play.status, { sessionId: sessionId as string }))?.playerCheck).toEqual({ text: 'Stealth', rolled: true });
 
-        await gmAs.mutation(api.play.end, { sessionId });
+        // The fight and the notes read wait for the next time, a group check does not.
+        await gmAs.mutation(api.play.end, { sessionId, discard: false });
 
-        const ended = await status();
+        const closed = await status();
 
-        expect(ended?.initiative).toBeNull();
-        expect(ended?.check).toBeNull();
-        expect(ended?.notesRead).toEqual([]);
+        expect(closed?.initiative?.turn).toBe(bobToken);
+        expect(closed?.check).toBeNull();
+        expect(closed?.notesRead).toEqual(['trap']);
     });
 });
 
@@ -670,7 +671,7 @@ describe('the GM only', () =>
         expect(await otherAs.query(api.play.tokens, { sessionId })).toBeNull();
     });
 
-    test('a kicked player is gone and cannot join again until the next start', async () =>
+    test('a kicked player is gone and cannot join again until the table opens again', async () =>
     {
         const { bobAs, gmAs, sessionId, bobToken } = await table();
         const again = { sessionId, password, name: 'Bob', color: '#3366ff', maxHp: 20, ac: 14, perception: 12, size: 'medium' as const };
@@ -680,7 +681,8 @@ describe('the GM only', () =>
         expect(await bobAs.query(api.play.tokens, { sessionId })).toBeNull();
         await expect(bobAs.mutation(api.play.join, again)).rejects.toThrow(/removed you/);
 
-        await gmAs.mutation(api.play.start, { sessionId, password, scenarioId: cave.id, freshFog: false });
+        await gmAs.mutation(api.play.end, { sessionId, discard: false });
+        await gmAs.mutation(api.play.resume, { sessionId, scenarioId: cave.id });
         expect(await bobAs.mutation(api.play.join, again)).not.toBeNull();
     });
 });
@@ -1242,7 +1244,7 @@ describe('player notes', () =>
         const { carolAs, characterId } = await carolJoins(at);
 
         await carolAs.mutation(api.notes.save, { characterId, text: secret, from: 0 });
-        await at.gmAs.mutation(api.play.end, { sessionId: at.sessionId });
+        await at.gmAs.mutation(api.sessions.remove, { sessionId: at.sessionId });
         expect((await carolAs.query(api.notes.mine, { characterId }))?.text).toBe(secret);
         await carolAs.mutation(api.characters.remove, { characterId });
         expect(await at.t.run((ctx) => ctx.db.query('notes').collect())).toEqual([]);
@@ -1367,15 +1369,14 @@ describe('loot', () =>
         await carolAs.mutation(api.loot.change, { sessionId, change: { kind: 'add', text: 'Sword', to: carolToken } });
         await aliceAs.mutation(api.loot.change, { sessionId, change: { kind: 'add', text: 'Shield', to: aliceToken } });
         await aliceAs.mutation(api.loot.change, { sessionId, change: { kind: 'gold', by: 50 } });
-        await gmAs.mutation(api.play.end, { sessionId });
+        await carolAs.mutation(api.play.leave, { sessionId });
+        await aliceAs.mutation(api.play.leave, { sessionId });
 
         expect(await owners(at)).toEqual([['Sword', 'Vex'], ['Shield', 'Party']]);
         expect((await gmAs.query(api.loot.list, { sessionId }))?.gold).toBe(50);
-        expect(await gmAs.query(api.chat.list, { sessionId })).toEqual([]);
 
         // The GM rewords it while Vex is away, and it stays with Vex.
         await gmAs.mutation(api.loot.change, { sessionId, change: { kind: 'edit', id: await idOf(at, 'Sword'), text: 'Long sword', to: carolToken } });
-        await gmAs.mutation(api.play.start, { sessionId, password, scenarioId: cave.id, freshFog: true });
 
         const again = await join();
 
@@ -1384,5 +1385,287 @@ describe('loot', () =>
 
         await gmAs.mutation(api.sessions.remove, { sessionId });
         expect(await t.run((ctx) => ctx.db.query('loot').collect())).toEqual([]);
+    });
+});
+
+/** A prepared session on the cave with a hurt Goblin and a map picture, and another GM with one of their own. */
+async function prepared()
+{
+    const t = convexTest(schema, modules);
+    const ids = await t.run(async (ctx) =>
+    {
+        const host = async (name: string) =>
+        {
+            const userId = await ctx.db.insert('users', { name });
+
+            await ctx.db.insert('hosts', { userId, approvedAt: 0 });
+
+            return userId;
+        };
+
+        const gm = await host('GM');
+        const other = await host('Other GM');
+
+        return { gm, other, alice: await ctx.db.insert('users', { isAnonymous: true }), storageId: await ctx.storage.store(new Blob([new Uint8Array(100)], { type: 'image/webp' })) };
+    });
+    const as = (userId: Id<'users'>) => t.withIdentity({ subject: `${userId}|test` });
+    const [gmAs, otherAs, aliceAs] = [as(ids.gm), as(ids.other), as(ids.alice)];
+    const sessionId = await gmAs.mutation(api.sessions.create, { name: 'Night' });
+    const otherId = await otherAs.mutation(api.sessions.create, { name: 'Theirs' });
+    const map: Scenario = { ...cave, background: ids.storageId, weather: 'rain' };
+
+    await gmAs.mutation(api.pictures.addMap, { sessionId, storageId: ids.storageId });
+    await gmAs.mutation(api.sessions.save, { sessionId, order: [cave.id], changed: [map], held: [] });
+    await otherAs.mutation(api.sessions.save, { sessionId: otherId, order: [cave.id], changed: [cave], held: [] });
+    await t.run((ctx) => ctx.db.insert('tokens', { sessionId, scenarioId: cave.id, kind: 'npc', name: 'Goblin', color: '#aa0000', size: 'medium', speed: 30, x: 275, y: 125, hp: 7, maxHp: 10, tempHp: 0, ac: 12, perception: 10 }));
+
+    const start = () => gmAs.mutation(api.play.start, { sessionId, password, scenarioId: cave.id, date: '18 Dec 2026' });
+    const join = (id: Id<'sessions'>) => aliceAs.mutation(api.play.join, { sessionId: id, password, name: 'Alice', color: '#3366ff', maxHp: 20, ac: 14, perception: 12, size: 'medium' });
+    const close = (id: Id<'sessions'>, discard = false) => gmAs.mutation(api.play.end, { sessionId: id, discard });
+    const tokensIn = (id: Id<'sessions'>) => t.run((ctx) => ctx.db.query('tokens').withIndex('by_sessionId_and_scenarioId', (q) => q.eq('sessionId', id)).collect());
+    /** Everything the session holds, to see that nothing in it changed. */
+    const whole = (id: Id<'sessions'>) => t.run(async (ctx) => ({
+        session: await ctx.db.get('sessions', id),
+        maps: await ctx.db.query('scenarios').withIndex('by_sessionId_and_scenario_id', (q) => q.eq('sessionId', id)).collect(),
+        tokens: await ctx.db.query('tokens').withIndex('by_sessionId_and_scenarioId', (q) => q.eq('sessionId', id)).collect(),
+    }));
+    const files = () => t.run(async (ctx) => (await ctx.db.system.query('_storage').collect()).length);
+    const stored = async () => (await gmAs.query(api.pictures.usage, {})).otherBytes;
+
+    return { t, ...ids, gmAs, otherAs, aliceAs, sessionId, otherId, start, join, close, tokensIn, whole, files, stored };
+}
+
+describe('played sessions', () =>
+{
+    test('playing one leaves the prepared session as it was', async () =>
+    {
+        const { gmAs, sessionId, start, join, whole } = await prepared();
+        const before = await whole(sessionId);
+        const gameId = await start();
+
+        await join(gameId);
+
+        const game = await whole(gameId);
+        const [goblin] = game.tokens.filter((token) => token.kind === 'npc');
+
+        expect(game.session?.name).toBe('Night, 18 Dec 2026');
+        expect(game.maps[0].scenario).toMatchObject({ name: 'Cave', weather: 'rain', background: before.maps[0].scenario.background });
+        expect(game.maps[0].scenario.id).not.toBe(cave.id);
+        expect(game.maps[0].scenario.notes?.[0]).toMatchObject({ title: 'Trap' });
+        expect(goblin).toMatchObject({ hp: 7, scenarioId: game.maps[0].scenario.id });
+
+        await gmAs.mutation(api.play.hit, { sessionId: gameId, tokenIds: [goblin._id], kind: 'attack', amount: 5 });
+        await gmAs.mutation(api.play.move, { tokenId: goblin._id, x: 325, y: 125 });
+        await gmAs.mutation(api.sessions.save, { sessionId: gameId, order: game.session!.order, changed: [{ ...game.maps[0].scenario, walls: [] }], held: [] });
+
+        expect(await whole(sessionId)).toEqual(before);
+        expect((await gmAs.query(api.sessions.list, {})).map(({ name, played }) => ({ name, played })).sort((a, b) => a.name.localeCompare(b.name))).toEqual([{ name: 'Night', played: false }, { name: 'Night, 18 Dec 2026', played: true }]);
+    });
+
+    test('closing and continuing keeps the players and everything they did', async () =>
+    {
+        const { t, gmAs, aliceAs, start, join, close, tokensIn } = await prepared();
+        const gameId = await start();
+        const aliceToken = await join(gameId);
+        const status = () => aliceAs.query(api.play.status, { sessionId: gameId as string });
+
+        if (!aliceToken)
+            throw new Error('Alice could not join.');
+
+        await t.run((ctx) => ctx.db.patch('tokens', aliceToken, { hp: 3, conditions: [{ id: 'prone' }] }));
+        await aliceAs.mutation(api.play.move, { ...(await stepRight((id) => t.run((ctx) => ctx.db.get('tokens', id)), aliceToken)) });
+        await aliceAs.mutation(api.loot.change, { sessionId: gameId, change: { kind: 'add', text: 'Sword', to: aliceToken } });
+        await aliceAs.mutation(api.chat.send, { sessionId: gameId, text: 'Hello' });
+
+        const kept = (tokens: Awaited<ReturnType<typeof tokensIn>>) => tokens.map(({ name, hp, x, y, conditions }) => ({ name, hp, x, y, conditions }));
+        const before = kept(await tokensIn(gameId));
+
+        expect(await close(gameId)).toBe('closed');
+        expect(await status()).toMatchObject({ live: false, mine: null });
+        expect(await aliceAs.query(api.play.tokens, { sessionId: gameId })).toBeNull();
+        expect(await aliceAs.query(api.chat.list, { sessionId: gameId })).toEqual([]);
+        await expect(join(gameId)).rejects.toThrow();
+
+        await gmAs.mutation(api.play.resume, { sessionId: gameId, scenarioId: 'gone' });
+
+        expect(await status()).toMatchObject({ live: true, mine: aliceToken });
+        expect(kept(await tokensIn(gameId))).toEqual(before);
+        expect((await aliceAs.query(api.loot.list, { sessionId: gameId }))?.things).toHaveLength(1);
+        expect((await aliceAs.query(api.chat.list, { sessionId: gameId })).length).toBeGreaterThan(0);
+        expect((await gmAs.query(api.play.status, { sessionId: gameId as string }))?.password).toBe(password);
+    });
+
+    test('a fresh start has no players, whoever played before', async () =>
+    {
+        const { start, join, close, tokensIn } = await prepared();
+        const first = await start();
+
+        await join(first);
+        await close(first);
+
+        const second = await start();
+
+        expect(second).not.toBe(first);
+        expect((await tokensIn(second)).map((token) => token.name)).toEqual(['Goblin']);
+        expect((await tokensIn(first)).map((token) => token.name).sort()).toEqual(['Alice', 'Goblin']);
+    });
+
+    test('the demo map starts, closes, continues and lends its map like any session', async () =>
+    {
+        const { gmAs, join, close, tokensIn, whole, stored } = await prepared();
+
+        await gmAs.mutation(api.sessions.example, {});
+
+        const demo = (await gmAs.query(api.sessions.list, {})).find((session) => session.name.startsWith('Demo'));
+
+        if (!demo)
+            throw new Error('The demo map was not added.');
+
+        const before = await whole(demo.id);
+        const [scenarioId] = before.session!.order;
+        const gameId = await gmAs.mutation(api.play.start, { sessionId: demo.id, password, scenarioId, date: '18 Dec 2026' });
+
+        await join(gameId);
+        expect(await close(gameId)).toBe('closed');
+        await gmAs.mutation(api.play.resume, { sessionId: gameId, scenarioId });
+        await gmAs.mutation(api.sessions.addMaps, { sessionId: gameId, picks: [{ sessionId: demo.id, scenarioIds: [scenarioId] }] });
+
+        // An Ogre on the map and on the copy added, with its stat block, and Alice still there.
+        const tokens = await tokensIn(gameId);
+
+        expect(tokens.map((token) => token.name).sort()).toEqual(['Alice', 'Ogre', 'Ogre']);
+        expect(tokens.filter((token) => token.name === 'Ogre').every((token) => token.presetId === before.tokens[0].presetId)).toBe(true);
+        expect((await whole(gameId)).maps).toHaveLength(2);
+        expect(await whole(demo.id)).toEqual(before);
+        // Its picture lives with the site, so only the other session's is stored.
+        expect(await stored()).toBe(100);
+    });
+
+    test('one nobody joined goes when the table closes, after asking if the GM changed it', async () =>
+    {
+        const { t, gmAs, start, join, close, tokensIn } = await prepared();
+        const gone = (id: Id<'sessions'>) => t.run(async (ctx) => (await ctx.db.get('sessions', id)) === null);
+        const untouched = await start();
+
+        expect(await close(untouched)).toBe('deleted');
+        expect(await gone(untouched)).toBe(true);
+        // The editor still open on it hears nothing is left, rather than an error.
+        expect(await gmAs.query(api.play.monsters, { sessionId: untouched })).toEqual([]);
+        expect(await gmAs.query(api.play.tokens, { sessionId: untouched })).toBeNull();
+
+        const changed = await start();
+
+        await gmAs.mutation(api.play.hide, { tokenId: (await tokensIn(changed))[0]._id, hidden: true });
+        expect(await close(changed)).toBe('changed');
+        expect(await gone(changed)).toBe(false);
+        expect(await close(changed, true)).toBe('deleted');
+        expect(await gone(changed)).toBe(true);
+
+        // Asking to throw one away never takes a game somebody did join.
+        const played = await start();
+
+        await join(played);
+        expect(await close(played, true)).toBe('closed');
+        expect(await gone(played)).toBe(false);
+    });
+
+    test('only its own GM starts, continues or closes one, and a prepared one is never continued', async () =>
+    {
+        const { otherAs, aliceAs, gmAs, sessionId, start } = await prepared();
+        const gameId = await start();
+
+        for (const as of [otherAs, aliceAs])
+        {
+            await expect(as.mutation(api.play.start, { sessionId, password, scenarioId: cave.id, date: '' })).rejects.toThrow();
+            await expect(as.mutation(api.play.resume, { sessionId: gameId, scenarioId: cave.id })).rejects.toThrow();
+            await expect(as.mutation(api.play.end, { sessionId: gameId, discard: true })).rejects.toThrow();
+        }
+
+        await expect(gmAs.mutation(api.play.resume, { sessionId, scenarioId: cave.id })).rejects.toThrow(/Start this session first/);
+        await expect(gmAs.mutation(api.play.start, { sessionId: gameId, password, scenarioId: cave.id, date: '' })).rejects.toThrow(/already started/);
+    });
+});
+
+describe('shared map pictures', () =>
+{
+    test('stay until the last session using them goes, and count once', async () =>
+    {
+        const { gmAs, sessionId, start, join, files, stored } = await prepared();
+        const extra = await gmAs.mutation(api.sessions.create, { name: 'Extra' });
+
+        expect(await stored()).toBe(100);
+
+        const gameId = await start();
+
+        await join(gameId);
+        await gmAs.mutation(api.sessions.addMaps, { sessionId: extra, picks: [{ sessionId, scenarioIds: [cave.id] }] });
+        expect(await stored()).toBe(100);
+
+        await gmAs.mutation(api.sessions.remove, { sessionId });
+        expect([await files(), await stored()]).toEqual([1, 100]);
+
+        // A map deleted in the editor lets go of it the same way, and the game still shows it.
+        vi.useFakeTimers({ now: Date.now() + 60 * 60 * 1000, toFake: ['Date'] });
+        await gmAs.mutation(api.sessions.save, { sessionId: extra, order: [], changed: [], held: [] });
+        vi.useRealTimers();
+        await gmAs.mutation(api.sessions.release, { sessionId: extra });
+        expect([await files(), await stored()]).toEqual([1, 100]);
+
+        await gmAs.mutation(api.sessions.remove, { sessionId: gameId });
+        expect([await files(), await stored()]).toEqual([0, 0]);
+    });
+});
+
+describe('Add maps', () =>
+{
+    test('copies a played map into a live game without its players or what they left', async () =>
+    {
+        const { t, gmAs, aliceAs, start, join, close, tokensIn, whole } = await prepared();
+        const from = await start();
+        const aliceToken = await join(from);
+        const [goblin] = (await tokensIn(from)).filter((token) => token.kind === 'npc');
+        const [scenarioId] = (await whole(from)).session!.order;
+
+        await t.run(async (ctx) =>
+        {
+            await ctx.db.patch('tokens', goblin._id, { hp: 1, conditions: [{ id: 'prone' }] });
+            await ctx.db.insert('decals', { sessionId: from, scenarioId, x: 1, y: 1, size: 'medium', seen: true });
+        });
+        await aliceAs.mutation(api.loot.change, { sessionId: from, change: { kind: 'add', text: 'Sword', to: aliceToken! } });
+        await close(from);
+
+        const before = await whole(from);
+        const to = await start();
+        const [added] = await gmAs.mutation(api.sessions.addMaps, { sessionId: to, picks: [{ sessionId: from, scenarioIds: [scenarioId] }] });
+        const tokens = await tokensIn(to);
+        const copied = tokens.filter((token) => token.scenarioId === added.id);
+
+        expect((await whole(to)).session?.order).toHaveLength(2);
+        expect(added.id).not.toBe(scenarioId);
+        expect(added).toMatchObject({ name: 'Cave', weather: 'rain' });
+        expect(added.notes).toHaveLength(1);
+        expect(tokens.every((token) => token.kind === 'npc')).toBe(true);
+        expect(copied).toHaveLength(1);
+        expect(copied[0]).toMatchObject({ name: 'Goblin', hp: 10 });
+        expect(copied[0].conditions ?? []).toEqual([]);
+        expect((await gmAs.query(api.loot.list, { sessionId: to }))?.things).toEqual([]);
+        expect(await t.run(async (ctx) => (await ctx.db.query('decals').collect()).filter((decal) => decal.sessionId === to))).toEqual([]);
+        expect(await whole(from)).toEqual(before);
+    });
+
+    test('another GM copies neither from nor into a session that is not theirs', async () =>
+    {
+        const { gmAs, otherAs, aliceAs, sessionId, otherId, whole } = await prepared();
+        const before = [await whole(sessionId), await whole(otherId)];
+        const pick = (from: Id<'sessions'>) => [{ sessionId: from, scenarioIds: [cave.id] }];
+
+        await expect(otherAs.mutation(api.sessions.addMaps, { sessionId: otherId, picks: pick(sessionId) })).rejects.toThrow(/does not exist/);
+        await expect(otherAs.mutation(api.sessions.addMaps, { sessionId, picks: pick(otherId) })).rejects.toThrow(/does not exist/);
+        await expect(aliceAs.mutation(api.sessions.addMaps, { sessionId, picks: pick(sessionId) })).rejects.toThrow(/Only hosts/);
+        await expect(otherAs.query(api.sessions.maps, { sessionId })).rejects.toThrow(/does not exist/);
+        // Half the picks their own is none of it copied.
+        await expect(gmAs.mutation(api.sessions.addMaps, { sessionId, picks: [...pick(sessionId), ...pick(otherId)] })).rejects.toThrow(/does not exist/);
+
+        expect([await whole(sessionId), await whole(otherId)]).toEqual(before);
     });
 });

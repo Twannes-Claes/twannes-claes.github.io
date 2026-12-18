@@ -181,6 +181,8 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
 
     return {
         sessionId: '',
+        played: false,
+        joined: false,
         live: false,
         frozen,
         password: '',
@@ -189,7 +191,8 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
         standing,
         joinPath: '',
         start: done,
-        end: done,
+        resume: done,
+        end: () => Promise.resolve('closed' as const),
         open: done,
         freeze: (on) =>
         {

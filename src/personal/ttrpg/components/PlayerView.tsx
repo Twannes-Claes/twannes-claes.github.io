@@ -135,9 +135,9 @@ function Player({ sessionId, table }: PlayerViewProps)
         return (
             <Note>
                 <h1>{status.name}</h1>
-                {/* Ending the session takes every player's token, so ended and not started yet
-                    look the same here, see end in convex/play.ts. */}
-                <p>No game right now. This page opens the table as soon as the GM starts.</p>
+                {/* A prepared session is never played itself, only copies of it, see start in
+                    convex/play.ts. Only its GM has a link to it. */}
+                <p>{status.played ? 'The table is closed. This page opens it as soon as the GM continues.' : 'Start this session first, then open the Player view again.'}</p>
             </Note>
         );
     }

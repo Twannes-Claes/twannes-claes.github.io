@@ -15,7 +15,7 @@ This file is the whole plan. [README.md](README.md) holds the routes and the one
   each (the tavern, the road, the crypt).
 - Each scenario gets a background picture, a square or hex grid, props such as trees and rocks,
   **walls** that block sight and movement, and a **spawn point**.
-- The GM sets a password and presses **Start**. The laptop shows the **GM view**, and the big
+- The GM sets a password and presses **Start**, which plays in a copy (71). The laptop shows the **GM view**, and the big
   screen on the table the **Player view**, in a window of its own (see 12). A button shows a big
   **QR code**.
 - Players scan it, type the password, enter a character name and add a picture. Their round
@@ -139,7 +139,8 @@ src/personal/ttrpg/
     access.ts             Who may do what: signed in, host, owner, own session
     hosts.ts              Ask to host, approve, decline, remove
     sessions.ts           List, create, rename, delete, load, autosave
-    play.ts               Start, end, freeze, switch maps, join, tokens and moves
+    play.ts               Start, continue, close, freeze, switch maps, join, tokens and moves
+    copies.ts             Copying maps from one session into another
     pictures.ts           Upload addresses, map pictures, the prop library
     _generated/           Written by `npx convex dev`, committed, not linted
   services/
@@ -546,9 +547,8 @@ the 5, 10 diagonals, nothing more with equal diagonals or on a hex grid. 20 ft a
 
 ### Starting (GM)
 
-1. In the editor, **Start session**. Set or change the password.
-2. The session goes `live` and the editor switches to play mode, full screen, on the active
-   scenario. The Player view, for the players to look at, opens from its link, see 12.
+1. In the editor, **Start**, with a password. It copies the session, see Played sessions (71).
+2. The copy goes `live` and the editor opens it in play mode on the active scenario. The Player view, for the players to look at, opens from its link, see 12.
 3. Play mode asks the browser to stay awake (Screen Wake Lock API) and goes full screen
    (Fullscreen API), so the screen does not dim mid-fight.
 4. **Back to edit mode** at any time to fix something mid-session (a forgotten wall). Players
@@ -568,8 +568,8 @@ mouse:
 - Add NPC or monster token: just a name and a picture, shown round with a border like the
   players, hidden or not. Drag it, delete it. No HP or stats.
 - Ruler
-- **End session**: `live` goes false and the players leave with their tokens, so the next start
-  begins with an empty table; phones wait for it
+- **Close the table**: `live` goes false and the players go offline, their tokens stay, and phones
+  wait for the GM to continue, see Played sessions (71)
 
 The canvas renders at the screen's real pixel density, so a 4K screen is sharp.
 
@@ -688,7 +688,7 @@ A player at 0 is down and stays on the map, and in 5e makes death saves.
 - A killed monster leaves a pool of blood on the ground. Decoration only, nothing to pick up.
   Only blood is drawn: the token leaves the map, as a mini comes off a real one, see Bodies (39)
   under Dropped. No loot either, nothing drawn would match every map's art.
-- Decals stay until the GM clears them, and Start session clears them all.
+- Decals stay until the GM clears them. A new game starts without any.
 - Both are optional: the GM turns blood on the ground and blood on tokens off apart, for the table.
 - **Built.**
     - **On tokens:** a bloodied token has two drips running down its picture, a critical one three,
@@ -704,7 +704,7 @@ A player at 0 is down and stays on the map, and in 5e makes death saves.
       stays once they are healed (`downed` from `hitOn` in `map/health.ts`). A new pool spreads out
       fast and settles, like spilt liquid. Players only get the pools of monsters they saw die.
     - **Clearing:** the broom in the GM view's dock fades out the pools of the map being played
-      (`play.clearDecals`), and Start clears every map.
+      (`play.clearDecals`).
     - **Settings:** the GM's gear has two tabs, **Editor** for this screen and **Table** for every
       screen. Table has **Blood**: On the ground (trails and pools) and On tokens (the red and the
       drips), saved on the session (`play.setBlood`) so every screen follows.
@@ -762,7 +762,7 @@ Built into play mode neatly, it should look and feel good.
 
 - **Built.** The rules live in `map/initiative.ts`, shared by the server, the GM view and the demo:
   the order is a list, so swaps stay, and a token that is gone keeps its place until the next turn.
-  The fight is `sessions.initiative`, cleared by Start, End session and a map switch. The GM view
+  The fight is cleared by a map switch, and waits while the table is closed. The GM view
   sends it whole (`play.setInitiative`) from the **Initiative** panel in the dock, with **Next**
   beside it once the turns run; a phone sends only its own roll (`play.rollInitiative`) and its
   End turn (`play.endTurn`). `play.status` gives the GM the fight and everyone else only what
@@ -923,7 +923,6 @@ Built into play mode neatly, it should look and feel good.
 - They start hidden. The GM drags one from the tray onto the map, or shows one already on it, when
   it is needed. The right-click menu (13) hides one again.
 - Monster presets (7) are what the tray is filled from.
-- What a monster killed in one session is at the next Start shows in testing.
 - **Built.** A monster on the tray is a token with `tray` set
   (`components/Tray.tsx`): tiles like the presets', bottom left with the Move and Monsters tools.
   A preset dropped on it lands there (`placeMonster` without a point); a monster dragged off the
@@ -934,7 +933,7 @@ Built into play mode neatly, it should look and feel good.
   the cells it will take, instead of the browser's copy of the tile (`components/carry.ts`,
   `setGhost` in `map/view.ts`). `tokensOn` in
   `convex/sight.ts` leaves tray monsters out, so sight, turns, hits and the players' screens never
-  see them. A monster killed is deleted, so it is gone at the next Start.
+  see them. A monster killed is deleted from the game, and the prepared session still has it.
 
 ### 15. Session drawings
 
@@ -942,9 +941,9 @@ Built into play mode neatly, it should look and feel good.
   colour or the GM's, for a trap someone found, a plan, an arrow.
 - Every screen sees every drawing, live, like a ruler.
 - An **eraser** in the same pop-out: a player erases only their own drawings, the GM any of them.
-- Never saved with the map: **End session** clears them all.
+- Never saved with the map: closing the table clears them all.
 - **Built.** A `drawings` table with the `drawings` query and the `drawLine` and `eraseDrawings`
-  mutations in `convex/play.ts`; `start` and `end` clear them. The screen makes up a key for each
+  mutations in `convex/play.ts`; `end` clears them. The screen makes up a key for each
   line and sends its points as it grows, like a ruler (`shareLine` in `map/view.ts`). Pen and
   Eraser are `drawTool` and `rubOutTool` in `map/tools.ts`, with the limits and hit testing in
   `map/drawings.ts`, picked from `components/DrawPicker.tsx` beside the ruler. While drawing, the
@@ -977,7 +976,7 @@ Built into play mode neatly, it should look and feel good.
   roll, picks who rolls (everyone on the map at first) and sends it (`play.setCheck`), kept in
   `sessions.check`. Each asked phone gets a `RollSheet` with that text and sends its number once (`play.rollCheck`); an initiative roll
   asked at the same time comes first. `play.status` gives the GM the whole check and a phone only
-  the text and whether it rolled. Start and End session clear it.
+  the text and whether it rolled. Closing the table clears it.
 - **Built, rolling with the dice.** The `RollSheet` for initiative and checks has **Roll dice**,
   which morphs into the dice (24), flat on one d20 with nothing added, without the log.
   `dice.roll` gives the total, which fills the field to send, and once the roll shows its total in
@@ -1006,7 +1005,7 @@ Built into play mode neatly, it should look and feel good.
 - **Built.** The join page offers it on the password step, so Discord sending the browser back
   loses nothing typed. Joining signed in saves the character (`convex/characters.ts`), and next
   time a tap on it fills the form; what they join as is saved again. The character owns its
-  picture, so ending a session never deletes it. `/ttrpg` lists them to delete
+  picture, so deleting a session never deletes it. `/ttrpg` lists them to delete
   (`components/CharacterList.tsx`). A signed-in player's character is never on the rejoin list
   and cannot be taken over (`takeable` in `convex/play.ts`); they sign in again instead.
 
@@ -1076,7 +1075,7 @@ Built into play mode neatly, it should look and feel good.
   3D off, kept per screen, flat icons that each tumble their own random way. The tray starts empty
   on opening and on a switch of look. The GM can roll hidden, kept out of the players' list and off
   the table screen.
-  End session clears it.
+  Closing the table clears it.
 
 ### Build order
 
@@ -1166,8 +1165,8 @@ follow and why.
 view: one table chat for everyone, plus whispers between a player and the GM. The GM can send a
 picture or a short text as a **handout**, a letter, a clue, a map, to everyone or one player: it
 shows in the chat, opens full screen with a tap, and the phone keeps a list of its handouts. The
-last 50 messages per session, like the dice log, rate limited in `convex/limits.ts`, cleared with
-their pictures by End session. An unread dot on the button and a short buzz on a phone. Rolls stay
+last 50 messages per session, like the dice log, rate limited in `convex/limits.ts`, gone with
+their pictures when the session is deleted. An unread dot on the button and a short buzz on a phone. Rolls stay
 in the dice log.
 
 - **Built.** A chat button beside the dice on the phones, the table screen and the GM view's dock
@@ -1194,8 +1193,8 @@ in the dice log.
   `messages` table, deleting a dropped handout's picture, and filters whispers and one player's
   handouts on the server: a player gets only those they sent or got, the table screen and the Player view only
   what is for everyone. Sends are 30 a minute (`chat` in `convex/limits.ts`). `useUnread` puts a
-  dot on the button for what came in while the panel was closed and buzzes a phone. End session
-  and deleting the session clear it, pictures too. The demo chats in the tab.
+  dot on the button for what came in while the panel was closed and buzzes a phone. Deleting the
+  session clears it, pictures too. The demo chats in the tab.
 
 **28. Mist.** Areas of mist the GM puts on the map, drawn like Reveal's polygon or circle, with a
 colour and a density: grey haze, green poison, purple arcane. It drifts like the fog's smoke and
@@ -1254,7 +1253,7 @@ the GM can undo the last one, for a mistyped number.
   killed, and "by GM" or the player's name. `play.hit` logs every hit while a fight is on, players'
   too, in `hitLog` (`convex/hitLog.ts`), with each target's numbers before and after, a killed
   monster as it stood, a summon sent off and the pool it left; the last 20, like the dice log, and
-  cleared with the fight by End initiative, Start, End session, a map switch and deleting the
+  cleared with the fight by End initiative, a map switch and deleting the
   session. **Undo** sits inline on the newest line, rather than behind a confirm, as it is for a
   number just mistyped and costs nothing to redo; pressed again it takes back the one before, and
   so on, newest first, never an older one alone, which could undo what a later hit built on. It takes back exactly what the hit did,
@@ -1294,7 +1293,7 @@ the chest, what the statue says.
   could sweep up one unseen. In the GM view the pins are a **Notes layer**, switched on and off by
   the Notes icon in the dock, beside the fog of war, as there is no layer list, and kept per screen
   with the screen settings (`useScreenSettings.ts`). The editor always shows every note. A note opened in the GM view of a live session turns its pin
-  paler, fading, until the session starts or ends again: `notesRead` on the session (`readNote` in
+  paler, fading, for the rest of that game: `notesRead` in its table state (`readNote` in
   `convex/play.ts`), so a reload or a second GM screen agrees. Opened in Edit, before going live or
   in the demo, a note is not read. The notes are `notes` on the scenario, so they save and undo with
   the map, and **never reach a player**: `play.scenario`, the only query that gives a scenario to
@@ -1432,7 +1431,7 @@ Nothing does less than before; it is only arranged and styled better.
 
 - **Built.** The GM dock keeps what a turn needs in front, Ruler, Draw, Reveal, Attack,
   Initiative, Next, Dice, Chat and Music, and tucks the rest into two drawers: Fight for Check,
-  Monsters and Freeze, Table for the map, Fog, Notes and Clear blood. End moved into the Players
+  Monsters and Freeze, Table for the map, Fog, Notes and Clear blood. Close the table sits in the Players
   pop-out. Full screen is an icon in the bottom right corner of every play screen, as on the
   table screen, and the monster tray moved to the bottom left, by the edit tools. The edit rail
   is three drawers, Pick, Build and Place, showing the tool in use, plus Grid, Undo and Redo, and every key still picks any tool. A player's screen and the
@@ -1657,14 +1656,14 @@ there. A ping only flashes where it is, so whoever looks elsewhere misses it.
 
 **67. Loot.** A Loot tab beside Chat and Handouts: the party's gold, then a list of things, each
 the party's or one character's. Anyone adds a line. A player takes a thing from the party or puts
-it back, and the chat says so, so the GM always knows. The GM can change every line. It is kept
-when the session ends.
+it back, and the chat says so, so the GM always knows. The GM can change every line. It stays with
+the played session.
 
 - **Built.** The Loot tab (`LootList.tsx`), in the demo too. Anyone adds or spends gold, adds a line for
   the party or themselves, takes from the party and puts their own back. Changing, giving and removing
   is the GM's. Every change is a quiet line in the chat. The rules are in `content/loot.ts`, for the
   server and the demo alike. At most 100 lines of 100 letters, and 30 changes a minute each.
-- **When a token leaves**, by leaving, a kick or End session: a saved character keeps its things under
+- **When a token leaves**, by leaving or a kick: a saved character keeps its things under
   its name and has them again when it joins. An anonymous one cannot be known again, so its things go
   back to the party. The GM can always move what belongs to someone away.
 - **Since then:** a thing can have a value in gold, or none. The list is in two parts: Stash, which
@@ -1705,7 +1704,7 @@ people, and a game can stop and go on later.
 - Start on a prepared session copies it, with its maps, monsters and settings, into a new one under
   **Played sessions**, named after it with the date. The table plays in the copy. Start again makes a
   fresh copy.
-- Closing the table replaces End session: players go offline, and everything stays, their tokens, HP,
+- Closing the table: players go offline, and everything stays, their tokens, HP,
   conditions, places, monsters, fog, loot and chat. Only Delete removes it.
 - Continue opens the same table again with the same QR code, and players find their token where they
   left it: with Discord on any phone, without an account in the same browser.
@@ -1713,6 +1712,14 @@ people, and a game can stop and go on later.
 - Later changes to the prepared session do not reach games already started. The maps in a played
   session can still be edited.
 - Copies share the map pictures, so a picture goes only when no session shows it anymore.
+- **Built.** `start` copies in one mutation (`copyMaps` in `convex/copies.ts`), so a failure leaves no
+  half a game, and the editor saves first and goes on in the copy. Maps and notes get new ids.
+  `resume` continues, `end` closes. Besides what is listed above, the fight, the hit log and the notes
+  read stay; rolls, a group check, rulers, paths being drawn, pings, spells and drawings go. While the
+  table is closed the server gives a player nothing. Continue lets in again whoever was removed. Start
+  no longer asks about fog, as a copy has none explored. The password is asked at every Start, and
+  shows under Players. A picture's file goes with its last row (`dropShared` in `convex/usage.ts`),
+  so the storage meter counts it once.
 
 **72. Add maps from any session.** An Add maps button in every session, prepared or played, shows the
 GM's sessions with their maps. The GM ticks the ones to bring in. Comes after 71.
@@ -1722,10 +1729,30 @@ GM's sessions with their maps. The GM ticks the ones to bring in. Comes after 71
 - In a played session the same players go on there with their HP, conditions, gold and loot.
 - Only what was prepared comes along: no players, and nothing they left behind.
 - No separate list of template maps. A GM who wants one keeps a session for it.
+- **Built.** **Add maps** under the list of maps (`components/AddMaps.tsx`), with `copyMaps` from 71.
+  The editor saves first, then puts the copies at the end of the list and opens the first. A monster
+  from a played session comes at full health, as players left its wounds. The session itself is not in
+  the list, as Duplicate copies a map within it. At most 100 maps and 150 monsters in a session.
 
 **73. Folding settings.** Every section on a player's Me page and under This screen in the GM's settings
 folds shut and open by its title, and stays as it was left in that browser. The GM's Table tab stays
 as it is. With `Fold` and `useStored`, like the home page cards.
+
+**74. See the main menu as someone else.** The owner picks whose main menu shows: their own with Admin,
+a host's, or that of someone who is no host yet. Only what shows changes, the owner's rights and data
+stay. Only the owner has it, the way back is always in sight, and a reload shows their own again.
+
+**75. Tidy character cards.** Change and Delete on a saved character are two loose buttons under its
+name, out of line and out of style. They become the small pencil and bin on the right of the name, as
+companions and sessions already have. The same card shows when joining (`components/CharacterList.tsx`),
+where Join as stays the one big button. Check the whole card for alignment, a player's companions on
+the phone (`components/SummonList.tsx`) too, as they share its styles.
+
+**76. Bug: the music panel takes the session down.** Opening Music in a live session shows the Reload
+screen (`Failsafe` in `components/Backend.tsx`), and reloading keeps failing. Cause not found yet. Seen
+while 71 and 72 were changing the backend on dev, so first see if it still happens with those done.
+Find the real error in the browser console, as `Failsafe` blames the server for any render or effect
+error, then fix its cause. A broken music panel should never take the whole session with it.
 
 #### Before prod
 
@@ -1850,11 +1877,11 @@ parts: the engine and the fog).
 
 ### Phase 4: Going live
 
-- Password, Start and End session, play mode, QR overlay.
+- Password, Start and Close the table, play mode, QR overlay.
 - Join page: anonymous sign in, password, name and picture, spawn placement.
 - Tokens on every screen, live. Scenario switch respawns everyone.
 - **Done when:** two phones can join and both appear in play mode on the 4K screen.
-- **Part 1, built:** Start (with the password), End and the QR code beside Edit and Play; the
+- **Part 1, built:** Start (with the password), Close the table and the QR code beside Edit and Play; the
   map switcher in the play dock, which respawns every player on the new map; the join page
   (anonymous sign in, password, then name, ring colour and picture), placed on the server in
   `convex/play.ts` with `map/spawn.ts`; tokens live on every screen, moves written once and

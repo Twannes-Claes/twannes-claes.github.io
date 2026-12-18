@@ -181,5 +181,7 @@ export function sessionStore(sessionId: Id<'sessions'>): Store
         {
             await client.mutation(api.sessions.release, { sessionId });
         },
+        addMaps: (picks) =>
+            client.mutation(api.sessions.addMaps, { sessionId, picks: picks.map((pick) => ({ ...pick, sessionId: pick.sessionId as Id<'sessions'> })) }),
     };
 }

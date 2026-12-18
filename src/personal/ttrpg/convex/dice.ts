@@ -20,7 +20,7 @@ import { ownToken } from './play';
 /** Rolls a session keeps, older ones are deleted, so the log stays small on the free plan. */
 const maxRolls = 20;
 
-/** Every roll of a session, when it ends or is deleted. */
+/** Every roll of a session, when its table closes or it is deleted. */
 export async function clearRolls(ctx: MutationCtx, sessionId: Id<'sessions'>)
 {
     const docs = await ctx.db

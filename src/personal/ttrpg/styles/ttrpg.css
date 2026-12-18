@@ -4023,12 +4023,20 @@ details[open]::details-content {
     justify-content: center;
     gap: 0.35rem;
     padding-inline: 0.25rem;
-    color: var(--ttrpg-muted);
     font-size: 0.8rem;
+}
+
+.ttrpg-scenarios__new .ttrpg-segment:not([aria-pressed='true']) {
+    color: var(--ttrpg-muted);
 }
 
 .ttrpg-scenarios__new .ttrpg-segment:hover {
     color: var(--ttrpg-ink);
+}
+
+/* Maps from another session, a line of its own under the three. */
+.ttrpg-scenarios__new .ttrpg-scenarios__add {
+    grid-column: 1 / -1;
 }
 
 /* This map's heading with its rename, copy and delete at the right, small and muted. */
@@ -4939,6 +4947,24 @@ details[open]::details-content {
     padding-inline: 0.75rem;
 }
 
+/* A session's maps under its row in Add maps. The row's gap would show while shut. */
+.ttrpg-add-maps .ttrpg-row {
+    row-gap: 0;
+}
+
+.ttrpg-add-maps .ttrpg-row > .ttrpg-fold {
+    flex-basis: 100%;
+}
+
+.ttrpg-add-maps .ttrpg-picks {
+    padding: 0.5rem 0.75rem 0.75rem;
+}
+
+/* No swatch in front of a map, so its name sits in the middle. */
+.ttrpg-add-maps .ttrpg-pick {
+    padding-inline: 0.8rem;
+}
+
 .ttrpg-row__main {
     display: grid;
     flex: 1;
@@ -5113,6 +5139,12 @@ button.ttrpg-row__main {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+/* The date that tells played sessions apart is at the end of the name, so it is never cut off. */
+:is(.ttrpg-dashboard, .ttrpg-add-maps) .ttrpg-row__name {
+    overflow-wrap: anywhere;
+    white-space: normal;
 }
 
 /* A companion in the Players list, indented under the player it belongs to, see LiveControls.tsx. */
@@ -5296,7 +5328,8 @@ button.ttrpg-row__main {
 /* Wider again, so a long name keeps clear of its buttons. */
 .ttrpg-initiative,
 .ttrpg-players,
-.ttrpg-monsters {
+.ttrpg-monsters,
+.ttrpg-add-maps {
     width: min(28rem, calc(100% - 32px));
 }
 

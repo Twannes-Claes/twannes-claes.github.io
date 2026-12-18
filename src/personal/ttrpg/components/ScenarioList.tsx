@@ -5,6 +5,7 @@ import {
     faFileImport,
     faGauge,
     faImage,
+    faLayerGroup,
     faMusic,
     faPalette,
     faPen,
@@ -47,6 +48,9 @@ interface ScenarioListProps
     onImport: (file: File) => void;
     /** A new map from a plain picture. */
     onPicture: (file: File) => void;
+    /** Opens and shuts Add maps. Not in the demo, which has no other sessions. */
+    onAddMaps?: () => void;
+    addingMaps: boolean;
     /** A picture behind the open map, or a new one in place of its old one. */
     onBackground: (file: File) => void;
     /** Takes the open map's picture away; the map keeps its size. */
@@ -117,7 +121,7 @@ const noChange = () => () => undefined;
  * map is open here. Then its background, its colour around, its fog of war switch, its weather and its
  * music. Rename swaps the dropdown for the name, saved on Enter or a click away, and Esc keeps the old one. The last
  * map cannot be deleted. Below, new maps: blank, imported from Dungeondraft or Dungeon Alchemist,
- * or from a picture. The title folds it to the open map's name, remembered in this browser.
+ * from a picture, or copied from another session. The title folds it to the open map's name, remembered in this browser.
  */
 export function ScenarioList({
     scenarios,
@@ -132,6 +136,8 @@ export function ScenarioList({
     onNew,
     onImport,
     onPicture,
+    onAddMaps,
+    addingMaps,
     onBackground,
     onRemoveBackground,
     onOutside,
@@ -310,6 +316,19 @@ export function ScenarioList({
                                     onChange={picked(onPicture)}
                                 />
                             </label>
+                            {onAddMaps && (
+                                <button
+                                    type="button"
+                                    className="ttrpg-segment ttrpg-scenarios__add"
+                                    title="From your other sessions"
+                                    aria-expanded={addingMaps}
+                                    aria-pressed={addingMaps}
+                                    onClick={onAddMaps}
+                                >
+                                    <FontAwesomeIcon icon={faLayerGroup} />
+                                    Add maps
+                                </button>
+                            )}
                         </div>
                     </section>
                     {/* Its own actions beside the heading, so the card holds only its settings. */}

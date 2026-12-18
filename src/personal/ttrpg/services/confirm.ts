@@ -36,7 +36,7 @@ export function confirmAction(message: string, action: string): Promise<boolean>
 /** Removes a player from the table after asking, from the Players list or the right-click menu. */
 export function kickPlayer(live: Pick<Live, 'kick'>, id: string, name: string)
 {
-    void confirmAction(`Remove ${name} from the table? They cannot join again until the session starts again.`, 'Remove')
+    void confirmAction(`Remove ${name} from the table? They cannot join again until the table opens again.`, 'Remove')
         .then(async (yes) =>
         {
             if (!yes)
