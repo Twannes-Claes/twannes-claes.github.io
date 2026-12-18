@@ -1,12 +1,9 @@
 # TTRPG: to do
 
 What is still to build, in order. Built items move to [PLAN.md](PLAN.md). Start one with
-`/feature` and its number. A new item takes the next free number: 86.
+`/feature` and its number. A new item takes the next free number: 88.
 
 ## Next
-
-**85. GM bar on a phone.** At phone width the first row of the GM view's bottom bar sticks out past its
-edges. Everything fits at 375px, see "Everything fits" in `CLAUDE.md`.
 
 ## Before prod
 

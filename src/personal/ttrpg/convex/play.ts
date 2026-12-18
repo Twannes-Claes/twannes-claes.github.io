@@ -1789,8 +1789,8 @@ export const cast = mutation({
     },
 });
 
-/** The most tokens one attack or heal reaches, a whole party and then some. */
-const maxTargets = 20;
+/** The most tokens one attack or heal reaches, more than a fireball into a horde. */
+const maxTargets = 50;
 /** Decals a session keeps, more than a night of fighting leaves. Past it, new ones are not kept. */
 const maxDecals = 200;
 
@@ -1914,7 +1914,8 @@ export const lastHit = query({
  * map/health.ts, and does nothing while the table is frozen. A monster brought to 0
  * dies and leaves the map, and a decal where it fell; a player is down and stays, in a pool. A
  * token without numbers takes nothing, but still shows the hit. The GM hits as attackerId, a token on
- * the map being played, whose name and colour go in the hit log.
+ * the map being played, whose name and colour go in the hit log. Those in halved take half the
+ * damage, see hitOn in map/health.ts.
  */
 export const hit = mutation({
     args: {
@@ -1923,8 +1924,9 @@ export const hit = mutation({
         kind: v.union(v.literal('attack'), v.literal('heal')),
         amount: v.number(),
         attackerId: v.optional(v.id('tokens')),
+        halved: v.optional(v.array(v.id('tokens'))),
     },
-    handler: async (ctx, { sessionId, tokenIds, kind, amount, attackerId }) =>
+    handler: async (ctx, { sessionId, tokenIds, kind, amount, attackerId, halved = [] }) =>
     {
         const userId = await requireUser(ctx);
         const session = await sessionOf(ctx, sessionId);
@@ -1977,7 +1979,7 @@ export const hit = mutation({
             if (own && kind === 'attack' && !mayHurt(fight !== undefined, own._id, { id: token._id, summonOf: token.summonOf }))
                 continue;
 
-            const { after, died, downed } = hitOn(token, kind, points);
+            const { after, died, downed } = hitOn(token, kind, points, halved.includes(tokenId));
             const seen = shownTo(token, null);
             const ownerId = token.kind === 'player' ? (token.summonOf ?? token._id) : undefined;
 
@@ -1991,6 +1993,7 @@ export const hit = mutation({
                 after: after ?? undefined,
                 killed: died && !token.summonOf ? standing(token) : undefined,
                 trayed: died && token.summonOf ? true : undefined,
+                half: kind === 'attack' && halved.includes(tokenId) ? true : undefined,
             };
 
             logged.push(entry);

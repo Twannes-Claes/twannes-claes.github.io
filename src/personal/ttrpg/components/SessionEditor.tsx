@@ -275,7 +275,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
             setAura: (tokenId, feet) => friendly(setAura({ tokenId: tokenId as Id<'tokens'>, feet })),
             setSize: (tokenId, size) => friendly(setSize({ tokenId: tokenId as Id<'tokens'>, size })),
             lastHit: lastHit ?? null,
-            hit: (tokenIds, kind, amount, attackerId) => friendly(hit({ sessionId: id, tokenIds: tokenIds as Id<'tokens'>[], kind, amount, attackerId: attackerId as Id<'tokens'> | undefined })),
+            hit: (tokenIds, kind, amount, halved, attackerId) => friendly(hit({ sessionId: id, tokenIds: tokenIds as Id<'tokens'>[], kind, amount, halved: halved as Id<'tokens'>[], attackerId: attackerId as Id<'tokens'> | undefined })),
             hitLog: hitLog ?? noHits,
             undoHit: (hitId) => friendly(undoHit({ sessionId: id, hitId: hitId as Id<'hitLog'> })),
             decals: decals ?? noDecals,

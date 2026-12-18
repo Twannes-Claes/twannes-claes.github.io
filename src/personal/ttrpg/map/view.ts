@@ -55,7 +55,7 @@ import { anchorAt, footprint, footprintCenter, footprintKeys, landingAt, partner
 import { stuckAt } from './spawn.ts';
 import { drawSpell, prepareSpells, spellLife } from './spells.ts';
 import { drawLine, penWidths } from './drawings.ts';
-import { createTool, drawBox, drawMark, drawPropGhost, fingerGap, tokenFeet, type MapTool, type ToolId, type ToolPointer } from './tools.ts';
+import { createTool, drawBox, drawMark, drawPropGhost, fingerGap, markCovers, tokenFeet, type MapTool, type ToolId, type ToolPointer } from './tools.ts';
 import { insidePolygon, sightSegments, visibilityPolygon, type Segment } from './visibility.ts';
 import { startWalk, walkAt, type Walk } from './walk.ts';
 
@@ -231,6 +231,8 @@ export interface MapView
     cast: (spell: Spell) => void;
     /** Drops the ruler or area kept for a spell effect, see onDrawn. */
     forgetDrawn: () => void;
+    /** The tokens this screen shows in a circle or a cone, see markCovers in map/tools.ts. */
+    tokensIn: (mark: Mark) => string[];
     /**
      * Picking targets for an attack or a heal, with the ones picked so far ringed, or null when
      * not. While picking, a press on a token goes to onTarget rather than moving it. With an
@@ -680,6 +682,10 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
      */
     const shows = (token: Token) =>
         !fogEnabled || peek || isOwn(token) || (!isConcealed(token) && (token.kind === 'player' || scenario?.fogOff === true || lit.some((polygon) => insidePolygon(token, polygon))));
+
+    /** Who a circle or a cone hits of the tokens this screen shows, never who it comes from. */
+    const tokensIn = (mark: Mark) =>
+        tokens.filter((token) => scenario && token.id !== attacker && shows(token) && markCovers(mark, scenario.grid, token, system)).map((token) => token.id);
 
     /**
      * Hands what has been seen on to be shared, once it has stopped changing for a moment, or at
@@ -1235,23 +1241,27 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             context.globalAlpha = 1;
         }
 
+        // A circle or a cone rings who it would hit, from its first drag until Hit or the next press.
+        const area = tool?.mark?.() ?? drawn;
+        const ringed = targets ?? (area ? tokensIn(area) : []);
+
+        for (const token of scene.tokens)
+        {
+            if (!ringed.includes(token.id))
+                continue;
+
+            drawTarget(context, token, shownRadius(scenario.grid, token), camera.zoom);
+            drawElevation(context, token, shownRadius(scenario.grid, token), false);
+        }
+
         if (targets)
         {
-            for (const token of scene.tokens)
-            {
-                if (!targets.includes(token.id))
-                    continue;
-
-                drawTarget(context, token, shownRadius(scenario.grid, token), camera.zoom);
-                drawElevation(context, token, shownRadius(scenario.grid, token), false);
-            }
-
             const from = tokens.find((token) => token.id === attacker);
             const striker = scene.tokens.find((token) => token.id === attacker);
 
-            // The attacker in the accent, so the GM sees which of many alike monsters it is. Not
-            // over its own target sight, when a player heals themselves.
-            if (striker && !targets.includes(striker.id))
+            // The attacker in the accent, so the GM sees which of many alike monsters it is. A
+            // player always attacks as their own token, so their screen leaves it out.
+            if (striker && !isOwn(striker))
             {
                 context.strokeStyle = accent;
                 context.lineWidth = 4 / camera.zoom;
@@ -1328,11 +1338,11 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         for (const spell of spells)
             drawSpell(context, spell, (time - spell.start) / 1000, scenario.grid.size, camera.zoom, system, !calm.matches);
 
-        // The smoke and the mist drift, walking tokens move, fog changes, tokens fade and glide, so they ask for
-        // the next frame. Reduced motion keeps the smoke still and skips the fades; a walk still
-        // plays. Only once: the fog refreshed above may already have asked, and two would draw
-        // every frame twice.
-        if ((walking || calling || fading.size > 0 || ringsMoving(time) || mounting.size > 0 || pings.length > 0 || hits.length > 0 || spells.length > 0 || decalsMoving || ((fog || scenario.mists?.length) && !calm.matches)) && frame === 0)
+        // The smoke and the mist drift, the turn ring goes round, walking tokens move, fog changes,
+        // tokens fade and glide, so they ask for the next frame. Reduced motion keeps the smoke and
+        // the ring still and skips the fades; a walk still plays. Only once: the fog refreshed above
+        // may already have asked, and two would draw every frame twice.
+        if ((walking || calling || fading.size > 0 || ringsMoving(time) || mounting.size > 0 || pings.length > 0 || hits.length > 0 || spells.length > 0 || decalsMoving || ((fog || scenario.mists?.length || turn) && !calm.matches)) && frame === 0)
             frame = requestAnimationFrame(draw);
 
         measure(time, performance.now() - started);
@@ -2393,6 +2403,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             redraw();
         },
         forgetDrawn: () => keepDrawn(null),
+        tokensIn,
         setTargets: (ids, from = null) =>
         {
             targets = ids;

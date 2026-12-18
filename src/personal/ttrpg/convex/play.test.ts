@@ -433,6 +433,41 @@ describe('hits', () =>
         await expect(aliceAs.mutation(api.play.hit, swing)).rejects.toThrow(/froze/);
     });
 
+    test('who saved takes half, in one line of the log and one undo', async () =>
+    {
+        const { gmAs, sessionId, aliceToken, bobToken, tokenAt } = await table();
+        const both = { sessionId, tokenIds: [aliceToken, bobToken], halved: [bobToken] };
+        const hps = async () => [(await tokenAt(aliceToken))?.hp, (await tokenAt(bobToken))?.hp];
+
+        await gmAs.mutation(api.play.setInitiative, { sessionId, initiative: fight(aliceToken) });
+        await gmAs.mutation(api.play.hit, { ...both, kind: 'attack', amount: 9 });
+        expect(await hps()).toEqual([11, 16]);
+
+        const log = await gmAs.query(api.hitLog.list, { sessionId });
+
+        expect(log).toHaveLength(1);
+        expect(log[0].targets.map((target) => target.half === true)).toEqual([false, true]);
+        await gmAs.mutation(api.hitLog.undo, { sessionId, hitId: log[0].id as Id<'hitLog'> });
+        expect(await hps()).toEqual([20, 20]);
+
+        await gmAs.mutation(api.play.hit, { ...both, kind: 'attack', amount: 9 });
+        await gmAs.mutation(api.play.hit, { ...both, kind: 'heal', amount: 3 });
+        expect(await hps()).toEqual([14, 19]);
+    });
+
+    test('half damage is no way round who a player may hurt', async () =>
+    {
+        const { aliceAs, sessionId, aliceToken, goblin, bobToken, imp, tokenAt } = await table();
+
+        // Imp and Bob only in halved, which picks nobody by itself.
+        await aliceAs.mutation(api.play.hit, { sessionId, tokenIds: [goblin, aliceToken], kind: 'attack', amount: 8, halved: [goblin, bobToken, imp, aliceToken] });
+
+        expect((await tokenAt(goblin))?.hp).toBe(10);
+        expect((await tokenAt(bobToken))?.hp).toBe(20);
+        expect((await tokenAt(imp))?.hp).toBe(10);
+        expect((await tokenAt(aliceToken))?.hp).toBe(16);
+    });
+
     test('a monster brought to 0 dies and leaves blood, and undo brings it back', async () =>
     {
         const { aliceAs, gmAs, sessionId, aliceToken, goblin, tokenAt, t } = await table();

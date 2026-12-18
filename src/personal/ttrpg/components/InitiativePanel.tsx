@@ -455,6 +455,7 @@ export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll,
                                         {hit.targets.map((target, index) => (
                                             <span key={index} className="ttrpg-hit-log__target ttrpg-initiative__name" style={inColour(target.color)}>
                                                 {target.name}
+                                                {target.half && <span title="Half damage">½</span>}
                                                 {target.died && <FontAwesomeIcon icon={faSkull} title="Killed" />}
                                             </span>
                                         ))}

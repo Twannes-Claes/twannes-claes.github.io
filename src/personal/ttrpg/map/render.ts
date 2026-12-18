@@ -1261,21 +1261,31 @@ function drawPulse(ctx: CanvasRenderingContext2D, token: Token, base: number, re
     ctx.restore();
 }
 
-/** Where players appear: a dashed ring with a dot, in the accent colour. */
-/** A glowing ring in the app's light purple just outside a token, for whose turn it is. */
-function drawTurn(ctx: CanvasRenderingContext2D, token: Token, radius: number)
+/**
+ * Whose turn it is: the dashes of the ruler's circle slowly going round the token, in the
+ * colour of its movement line, see drawRoute.
+ */
+function drawTurn(ctx: CanvasRenderingContext2D, token: Token, radius: number, time: number, motion: boolean)
 {
+    const ring = radius * 1.22;
+    // Twelve dashes, so they close up evenly at any size.
+    const step = (ring * Math.PI * 2) / 12;
+
     ctx.save();
     ctx.beginPath();
-    ctx.arc(token.x, token.y, radius * 1.14, 0, Math.PI * 2);
+    ctx.arc(token.x, token.y, ring, 0, Math.PI * 2);
+    ctx.setLineDash([step * 0.5, step * 0.5]);
+    ctx.lineDashOffset = motion ? -((time / 2400) % 1) * step : 0;
+    ctx.lineCap = 'round';
     ctx.lineWidth = radius * 0.1;
-    ctx.strokeStyle = highlight;
-    ctx.shadowColor = highlight;
-    ctx.shadowBlur = radius * 0.6;
+    ctx.strokeStyle = brighten(token.color);
+    ctx.shadowColor = faded(ground, 0.9);
+    ctx.shadowBlur = radius * 0.2;
     ctx.stroke();
     ctx.restore();
 }
 
+/** Where players appear: a dashed ring with a dot, in the accent colour. */
 function drawSpawn(ctx: CanvasRenderingContext2D, at: Point, radius: number)
 {
     ctx.beginPath();
@@ -1471,11 +1481,12 @@ export function render(
         ctx.globalAlpha = token.alpha ?? 1;
 
         // Not while it walks: the lift and the trail of fog say enough, and a ring would chase it.
-        if (token.id === own && token.lift === undefined)
+        // Nor on its turn, whose own ring already points it out.
+        if (token.id === own && token.id !== turn && token.lift === undefined)
             drawPulse(ctx, token, shownRadius(grid, token), time - ownRestedAt, motion);
 
         if (token.id === turn)
-            drawTurn(ctx, token, shownRadius(grid, token));
+            drawTurn(ctx, token, shownRadius(grid, token), time, motion);
 
         drawToken(ctx, token, shownRadius(grid, token), token.avatar ? picture(token.avatar) : null, time, motion, wounds);
     }

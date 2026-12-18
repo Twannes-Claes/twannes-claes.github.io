@@ -30,7 +30,7 @@ import { DrawPicker } from './DrawPicker';
 import { Spinner, Toast, Toasts } from './Feedback';
 import { FogPanel } from './FogPanel';
 import { FullscreenCorner } from './FullscreenCorner';
-import { gmAttacker, HealthButton, HitSheet } from './HitSheet';
+import { gmAttacker, HitButton, HitSheet } from './HitSheet';
 import { GridPanel } from './GridPanel';
 import { CheckPanel } from './CheckPanel';
 import { ChatPanel } from './ChatPanel';
@@ -619,7 +619,9 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     // The GM hits as a token picked in HitSheet, else the one whose turn it is, else as the GM.
     // The Player view hits as the table does, without one.
     const attackers = mode === 'gm' ? shown.filter((token) => token.tray !== true) : [];
-    const attacker = chosen === gmAttacker ? undefined : (attackers.find((token) => token.id === chosen) ?? attackers.find((token) => token.id === fight?.turn));
+    // A pick only counts while its sheet is open.
+    const from = targets && chosen;
+    const attacker = from === gmAttacker ? undefined : (attackers.find((token) => token.id === from) ?? attackers.find((token) => token.id === fight?.turn));
     // Never the attacker as well, such as the token whose turn it is targeted from its menu.
     const aimed = targets && targets.filter((id) => id !== attacker?.id);
 
@@ -630,11 +632,11 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         setTargets((picked) => picked && picked.filter((other) => other !== id));
     };
 
-    const dealHit = (kind: HitKind, amount: number) =>
+    const dealHit = (kind: HitKind, amount: number, halved: string[]) =>
     {
         const ids = shown.filter((token) => aimed?.includes(token.id) && (kind === 'heal' || hurts(token))).map((token) => token.id);
 
-        return table.hit(ids, kind, amount, attacker?.id).then(() => setTargets(null));
+        return table.hit(ids, kind, amount, halved, attacker?.id).then(() => setTargets(null));
 
     };
 
@@ -648,7 +650,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
 
     };
 
-    // The Health sheet opens over the dock like a panel, so it puts the open one away.
+    // The Hit / Heal sheet opens over the dock like a panel, so it puts the open one away.
     const startTargets = () =>
     {
         setPlayTool('open-doors');
@@ -656,6 +658,12 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         setChosen(null);
         setChoosing(false);
         setTargets([]);
+    };
+
+    const startTargetsOn = (ids: string[]) =>
+    {
+        startTargets();
+        setTargets(ids);
     };
 
     // A right click with nothing half done: stop picking targets or placing a picture, or go back
@@ -697,7 +705,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 ? () => kickPlayer(liveMap, menuToken.id, menuToken.name)
                 : () => report(local.kick(menuToken.id));
 
-    // A panel, a tool's pop-out and the Health sheet open over the dock in one spot, so opening
+    // A panel, a tool's pop-out and the Hit / Heal sheet open over the dock in one spot, so opening
     // one puts the others away.
     const togglePanel = (next: 'monsters' | 'fog' | 'initiative' | 'check' | 'music' | 'dice' | 'chat') =>
     {
@@ -1043,6 +1051,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 follow={mode === 'players'}
                 spell={table.spell}
                 onCast={(drawn, element) => report(table.cast(drawn, element))}
+                onHit={startTargetsOn}
                 drafts={liveMap ? liveMap.drafts : undefined}
                 onDraft={liveMap ? (id, points, feet) => report(liveMap.draw(id, points, feet)) : undefined}
                 marks={liveMap ? liveMap.marks : undefined}
@@ -1373,7 +1382,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         notesShown={screen.notes}
                         onNotesShown={showNotes}
                         fogOpen={panel === 'fog'}
-                        onHealth={startTargets}
+                        onHit={startTargets}
                         onClearDecals={blood.ground && decals.length > 0 ? clearDecals : undefined}
                         onRest={rest}
                         onInitiative={() => togglePanel('initiative')}
@@ -1418,7 +1427,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         colour={gmColor}
                         start
                     />
-                    <HealthButton onClick={startTargets} />
+                    <HitButton onClick={startTargets} />
                 </TabBar>
             )}
 
@@ -1520,8 +1529,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         playing && !menuOnTray
                             ? () =>
                             {
-                                startTargets();
-                                setTargets([menuToken.id]);
+                                startTargetsOn([menuToken.id]);
                                 setMenu(null);
                             }
                             : undefined

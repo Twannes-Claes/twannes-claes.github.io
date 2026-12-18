@@ -99,6 +99,8 @@ interface MapCanvasProps
     spell?: Spell | null;
     /** A spell effect picked for this screen's ruler or area once let go, see SpellPicker.tsx. */
     onCast?: (mark: Mark, element: SpellElement) => void;
+    /** Hears Hit on this screen's circle or cone, with the tokens in it that this screen shows. */
+    onHit?: (ids: string[]) => void;
     /** The lines drawn on the map, see Drawing. */
     drawings?: Drawing[];
     /** Hears this screen's line as it is drawn, see onDrawLine in map/view.ts. */
@@ -199,6 +201,7 @@ export function MapCanvas({
     onMark,
     spell,
     onCast,
+    onHit,
     drawings = noDrawings,
     onDrawLine,
     pen = defaultPen,
@@ -609,6 +612,15 @@ export function MapCanvas({
                             onCast(drawn, element);
                             view.current?.forgetDrawn();
                         }}
+                        onHit={
+                            onHit && drawn.kind !== 'ruler'
+                                ? () =>
+                                {
+                                    onHit(view.current?.tokensIn(drawn) ?? []);
+                                    view.current?.forgetDrawn();
+                                }
+                                : undefined
+                        }
                     />
                 )}
             </div>

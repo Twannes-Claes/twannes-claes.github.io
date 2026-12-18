@@ -61,6 +61,7 @@ import {
 import { arrivalSpots, regridSpawn, regridSpots, resizedSpot, roomAt, spawnSpots, stuckAt } from './spawn.ts';
 import {
     createTool,
+    markCovers,
     measure,
     straighten,
     toggleDoor,
@@ -1215,6 +1216,23 @@ assert.deepEqual(spansOf('***Bite.*** *Hit:* 5 x * 2'), [
     { text: 'Hit:', italic: true },
     { text: ' 5 x * 2' },
 ]);
+
+// Who saved takes half, rounded down, so nothing of 1. A heal is never halved.
+assert.equal(hitOn({ kind: 'npc', hp: 20, maxHp: 30 }, 'attack', 9, true).after?.hp, 16);
+assert.equal(hitOn({ kind: 'npc', hp: 1, maxHp: 30 }, 'attack', 1, true).died, false);
+assert.equal(hitOn({ kind: 'npc', hp: 10, maxHp: 30 }, 'heal', 9, true).after?.hp, 19);
+
+// Who stands in a circle or a cone: any cell of theirs, edge included, and never a cone's own spot.
+const covered = (mark: Mark, x: number, y: number, size: Token['size'] = 'medium', system: GameSystem = '5e') =>
+    markCovers(mark, { ...base, size: 50, offsetX: 0, offsetY: 0 }, { x, y, size }, system);
+const ball: Mark = { kind: 'area', from: { x: 125, y: 125 }, to: { x: 225, y: 125 } };
+const breath: Mark = { ...ball, kind: 'cone' };
+
+assert.ok(covered(ball, 225, 125) && covered(ball, 25, 125) && !covered(ball, 225, 225) && !covered(ball, 275, 125));
+assert.ok(covered(ball, 250, 150, 'large'));
+assert.ok(covered(breath, 225, 125) && !covered(breath, 125, 125) && !covered(breath, 25, 125));
+assert.ok(!covered(breath, 175, 175) && covered(breath, 175, 175, 'medium', 'pf2e'));
+assert.ok(!covered({ ...ball, kind: 'ruler' }, 175, 125));
 
 // A monster that goes down at 0 lies there like a player rather than dying.
 assert.deepEqual(hitOn({ kind: 'npc', hp: 5, maxHp: 30, downs: true }, 'attack', 9), {

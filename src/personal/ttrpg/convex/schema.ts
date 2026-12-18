@@ -363,6 +363,8 @@ export default defineSchema({
                 killed: v.optional(tokenValidator),
                 /** A summon it sent off the map, see hit in play.ts. */
                 trayed: v.optional(v.boolean()),
+                /** It took half the damage. */
+                half: v.optional(v.boolean()),
                 /** The pool of blood it left. */
                 decalId: v.optional(v.id('decals')),
             }),

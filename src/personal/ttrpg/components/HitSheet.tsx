@@ -10,7 +10,7 @@ import { SettingRow } from './SettingGroup';
 import { useKeydown } from './useKeys';
 import { fail } from '../services/notify';
 
-interface HealthButtonProps
+interface HitButtonProps
 {
     onClick: () => void;
     disabled?: boolean;
@@ -20,18 +20,17 @@ interface HealthButtonProps
  * Starts picking targets to damage or heal. The controls it sits in make way for HitSheet
  * while picking, so it never needs to stop it.
  */
-export function HealthButton({ onClick, disabled = false }: HealthButtonProps)
+export function HitButton({ onClick, disabled = false }: HitButtonProps)
 {
     return (
         <button
             type="button"
             className="ttrpg-segment"
-            title="Damage or heal"
             disabled={disabled}
             onClick={onClick}
         >
             <FontAwesomeIcon icon={faHeartPulse} />
-            Health
+            Hit / Heal
         </button>
     );
 }
@@ -53,21 +52,22 @@ interface HitSheetProps
     /** Whether the next token tapped on the map becomes the attacker, turned on by onChoose. */
     choosing?: boolean;
     onChoose?: () => void;
-    /** Fails with the message to show. */
-    onApply: (kind: HitKind, amount: number) => Promise<void>;
+    /** Hears who takes half the damage too. Fails with the message to show. */
+    onApply: (kind: HitKind, amount: number, halved: string[]) => Promise<void>;
     onCancel: () => void;
 }
 
 /**
  * While picking targets, at the bottom where a thumb reaches like the move sheet: who is picked,
- * how much, and Damage or Heal for all of them at once. Enter deals damage, or heals once no
- * target may take damage, and Esc stops picking. With attackers, the GM hits as one of them or
- * as the GM.
+ * how much, and Damage or Heal for all of them at once. Each has a ½ for who saved.
+ * Enter deals damage, or heals once no target may take damage, and Esc stops picking. With
+ * attackers, the GM hits as one of them or as the GM.
  */
 export function HitSheet({ targets, hurts = () => true, attackers = [], attacker = gmAttacker, onAttacker, choosing = false, onChoose, onApply, onCancel }: HitSheetProps)
 {
     const [amount, setAmount] = useState('0');
     const [busy, setBusy] = useState(false);
+    const [halved, setHalved] = useState<string[]>([]);
     const value = Number(amount);
     const ready = targets.length > 0 && amount !== '' && Number.isInteger(value) && value >= 1 && !busy;
     const damage = targets.length === 0 || targets.some(hurts);
@@ -85,7 +85,7 @@ export function HitSheet({ targets, hurts = () => true, attackers = [], attacker
             return;
 
         setBusy(true);
-        onApply(kind, value)
+        onApply(kind, value, halved)
             .catch(fail())
             .finally(() => setBusy(false));
     };
@@ -132,6 +132,18 @@ export function HitSheet({ targets, hurts = () => true, attackers = [], attacker
                         <li key={token.id}>
                             <span className="ttrpg-swatch" style={{ background: token.color }} />
                             {token.name}
+                            {hurts(token) && (
+                                <button
+                                    type="button"
+                                    className="ttrpg-segment ttrpg-hit__half"
+                                    title="Takes half damage"
+                                    aria-label={`Saved ½, ${token.name}`}
+                                    aria-pressed={halved.includes(token.id)}
+                                    onClick={() => setHalved((ids) => (ids.includes(token.id) ? ids.filter((id) => id !== token.id) : [...ids, token.id]))}
+                                >
+                                    ½
+                                </button>
+                            )}
                         </li>
                     ))}
                 </ul>

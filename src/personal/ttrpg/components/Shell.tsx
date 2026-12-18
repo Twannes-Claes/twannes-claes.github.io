@@ -45,6 +45,7 @@ const popsIn = [
     '.ttrpg-hit-log__empty',
     '.ttrpg-token-menu',
     '.ttrpg-spells',
+    '.ttrpg-hit__half',
     '.ttrpg-rail',
     '.ttrpg-dock',
     '.ttrpg-tabbar',

@@ -73,7 +73,7 @@ export const list = query({
             color,
             kind,
             amount,
-            targets: targets.map(({ name, color, killed, trayed }) => ({ name: capitalised(name), color, died: killed !== undefined || trayed === true })),
+            targets: targets.map(({ name, color, killed, trayed, half }) => ({ name: capitalised(name), color, died: killed !== undefined || trayed === true, half })),
         }));
     },
 });

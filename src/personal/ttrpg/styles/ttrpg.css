@@ -3519,6 +3519,9 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+    /* A whole horde scrolls, so the sheet still fits a phone. */
+    max-height: 10rem;
+    overflow: hidden auto;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -3532,6 +3535,25 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     border-radius: 999px;
     background: var(--ttrpg-edge);
     font-size: 0.85rem;
+}
+
+/* Who saved, in the end of their pill. */
+.ttrpg-hit__targets li:has(.ttrpg-hit__half) {
+    padding: 3px 3px 3px 0.6rem;
+}
+
+.ttrpg-hit__half {
+    justify-content: center;
+    width: 44px;
+    padding: 7px;
+    border-radius: 999px;
+    animation: ttrpg-fade var(--ttrpg-swift) var(--ttrpg-ease);
+}
+
+/* Only the middle fills, with room around it in the pill; a finger still has all 44px. */
+.ttrpg-hit__half[aria-pressed='true'] {
+    background-clip: content-box;
+    box-shadow: none;
 }
 
 .ttrpg-hit__attacker {
@@ -6193,8 +6215,28 @@ button.ttrpg-row__main {
     animation: ttrpg-rise var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
+/* All of it on screen, however near the side the shape ends. */
+.ttrpg-pin-at:has(> .ttrpg-spells) {
+    left: clamp(
+        136px,
+        calc(var(--map-x, 0px) + var(--x) * var(--map-zoom, 1) * 1px),
+        calc(100% - 136px)
+    );
+}
+
 .ttrpg-spells .ttrpg-segment {
     padding: 0.5rem 0.65rem;
+}
+
+/* Apart from the elements by the dock's thin line, as it deals damage rather than plays an effect. */
+.ttrpg-spells__hit {
+    margin-left: 2px;
+    padding-left: 4px;
+    border-left: 1px solid var(--ttrpg-edge);
+}
+
+.ttrpg-spells__hit .ttrpg-segment {
+    color: var(--ttrpg-ink);
 }
 
 .ttrpg-pin {

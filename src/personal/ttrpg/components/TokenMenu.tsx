@@ -180,9 +180,9 @@ export function TokenMenu({
 
             <div className="ttrpg-token-menu__actions">
                 {onHit && (
-                    <button type="button" className="ttrpg-segment" title="Damage or heal" onClick={onHit}>
+                    <button type="button" className="ttrpg-segment" onClick={onHit}>
                         <FontAwesomeIcon icon={faHeartPulse} />
-                        Health
+                        Hit / Heal
                     </button>
                 )}
                 {onHide && (

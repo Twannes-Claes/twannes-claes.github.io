@@ -1,4 +1,4 @@
-import type { Drawing, GameSystem, Mark, Mist, Point, Prop, PropPicture, Scenario, Token, Wall } from '../types';
+import type { Drawing, GameSystem, Grid, Mark, Mist, Point, Prop, PropPicture, Scenario, Token, Wall } from '../types';
 
 import { danger, door as doorColour, erasing, faded, ground, highlight, ink } from './colours.ts';
 import { drawingsAt, drawLine, extendLine, maxDrawingPoints, penWidths } from './drawings.ts';
@@ -8,6 +8,7 @@ import { cellAt, cellCenter, cellLine, nearestCorner, snapPoint } from './grid.t
 import { lineFeet, pathFeet, withRise } from './path.ts';
 import { fromLocal, newProp, propAt, propCorners, propHandles, snapCenter, snapSize } from './props.ts';
 import { drawPill, drawRoute, paintArea, tokenRadius } from './render.ts';
+import { anchorAt, footprint } from './size.ts';
 import { insidePolygon, sightSegments, visibilityPolygon } from './visibility.ts';
 
 import { pictureSrc } from '../services/config.ts';
@@ -127,6 +128,8 @@ export interface MapTool
      * away, see map/view.ts.
      */
     cancel?: () => boolean;
+    /** The ruler or area being dragged, whose tokens map/view.ts rings. */
+    mark?: () => Mark | null;
     /** Previews over the map, in world pixels. */
     draw: (ctx: CanvasRenderingContext2D, zoom: number, scenario: Scenario) => void;
 }
@@ -743,6 +746,33 @@ export function drawMark(ctx: CanvasRenderingContext2D, mark: Mark, zoom: number
 }
 
 /**
+ * Whether a circle or a cone, as drawMark draws it, covers a token: the middle of any cell it
+ * stands on, or of the token itself without a grid. One exactly on the edge counts, as a circle
+ * round a cell's middle reaches whole cells. A cone never covers the spot it comes from.
+ */
+export function markCovers({ kind, from, to }: Mark, grid: Grid, token: Pick<Token, 'x' | 'y' | 'size'>, system: GameSystem): boolean
+{
+    const reach = distance(from, to);
+    const slack = 1e-6;
+    const middles = grid.type === 'none' ? [token] : footprint(grid, anchorAt(grid, token, token.size), token.size).map((cell) => cellCenter(grid, cell));
+
+    return middles.some((middle) =>
+    {
+        const away = distance(from, middle);
+
+        if (kind === 'ruler' || away > reach * (1 + slack))
+            return false;
+
+        if (kind === 'area')
+            return true;
+
+        const along = ((middle.x - from.x) * (to.x - from.x) + (middle.y - from.y) * (to.y - from.y)) / (away * reach);
+
+        return away > reach * slack && along >= Math.cos(coneSpread(system)) - slack;
+    });
+}
+
+/**
  * A drag that shares itself while it lasts, for the ruler and the area tool: start makes the mark
  * from the press, update follows the pointer. Every screen at the table sees it until let go.
  */
@@ -794,6 +824,7 @@ function markTool(share: ShareMark, ring: () => string, start: (pointer: ToolPoi
         },
         up: () => void drop(mark ?? undefined),
         cancel: () => drop(),
+        mark: () => mark,
         draw: (ctx, zoom, scenario) =>
         {
             if (mark)

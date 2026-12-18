@@ -29,7 +29,7 @@ import { ChatButton } from './ChatPanel';
 import { DrawPicker } from './DrawPicker';
 import { Drawer } from './Drawer';
 import { Dropdown } from './Dropdown';
-import { HealthButton } from './HitSheet';
+import { HitButton } from './HitSheet';
 import { RulerPicker } from './RulerPicker';
 import { SettingRow } from './SettingGroup';
 
@@ -70,7 +70,7 @@ interface PlayDockProps
     notesShown: boolean;
     onNotesShown: (shown: boolean) => void;
     /** Starts picking targets for an attack or a heal, see HitSheet.tsx. */
-    onHealth: () => void;
+    onHit: () => void;
     /** Clears what killed monsters left on the map. Only while there is some, see Decal. */
     onClearDecals?: () => void;
     /** Asks, then gives every player a rest, see rest in convex/play.ts. */
@@ -99,7 +99,7 @@ interface PlayDockProps
 
 /**
  * The game master's controls in the GM view, at the bottom. What a turn needs comes first: the
- * ruler, Draw, Reveal and Health, then the initiative, dice, chat, music and Monsters. The rest
+ * ruler, Draw, Reveal and Hit / Heal, then the initiative, dice, chat, music and Monsters. The rest
  * waits in the Table drawer: the map, fog, notes, blood, Check, Freeze and Rest.
  * Ruler and Reveal toggle, and pressing the one that is on goes back to opening doors with a
  * click. While Reveal is on, its pop-out picks uncover or hide, and a polygon or a circle, for a
@@ -122,7 +122,7 @@ export function PlayDock({
     fogOpen,
     notesShown,
     onNotesShown,
-    onHealth,
+    onHit,
     onClearDecals,
     onRest,
     onInitiative,
@@ -241,7 +241,7 @@ export function PlayDock({
                         </span>
                     )}
                 </span>
-                <HealthButton onClick={onHealth} />
+                <HitButton onClick={onHit} />
             </div>
             <div className="ttrpg-dock__group">
                 <button

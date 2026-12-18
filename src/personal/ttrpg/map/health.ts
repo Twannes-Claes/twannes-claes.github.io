@@ -58,12 +58,14 @@ export function conditionsAt(conditions: Condition[] | undefined, hp: number)
  * What a hit does to a token: its HP after, null for one without numbers, which takes nothing,
  * whether it dies of it, a monster brought to 0, and whether it goes down, a player brought to 0
  * from above it, or a monster that goes down at 0. A summon dies like a monster. One at 0 is down
- * and stays; hit again there, it goes down no further. Healed above 0, its death saves go.
+ * and stays; hit again there, it goes down no further. Healed above 0, its death saves go. With half
+ * it saved: half the damage, rounded down as in 5e, so half of 1 is nothing. Never half a heal.
  */
-export function hitOn(token: Pick<Token, 'kind' | 'hp' | 'maxHp' | 'tempHp' | 'downs' | 'summonOf' | 'conditions'>, kind: HitKind, amount: number)
+export function hitOn(token: Pick<Token, 'kind' | 'hp' | 'maxHp' | 'tempHp' | 'downs' | 'summonOf' | 'conditions'>, kind: HitKind, amount: number, half = false)
 {
     const { hp, maxHp, tempHp } = token;
-    const hit = hp !== undefined && maxHp !== undefined ? applyHit({ hp, maxHp, tempHp }, kind, amount) : null;
+    const points = half && kind === 'attack' ? Math.floor(amount / 2) : amount;
+    const hit = hp !== undefined && maxHp !== undefined ? applyHit({ hp, maxHp, tempHp }, kind, points) : null;
     const after = hit && { ...hit, conditions: conditionsAt(token.conditions, hit.hp) };
     const zero = after !== null && after.hp === 0;
     const goesDown = (token.kind === 'player' && !token.summonOf) || token.downs === true;

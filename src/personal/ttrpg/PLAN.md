@@ -768,7 +768,7 @@ Built into play mode neatly, it should look and feel good.
   End turn (`play.endTurn`). `play.status` gives the GM the fight and everyone else only what
   concerns them (`fightFor`). `move`, `hit` and `draw` hold back every player while the rolls come
   in, then those in the order whose turn it is not; a player without a roll sits out. The roll pop-up is `components/RollSheet.tsx`, for group
-  checks (17) too. Whose turn it is shows as a glowing ring on the map and in a toast; Up next is
+  checks (17) too. Whose turn it is shows as a turning ring on the map (87) and in a toast; Up next is
   in the gear's Table tab. In the demo the GM types the test players' rolls.
 - **Built, rolling from the stats.** `initiativeBonus` in `map/presets.ts` reads what a token adds
   to initiative: what a player filled in as their character's Initiative, in any system, as a feat
@@ -1700,7 +1700,7 @@ Health there: the GM has them in the GM view. Moving tokens, opening doors, ping
 corner stay. The phones and the Player view inside the GM's own window keep their bar.
 
 - **Built.** The table screen has no bar, and no longer loads the rolls or the chat. With no Dice,
-  Chat or Health button there, no panel but Move or Cancel can open on it.
+  Chat or Hit / Heal button there, no panel but Move or Cancel can open on it.
 
 **71. Played sessions.** Playing never changes a prepared session, so it can be run again with other
 people, and a game can stop and go on later.
@@ -1842,6 +1842,34 @@ conditions (`restedOn` in `map/health.ts`).
 
 - **Built.** A bed button on each player's row, asking first. `rest` in `convex/play.ts` takes the one
   player, and only the host may name someone else.
+
+**85. GM bar on a phone.** At phone width the first row of the GM view's bottom bar stuck out past its
+edges.
+
+- **Built.** Under 560px its groups fall away, so every button wraps in one bar, with tighter padding
+  (`.ttrpg-dock__group` in `styles/ttrpg.css`).
+
+**86. Hit an area, and half damage.** One way to land a fireball, for the GM and the players alike: from
+a circle or a cone drawn with the ruler, with half damage for who saved. The Health button is now
+Hit / Heal.
+
+- **Built.** A Hit button beside the elements (`components/SpellPicker.tsx`) opens `HitSheet` with every
+  token in the shape that this screen shows picked, friends too, never the attacker. A token is in it when
+  the middle of any of its cells is (`markCovers` in `map/tools.ts`), and a cone leaves out the spot it
+  comes from.
+- While it is drawn, and until Hit, it rings who it would hit (`tokensIn` in `map/view.ts`).
+- Each target has a ½ in the sheet. `hit` in `convex/play.ts` takes them as `halved`:
+  half the damage, rounded down, so half of 1 is nothing (`hitOn` in `map/health.ts`). Healing ignores
+  it. One line in the hit log, with a ½ beside who took half, and one undo.
+- A hit reaches 50 tokens, up from 20, so a big area leaves nobody out quietly.
+
+**87. A clearer turn ring.** Whose turn it is should say so at a glance, on any map and next to a token's
+own ring.
+
+- **Built.** The dashes of the ruler's circle going round the token, in the colour of its movement line
+  (`drawTurn` in `map/render.ts`). They stand still with reduced motion, and a
+  player's own soft pulse rests during their turn. Gold arrowheads and fading
+  cream arcs were tried first and did not fit the app's look.
 
 ### Dropped
 

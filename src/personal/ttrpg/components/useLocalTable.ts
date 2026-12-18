@@ -115,10 +115,10 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
         return done();
     };
 
-    const hit: Live['hit'] = (ids, kind, amount, attackerId) =>
+    const hit: Live['hit'] = (ids, kind, amount, halved, attackerId) =>
     {
         const by = standing.find((token) => token.id === attackerId);
-        const struck = tokens.filter((token) => ids.includes(token.id)).map((token) => ({ token, ...hitOn(token, kind, amount) }));
+        const struck = tokens.filter((token) => ids.includes(token.id)).map((token) => ({ token, ...hitOn(token, kind, amount, halved.includes(token.id)) }));
         const pools = struck.flatMap(({ token: { x, y, size }, died, downed }) =>
             died ? [{ id: crypto.randomUUID(), x, y, size }] : downed ? [{ id: crypto.randomUUID(), x, y, size, scale: downedPool }] : [],
         );
@@ -143,7 +143,7 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
                 color: by?.color ?? gm,
                 kind,
                 amount,
-                targets: struck.map(({ token: { name, color }, died }) => ({ name, color, died })),
+                targets: struck.map(({ token: { id, name, color }, died }) => ({ name, color, died, half: kind === 'attack' && halved.includes(id) })),
                 struck,
                 pools: pools.map((pool) => pool.id),
             };

@@ -45,7 +45,7 @@ import { Loading, Spinner, Toast, Toasts } from './Feedback';
 import { FullscreenCorner } from './FullscreenCorner';
 import { LootList } from './LootList';
 import { MapCanvas } from './MapCanvas';
-import { HealthButton, HitSheet } from './HitSheet';
+import { HitButton, HitSheet } from './HitSheet';
 import { MoveSheet } from './MoveSheet';
 import { NotesGroup } from './NotesGroup';
 import { ReportGroup } from './Report';
@@ -569,8 +569,8 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
 
     const picked = targets ? tokens.filter((candidate) => targets.includes(candidate.id)) : [];
 
-    const dealHit = (kind: HitKind, amount: number) =>
-        hit({ sessionId, tokenIds: picked.map((target) => target.id as Id<'tokens'>), kind, amount }).then(
+    const dealHit = (kind: HitKind, amount: number, halved: string[]) =>
+        hit({ sessionId, tokenIds: picked.map((target) => target.id as Id<'tokens'>), kind, amount, halved: halved as Id<'tokens'>[] }).then(
             () => setTargets(null),
             (reason: unknown) =>
             {
@@ -679,7 +679,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
                         start
                     />
                     {/* Frozen, or waiting for their turn, players cannot attack, see play.hit. */}
-                    <HealthButton onClick={startTargets} disabled={held} />
+                    <HitButton onClick={startTargets} disabled={held} />
                     {myTurn && (
                         <button
                             type="button"
@@ -845,6 +845,16 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
                 spell={spell}
                 onCast={({ kind, from, to }, element) =>
                     void cast({ sessionId, kind, from, to, element }).catch(fail('That spell did not go through. Try again.'))}
+                // Without themselves, who they can still tap to add, see tokensIn in map/view.ts.
+                onHit={
+                    held
+                        ? undefined
+                        : (ids) =>
+                        {
+                            startTargets();
+                            setTargets(ids);
+                        }
+                }
                 onPing={(at) =>
                     void sendPing({ sessionId, ...at }).catch(fail('That ping did not go through. Try again.'))}
             />

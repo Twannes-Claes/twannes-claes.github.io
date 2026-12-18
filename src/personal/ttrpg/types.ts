@@ -288,7 +288,7 @@ export interface LoggedHit
     color?: string;
     kind: HitKind;
     amount: number;
-    targets: { name: string; color: string; died: boolean }[];
+    targets: { name: string; color: string; died: boolean; half?: boolean }[];
 }
 
 /**
@@ -426,8 +426,8 @@ export interface Live
     setSize: (tokenId: string, size: CreatureSize) => Promise<void>;
     /** The last attack or heal, null before any, see SharedHit. */
     lastHit: SharedHit | null;
-    /** Deals damage to tokens, or heals them, see hit in convex/play.ts. */
-    hit: (tokenIds: string[], kind: HitKind, amount: number, attackerId?: string) => Promise<void>;
+    /** Deals damage to tokens, half to those in halved, or heals them, see hit in convex/play.ts. */
+    hit: (tokenIds: string[], kind: HitKind, amount: number, halved: string[], attackerId?: string) => Promise<void>;
     /** The fight's hits, newest first, see LoggedHit. */
     hitLog: LoggedHit[];
     /** Takes back the newest hit, see undo in convex/hitLog.ts. */
