@@ -173,7 +173,7 @@ export function LootList({ loot, onChange, host = false, players = [], own }: Lo
                 </div>
                 <div className="ttrpg-chat__compose">
                     <input type="text" maxLength={maxLootText} aria-label="Thing" placeholder="Rope, 50 feet" enterKeyHint="done" value={text} onChange={(event) => setText(event.target.value)} />
-                    <button type="submit" className="ttrpg-icon-button ttrpg-chat__send" aria-label={editing ? 'Save' : 'Add'} title={editing ? 'Save' : 'Add'} disabled={!ready}>
+                    <button type="submit" className="ttrpg-icon-button ttrpg-icon-button--send" aria-label={editing ? 'Save' : 'Add'} title={editing ? 'Save' : 'Add'} disabled={!ready}>
                         {busy ? <Spinner /> : <FontAwesomeIcon icon={editing ? faCheck : faPlus} />}
                     </button>
                 </div>

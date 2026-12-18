@@ -1688,7 +1688,9 @@ as they work now. The look fits the app's current style. No mockups.
   with what is left under them, and a bar of the speed used in a slider's groove. Beads, outlines
   and a big number were tried and looked generic.
 - **Since then:** a walking token sweeps round its turns in a curve (`rounded` in `map/walk.ts`)
-  instead of snapping to each new direction.
+  instead of snapping to each new direction. The trail is only a little lighter than its token
+  (`brighten` in `map/colours.ts`), and the ruler's circle and cone have the same dashes. A
+  ruler is in the colour of whoever draws it, on their own screen too.
 
 **70. Only the map on the table screen.** The Player view opened with Ctrl+click (`onTable` in
 `components/PlayerView.tsx`) loses its bottom bar, and with it the dice, chat, ruler, drawing and
@@ -1738,9 +1740,15 @@ GM's sessions with their maps. The GM ticks the ones to bring in. Comes after 71
 folds shut and open by its title, and stays as it was left in that browser. The GM's Table tab stays
 as it is. With `Fold` and `useStored`, like the home page cards.
 
+- **Built.** `folds` on `SettingGroup`, with the title button shared with `Card` (`FoldTitle`). Sections
+  start open, but Keys and Gestures start shut, as before.
+
 **74. See the main menu as someone else.** The owner picks whose main menu shows: their own with Admin,
 a host's, or that of someone who is no host yet. Only what shows changes, the owner's rights and data
 stay. Only the owner has it, the way back is always in sight, and a reload shows their own again.
+
+- **Built.** Admin, Host and Not a host under the owner's name at the top (`components/Account.tsx`).
+  The server ignores Ask to host from the owner.
 
 **75. Tidy character cards.** Change and Delete on a saved character are two loose buttons under its
 name, out of line and out of style. They become the small pencil and bin on the right of the name, as
@@ -1748,11 +1756,19 @@ companions and sessions already have. The same card shows when joining (`compone
 where Join as stays the one big button. Check the whole card for alignment, a player's companions on
 the phone (`components/SummonList.tsx`) too, as they share its styles.
 
+- **Built.** The same small pencil and bin everywhere, and Join as or Summon again as one wide button.
+
 **76. Bug: the music panel takes the session down.** Opening Music in a live session shows the Reload
 screen (`Failsafe` in `components/Backend.tsx`), and reloading keeps failing. Cause not found yet. Seen
 while 71 and 72 were changing the backend on dev, so first see if it still happens with those done.
 Find the real error in the browser console, as `Failsafe` blames the server for any render or effect
 error, then fix its cause. A broken music panel should never take the whole session with it.
+
+- **Built.** One crash found and fixed: after a hot reload the new YouTube player was used before it
+  was ready (`setVolume is not a function`). That does not explain why reloading kept failing, so the
+  first report may have had another cause, like the backend changing. `Failsafe` now says whether the
+  server or the page broke, the music panel has its own with Try again, and a failed list of music or
+  sounds no longer stops the session.
 
 #### Before prod
 

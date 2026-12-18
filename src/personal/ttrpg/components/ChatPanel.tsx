@@ -364,7 +364,7 @@ export function ChatPanel({ messages, onSend, host = false, players = [], own, l
                                         </button>
                                     )}
                                     <input type="text" maxLength={1000} aria-label="Message" placeholder="Message" enterKeyHint="send" value={text} onChange={(event) => setText(event.target.value)} />
-                                    <button type="submit" className="ttrpg-icon-button ttrpg-chat__send" aria-label="Send" title="Send" disabled={!ready}>
+                                    <button type="submit" className="ttrpg-icon-button ttrpg-icon-button--send" aria-label="Send" title="Send" disabled={!ready}>
                                         {busy ? <Spinner /> : <FontAwesomeIcon icon={faPaperPlane} />}
                                     </button>
                                 </div>

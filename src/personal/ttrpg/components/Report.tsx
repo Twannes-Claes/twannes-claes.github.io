@@ -7,7 +7,7 @@ import type { api } from '../convex/_generated/api';
 import { fail, notify } from '../services/notify';
 
 import { Spinner } from './Feedback';
-import { RowLabel, SettingRow } from './SettingGroup';
+import { RowLabel, SettingGroup, SettingRow } from './SettingGroup';
 import { useLook } from './useLook';
 
 /** A bug or an idea, with where it was sent from filled in here, see send in convex/feedback.ts. */
@@ -27,7 +27,7 @@ interface ReportFormProps
 }
 
 /**
- * A bug or an idea for the owner, on the home page, see Account.tsx, and in the gear, see
+ * The rows of a card for a bug or an idea for the owner, on the home page, see Account.tsx, and in the gear, see
  * ReportGroup. The page, screen size and look go along, so the owner can find a bug again. Read in
  * the Admin card.
  */
@@ -54,7 +54,7 @@ export function ReportForm({ onSend, as }: ReportFormProps)
     };
 
     return (
-        <div className="ttrpg-group__card">
+        <>
             <SettingRow label="Kind" icon={kind === 'bug' ? faBug : faLightbulb}>
                 <div className="ttrpg-settings__choices">
                     {kinds.map((choice) => (
@@ -84,7 +84,7 @@ export function ReportForm({ onSend, as }: ReportFormProps)
                 <RowLabel label="Send" icon={faPaperPlane} hint="To the app's maker" />
                 {busy && <Spinner />}
             </button>
-        </div>
+        </>
     );
 }
 
@@ -92,9 +92,8 @@ export function ReportForm({ onSend, as }: ReportFormProps)
 export function ReportGroup(props: ReportFormProps)
 {
     return (
-        <section className="ttrpg-group" aria-label="Feedback">
-            <h3 className="ttrpg-group__title">Feedback</h3>
+        <SettingGroup title="Feedback" folds="open">
             <ReportForm {...props} />
-        </section>
+        </SettingGroup>
     );
 }

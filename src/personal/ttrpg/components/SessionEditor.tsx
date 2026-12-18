@@ -1,5 +1,5 @@
 import { useConvexAuth } from '@convex-dev/auth/react';
-import { useConvex, useMutation, useQuery } from 'convex/react';
+import { useConvex, useMutation, useQuery, useQuery_experimental as useSafeQuery } from 'convex/react';
 import type { FunctionArgs } from 'convex/server';
 import { ConvexError } from 'convex/values';
 import { useEffect, useState } from 'react';
@@ -11,7 +11,7 @@ import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
 import { sessionStore, upload } from '../services/backend';
 import { baseName, toAvatar, toWebp } from '../services/images';
-import { explain } from '../services/notify';
+import { explain, notify } from '../services/notify';
 import { checkSound } from '../services/sounds';
 
 import { AddMaps } from './AddMaps';
@@ -139,10 +139,11 @@ function Session({ sessionId, debug }: SessionEditorProps)
     const sendFeedback = useMutation(api.feedback.send);
     const savePreset = useMutation(api.presets.save);
     const removePreset = useMutation(api.presets.remove);
-    const tracks = useQuery(api.music.list, hosting ? {} : 'skip');
+    // These give their error rather than throw it, so the session goes on without its music.
+    const tracks = useSafeQuery({ query: api.music.list, args: hosting ? {} : 'skip' });
     const saveTrack = useMutation(api.music.save);
     const removeTrack = useMutation(api.music.remove);
-    const sounds = useQuery(api.sounds.list, hosting ? {} : 'skip');
+    const sounds = useSafeQuery({ query: api.sounds.list, args: hosting ? {} : 'skip' });
     const addSound = useMutation(api.sounds.add);
     const removeSound = useMutation(api.sounds.remove);
     const saveFog = useMutation(api.play.saveFog);
@@ -189,6 +190,16 @@ function Session({ sessionId, debug }: SessionEditorProps)
     const mark = useMutation(api.play.mark);
     const drawLine = useMutation(api.play.drawLine);
     const eraseDrawings = useMutation(api.play.eraseDrawings);
+    const unheard = [tracks, sounds].find((list) => list.status === 'error')?.error;
+
+    useEffect(() =>
+    {
+        if (!unheard)
+            return;
+
+        console.error(unheard);
+        notify('Your music did not load.');
+    }, [unheard]);
 
     useEffect(() =>
     {
@@ -337,10 +348,10 @@ function Session({ sessionId, debug }: SessionEditorProps)
                         throw new Error(explain(reason, 'That preset did not save. Try again.'));
                     }),
             removePreset: (presetId) => friendly(removePreset({ presetId: presetId as Id<'presets'> })),
-            tracks: tracks ?? noTracks,
+            tracks: tracks.status === 'success' ? tracks.data : noTracks,
             saveTrack: (track, trackId) => friendly(saveTrack({ ...track, trackId: trackId as Id<'music'> | undefined })),
             removeTrack: (trackId) => friendly(removeTrack({ trackId: trackId as Id<'music'> })),
-            sounds: sounds ?? noSounds,
+            sounds: sounds.status === 'success' ? sounds.data : noSounds,
             addSound: (file) =>
                 friendly(
                     checkSound(file)

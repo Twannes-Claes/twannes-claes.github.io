@@ -722,7 +722,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
             {!onTable && !pending && !targets && (
                 <Settings settings={screen} onChange={setScreen} phone open={tab === 'me'} onOpen={(open) => setTab(open ? 'me' : 'map')} feedback={<ReportGroup onSend={sendFeedback} as={ownToken?.name} />}>
                     {token && mine && (
-                        <SettingGroup title="Your numbers">
+                        <SettingGroup title="Your numbers" folds="open">
                             <StatsForm
                                 token={token}
                                 onSave={(stats) =>
@@ -739,7 +739,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
                     {notes && <NotesGroup notes={notes} />}
                     {mine && <SummonList sessionId={sessionId} system={system} />}
                     {token && mine && (
-                        <SettingGroup title="Your conditions">
+                        <SettingGroup title="Your conditions" folds="open">
                             <ConditionPicker
                                 system={system}
                                 conditions={token.conditions ?? []}
@@ -757,11 +757,11 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
                         </SettingGroup>
                     )}
                     {token && mine && (
-                        <SettingGroup title="Your space">
+                        <SettingGroup title="Your space" folds="open">
                             <SizeAndAura token={token} grid={scenario?.grid} onSize={(size) => saveSize({ tokenId: mine, size })} onAura={(feet) => saveAura({ tokenId: mine, feet })} />
                         </SettingGroup>
                     )}
-                    <SettingGroup title="Your token">
+                    <SettingGroup title="Your token" folds="open">
                         <button type="button" className="ttrpg-group__row ttrpg-group__row--action" onClick={rest}>
                             <span className="ttrpg-group__label">
                                 <FontAwesomeIcon icon={faBed} />

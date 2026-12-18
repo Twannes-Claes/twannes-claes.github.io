@@ -112,6 +112,7 @@ interface YouTubeProps
 export function YouTube({ video, keepsPlace = false, on, loop, restarts = 0, volume, muted, onPlaying, className }: YouTubeProps)
 {
     const host = useRef<HTMLDivElement>(null);
+    /** Null until it is ready, as YouTube only gives it its calls, like setVolume, by then. */
     const player = useRef<YouTubePlayer | null>(null);
     const [ready, setReady] = useState(false);
     /** Whether the browser refused to start sound before a press on the page. */
@@ -210,8 +211,15 @@ export function YouTube({ video, keepsPlace = false, on, loop, restarts = 0, vol
     useEffect(() =>
     {
         let gone = false;
+        let made: YouTubePlayer | null = null;
         // The API swaps the element it is given for its iframe, so it gets one React does not own.
         const slot = document.createElement('div');
+
+        const start = () =>
+        {
+            player.current = made;
+            setReady(true);
+        };
 
         host.current?.append(slot);
 
@@ -221,11 +229,11 @@ export function YouTube({ video, keepsPlace = false, on, loop, restarts = 0, vol
                 if (gone)
                     return;
 
-                player.current = new api.Player(slot, {
+                made = new api.Player(slot, {
                     width: '100%',
                     height: '100%',
                     playerVars: { playsinline: 1, rel: 0 },
-                    events: { onReady: () => setReady(true), onStateChange: (event) => changed(event.data), onAutoplayBlocked: () => refused(), onError: () => broken() },
+                    events: { onReady: start, onStateChange: (event) => changed(event.data), onAutoplayBlocked: () => refused(), onError: () => broken() },
                 });
             })
             .catch(failed);
@@ -234,8 +242,11 @@ export function YouTube({ video, keepsPlace = false, on, loop, restarts = 0, vol
         {
             gone = true;
             window.clearTimeout(timer.current);
-            player.current?.destroy();
+            made?.destroy();
+            // A hot reload keeps the state and runs this again, with a new player to wait for.
             player.current = null;
+            loaded.current = null;
+            setReady(false);
         };
     }, []);
 

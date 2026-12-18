@@ -442,28 +442,36 @@ export function CharacterList({ onJoin }: { onJoin?: (character: Character) => P
                                             HP {character.maxHp} · AC {character.ac} · PP {character.perception}
                                         </span>
                                     </span>
-                                </div>
-                                <div className="ttrpg-summon__actions">
-                                    {onJoin && (
-                                        <button
-                                            type="button"
-                                            className="ttrpg-segment ttrpg-segment--confirm ttrpg-summon__wide"
-                                            disabled={joiningAs !== null}
-                                            onClick={() => join(character)}
-                                        >
-                                            {joiningAs === character.id ? <Spinner /> : <FontAwesomeIcon icon={faArrowRightToBracket} />}
-                                            {joiningAs === character.id ? 'Joining' : `Join as ${character.name}`}
-                                        </button>
-                                    )}
-                                    <button type="button" className="ttrpg-segment" onClick={() => setEditing(character.id)}>
+                                    <button
+                                        type="button"
+                                        className="ttrpg-icon-button ttrpg-icon-button--small"
+                                        aria-label={`Change ${character.name}`}
+                                        title="Change"
+                                        onClick={() => setEditing(character.id)}
+                                    >
                                         <FontAwesomeIcon icon={faPen} />
-                                        Change
                                     </button>
-                                    <button type="button" className="ttrpg-segment ttrpg-summon__delete" onClick={() => remove(character.name, () => removeCharacter({ characterId: character.id }))}>
+                                    <button
+                                        type="button"
+                                        className="ttrpg-icon-button ttrpg-icon-button--small"
+                                        aria-label={`Delete ${character.name}`}
+                                        title="Delete"
+                                        onClick={() => remove(character.name, () => removeCharacter({ characterId: character.id }))}
+                                    >
                                         <FontAwesomeIcon icon={faTrashCan} />
-                                        Delete
                                     </button>
                                 </div>
+                                {onJoin && (
+                                    <button
+                                        type="button"
+                                        className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm"
+                                        disabled={joiningAs !== null}
+                                        onClick={() => join(character)}
+                                    >
+                                        {joiningAs === character.id ? <Spinner /> : <FontAwesomeIcon icon={faArrowRightToBracket} />}
+                                        {joiningAs === character.id ? 'Joining' : `Join as ${character.name}`}
+                                    </button>
+                                )}
                             </>
                         )}
                         <div className="ttrpg-kept-summons">

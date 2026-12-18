@@ -1,4 +1,4 @@
-import { faBackwardStep, faCheck, faLink, faMap, faMusic, faPause, faPen, faPlay, faPlus, faRepeat, faSignature, faStop, faTrash, faUpload, faVolumeHigh, faVolumeXmark } from '@fortawesome/free-solid-svg-icons';
+import { faBackwardStep, faCheck, faLink, faMap, faMusic, faPause, faPen, faPlay, faPlus, faRepeat, faRotateRight, faSignature, faStop, faTrash, faUpload, faVolumeHigh, faVolumeXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type FormEvent } from 'react';
 
@@ -10,6 +10,7 @@ import { confirmAction } from '../services/confirm';
 import { fail, notify } from '../services/notify';
 import { playSound } from '../services/sounds';
 
+import { Failsafe } from './Failsafe';
 import { Spinner } from './Feedback';
 import { Slider } from './FogPanel';
 import { Fold } from './Fold';
@@ -48,9 +49,30 @@ interface MusicPanelProps
  * the player that plays one in this tab, see Music in PLAN.md. The map being played has its own
  * track on whenever the GM has not picked another, see trackToPlay in content/music.ts. The player
  * shows only the GM's picks, with the map's track in a small row under it. The GM's own quick
- * sounds play over it all.
+ * sounds play over it all. When it breaks, only the music is lost.
  */
-export function MusicPanel({ controls, map, mapVolume, onMapVolume, onMapVolumeDone, mapMuted, onMapMuted, fightTrack, shown, onClose }: MusicPanelProps)
+export function MusicPanel(props: MusicPanelProps)
+{
+    const broken = (_: unknown, retry: () => void) => props.shown && (
+        <Popover title="Music" className="ttrpg-dock-panel" onClose={props.onClose}>
+            <div className="ttrpg-popover__body">
+                <p className="ttrpg-empty">The music stopped working.</p>
+                <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={retry}>
+                    <FontAwesomeIcon icon={faRotateRight} />
+                    Try again
+                </button>
+            </div>
+        </Popover>
+    );
+
+    return (
+        <Failsafe fallback={broken}>
+            <Music {...props} />
+        </Failsafe>
+    );
+}
+
+function Music({ controls, map, mapVolume, onMapVolume, onMapVolumeDone, mapMuted, onMapMuted, fightTrack, shown, onClose }: MusicPanelProps)
 {
     /** The GM's own pick, which switching maps leaves alone, and whether it plays or is on hold. */
     const [picked, setPicked] = useState<Track | null>(null);
@@ -309,14 +331,14 @@ export function MusicPanel({ controls, map, mapVolume, onMapVolume, onMapVolumeD
                         <SettingRow label="Name" icon={faSignature} field>
                             <input ref={nameField} value={name} maxLength={60} placeholder="Tavern" onChange={(event) => setName(event.target.value)} />
                         </SettingRow>
-                        <SettingRow label="YouTube link" icon={faLink} field stacked>
-                            <input value={link} placeholder="https://www.youtube.com/watch?v=..." onChange={(event) => setLink(event.target.value)} />
+                        <SettingRow label="Link" icon={faLink} field>
+                            <input value={link} placeholder="YouTube link" onChange={(event) => setLink(event.target.value)} />
                         </SettingRow>
+                        <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={!name.trim() || !link.trim()}>
+                            <FontAwesomeIcon icon={editing ? faCheck : faPlus} />
+                            {editing ? 'Save' : 'Add'}
+                        </button>
                     </div>
-                    <button type="submit" className="ttrpg-segment ttrpg-segment--block" disabled={!link.trim()}>
-                        <FontAwesomeIcon icon={editing ? faCheck : faPlus} />
-                        {editing ? 'Save' : 'Add'}
-                    </button>
                 </form>
             </Fold>
             <Fold open={tab === 'sounds'}>

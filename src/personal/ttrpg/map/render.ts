@@ -4,7 +4,7 @@ import type { Cell, CreatureSize, Decal, Grid, HealthState, Point, Scenario, Tok
 import { conditionKind, type ConditionKind } from '../content/conditions.ts';
 
 import { toWorld, type Camera } from './camera.ts';
-import { accent, blood, bloodDark, danger, door as doorColour, faded, ground, heal, highlight, ink, defaultOutside, lift, steel, tempHp } from './colours.ts';
+import { accent, blood, bloodDark, brighten, danger, door as doorColour, faded, ground, heal, highlight, ink, defaultOutside, lift, steel, tempHp } from './colours.ts';
 import { drawFog, drawMists, type FogLayers, type FogLook } from './fog.ts';
 import { distance, lerp, type Area } from './geometry.ts';
 import { cellAt, cellCenter, cellCorners, hexRadius } from './grid.ts';
@@ -214,10 +214,10 @@ export function perched(tokens: Lifted[], grid: Grid, walking: (id: string) => b
     return [...rest, ...riders];
 }
 
-/** Fills the current path with a light tint and a dashed edge: the ruler's circle and cone, and auras. */
-export function paintArea(ctx: CanvasRenderingContext2D, colour: string, zoom: number, tint = 0.18)
+/** Fills the current path with a light tint and a thin dashed edge, for an aura. */
+function paintAura(ctx: CanvasRenderingContext2D, colour: string, zoom: number)
 {
-    ctx.fillStyle = faded(colour, tint);
+    ctx.fillStyle = faded(colour, 0.1);
     ctx.fill();
     ctx.setLineDash([6 / zoom, 4 / zoom]);
     ctx.strokeStyle = colour;
@@ -246,6 +246,14 @@ function inkTrail(ctx: CanvasRenderingContext2D, colour: string, zoom: number, d
 const dashes = [9, 12];
 const dots = [0, 12];
 
+/** Fills the current path with a light tint, its edge dashed like a trail: the ruler's circle and cone. */
+export function paintArea(ctx: CanvasRenderingContext2D, colour: string, zoom: number)
+{
+    ctx.fillStyle = faded(colour, 0.18);
+    ctx.fill();
+    inkTrail(ctx, brighten(colour), zoom, dashes);
+}
+
 /**
  * A path through the middle of every cell walked, the way a token is about to go or is going: a
  * dashed trail in its colour, round at the corners, to an X where it ends. What lies past the
@@ -259,7 +267,7 @@ export function drawRoute(ctx: CanvasRenderingContext2D, points: Point[], zoom: 
 
     const end = points[points.length - 1];
     const before = points[points.length - 2];
-    const own = lift(colour);
+    const own = brighten(colour);
     // Stops short of the X, so its strokes stay clear.
     const stop = lerp(end, before, Math.min(0.5, 14 / zoom / (distance(end, before) || 1)));
     const trail = [...points.slice(0, -1), stop];
@@ -1392,7 +1400,7 @@ export function render(
         ctx.globalAlpha = token.alpha ?? 1;
         ctx.beginPath();
         ctx.arc(x, y, auraReach(grid, token.size, token.aura), 0, Math.PI * 2);
-        paintArea(ctx, token.color, camera.zoom, 0.1);
+        paintAura(ctx, token.color, camera.zoom);
     }
 
     ctx.globalAlpha = 1;

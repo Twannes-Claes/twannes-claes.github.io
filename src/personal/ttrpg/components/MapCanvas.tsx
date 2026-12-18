@@ -83,7 +83,7 @@ interface MapCanvasProps
      * the ping waits for letting go.
      */
     onCall?: (at: Point) => void;
-    /** The GM's colour, for the glow of that press. */
+    /** The GM's colour, for the glow of that press and their ruler. */
     gmColor?: string;
     /** Whether this screen moves to a spot the GM calls everyone to: every one but the GM view. */
     follow?: boolean;
@@ -248,6 +248,7 @@ export function MapCanvas({
     const explored = useEffectEvent((fog: SharedFog, forget?: boolean) => onExplored?.(fog, forget));
     const pinged = useEffectEvent((at: Point) => onPing?.(at));
     const callColor = useEffectEvent(() => (onCall && gmColor) || null);
+    const gmRing = useEffectEvent(() => gmColor);
     const called = useEffectEvent((at: Point) => onCall?.(at));
     const flashed = useEffectEvent((next: Ping) =>
     {
@@ -309,6 +310,7 @@ export function MapCanvas({
             onExplored: (fog, forget) => explored(fog, forget),
             onPing: (at) => pinged(at),
             callColor: () => callColor(),
+            gmColor: () => gmRing(),
             onCall: (at) => called(at),
             onDraft: (id, points, feet) => drafted(id, points, feet),
             onMark: (mark) => markedOut(mark),

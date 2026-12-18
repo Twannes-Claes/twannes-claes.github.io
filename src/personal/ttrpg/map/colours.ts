@@ -3,7 +3,7 @@
  * so the map and the panels over it read as one app. The fog has its own, see map/fog.ts.
  */
 
-/** Text, walls and the ruler: the warm white of the app's ink. */
+/** Text and walls: the warm white of the app's ink. */
 export const ink = '#fcf8ec';
 /** The app's background, behind a token's picture and under labels. */
 export const ground = '#1e1d1f';
@@ -34,6 +34,19 @@ export function lift(colour: string): string
     };
 
     return `#${channel(0)}${channel(8)}${channel(4)}`;
+}
+
+/** A colour a fifth of the way to the ink, so a trail still looks like its token but reads on a dark floor. */
+export function brighten(colour: string): string
+{
+    const channel = (at: number) =>
+    {
+        const [from, to] = [colour, ink].map((hex) => parseInt(hex.slice(at, at + 2), 16));
+
+        return Math.round(from + (to - from) * 0.2).toString(16).padStart(2, '0');
+    };
+
+    return `#${channel(1)}${channel(3)}${channel(5)}`;
 }
 
 /** Around a map the GM gave no colour of its own, darker than any floor, so its edge reads. */

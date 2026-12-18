@@ -43,12 +43,21 @@ interface Slots
     look: ReactNode;
 }
 
+/** Whose main menu the owner can see, by the role it goes with. */
+const menus = [
+    { role: 'owner', label: 'Admin' },
+    { role: 'host', label: 'Host' },
+    { role: 'guest', label: 'Not a host' },
+] as const;
+
 function Home({ demo, look }: Slots)
 {
     const { isLoading, isAuthenticated } = useConvexAuth();
     const { signOut } = useAuthActions();
     const me = useQuery(api.hosts.me);
     const sendFeedback = useMutation(api.feedback.send);
+    /** Whose menu the owner looks at. Only what shows: the server still knows them as the owner. */
+    const [seenAs, setSeenAs] = useState<(typeof menus)[number]['role']>('owner');
 
     if (isLoading || (isAuthenticated && me === undefined))
     {
@@ -71,7 +80,8 @@ function Home({ demo, look }: Slots)
         );
     }
 
-    const hosting = me.role === 'host' || me.role === 'owner';
+    const role = me.role === 'owner' ? seenAs : me.role;
+    const hosting = role === 'host' || role === 'owner';
 
     return (
         <>
@@ -82,12 +92,21 @@ function Home({ demo, look }: Slots)
                     <FontAwesomeIcon icon={faRightFromBracket} />
                     Sign out
                 </button>
+                {me.role === 'owner' && (
+                    <div className="ttrpg-settings__choices" role="group" aria-label="See the main menu as">
+                        {menus.map((menu) => (
+                            <button key={menu.role} type="button" className="ttrpg-segment" aria-pressed={seenAs === menu.role} onClick={() => setSeenAs(menu.role)}>
+                                {menu.label}
+                            </button>
+                        ))}
+                    </div>
+                )}
             </section>
 
             {hosting && <SessionList />}
             <CharacterList />
-            {me.role === 'guest' && <AskToHost />}
-            {me.role === 'asked' && (
+            {role === 'guest' && <AskToHost />}
+            {role === 'asked' && (
                 <section className="ttrpg-panel ttrpg-card" aria-label="Waiting to host">
                     <h2>Request sent</h2>
                     <p className="ttrpg-dashboard__note">
@@ -96,9 +115,11 @@ function Home({ demo, look }: Slots)
                 </section>
             )}
             {!hosting && demo}
-            {me.role === 'owner' ? <Admin /> : hosting && <Storage />}
+            {role === 'owner' ? <Admin /> : hosting && <Storage />}
             <Card title="Feedback" folded>
-                <ReportForm onSend={sendFeedback} />
+                <div className="ttrpg-group__card">
+                    <ReportForm onSend={sendFeedback} />
+                </div>
             </Card>
             {look}
         </>
@@ -213,7 +234,8 @@ function AskToHost()
 {
     const ask = useMutation(api.hosts.ask);
 
-    // Once asked, the role changes and the page shows the waiting card instead of this one.
+    // Once asked, the role changes and the page shows the waiting card instead of this one. The
+    // server ignores it from the owner, who sees this card as Not a host, see ask in convex/hosts.ts.
     const [, request, asking] = useActionState(
         () => ask().catch(fail('The request did not go through. Try again.')),
         undefined,

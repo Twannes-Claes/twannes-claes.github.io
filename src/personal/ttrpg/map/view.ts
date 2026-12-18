@@ -21,7 +21,7 @@ import {
     type FogLayers,
     type MistLook,
 } from './fog.ts';
-import { accent, ground, highlight, ink, tooFar } from './colours.ts';
+import { accent, ground, highlight, tooFar } from './colours.ts';
 import { distance, lerp, midpoint, onMap } from './geometry.ts';
 import { defaultBlood, stateOf } from './health.ts';
 import { extendPath, lineFeet, pathBlocked, pathFeet, speedReach } from './path.ts';
@@ -154,6 +154,8 @@ export interface MapViewOptions
     onPing?: (at: Point) => void;
     /** The GM's colour for the glow of a press held on to call everyone, or null for who cannot. */
     callColor?: () => string | null;
+    /** The GM's colour, for the ruler of a screen without a token of its own. */
+    gmColor?: () => string | undefined;
     /** That press held until its glow is full, to bring the other screens there, see follow. */
     onCall?: (at: Point) => void;
     /** A player's path as it changes, to show on every other screen, or null once it goes, see Draft. */
@@ -660,6 +662,9 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
 
         return [...visible.map((token) => ({ ...token, alpha: alphaOf(token.id) })), ...going];
     };
+
+    /** This screen's own colour, the one its ruler has on every other screen. */
+    const ring = () => tokens.find((token) => token.id === own)?.color ?? options.gmColor?.() ?? highlight;
 
     /** A phone's own token or one of its summons, see setOwn. */
     const isOwn = (token: Token) => own !== null && (token.id === own || token.summonOf === own);
@@ -1298,7 +1303,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             drawMark(context, mark, camera.zoom, scenario, mark.color ?? highlight, system);
 
         if (drawn)
-            drawMark(context, drawn, camera.zoom, scenario, ink, system);
+            drawMark(context, drawn, camera.zoom, scenario, ring(), system);
 
         tool?.draw(context, camera.zoom, scenario);
 
@@ -2323,7 +2328,8 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
                 erase: (ids) => options.onEraseDrawings?.(ids),
                 drawings: () => drawings,
                 // Without a colour picked the server colours a player's line with their ring, the host's with none.
-                look: () => ({ colour: pen.color ?? tokens.find((token) => token.id === own)?.color ?? highlight, width: pen.width }),
+                look: () => ({ colour: pen.color ?? ring(), width: pen.width }),
+                ring,
             }, mist, (at) => options.onNote?.(at));
             toolPointerId = null;
             canvas.style.cursor = restCursor();

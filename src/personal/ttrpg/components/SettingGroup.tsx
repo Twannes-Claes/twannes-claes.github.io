@@ -2,13 +2,42 @@ import type { IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { ReactNode } from 'react';
 
-/** A named card of settings, like Look or Screen in the gear, see Settings.tsx. */
-export function SettingGroup({ title, children }: { title: string; children: ReactNode })
+import { Fold } from './Fold';
+import { FoldTitle } from './FoldTitle';
+import { useStored } from './useStored';
+
+interface SettingGroupProps
 {
+    title: string;
+    /** Its title folds it, and it starts open or shut. It then stays as it was left, kept in the browser. */
+    folds?: 'open' | 'shut';
+    /** Said small beside the title of one that folds. */
+    aside?: ReactNode;
+    children: ReactNode;
+}
+
+/** A named card of settings, like Look or Screen in the gear, see Settings.tsx. */
+export function SettingGroup({ title, folds, aside, children }: SettingGroupProps)
+{
+    const [open, setOpen] = useStored(`ttrpg-group-${title}`, folds !== 'shut');
+    const card = <div className="ttrpg-group__card">{children}</div>;
+
+    if (folds)
+    {
+        return (
+            <section className="ttrpg-group ttrpg-group--folds" aria-label={title}>
+                <h3 className="ttrpg-group__title">
+                    <FoldTitle title={title} aside={aside} open={open} onOpen={setOpen} />
+                </h3>
+                <Fold open={open}>{card}</Fold>
+            </section>
+        );
+    }
+
     return (
         <section className="ttrpg-group" aria-label={title}>
             <h3 className="ttrpg-group__title">{title}</h3>
-            <div className="ttrpg-group__card">{children}</div>
+            {card}
         </section>
     );
 }

@@ -1,4 +1,4 @@
-import { faChevronDown, faEyeSlash, faGaugeHigh, faGear, faHand, faKeyboard, faUpRightAndDownLeftFromCenter } from '@fortawesome/free-solid-svg-icons';
+import { faEyeSlash, faGaugeHigh, faGear, faUpRightAndDownLeftFromCenter } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 
@@ -95,7 +95,7 @@ interface SettingsProps
 
 /**
  * The gear beside the modes: this screen's settings in named cards, see useScreenSettings.ts, and
- * every shortcut folded away under Keys, or on a phone every gesture. With table, a Table tab
+ * every shortcut under Keys, or on a phone every gesture. With table, a Table tab
  * beside them for the whole table, whose cards the caller gives.
  */
 export function Settings({ settings, onChange, phone = false, children, table, hidden = false, open: openFromOutside, onOpen, feedback }: SettingsProps)
@@ -104,7 +104,6 @@ export function Settings({ settings, onChange, phone = false, children, table, h
     const open = openFromOutside ?? ownOpen;
     const setOpen = onOpen ?? setOwnOpen;
     const [tab, setTab] = useState<'editor' | 'table'>('editor');
-    const [keysOpen, setKeysOpen] = useState(false);
     const set = (change: Partial<ScreenSettings>) => onChange({ ...settings, ...change });
     // The size while the slider is held. It only zooms once let go, or the slider would grow
     // and shrink under the pointer.
@@ -168,10 +167,10 @@ export function Settings({ settings, onChange, phone = false, children, table, h
                         <Fold open={!table || tab === 'editor'}>
                             <div className="ttrpg-groups">
                                 {children}
-                                <SettingGroup title="Look">
+                                <SettingGroup title="Look" folds="open">
                                     <LookSettings />
                                 </SettingGroup>
-                                <SettingGroup title="Screen">
+                                <SettingGroup title="Screen" folds="open">
                                     <SettingRow label="Control size" icon={faUpRightAndDownLeftFromCenter} hint="Buttons and panels here" stacked>
                                         <div className="ttrpg-settings__line">
                                             <input
@@ -209,36 +208,23 @@ export function Settings({ settings, onChange, phone = false, children, table, h
                                     )}
                                     <SwitchRow label="Show frame rate" icon={faGaugeHigh} hint="Frames per second, in a corner" on={settings.frameRate} onChange={(frameRate) => set({ frameRate })} />
                                 </SettingGroup>
-                                <section className="ttrpg-group" aria-label={phone ? 'Gestures' : 'Keys'}>
-                                    <div className="ttrpg-group__card">
-                                        <button type="button" className="ttrpg-group__row ttrpg-group__row--fold" aria-expanded={keysOpen} onClick={() => setKeysOpen(!keysOpen)}>
-                                            <span className="ttrpg-group__label">
-                                                <span className="ttrpg-group__icon" aria-hidden="true">
-                                                    <FontAwesomeIcon icon={phone ? faHand : faKeyboard} />
-                                                </span>
-                                                {phone ? 'Gestures' : 'Keys'}
-                                            </span>
-                                            <FontAwesomeIcon icon={faChevronDown} />
-                                        </button>
-                                        <Fold open={keysOpen}>
-                                            {(phone ? gestures : shortcuts).map((group) => (
-                                                <section key={group.title} className="ttrpg-shortcuts" aria-label={group.title}>
-                                                    <h4 className="ttrpg-subhead">{group.title}</h4>
-                                                    <dl>
-                                                        {group.keys.map(([keys, what]) => (
-                                                            <div key={what}>
-                                                                <dt>
-                                                                    {keys.split(' or ').map((key) => <kbd key={key}>{key}</kbd>)}
-                                                                </dt>
-                                                                <dd>{what}</dd>
-                                                            </div>
-                                                        ))}
-                                                    </dl>
-                                                </section>
-                                            ))}
-                                        </Fold>
-                                    </div>
-                                </section>
+                                <SettingGroup title={phone ? 'Gestures' : 'Keys'} folds="shut">
+                                    {(phone ? gestures : shortcuts).map((group) => (
+                                        <section key={group.title} className="ttrpg-shortcuts" aria-label={group.title}>
+                                            <h4 className="ttrpg-subhead">{group.title}</h4>
+                                            <dl>
+                                                {group.keys.map(([keys, what]) => (
+                                                    <div key={what}>
+                                                        <dt>
+                                                            {keys.split(' or ').map((key) => <kbd key={key}>{key}</kbd>)}
+                                                        </dt>
+                                                        <dd>{what}</dd>
+                                                    </div>
+                                                ))}
+                                            </dl>
+                                        </section>
+                                    ))}
+                                </SettingGroup>
                                 {feedback}
                             </div>
                         </Fold>

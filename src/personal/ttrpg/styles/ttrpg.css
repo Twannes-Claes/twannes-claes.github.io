@@ -948,6 +948,22 @@ html:has(.ttrpg[data-theme='light']) {
     padding-inline: 0.25rem;
 }
 
+/* One that folds: a column for the shut fold's margin, as .ttrpg-card--folds, and a title tall
+   enough to press. */
+.ttrpg-group--folds {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.ttrpg-group--folds .ttrpg-fold-title {
+    min-height: 1.75rem;
+}
+
+.ttrpg-group--folds > .ttrpg-fold--shut {
+    margin-top: -0.15rem;
+}
+
 .ttrpg-group__card {
     display: grid;
     /* minmax(0, ...): the rows shrink to the panel rather than push it wider. */
@@ -1024,15 +1040,6 @@ html:has(.ttrpg[data-theme='light']) {
     .ttrpg-group__card > .ttrpg-group__text {
         font-size: 1rem;
     }
-}
-
-/* The notes' heading, with whether they are saved at the end of its line, see NotesGroup.tsx. */
-.ttrpg-notes__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding-right: 0.25rem;
 }
 
 /* In an opened row, itself a card in a list's well, the rows go flat, so cards do not stack. */
@@ -1122,6 +1129,13 @@ html:has(.ttrpg[data-theme='light']) {
     pointer-events: none;
 }
 
+/* A button closing a card, like Add in the music panel: as wide as the fields, 12px from the card's edge. */
+.ttrpg-group__card > .ttrpg-segment--confirm {
+    margin-block: 0.5rem;
+    padding-block: 0.5rem;
+    border-top: 1px solid color-mix(in srgb, var(--ttrpg-accent) 70%, transparent);
+}
+
 .ttrpg-group__row--danger,
 .ttrpg-group__row--danger .ttrpg-group__label svg,
 .ttrpg-group__row--danger:hover .ttrpg-group__label svg {
@@ -1135,20 +1149,9 @@ html:has(.ttrpg[data-theme='light']) {
     padding-block: 0.6rem;
 }
 
-.ttrpg-group__row--switch,
-.ttrpg-group__row--fold {
+.ttrpg-group__row--switch {
     width: 100%;
     cursor: pointer;
-}
-
-/* The fold's chevron turns as Keys opens. */
-.ttrpg-group__row--fold svg {
-    color: var(--ttrpg-muted);
-    transition: rotate var(--ttrpg-swift) var(--ttrpg-ease);
-}
-
-.ttrpg-group__row--fold[aria-expanded='true'] svg {
-    rotate: 180deg;
 }
 
 /* An on or off knob, lit in the accent when on. */
@@ -2282,15 +2285,15 @@ html:has(.ttrpg[data-theme='light']) {
     }
 }
 
-/* Smaller than the line it sends. */
-.ttrpg-chat__send {
+/* At the end of the field it sends or adds, and smaller than it. */
+.ttrpg-icon-button--send {
     flex: none;
     width: 32px;
     height: 32px;
     border-radius: 10px;
 }
 
-.ttrpg-chat__send:not(:disabled) {
+.ttrpg-icon-button--send:not(:disabled) {
     background: var(--ttrpg-pressed);
     box-shadow: var(--ttrpg-pressed-shadow);
     color: var(--ttrpg-on-accent);
@@ -3068,10 +3071,12 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     line-height: 1.35;
 }
 
+/* A column for the shut aura fold's margin, as .ttrpg-card--folds. */
 .ttrpg-summon {
     --ttrpg-gap: 12px;
 
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: var(--ttrpg-gap);
     padding: 12px;
     border: 1px solid var(--ttrpg-edge);
@@ -3079,14 +3084,22 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     background: var(--ttrpg-well);
 }
 
+/* Join as and a long name take two lines rather than push the card wider than a phone. */
+.ttrpg-summon > .ttrpg-segment {
+    white-space: normal;
+}
+
 .ttrpg-summon__head {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 4px;
+    /* Its pencil and bin line up with those of the companions' rows below it. */
+    padding-right: 4px;
 }
 
 .ttrpg-summon__head .ttrpg-row__text {
     display: grid;
+    margin-left: 6px;
     flex: 1;
     gap: 0.2rem;
     min-width: 0;
@@ -3107,11 +3120,8 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     white-space: nowrap;
 }
 
-/* Change and Delete stay quiet, the bin red only under the pointer. */
 .ttrpg-summon__head .ttrpg-icon-button {
     flex: none;
-    color: var(--ttrpg-muted);
-    font-size: 0.8rem;
 }
 
 .ttrpg-summon__state {
@@ -3153,17 +3163,6 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     border: 1px solid var(--ttrpg-edge);
     font-size: 0.75rem;
     line-height: 1;
-}
-
-/* Summon again for a fallen one, the only way back, across the whole card. */
-.ttrpg-summon__wide {
-    grid-column: 1 / -1;
-    flex-direction: row;
-}
-
-.ttrpg-summon__delete:hover {
-    background: color-mix(in srgb, var(--ttrpg-danger) 15%, transparent);
-    color: var(--ttrpg-danger);
 }
 
 /* A saved character's summons, under its card on the account page, see CharacterList.tsx. */
@@ -3688,6 +3687,49 @@ details::details-content {
 
 details[open]::details-content {
     height: auto;
+}
+
+/* A heading that folds what is under it, see FoldTitle.tsx: the whole line is the button. */
+.ttrpg-fold-title {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: left;
+    text-transform: inherit;
+    cursor: pointer;
+}
+
+.ttrpg-fold-title__aside {
+    flex: 1;
+    color: var(--ttrpg-muted);
+    font-family: var(--ttrpg-mono);
+    font-size: 0.75rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-align: right;
+    text-transform: none;
+    white-space: normal;
+}
+
+/* Down while folded, where it opens to, and up while open. */
+.ttrpg-fold-title__chevron {
+    margin-left: auto;
+    color: var(--ttrpg-muted);
+    transition:
+        rotate var(--ttrpg-swift) var(--ttrpg-ease),
+        color var(--ttrpg-quick) var(--ttrpg-ease);
+}
+
+.ttrpg-fold-title:hover .ttrpg-fold-title__chevron {
+    color: var(--ttrpg-ink);
+}
+
+.ttrpg-fold-title[aria-expanded='true'] .ttrpg-fold-title__chevron {
+    rotate: 180deg;
 }
 
 /* A part of a panel that comes and goes, see Fold.tsx. The rows go from all of its height to none,
@@ -4234,48 +4276,6 @@ details[open]::details-content {
     flex-direction: column;
 }
 
-/* A home page card's title, which folds it, see Card.tsx: the whole line is the button. */
-.ttrpg-card__toggle {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    width: 100%;
-    color: inherit;
-    font: inherit;
-    letter-spacing: inherit;
-    text-align: left;
-    text-transform: inherit;
-    cursor: pointer;
-}
-
-.ttrpg-card__aside {
-    flex: 1;
-    color: var(--ttrpg-muted);
-    font-family: var(--ttrpg-mono);
-    font-size: 0.75rem;
-    font-weight: 400;
-    letter-spacing: 0;
-    text-align: right;
-    text-transform: none;
-}
-
-/* Down while folded, where it opens to, and up while open. */
-.ttrpg-card__chevron {
-    margin-left: auto;
-    color: var(--ttrpg-muted);
-    transition:
-        rotate var(--ttrpg-swift) var(--ttrpg-ease),
-        color var(--ttrpg-quick) var(--ttrpg-ease);
-}
-
-.ttrpg-card__toggle:hover .ttrpg-card__chevron {
-    color: var(--ttrpg-ink);
-}
-
-.ttrpg-card__toggle[aria-expanded='true'] .ttrpg-card__chevron {
-    rotate: 180deg;
-}
-
 /* Buttons share the row equally, so one alone fills it. */
 .ttrpg-card__actions {
     display: flex;
@@ -4578,11 +4578,29 @@ details[open]::details-content {
     scrollbar-width: thin;
 }
 
+/* A phone's scrollbar lies over the panel and takes no room, so the padding is all there is. */
+@media (pointer: coarse) {
+    .ttrpg-popover > .ttrpg-popover__scroll {
+        padding-right: 1rem;
+    }
+}
+
 .ttrpg-popover__body {
     --ttrpg-gap: 0.875rem;
 
     display: grid;
     gap: var(--ttrpg-gap);
+}
+
+/* A column for a shut fold's margin, as .ttrpg-card--folds, or each shut tab leaves a gap. */
+:is(.ttrpg-popover__scroll, .ttrpg-popover__body):has(> .ttrpg-fold) {
+    display: flex;
+    flex-direction: column;
+}
+
+/* Full height, so a long panel scrolls rather than squeezing them. */
+:is(.ttrpg-popover__scroll, .ttrpg-popover__body):has(> .ttrpg-fold) > * {
+    flex-shrink: 0;
 }
 
 /* A second heading inside a panel, like the monsters already on the map. */
@@ -4897,6 +4915,7 @@ details[open]::details-content {
 
 .ttrpg-profile {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem;
     padding: 0.5rem 0.5rem 0.5rem 0.75rem;
@@ -4905,6 +4924,11 @@ details[open]::details-content {
 .ttrpg-profile p {
     flex: 1;
     font-weight: 500;
+}
+
+/* Whose main menu the owner sees, a line of its own. */
+.ttrpg-profile .ttrpg-settings__choices {
+    flex-basis: 100%;
 }
 
 .ttrpg-profile__picture {
@@ -4929,9 +4953,30 @@ details[open]::details-content {
     border-top: 1px solid var(--ttrpg-edge);
 }
 
+/* Rows to press light up under the pointer, so their hairline keeps the list's own 4px from both.
+   Drawn between the rows, as the border of one that opens is its frame. */
+.ttrpg-rows:has(> li > :is(a, button).ttrpg-row__main) > li + li {
+    position: relative;
+    margin-top: 9px;
+    border-top: 0;
+}
+
+.ttrpg-rows:has(> li > :is(a, button).ttrpg-row__main) > li + li::after {
+    position: absolute;
+    inset: -5px 0 auto;
+    border-top: 1px solid var(--ttrpg-edge);
+    transition: opacity var(--ttrpg-quick) var(--ttrpg-ease);
+    content: '';
+}
+
+/* Measured from inside the border of a row that opens, a pixel further. */
+.ttrpg-row:has(> button.ttrpg-row__main[aria-expanded])::after {
+    top: -6px;
+}
+
 /* An opened row draws its own frame, so the hairlines beside it step aside. */
-.ttrpg-rows > li:is(.ttrpg-row--open, .ttrpg-row--open + li) {
-    border-top-color: transparent;
+.ttrpg-rows > li:is(.ttrpg-row--open, .ttrpg-row--open + li)::after {
+    opacity: 0;
 }
 
 .ttrpg-row {

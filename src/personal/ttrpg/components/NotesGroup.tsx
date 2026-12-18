@@ -1,5 +1,6 @@
 import { maxNotes } from '../content/limits';
 
+import { SettingGroup } from './SettingGroup';
 import type { Notes } from './useNotes';
 
 const states = { saved: 'Saved', saving: 'Saving', failed: 'Not saved yet, kept on this phone' };
@@ -8,22 +9,16 @@ const states = { saved: 'Saved', saving: 'Saving', failed: 'Not saved yet, kept 
 export function NotesGroup({ notes }: { notes: Notes })
 {
     return (
-        <section className="ttrpg-group" aria-label="Your notes">
-            <div className="ttrpg-notes__head">
-                <h3 className="ttrpg-group__title">Your notes</h3>
-                <span className="ttrpg-group__hint" role="status">{states[notes.state]}</span>
-            </div>
-            <div className="ttrpg-group__card">
-                <textarea
-                    className="ttrpg-group__text"
-                    rows={6}
-                    maxLength={maxNotes}
-                    aria-label="Your notes"
-                    placeholder="Only you can read this"
-                    value={notes.text}
-                    onChange={(event) => notes.write(event.target.value)}
-                />
-            </div>
-        </section>
+        <SettingGroup title="Your notes" folds="open" aside={<span role="status">{states[notes.state]}</span>}>
+            <textarea
+                className="ttrpg-group__text"
+                rows={6}
+                maxLength={maxNotes}
+                aria-label="Your notes"
+                placeholder="Only you can read this"
+                value={notes.text}
+                onChange={(event) => notes.write(event.target.value)}
+            />
+        </SettingGroup>
     );
 }

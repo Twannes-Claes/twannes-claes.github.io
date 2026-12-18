@@ -51,7 +51,9 @@ into the shared piece, not beside it.
 - **Settings:** `SettingGroup`, `SettingRow` and `SwitchRow` in `components/SettingGroup.tsx`,
   named cards of rows, each with an icon and a short hint under its name rather than a tooltip.
   Every form and panel uses them, `field` for a text box and `Slider` in `FogPanel.tsx` for a
-  slider. A list is a `ttrpg-rows`, which takes the same card look.
+  slider. A list is a `ttrpg-rows`, which takes the same card look. With `folds` a group folds by its
+  title and stays as it was left, as on a player's Me page and under This screen.
+- **What may break:** `Failsafe` in `components/Failsafe.tsx`, so it does not take the page with it.
 - **Home page cards:** `Card` in `components/Card.tsx`, whose title folds it, with a short note
   beside the title for when it is folded. It stays as it was left. The owner's tools sit together
   in one Admin card.

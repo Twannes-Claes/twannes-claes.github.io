@@ -63,7 +63,7 @@ export type Reveal = (polygon: Point[], hide: boolean, scenario: Scenario) => vo
  */
 export type ShareMark = (mark: Mark | null, left?: Mark) => void;
 
-/** What the draw tool and its eraser work with, see map/drawings.ts. */
+/** What the draw tool and its eraser work with, see map/drawings.ts, and the ruler's colour. */
 export interface Sketching
 {
     /** Hears this screen's line by its key as it grows, and once more with final when let go, which may say it failed. */
@@ -73,9 +73,11 @@ export interface Sketching
     drawings: () => Drawing[];
     /** How this screen's own line looks while it is drawn: its pen, or its player's ring or the GM's colour. */
     look: () => { colour: string; width: number };
+    /** This screen's own colour, its player's ring or the GM's, for its ruler. */
+    ring: () => string;
 }
 
-const noSketching: Sketching = { share: () => {}, erase: () => {}, drawings: () => [], look: () => ({ colour: ink, width: penWidths.start }) };
+const noSketching: Sketching = { share: () => {}, erase: () => {}, drawings: () => [], look: () => ({ colour: ink, width: penWidths.start }), ring: () => ink };
 
 /** One pointer event, as a tool sees it. */
 export interface ToolPointer
@@ -744,7 +746,7 @@ export function drawMark(ctx: CanvasRenderingContext2D, mark: Mark, zoom: number
  * A drag that shares itself while it lasts, for the ruler and the area tool: start makes the mark
  * from the press, update follows the pointer. Every screen at the table sees it until let go.
  */
-function markTool(share: ShareMark, start: (pointer: ToolPointer) => Mark, update: (mark: Mark, pointer: ToolPointer) => Mark): MapTool
+function markTool(share: ShareMark, ring: () => string, start: (pointer: ToolPointer) => Mark, update: (mark: Mark, pointer: ToolPointer) => Mark): MapTool
 {
     let mark: Mark | null = null;
     // The last pointer's, for drawing, which gets no pointer.
@@ -795,7 +797,7 @@ function markTool(share: ShareMark, start: (pointer: ToolPointer) => Mark, updat
         draw: (ctx, zoom, scenario) =>
         {
             if (mark)
-                drawMark(ctx, mark, zoom, scenario, ink, system, finger);
+                drawMark(ctx, mark, zoom, scenario, ring(), system, finger);
 
         },
     };
@@ -805,13 +807,14 @@ function markTool(share: ShareMark, start: (pointer: ToolPointer) => Mark, updat
  * The ruler: drag from one spot to another to see how far it is, through the air from or to a
  * token off the ground.
  */
-function measureTool(share: ShareMark): MapTool
+function measureTool(share: ShareMark, ring: () => string): MapTool
 {
     // The height of the token it started on.
     let base = 0;
 
     return markTool(
         share,
+        ring,
         ({ world, elevation = 0 }) =>
         {
             base = elevation;
@@ -846,13 +849,14 @@ function reachAt({ world, free, scenario: { grid } }: ToolPointer, from: Point):
 }
 
 /** An area of effect, like a fireball: drag from where it lands out to how far it reaches. */
-function areaTool(share: ShareMark): MapTool
+function areaTool(share: ShareMark, ring: () => string): MapTool
 {
     // The radius goes as a point straight right of the middle, see Mark.
     const reaching = (center: Point, radius: number): Mark => ({ kind: 'area', from: center, to: { x: center.x + radius, y: center.y } });
 
     return markTool(
         share,
+        ring,
         (pointer) =>
         {
             const center = areaStart(pointer);
@@ -868,7 +872,7 @@ function areaTool(share: ShareMark): MapTool
  * reaches. In Pathfinder 2e it points straight or diagonally on a grid, the ways its cones are
  * counted in cells.
  */
-function coneTool(share: ShareMark): MapTool
+function coneTool(share: ShareMark, ring: () => string): MapTool
 {
     const eighth = Math.PI / 4;
 
@@ -882,7 +886,7 @@ function coneTool(share: ShareMark): MapTool
         return { kind: 'cone', from, to: { x: from.x + Math.cos(angle) * reach, y: from.y + Math.sin(angle) * reach } };
     };
 
-    return markTool(share, (pointer) => reaching(areaStart(pointer), pointer), (mark, pointer) => reaching(mark.from, pointer));
+    return markTool(share, ring, (pointer) => reaching(areaStart(pointer), pointer), (mark, pointer) => reaching(mark.from, pointer));
 }
 
 /** The draw tool: drag to draw a line every screen sees, see Drawing. */
@@ -1844,11 +1848,11 @@ export function createTool(
         case 'props':
             return propTool(change, placing);
         case 'measure':
-            return measureTool(share);
+            return measureTool(share, sketching.ring);
         case 'area':
-            return areaTool(share);
+            return areaTool(share, sketching.ring);
         case 'cone':
-            return coneTool(share);
+            return coneTool(share, sketching.ring);
         case 'reveal':
         case 'hide':
             return revealTool(reveal, id === 'hide', snap);

@@ -1,8 +1,7 @@
-import { faChevronDown } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { ReactNode } from 'react';
 
 import { Fold } from './Fold';
+import { FoldTitle } from './FoldTitle';
 import { useStored } from './useStored';
 
 interface CardProps
@@ -26,11 +25,7 @@ export function Card({ title, aside, folded = false, children }: CardProps)
     return (
         <section className="ttrpg-panel ttrpg-card ttrpg-card--folds" aria-label={title}>
             <h2>
-                <button type="button" className="ttrpg-card__toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-                    {title}
-                    {aside && <span className="ttrpg-card__aside">{aside}</span>}
-                    <FontAwesomeIcon icon={faChevronDown} className="ttrpg-card__chevron" />
-                </button>
+                <FoldTitle title={title} aside={aside} open={open} onOpen={setOpen} />
             </h2>
             <Fold open={open}>{children}</Fold>
         </section>
