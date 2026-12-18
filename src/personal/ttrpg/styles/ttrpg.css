@@ -3647,6 +3647,11 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     animation-delay: calc((sibling-index() - 1) * 50ms);
 }
 
+/* Opening a session passes through several waits with the same words, which stay put as one. */
+.ttrpg-placeholder--still > .ttrpg-loading {
+    animation: none;
+}
+
 @keyframes ttrpg-enter {
     from {
         opacity: 0;
@@ -4168,6 +4173,20 @@ details[open]::details-content {
     min-height: 100svh;
     padding: 16px;
     text-align: center;
+}
+
+/* Over the page being left until the next one is there, see Shell.tsx. */
+.ttrpg-opening {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: var(--ttrpg-bg);
+    animation: ttrpg-fade var(--ttrpg-swift) var(--ttrpg-ease);
+}
+
+/* Both pages have the house button, so it stays in sight. */
+.ttrpg-opening ~ .ttrpg-home {
+    z-index: 61;
 }
 
 .ttrpg-placeholder h1,

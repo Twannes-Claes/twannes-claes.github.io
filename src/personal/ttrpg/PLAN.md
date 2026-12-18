@@ -1769,6 +1769,16 @@ error, then fix its cause. A broken music panel should never take the whole sess
   server or the page broke, the music panel has its own with Try again, and a failed list of music or
   sounds no longer stops the session.
 
+**77. Show that a page is opening.** A press on a session shows at once that it is opening, until it is
+there. Today the main menu just stays as it was while the router downloads the editor's code
+(`lazy` in `src/routes.tsx`), and only then "Opening the session" shows. The same for every other way
+to another page: a new session, the demo map, joining and back to the menu. A second press does
+nothing.
+
+- **Built.** `Shell` covers the page with what is opening, like Opening the session, while the router
+  downloads the next one, and ignores presses until then. The words stay put until the map shows. A
+  player's join page starts with Connecting instead of asking for a scan.
+
 ### Dropped
 
 - **Rectangle wall tool.** Chains of walls and the `.dd2vtt` import cover rooms.

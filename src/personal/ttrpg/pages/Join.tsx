@@ -25,6 +25,8 @@ export default function Join()
     const session = search.get('s');
     const table = search.has('table');
     const title = table ? 'Player view' : 'Join';
+    // The prerendered page cannot see the address, so it waits rather than asking for a scan.
+    const waiting = session || typeof window === 'undefined';
     const loaded = useModule(loadPlayer, Boolean(session && convexUrl));
 
     if (session && loaded)
@@ -40,7 +42,7 @@ export default function Join()
         <Shell title={title}>
             <main className="ttrpg-placeholder">
                 <h1>Join a session</h1>
-                {session ? <Loading>Connecting</Loading> : <p>Scan the QR code on the table to join.</p>}
+                {waiting ? <Loading>Connecting</Loading> : <p>Scan the QR code on the table to join.</p>}
             </main>
         </Shell>
     );

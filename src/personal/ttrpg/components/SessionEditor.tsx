@@ -390,7 +390,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
     if (!notHost && (!error || me === undefined))
     {
         return (
-            <main className="ttrpg-placeholder">
+            <main className="ttrpg-placeholder ttrpg-placeholder--still">
                 <Loading>Opening the session</Loading>
             </main>
         );

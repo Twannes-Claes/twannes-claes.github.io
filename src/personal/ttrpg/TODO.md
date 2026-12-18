@@ -5,12 +5,6 @@ What is still to build, in order. Built items move to [PLAN.md](PLAN.md). Start 
 
 ## Next
 
-**77. Show that a page is opening.** A press on a session shows at once that it is opening, until it is
-there. Today the main menu just stays as it was while the router downloads the editor's code
-(`lazy` in `src/routes.tsx`), and only then "Opening the session" shows. The same for every other way
-to another page: a new session, the demo map, joining and back to the menu. A second press does
-nothing.
-
 **78. Nicer spell effects.** A pass over the elements of the ruler, in `map/spells.ts`:
 
 - **Frost:** good, but its corners and cracks look square and stiff. They should branch and grow.

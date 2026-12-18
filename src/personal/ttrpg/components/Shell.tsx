@@ -1,11 +1,11 @@
 import { faHouse } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigation, type Location } from 'react-router-dom';
 import { Head } from 'vite-react-ssg';
 
 import { ConfirmHost } from './Confirm';
-import { ToastHost } from './Feedback';
+import { Loading, ToastHost } from './Feedback';
 import { TooltipHost } from './Tooltip';
 import { useLook } from './useLook';
 
@@ -107,6 +107,15 @@ function useLeaving(root: RefObject<HTMLDivElement | null>)
     }, [root]);
 }
 
+/** What the wait for a page says, in the words that page goes on with. */
+function openingText({ pathname, search }: Location)
+{
+    if (pathname !== '/ttrpg/edit')
+        return 'Loading';
+
+    return new URLSearchParams(search).has('demo') ? 'Opening the demo map' : 'Opening the session';
+}
+
 interface ShellProps
 {
     /** The tab title, without the app name, which is added after it. */
@@ -119,14 +128,16 @@ interface ShellProps
 /**
  * The frame every TTRPG page sits in: the noindex head, the app's root class that
  * styles/ttrpg.css scopes everything under, the house button, the dialog that asks before
- * anything is deleted, the toasts and the tooltips. The app is not linked from the portfolio
- * and is private, so search engines are kept out.
+ * anything is deleted, the toasts and the tooltips. While the router downloads the next page, a
+ * cover over this one says so. The app is not linked from the portfolio and is private, so search
+ * engines are kept out.
  */
 export function Shell({ title, home = '/ttrpg', children }: ShellProps)
 {
     const root = useRef<HTMLDivElement>(null);
 
     const { theme, style, accent } = useLook();
+    const { location: opening } = useNavigation();
 
     useLeaving(root);
 
@@ -144,6 +155,15 @@ export function Shell({ title, home = '/ttrpg', children }: ShellProps)
             data-theme={theme}
             data-style={style}
             style={{ '--ttrpg-accent': accent, '--ttrpg-cursor': cursorOf(accent) } as CSSProperties}
+            // One press is enough: another, also with Enter, would start the navigation over.
+            onClickCapture={(event) =>
+            {
+                if (!opening)
+                    return;
+
+                event.preventDefault();
+                event.stopPropagation();
+            }}
             // A number field takes e and + for exponents, which no number in the app has.
             onKeyDownCapture={(event) =>
             {
@@ -157,6 +177,12 @@ export function Shell({ title, home = '/ttrpg', children }: ShellProps)
                 <meta name="robots" content="noindex, nofollow" />
                 <meta name="theme-color" content={theme === 'light' ? '#fcf8ec' : '#1e1d1f'} />
             </Head>
+
+            {opening && (
+                <div className="ttrpg-placeholder ttrpg-placeholder--still ttrpg-opening">
+                    <Loading>{openingText(opening)}</Loading>
+                </div>
+            )}
 
             <Link
                 to={home}

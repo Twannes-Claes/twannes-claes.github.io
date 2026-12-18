@@ -52,7 +52,7 @@ export default function Editor()
 
     return (
         <Shell title="Editor">
-            <main className="ttrpg-placeholder">
+            <main className="ttrpg-placeholder ttrpg-placeholder--still">
                 {session ? <Loading>Opening the session</Loading> : <p>No session picked.</p>}
                 {!session && (
                     <p>
