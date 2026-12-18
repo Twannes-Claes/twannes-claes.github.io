@@ -46,6 +46,8 @@ import { initiativeBonus } from './presets.ts';
 import { placedSize, propAt, snapCenter, snapSize } from './props.ts';
 import {
     anchorAt,
+    auraReach,
+    cleanAura,
     footprint,
     footprintCenter,
     footprintKeys,
@@ -1189,6 +1191,31 @@ assert.deepEqual(statsOf(demoOgreStatBlock), {
     speed: 40,
     perception: 8,
 });
+
+// An aura is the ruler's circle around one cell, and counts from the edge of a bigger creature:
+// 10 ft straight out is two cells past its own, and no third.
+assert.equal(auraReach(base, 'medium', 10), 200);
+assert.equal(auraReach(base, 'large', 10), 250);
+assert.equal(auraReach(base, 'huge', 10), 300);
+
+for (const grid of grids.filter(({ type }) => type === 'hex'))
+{
+    for (const size of ['medium', 'large', 'huge', 'gargantuan'] as const)
+    {
+        const origin = { q: 0, r: 0 };
+        const last = Math.max(...footprint(grid, origin, size).filter((cell) => cell.r === 0).map((cell) => cell.q));
+        const covers = (steps: number) =>
+            distance(footprintCenter(grid, origin, size), cellCenter(grid, { q: last + steps, r: 0 })) <= auraReach(grid, size, 10) + 0.001;
+
+        assert.ok(covers(2) && !covers(3), `${grid.hexOrientation} ${size}`);
+    }
+}
+
+assert.equal(cleanAura(12.4), 12);
+assert.equal(cleanAura(9999), 500);
+assert.equal(cleanAura(0), undefined);
+assert.equal(cleanAura(-5), undefined);
+assert.equal(cleanAura(NaN), undefined);
 
 // Initiative: the DEX modifier in 5e, an Initiative line over it, a bare DEX score worked out,
 // Perception in Pathfinder 2e, then a Pathfinder token's passive Perception without a preset.

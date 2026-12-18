@@ -12,6 +12,7 @@ import { rollDice } from '../map/dice';
 import { defaultFogSettings } from '../map/fog';
 import { cleanStats, conditionsAt, defaultBlood, downedPool, hitOn, restedOn, undoneOn, type HitStats } from '../map/health';
 import { monsterFrom } from '../map/presets';
+import { cleanAura } from '../map/size';
 import { regridSpots, resizedSpot, spawnSpots } from '../map/spawn';
 import { toAvatar } from '../services/images';
 
@@ -234,6 +235,7 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
             return change(id, (token) => ({ ...token, ...clean, initiative: clean.initiative, elevation: clean.elevation, conditions: conditionsAt(token.conditions, clean.hp) }));
         },
         setConditions: (id, conditions) => change(id, (token) => ({ ...token, conditions: cleanConditions(rules, conditions) })),
+        setAura: (id, feet) => change(id, (token) => ({ ...token, aura: cleanAura(feet) })),
         setSize: (id, size) => change(id, (token) => ({ ...token, size, ...resizedSpot(active, token, size, standing) })),
         lastHit,
         hit,

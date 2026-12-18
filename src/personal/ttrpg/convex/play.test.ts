@@ -564,6 +564,59 @@ describe('the session document', () =>
     });
 });
 
+describe('auras', () =>
+{
+    test('the GM sets any, a player only their own and their summons\'', async () =>
+    {
+        const { aliceAs, gmAs, strangerAs, sessionId, aliceToken, bobToken, goblin, tokenAt } = await table();
+        const owl = await aliceAs.mutation(api.summons.add, { sessionId, name: 'Owl', size: 'tiny', maxHp: 1, ac: 11 });
+
+        for (const tokenId of [aliceToken, owl])
+        {
+            await aliceAs.mutation(api.play.setAura, { tokenId, feet: 10 });
+            expect((await tokenAt(tokenId))?.aura).toBe(10);
+        }
+
+        for (const tokenId of [bobToken, goblin])
+        {
+            await expect(aliceAs.mutation(api.play.setAura, { tokenId, feet: 10 })).rejects.toThrow(/not your token/);
+            await gmAs.mutation(api.play.setAura, { tokenId, feet: 15 });
+            expect((await tokenAt(tokenId))?.aura).toBe(15);
+        }
+
+        await expect(strangerAs.mutation(api.play.setAura, { tokenId: aliceToken, feet: 0 })).rejects.toThrow(/not your token/);
+    });
+
+    test('its size is kept whole and in range, and 0 takes it off', async () =>
+    {
+        const { aliceAs, aliceToken, tokenAt } = await table();
+
+        for (const [feet, kept] of [[12.4, 12], [9999, 500], [0, undefined], [10, 10], [-5, undefined], [NaN, undefined]] as const)
+        {
+            await aliceAs.mutation(api.play.setAura, { tokenId: aliceToken, feet });
+            expect((await tokenAt(aliceToken))?.aura).toBe(kept);
+        }
+    });
+
+    test('everyone who gets the token gets its aura, and nobody else', async () =>
+    {
+        const { aliceAs, bobAs, gmAs, sessionId, aliceToken, goblin, ogre, imp } = await table();
+        const aurasFor = async (as: typeof aliceAs, asPlayer?: boolean) =>
+            ((await as.query(api.play.tokens, { sessionId, asPlayer })) ?? []).filter((token) => token.aura).map((token) => token.name).sort();
+
+        for (const tokenId of [aliceToken, goblin, ogre, imp])
+            await gmAs.mutation(api.play.setAura, { tokenId, feet: 10 });
+
+        expect(await aurasFor(gmAs)).toEqual(['Alice', 'Goblin', 'Imp', 'Ogre']);
+        expect(await aurasFor(gmAs, true)).toEqual(['Alice', 'Goblin']);
+        expect(await aurasFor(bobAs)).toEqual(['Alice', 'Goblin']);
+
+        await aliceAs.mutation(api.play.setConditions, { tokenId: aliceToken, conditions: [{ id: 'invisible' }] });
+        expect(await aurasFor(bobAs)).toEqual(['Goblin']);
+        expect(await aurasFor(aliceAs)).toEqual(['Alice', 'Goblin']);
+    });
+});
+
 describe('the GM only', () =>
 {
     test('a player changes only their own numbers and conditions', async () =>
@@ -577,13 +630,22 @@ describe('the GM only', () =>
         await expect(strangerAs.mutation(api.play.setConditions, { tokenId: aliceToken, conditions: [] })).rejects.toThrow(/not your token/);
     });
 
+    test('a player sets their own size, not another player\'s', async () =>
+    {
+        const { aliceAs, aliceToken, bobToken, tokenAt } = await table();
+
+        await aliceAs.mutation(api.play.setSize, { tokenId: aliceToken, size: 'large' });
+        expect((await tokenAt(aliceToken))?.size).toBe('large');
+        await expect(aliceAs.mutation(api.play.setSize, { tokenId: bobToken, size: 'large' })).rejects.toThrow(/not your token/);
+    });
+
     test('a player cannot hide, stage, size or remove monsters, nor kick', async () =>
     {
         const { aliceAs, bobToken, imp } = await table();
 
         await expect(aliceAs.mutation(api.play.hide, { tokenId: imp, hidden: false })).rejects.toThrow(/Only hosts/);
         await expect(aliceAs.mutation(api.play.stage, { tokenId: imp, at: { x: 100, y: 100 }, hidden: false })).rejects.toThrow(/Only hosts/);
-        await expect(aliceAs.mutation(api.play.setSize, { tokenId: imp, size: 'huge' })).rejects.toThrow(/Only hosts/);
+        await expect(aliceAs.mutation(api.play.setSize, { tokenId: imp, size: 'huge' })).rejects.toThrow(/not your token/);
         await expect(aliceAs.mutation(api.play.removeMonster, { tokenId: imp })).rejects.toThrow(/Only hosts/);
         await expect(aliceAs.mutation(api.play.kick, { tokenId: bobToken })).rejects.toThrow(/Only hosts/);
     });

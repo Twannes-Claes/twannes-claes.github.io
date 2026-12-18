@@ -11,7 +11,7 @@ import { cleanStats, conditionsAt, downedPool, hitOn, mayHurt, restedOn, without
 import { cleanFight, cleanRoll, hasRolled, nextTurn, upNext, withRoll } from '../map/initiative';
 import { pathBlocked } from '../map/path';
 import { monsterFrom } from '../map/presets';
-import { cellsAcross, ridesOn } from '../map/size';
+import { cellsAcross, cleanAura, ridesOn } from '../map/size';
 import { regridSpots, resizedSpot, spawnSpots } from '../map/spawn';
 import { startWalk } from '../map/walk';
 
@@ -372,7 +372,7 @@ export const tokens = query({
 /** A token as the host's screen gets it, everything but its storage and bookkeeping. */
 export function tokenOf(doc: Doc<'tokens'>): Token
 {
-    const { kind, name, color, size, speed, avatar, x, y, path, movedAt, hidden, tray, conditions, elevation } = doc;
+    const { kind, name, color, size, speed, avatar, x, y, path, movedAt, hidden, tray, conditions, elevation, aura } = doc;
     const { hp, maxHp, tempHp, ac, perception, initiative, downs, presetId } = doc;
 
     return {
@@ -398,6 +398,7 @@ export function tokenOf(doc: Doc<'tokens'>): Token
         initiative,
         conditions,
         elevation,
+        aura,
         downs,
         presetId,
         summonOf: doc.summonOf,
@@ -420,6 +421,23 @@ export const monsters = query({
     },
 });
 
+/** The token, for the game master or the player it belongs to, a summon's too. Throws for anyone else. */
+async function requireControl(ctx: MutationCtx, tokenId: Id<'tokens'>)
+{
+    const userId = await requireUser(ctx);
+    const token = await ctx.db.get('tokens', tokenId);
+
+    if (!token)
+        throw new ConvexError('That token is gone.');
+
+    const session = await sessionOf(ctx, token.sessionId);
+
+    if (session.ownerId !== userId && !(await controllerOf(ctx, token, userId)))
+        throw new ConvexError('That is not your token.');
+
+    return { userId, token, session };
+}
+
 /**
  * The game master sets any token's numbers, a player only their own, in the open: at a real
  * table they keep their own sheet too. Taken as given, see cleanStats in map/health.ts.
@@ -437,17 +455,7 @@ export const setStats = mutation({
     },
     handler: async (ctx, { tokenId, ...stats }) =>
     {
-        const userId = await requireUser(ctx);
-        const token = await ctx.db.get('tokens', tokenId);
-
-        if (!token)
-            throw new ConvexError('That token is gone.');
-
-        const session = await sessionOf(ctx, token.sessionId);
-
-        if (session.ownerId !== userId && !(await controllerOf(ctx, token, userId)))
-            throw new ConvexError('That is not your token.');
-
+        const { token } = await requireControl(ctx, tokenId);
         const clean = cleanStats(stats);
 
         // An initiative bonus or a height left out is cleared, as the field was emptied.
@@ -465,22 +473,25 @@ export const setConditions = mutation({
     args: { tokenId: v.id('tokens'), conditions: v.array(conditionValidator) },
     handler: async (ctx, { tokenId, conditions }) =>
     {
-        const userId = await requireUser(ctx);
-        const token = await ctx.db.get('tokens', tokenId);
-
-        if (!token)
-            throw new ConvexError('That token is gone.');
-
-        const session = await sessionOf(ctx, token.sessionId);
-
-        if (session.ownerId !== userId && !(await controllerOf(ctx, token, userId)))
-            throw new ConvexError('That is not your token.');
+        const { userId, token, session } = await requireControl(ctx, tokenId);
 
         // A player who cannot see their death saves keeps the ones the GM set.
         const kept = session.ownerId !== userId && session.secretSaves === true ? (token.conditions ?? []).filter(isSave) : [];
         const sent = conditions.slice(0, 50).filter((condition) => kept.length === 0 || !isSave(condition));
 
         await ctx.db.patch('tokens', tokenId, { conditions: cleanConditions(session.system ?? '5e', [...kept, ...sent]) });
+
+        return null;
+    },
+});
+
+/** The game master sets the aura around any token, a player only their own and their summons'. 0 takes it off. */
+export const setAura = mutation({
+    args: { tokenId: v.id('tokens'), feet: v.number() },
+    handler: async (ctx, { tokenId, feet }) =>
+    {
+        await requireControl(ctx, tokenId);
+        await ctx.db.patch('tokens', tokenId, { aura: cleanAura(feet) });
 
         return null;
     },
@@ -493,19 +504,14 @@ export function mapped(doc: Doc<'tokens'>)
 }
 
 /**
- * The host sets any token's size, a player's too, from the right-click menu. It moves to the
+ * The game master sets any token's size, a player only their own and their summons'. It moves to the
  * nearest room for its new footprint, or grows where it stands, see resizedSpot in map/spawn.ts.
  */
 export const setSize = mutation({
     args: { tokenId: v.id('tokens'), size: sizeValidator },
     handler: async (ctx, { tokenId, size }) =>
     {
-        const token = await ctx.db.get('tokens', tokenId);
-
-        if (!token)
-            throw new ConvexError('That token is gone.');
-
-        await requireSession(ctx, token.sessionId);
+        const { token } = await requireControl(ctx, tokenId);
         const scenario = await scenarioOf(ctx, token.sessionId, token.scenarioId);
         const at = scenario ? resizedSpot(scenario, mapped(token), size, (await tokensOn(ctx, token.sessionId, token.scenarioId)).map(mapped)) : null;
 

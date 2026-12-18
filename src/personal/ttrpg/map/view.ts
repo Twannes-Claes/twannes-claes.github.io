@@ -483,7 +483,9 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     const rings = new Map<string, { at: number; on: boolean }>();
     const ringMs = 200;
     const ringProgress = (at: number, time: number) => Math.min(1, Math.max(0, (time - at) / ringMs));
-    const ringsMoving = (time: number) => !calm.matches && [...rings.values()].some((ring) => ringProgress(ring.at, time) < 1);
+    /** Each token's aura growing or shrinking, by id: since when, and from and to how many feet. */
+    const auras = new Map<string, { at: number; from: number; to: number }>();
+    const ringsMoving = (time: number) => !calm.matches && [...rings.values(), ...auras.values()].some((ring) => ringProgress(ring.at, time) < 1);
 
     /** How far one look is in, 0 to 1, eased. Turning round halfway goes back from where it is. */
     const ringAt = (key: string, on: boolean, time: number) =>
@@ -497,13 +499,24 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         return 1 - (1 - (on ? done : 1 - done)) ** 3;
     };
 
+    /** The feet a token's aura shows now, eased to a new size, to 0 as it is taken off. */
+    const auraAt = ({ id, aura = 0 }: Token, time: number) =>
+    {
+        const last = auras.get(id) ?? { at: -Infinity, from: aura, to: aura };
+        const shown = calm.matches ? last.to : last.to + (last.from - last.to) * (1 - ringProgress(last.at, time)) ** 3;
+
+        auras.set(id, last.to === aura ? last : { at: time, from: shown, to: aura });
+
+        return calm.matches ? aura : shown;
+    };
+
     /**
-     * How far each token's stuck ring, see stuckAt in map/spawn.ts, and hidden look are in, so
-     * they fade rather than blink, as a token is dragged across a wall or one is hidden.
+     * How far each token's stuck ring, see stuckAt in map/spawn.ts, and hidden look are in, and
+     * its aura's size, so they fade rather than blink, as a token is dragged across a wall or one is hidden.
      * Reduced motion jumps.
      */
     const withRings = (map: Scenario, tokens: Lifted[], time: number): Lifted[] =>
-        tokens.map((token) => ({ ...token, stuck: ringAt(`${token.id} stuck`, stuckAt(map, token), time), hiding: ringAt(`${token.id} hidden`, isConcealed(token), time) }));
+        tokens.map((token) => ({ ...token, stuck: ringAt(`${token.id} stuck`, stuckAt(map, token), time), hiding: ringAt(`${token.id} hidden`, isConcealed(token), time), aura: auraAt(token, time) }));
 
     /** Starts a token fading. One fading the other way turns round from where it is, no jump. */
     const startFade = (id: string, fadingIn: boolean, time: number, token?: Lifted) =>
@@ -552,7 +565,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             const ease = 1 - (1 - step) ** 3;
             const from = radiusOf(mount.from);
 
-            return { ...token, ...lerp(mount.from, token, ease), radius: from + (radiusOf(token) - from) * ease };
+            return { ...token, ...lerp(mount.from, token, ease), radius: from + (radiusOf(token) - from) * ease, stands: lerp(mount.from.stands ?? mount.from, token.stands ?? token, ease) };
         });
 
         lastDrawn = new Map(eased.map((token) => [token.id, token]));

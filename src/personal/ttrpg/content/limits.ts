@@ -7,6 +7,8 @@
 export const maxPlayers = 12;
 /** A familiar, a mount, an animal companion and a summoned spell, at once. */
 export const maxSummons = 4;
+/** The widest aura around a token, in feet, as far as the longest spells reach. */
+export const maxAura = 500;
 /** Saved characters per account, far past any one player's party of alts. */
 export const maxCharacters = 20;
 /** A stat block's Markdown, far past the longest, a dragon with lair and legendary actions. */

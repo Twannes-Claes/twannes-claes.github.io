@@ -1084,6 +1084,19 @@ html:has(.ttrpg[data-theme='light']) {
     padding-inline: 0.375rem;
 }
 
+/* Any other number after the common ones, as tall as they are, see AuraPicker.tsx. */
+.ttrpg .ttrpg-settings__choices > input[type='number'] {
+    appearance: textfield;
+    width: 4rem;
+    min-height: 32px;
+    padding: 0.2rem 0.4rem;
+    border: 1px solid var(--ttrpg-edge);
+    border-radius: 10px;
+    background: var(--ttrpg-well);
+    color: var(--ttrpg-ink);
+    text-align: center;
+}
+
 /* Two fields sharing a row, like the grid's offset, each with its own short name. */
 .ttrpg-settings__pair {
     display: grid;
@@ -2766,8 +2779,10 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
 }
 
 .ttrpg-summon {
+    --ttrpg-gap: 12px;
+
     display: grid;
-    gap: 12px;
+    gap: var(--ttrpg-gap);
     padding: 12px;
     border: 1px solid var(--ttrpg-edge);
     border-radius: 14px;
@@ -2830,10 +2845,10 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     color: var(--ttrpg-danger);
 }
 
-/* Three small buttons across, the icon over its word, like the tab bar. */
+/* Four small buttons across, the icon over its word, like the tab bar. */
 .ttrpg-summon__actions {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 6px;
 }
 
@@ -5438,11 +5453,6 @@ button.ttrpg-row__main {
 .ttrpg-token-menu .ttrpg-row-edit {
     padding: 0.75rem 0 0;
     animation: none;
-}
-
-/* A size in the Players list and the right-click menu, under the tabs. */
-.ttrpg-row-edit .ttrpg-sizes {
-    margin-block: 0.5rem 0.75rem;
 }
 
 /*

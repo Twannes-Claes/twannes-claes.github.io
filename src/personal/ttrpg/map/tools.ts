@@ -7,7 +7,7 @@ import type { MistLook } from './fog.ts';
 import { cellAt, cellCenter, cellLine, nearestCorner, snapPoint } from './grid.ts';
 import { lineFeet, pathFeet, withRise } from './path.ts';
 import { fromLocal, newProp, propAt, propCorners, propHandles, snapCenter, snapSize } from './props.ts';
-import { drawPill, drawRoute, tokenRadius } from './render.ts';
+import { drawPill, drawRoute, paintArea, tokenRadius } from './render.ts';
 import { insidePolygon, sightSegments, visibilityPolygon } from './visibility.ts';
 
 import { pictureSrc } from '../services/config.ts';
@@ -731,13 +731,7 @@ export function drawMark(ctx: CanvasRenderingContext2D, mark: Mark, zoom: number
         ctx.closePath();
     }
 
-    ctx.fillStyle = faded(colour, 0.18);
-    ctx.fill();
-    ctx.setLineDash([6 / zoom, 4 / zoom]);
-    ctx.strokeStyle = colour;
-    ctx.lineWidth = 2 / zoom;
-    ctx.stroke();
-    ctx.setLineDash([]);
+    paintArea(ctx, colour, zoom);
     const feet = `${Math.round((reach / grid.size) * grid.feetPerCell)} ft`;
 
     if (mark.kind === 'area' && !finger)

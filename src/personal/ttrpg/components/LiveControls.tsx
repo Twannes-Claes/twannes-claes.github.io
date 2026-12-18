@@ -23,13 +23,13 @@ import { downPlayer } from '../map/health';
 import { confirmAction, kickPlayer } from '../services/confirm';
 import { fail, notify } from '../services/notify';
 
+import { SizeAndAura } from './AuraPicker';
 import { ConditionPicker } from './ConditionPicker';
 import { Spinner } from './Feedback';
 import { DetailsForm } from './Monsters';
 import { Popover } from './Popover';
 import { RowEditor } from './RowEditor';
 import { SettingRow } from './SettingGroup';
-import { SizePicker } from './SizePicker';
 import { useOpenRow } from './useOpenRow';
 import { StatChips, StatsForm } from './StatsForm';
 import { useKeydown } from './useKeys';
@@ -65,6 +65,7 @@ interface PlayersProps
     /** The session's game, whose conditions the list offers. */
     system: GameSystem;
     onSetConditions: (tokenId: string, conditions: Condition[]) => Promise<void>;
+    onSetAura: (tokenId: string, feet: number) => Promise<void>;
     onSetSize: (tokenId: string, size: CreatureSize) => Promise<void>;
     /** The open map's grid, to show how much of it each size takes. */
     grid: Grid;
@@ -86,7 +87,7 @@ interface PlayersProps
  * The Players button and its pop-out: who is at the table, with their numbers to change. Live
  * it lists who joined; before that the GM view's test players, see demoTokens.
  */
-export function Players({ tokens, onSetStats, system, onSetConditions, onSetSize, grid, onKick, onAdd, onSetDetails, onQr, onEnd, hidden = false }: PlayersProps)
+export function Players({ tokens, onSetStats, system, onSetConditions, onSetAura, onSetSize, grid, onKick, onAdd, onSetDetails, onQr, onEnd, hidden = false }: PlayersProps)
 {
     const [open, setOpen] = useState(false);
     // The one player opened under their row, and the one folding away.
@@ -170,8 +171,8 @@ export function Players({ tokens, onSetStats, system, onSetConditions, onSetSize
                                                 },
                                                 {
                                                     id: 'size',
-                                                    label: 'Size',
-                                                    content: <SizePicker size={player.size} grid={grid} onChange={(size) => onSetSize(player.id, size)} />,
+                                                    label: 'Space',
+                                                    content: <div className="ttrpg-group__card"><SizeAndAura token={player} grid={grid} onSize={(size) => onSetSize(player.id, size)} onAura={(feet) => onSetAura(player.id, feet)} /></div>,
                                                 },
                                                 ...(onSetDetails
                                                     ? [{ id: 'details', label: 'Details', content: <DetailsForm monster={player} atZero={false} onSave={(details) => onSetDetails(player.id, details)} /> }]
@@ -313,6 +314,7 @@ export function LiveControls({ live, scenarioId, grid, onStarted, hidden = false
                 onSetStats={live.setStats}
                 system={live.system}
                 onSetConditions={live.setConditions}
+                onSetAura={live.setAura}
                 onSetSize={live.setSize}
                 grid={grid}
                 onKick={kick}

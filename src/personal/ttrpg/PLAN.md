@@ -493,7 +493,7 @@ Every token, player or monster, has a size, with the footprint the common system
   squeeze through a one-cell gap or slide its corner through a wall.
 - Occupied cells, spawn placement and the end of a path all use the full footprint.
 - Sight is cast from the centre of the footprint.
-- Players pick their size when they join (Medium by default); the GM sets it on monsters and can
+- Players pick their size when they join (Medium by default) and change it under Me; the GM sets it on monsters and can
   change anyone's.
 
 Tiny creatures share a cell in the rules; here they take one cell like Small, to keep it simple.
@@ -1527,6 +1527,13 @@ is open, unless the GM is playing something else. Switching maps switches it.
 
 **54. Auras.** A ring around a token that moves with it, like a paladin's 10 ft aura or a spell's
 range, drawn like the ruler's circle.
+
+- **Built.** One aura per token in its ring colour, None, 5, 10, 15, 30 or a typed number of feet,
+  in `AuraPicker`: with the size under Space in a token's menu and the Players rows, its own tab in the Monsters
+  rows, and under Me for a player's token, with its size in Your space, and companions. It counts from the token's edge, as in 5e and
+  Pathfinder 2e: around one cell it is the ruler's circle, a Large or bigger one reaches as many cells
+  past its own (`auraReach` in `map/size.ts`). Drawn under the tokens and the fog, so it never shows
+  where the token does not. A label only: no damage or conditions come from it.
 
 **55. The player's numbers first.** On the phone's Me tab, HP, max HP and temp HP are the easiest
 thing to reach and change. The rarer numbers come after, and Leave table and Change picture move

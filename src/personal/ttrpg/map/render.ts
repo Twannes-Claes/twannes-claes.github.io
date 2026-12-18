@@ -9,7 +9,7 @@ import { drawFog, drawMists, type FogLayers, type FogLook } from './fog.ts';
 import { distance, type Area } from './geometry.ts';
 import { cellAt, cellCenter, cellCorners, hexRadius } from './grid.ts';
 import { healthState, stateOf } from './health.ts';
-import { cellsAcross, ridesOn } from './size.ts';
+import { auraReach, cellsAcross, ridesOn } from './size.ts';
 
 /** The floor of a map without a picture, like the demo. */
 const floor = '#3a3530';
@@ -25,7 +25,8 @@ export interface Viewport
 /** A token as it shows mid walk: lift is how high it is off the map, 0 to 1, see map/walk.ts. */
 /** A token as drawn: lifted while it walks, and smaller riding on its carrier's ring, see perched. */
 /** stuck and hiding: how far its stuck ring and hidden look are in, see withRings in map/view.ts. */
-export type Lifted = Token & { lift?: number; radius?: number; stuck?: number; hiding?: number };
+/** stands: where a rider really is, the middle of its aura, while it is drawn on its carrier's ring. */
+export type Lifted = Token & { lift?: number; radius?: number; stuck?: number; hiding?: number; stands?: Point };
 
 /**
  * A drop of blood a badly hurt token left as it walked, see map/view.ts: seed shapes it, and
@@ -205,12 +206,24 @@ export function perched(tokens: Lifted[], grid: Grid, walking: (id: string) => b
 
         const radius = tokenRadius(grid, carrier.size);
 
-        riders.push({ ...token, x: carrier.x + Math.cos(perchAngle) * radius, y: carrier.y + Math.sin(perchAngle) * radius, radius: radius * 0.45 });
+        riders.push({ ...token, x: carrier.x + Math.cos(perchAngle) * radius, y: carrier.y + Math.sin(perchAngle) * radius, radius: radius * 0.45, stands: { x: token.x, y: token.y } });
 
         return false;
     });
 
     return [...rest, ...riders];
+}
+
+/** Fills the current path with a light tint and a dashed edge: the ruler's circle and cone, and auras. */
+export function paintArea(ctx: CanvasRenderingContext2D, colour: string, zoom: number, tint = 0.18)
+{
+    ctx.fillStyle = faded(colour, tint);
+    ctx.fill();
+    ctx.setLineDash([6 / zoom, 4 / zoom]);
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = 2 / zoom;
+    ctx.stroke();
+    ctx.setLineDash([]);
 }
 
 /**
@@ -1301,6 +1314,21 @@ export function render(
     if (editing)
         drawSpawn(ctx, scenario.spawn, tokenRadius(grid));
 
+    // Under every token and path, and lighter than the ruler's circle, as several may overlap.
+    for (const token of tokens)
+    {
+        if (!token.aura)
+            continue;
+
+        const { x, y } = token.stands ?? token;
+
+        ctx.globalAlpha = token.alpha ?? 1;
+        ctx.beginPath();
+        ctx.arc(x, y, auraReach(grid, token.size, token.aura), 0, Math.PI * 2);
+        paintArea(ctx, token.color, camera.zoom, 0.1);
+    }
+
+    ctx.globalAlpha = 1;
     beneath?.();
 
     for (const token of tokens)

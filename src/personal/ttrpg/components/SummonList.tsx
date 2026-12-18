@@ -1,4 +1,4 @@
-import { faArrowRightFromBracket, faBandage, faArrowRightToBracket, faHeart, faImage, faPen, faPlus, faRotateRight, faShieldHalved, faTrashCan } from '@fortawesome/free-solid-svg-icons';
+import { faArrowRightFromBracket, faBandage, faArrowRightToBracket, faBullseye, faHeart, faImage, faPen, faPlus, faRotateRight, faShieldHalved, faTrashCan } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useAuthToken } from '@convex-dev/auth/react';
 import { useMutation, useQuery } from 'convex/react';
@@ -15,7 +15,9 @@ import { uploadAvatar } from '../services/backend';
 import { toAvatar } from '../services/images';
 import { explain, fail, notify } from '../services/notify';
 
+import { AuraPicker } from './AuraPicker';
 import { ConditionPicker } from './ConditionPicker';
+import { Fold } from './Fold';
 import { SettingGroup } from './SettingGroup';
 import { SizePicker } from './SizePicker';
 import { StatBox } from './StatBox';
@@ -51,14 +53,18 @@ export function SummonList({ sessionId, system }: SummonListProps)
     const resummon = useMutation(api.summons.resummon);
     const editSummon = useMutation(api.summons.edit);
     const saveConditions = useMutation(api.play.setConditions);
+    const saveAura = useMutation(api.play.setAura);
     const authToken = useAuthToken();
     const [adding, setAdding] = useState(false);
     // The summon whose name and numbers are being changed, as the player levels up.
     const [editing, setEditing] = useState<string | null>(null);
-    // The companion whose conditions are open under its card.
-    const [conditionsOf, setConditionsOf] = useState<string | null>(null);
+    // The companion whose conditions or aura are open under its card.
+    const [opened, setOpened] = useState<{ id: string; part: 'conditions' | 'aura' } | null>(null);
     const [size, setSize] = useState<CreatureSize>('medium');
     const [pictureName, setPictureName] = useState('');
+
+    const isOpen = (id: string, part: 'conditions' | 'aura') => opened?.id === id && opened.part === part;
+    const toggle = (id: string, part: 'conditions' | 'aura') => setOpened(isOpen(id, part) ? null : { id, part });
 
     const changeConditions = (id: string, conditions: Condition[]) =>
         saveConditions({ tokenId: id as Id<'tokens'>, conditions }).then(
@@ -222,18 +228,25 @@ export function SummonList({ sessionId, system }: SummonListProps)
                                                 <button
                                                     type="button"
                                                     className="ttrpg-segment"
-                                                    aria-expanded={conditionsOf === summon.id}
-                                                    onClick={() => setConditionsOf(conditionsOf === summon.id ? null : summon.id)}
+                                                    aria-expanded={isOpen(summon.id, 'conditions')}
+                                                    onClick={() => toggle(summon.id, 'conditions')}
                                                 >
                                                     <FontAwesomeIcon icon={faBandage} />
                                                     Conditions
                                                 </button>
+                                                <button type="button" className="ttrpg-segment" aria-expanded={isOpen(summon.id, 'aura')} onClick={() => toggle(summon.id, 'aura')}>
+                                                    <FontAwesomeIcon icon={faBullseye} />
+                                                    Aura
+                                                </button>
                                             </>
                                         )}
                                     </div>
-                                    {conditionsOf === summon.id && stateOf(summon) !== 'fallen' && (
+                                    {isOpen(summon.id, 'conditions') && stateOf(summon) !== 'fallen' && (
                                         <ConditionPicker system={system} conditions={summon.conditions ?? []} onChange={(conditions) => changeConditions(summon.id, conditions)} />
                                     )}
+                                    <Fold open={isOpen(summon.id, 'aura') && stateOf(summon) !== 'fallen'}>
+                                        <AuraPicker aura={summon.aura} onChange={(feet) => saveAura({ tokenId: summon.id as Id<'tokens'>, feet })} />
+                                    </Fold>
                                 </li>
                             ),
                         )}

@@ -145,6 +145,8 @@ export interface Token
     conditions?: Condition[];
     /** Feet off the ground, like a flying one, for everyone to see. The ruler counts it, see withRise. */
     elevation?: number;
+    /** How many feet a ring around it reaches, like a paladin's aura, see auraReach in map/size.ts. */
+    aura?: number;
     /** A monster that goes down at 0 HP like a player instead of dying. Only for the GM. */
     downs?: boolean;
     /** The preset a monster was placed from, for its stat block, see Preset. */
@@ -393,6 +395,8 @@ export interface Live
     setStats: (tokenId: string, stats: Stats) => Promise<void>;
     /** Sets any token's conditions, see Condition. */
     setConditions: (tokenId: string, conditions: Condition[]) => Promise<void>;
+    /** Sets the feet any token's aura reaches, 0 for none. */
+    setAura: (tokenId: string, feet: number) => Promise<void>;
     /** Sets any token's size, moving it onto the grid for its new footprint, see resizedSpot in map/spawn.ts. */
     setSize: (tokenId: string, size: CreatureSize) => Promise<void>;
     /** The last attack or heal, null before any, see SharedHit. */
@@ -501,7 +505,7 @@ export type MusicControls = Pick<Live, 'tracks' | 'saveTrack' | 'removeTrack'>;
  */
 export type MonsterControls = Pick<
     Live,
-    'system' | 'presets' | 'savePreset' | 'removePreset' | 'placeMonster' | 'setMonster' | 'hide' | 'stage' | 'removeMonster' | 'setStats' | 'setConditions' | 'setSize'
+    'system' | 'presets' | 'savePreset' | 'removePreset' | 'placeMonster' | 'setMonster' | 'hide' | 'stage' | 'removeMonster' | 'setStats' | 'setConditions' | 'setAura' | 'setSize'
 >;
 
 /**

@@ -7,10 +7,10 @@ import type { Condition, CreatureSize, GameSystem, Grid, Point, Prop, Stats, Tok
 
 import { downPlayer } from '../map/health';
 
+import { SizeAndAura } from './AuraPicker';
 import { ConditionPicker } from './ConditionPicker';
 import { DetailsForm } from './Monsters';
 import { RowEditor } from './RowEditor';
-import { SizePicker } from './SizePicker';
 import { StatChips, StatsForm } from './StatsForm';
 import { useKeydown } from './useKeys';
 
@@ -27,6 +27,7 @@ interface TokenMenuProps
     system: GameSystem;
     onSetStats: (stats: Stats) => Promise<void>;
     onSetConditions: (conditions: Condition[]) => Promise<void>;
+    onSetAura: (feet: number) => Promise<void>;
     onSetSize: (size: CreatureSize) => Promise<void>;
     /** Starts an attack or a heal with this token picked, in the GM view only. */
     onHit?: () => void;
@@ -140,6 +141,7 @@ export function TokenMenu({
     system,
     onSetStats,
     onSetConditions,
+    onSetAura,
     onSetSize,
     onHit,
     onHide,
@@ -231,13 +233,7 @@ export function TokenMenu({
                         scrolls: true,
                         content: <ConditionPicker system={system} conditions={token.conditions ?? []} down={downPlayer(token)} onChange={onSetConditions} />,
                     },
-                    {
-                        id: 'size',
-                        label: 'Size',
-                        content: (
-                            <SizePicker size={token.size} grid={grid} onChange={onSetSize} />
-                        ),
-                    },
+                    { id: 'size', label: 'Space', content: <div className="ttrpg-group__card"><SizeAndAura token={token} grid={grid} onSize={onSetSize} onAura={onSetAura} /></div> },
                     ...(onSetDetails ? [{ id: 'details', label: 'Details', content: <DetailsForm monster={token} atZero={detailsAtZero} onSave={onSetDetails} /> }] : []),
                 ]}
             />

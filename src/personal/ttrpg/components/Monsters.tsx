@@ -8,6 +8,7 @@ import { inColour } from '../map/colours';
 import { unhurried } from '../services/busy';
 import { fail } from '../services/notify';
 
+import { AuraPicker } from './AuraPicker';
 import { ConditionPicker } from './ConditionPicker';
 import { Spinner } from './Feedback';
 import { Popover } from './Popover';
@@ -165,6 +166,7 @@ export function MonsterList({ controls, monsters, onRemove, statBlockClass = 'tt
                                             />
                                         ),
                                     },
+                                    { id: 'aura', label: 'Aura', content: <AuraPicker aura={monster.aura} onChange={(feet) => controls.setAura(monster.id, feet)} /> },
                                     { id: 'details', label: 'Details', content: <DetailsForm monster={monster} onSave={(details) => controls.setMonster(monster.id, details)} /> },
                                 ]}
                             />

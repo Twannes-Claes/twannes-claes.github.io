@@ -40,11 +40,11 @@ interface SizePickerProps
     /** The map's grid, to show how much of it each size takes. None on the character forms, which count squares. */
     grid?: Grid;
     /** Saving fails with the message to show, like the conditions, see ConditionPicker. */
-    onChange: (size: CreatureSize) => Promise<void> | void;
+    onChange: (size: CreatureSize) => Promise<unknown> | void;
 }
 
 /**
- * A creature's size, picked from a list: in the right-click menu and the Players list for the GM,
+ * A creature's size, picked from a list: in a token's Space, see SizeAndAura in AuraPicker.tsx,
  * and on the character and companion forms. A pick shows at once, before its save is back.
  */
 export function SizePicker({ size, grid, onChange }: SizePickerProps)

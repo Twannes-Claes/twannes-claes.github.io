@@ -161,6 +161,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
     const removeNpc = useMutation(api.play.removeMonster);
     const setStats = useMutation(api.play.setStats);
     const setConditions = useMutation(api.play.setConditions);
+    const setAura = useMutation(api.play.setAura);
     const setSize = useMutation(api.play.setSize);
     const hit = useMutation(api.play.hit);
     const clearDecals = useMutation(api.play.clearDecals);
@@ -227,6 +228,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
             removeMonster: (tokenId) => friendly(removeNpc({ tokenId: tokenId as Id<'tokens'> })),
             setStats: (tokenId, stats) => friendly(setStats({ tokenId: tokenId as Id<'tokens'>, ...stats })),
             setConditions: (tokenId, conditions) => friendly(setConditions({ tokenId: tokenId as Id<'tokens'>, conditions })),
+            setAura: (tokenId, feet) => friendly(setAura({ tokenId: tokenId as Id<'tokens'>, feet })),
             setSize: (tokenId, size) => friendly(setSize({ tokenId: tokenId as Id<'tokens'>, size })),
             lastHit: lastHit ?? null,
             hit: (tokenIds, kind, amount, attackerId) => friendly(hit({ sessionId: id, tokenIds: tokenIds as Id<'tokens'>[], kind, amount, attackerId: attackerId as Id<'tokens'> | undefined })),

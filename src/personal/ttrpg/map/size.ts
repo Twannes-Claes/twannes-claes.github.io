@@ -1,5 +1,7 @@
 import type { Cell, CreatureSize, Grid, Point, Token, Wall } from '../types';
 
+import { maxAura } from '../content/limits.ts';
+
 import { distance, onMap } from './geometry.ts';
 import { cellAt, cellCenter, cellKey, neighbours, stepBlocked } from './grid.ts';
 
@@ -77,6 +79,28 @@ export function footprintCenter(grid: Grid, anchor: Cell, size: CreatureSize): P
         x: centers.reduce((sum, point) => sum + point.x, 0) / centers.length,
         y: centers.reduce((sum, point) => sum + point.y, 0) / centers.length,
     };
+}
+
+/**
+ * How far an aura reaches from a token's middle, in world pixels. Counted from the creature's edge,
+ * as the rules do: from the middle of its outermost cell, so around a one cell token it is the
+ * ruler's circle, and a bigger one covers as many cells past its own.
+ */
+export function auraReach(grid: Grid, size: CreatureSize, feet: number): number
+{
+    const origin = { q: 0, r: 0 };
+    const center = footprintCenter(grid, origin, size);
+    const edge = grid.type === 'hex'
+        ? Math.max(...footprint(grid, origin, size).map((cell) => distance(cellCenter(grid, cell), center)))
+        : ((across[size] - 1) / 2) * grid.size;
+
+    return edge + (feet / grid.feetPerCell) * grid.size;
+}
+
+/** An aura's feet as a whole number in range, so a crafted call cannot store nonsense. None at 0. */
+export function cleanAura(feet: number): number | undefined
+{
+    return Number.isFinite(feet) ? Math.min(maxAura, Math.max(0, Math.round(feet))) || undefined : undefined;
 }
 
 /** The anchor whose footprint is centred closest to a point, like where a finger is. */

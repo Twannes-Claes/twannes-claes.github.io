@@ -102,6 +102,8 @@ export const tokenValidator = v.object({
     conditions: v.optional(v.array(conditionValidator)),
     /** Feet off the ground, for everyone to see, like the conditions. */
     elevation: v.optional(v.number()),
+    /** The feet a ring around it reaches, for everyone who sees the token, see cleanAura. */
+    aura: v.optional(v.number()),
     /** A monster that goes down at 0 HP instead of dying. For the host, like the numbers. */
     downs: v.optional(v.boolean()),
     /** The preset a monster was placed from, for its stat block in the GM view. */

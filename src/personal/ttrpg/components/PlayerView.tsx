@@ -36,6 +36,7 @@ import { dismiss, explain, fail, notify } from '../services/notify';
 import { Backend } from './Backend';
 import { CharacterList, PieceForm } from './CharacterList';
 import { ChatPanel } from './ChatPanel';
+import { SizeAndAura } from './AuraPicker';
 import { ConditionPicker } from './ConditionPicker';
 import { DicePanel } from './DicePanel';
 import { DrawPicker, type Sketch } from './DrawPicker';
@@ -413,6 +414,8 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
     const saveFog = useMutation(api.play.saveFog);
     const saveStats = useMutation(api.play.setStats);
     const saveConditions = useMutation(api.play.setConditions);
+    const saveSize = useMutation(api.play.setSize);
+    const saveAura = useMutation(api.play.setAura);
     const rollInitiative = useMutation(api.play.rollInitiative);
     const rollCheck = useMutation(api.play.rollCheck);
     const rolls = useQuery(api.dice.list, { sessionId, asPlayer: onTable });
@@ -732,6 +735,11 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                                         },
                                     )}
                             />
+                        </SettingGroup>
+                    )}
+                    {token && mine && (
+                        <SettingGroup title="Your space">
+                            <SizeAndAura token={token} grid={scenario?.grid} onSize={(size) => saveSize({ tokenId: mine, size })} onAura={(feet) => saveAura({ tokenId: mine, feet })} />
                         </SettingGroup>
                     )}
                     <SettingGroup title="Your token">

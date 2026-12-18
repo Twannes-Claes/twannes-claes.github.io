@@ -1045,6 +1045,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         onSetStats={local.setStats}
                         system={system}
                         onSetConditions={local.setConditions}
+                        onSetAura={local.setAura}
                         onSetSize={local.setSize}
                         grid={active.grid}
                         onKick={(id) => report(local.kick(id))}
@@ -1380,6 +1381,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     system={system}
                     onSetStats={(stats) => menuControls.setStats(menuToken.id, stats)}
                     onSetConditions={(conditions) => menuControls.setConditions(menuToken.id, conditions)}
+                    onSetAura={(feet) => menuControls.setAura(menuToken.id, feet)}
                     onSetSize={(size) => menuControls.setSize(menuToken.id, size)}
                     onHit={
                         playing && !menuOnTray
