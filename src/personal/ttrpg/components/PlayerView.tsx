@@ -53,6 +53,8 @@ import { Settings } from './Settings';
 import { StatsForm } from './StatsForm';
 import { SummonList } from './SummonList';
 import { TabBar, type PlayTab } from './TabBar';
+import { TitleMoment } from './TitleMoment';
+import { useMoment } from './useMoment';
 import { useUnread } from './useUnread';
 import { useIdle, useWakeLock } from './useScreen';
 import { useScreenSettings } from './useScreenSettings';
@@ -439,6 +441,7 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
         setTargets(null);
     }
 
+    const { moment, endMoment } = useMoment(scenario ?? null, fight !== null && !fight.begun);
     const [screen, setScreen] = useScreenSettings();
     const [stats, setStats] = useState<FrameStats | null>(null);
     const [uploading, setUploading] = useState(false);
@@ -679,7 +682,8 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
 
             {onTable && <FullscreenCorner hidden={idle} />}
 
-            {rolling && !pending && !targets && (
+            {/* After the title that says so, see TitleMoment.tsx. */}
+            {rolling && moment?.kind !== 'fight' && !pending && !targets && (
                 <RollSheet title="Roll initiative" note={system === 'pf2e' ? 'Usually your Perception' : undefined} rolls={rolls ?? []} system={system} own={ownColour} bonus={ownBonus} onDice={sendDice} onSend={sendRoll} />
             )}
 
@@ -830,13 +834,16 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                     void sendPing({ sessionId, ...at }).catch(fail('That ping did not go through. Try again.'))}
             />
 
+            {moment && <TitleMoment key={moment.kind + moment.map.id} moment={moment} onDone={endMoment} />}
+
             <Toasts>
                 {frozen && (
                     <Toast kind="info" icon={faSnowflake}>
                         Movement paused by the GM
                     </Toast>
                 )}
-                {fight && !fight.begun && (
+                {/* After the title that says so too. */}
+                {fight && !fight.begun && moment?.kind !== 'fight' && (
                     <Toast kind="info" icon={faDiceD20}>
                         Rolling for initiative
                     </Toast>

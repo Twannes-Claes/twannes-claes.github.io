@@ -1,7 +1,7 @@
-import type { Grid, Scenario, Token, Wall } from '../types';
+import type { Grid, Point, Scenario, Token, Wall } from '../types';
 
 import { footprintCenter } from '../map/size';
-import { spawnSpots } from '../map/spawn';
+import { arrivalSpots } from '../map/spawn';
 
 import { demoOgrePreset } from './statBlocks';
 
@@ -124,12 +124,14 @@ export function demoOgre(grid: Grid): Omit<Token, 'id' | 'presetId' | 'summonOf'
 const testPlayers: Omit<Token, 'x' | 'y'>[] = demoPlayers.map((player, index) => ({ id: `player-${index}`, kind: 'player', size: 'medium', ...player }));
 
 /**
- * The test players, placed around a map's spawn point the way joining players will be, and the
- * ogre on any map with the demo's picture, which includes the example session and its copies.
+ * The test players, placed on a map the way live players are, back where they stood on it by their
+ * ids or around its spawn point, and the ogre on any map with the demo's picture, which includes the
+ * example session and its copies.
  */
-export function demoTokens(scenario: Scenario, players = testPlayers): Token[]
+export function demoTokens(scenario: Scenario, players = testPlayers, stood: Record<string, Point> = {}): Token[]
 {
-    const spots = spawnSpots(scenario, players, []);
+    const ogres: Token[] = scenario.background === demoScenario.background ? [{ id: 'ogre', ...demoOgre(scenario.grid), presetId: demoOgrePreset.id }] : [];
+    const spots = arrivalSpots(scenario, players.map((player) => ({ ...player, stood: stood[player.id] })), ogres);
     const placed: Token[] = players.map((player, index) => ({
         ...player,
         path: undefined,
@@ -137,8 +139,5 @@ export function demoTokens(scenario: Scenario, players = testPlayers): Token[]
         ...spots[index],
     }));
 
-    if (scenario.background !== demoScenario.background)
-        return placed;
-
-    return [...placed, { id: 'ogre', ...demoOgre(scenario.grid), presetId: demoOgrePreset.id }];
+    return [...placed, ...ogres];
 }

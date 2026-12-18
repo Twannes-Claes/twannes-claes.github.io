@@ -74,6 +74,8 @@ const done = () => Promise.resolve();
 export function useLocalTable(active: Scenario, others: Token[], session?: Live): LocalTable
 {
     const [tokens, setTokens] = useState(() => demoTokens(active));
+    // Where the players stood on each map they left, by map and by token.
+    const [stood, setStood] = useState<Record<string, Record<string, Point>>>({});
     const [frozen, setFrozen] = useState(false);
     const [ping, setPing] = useState<Ping | null>(null);
     const [spell, setSpell] = useState<Spell | null>(null);
@@ -427,11 +429,14 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
 
             return done();
         },
-        // Every player starts over at the spawn point, see PLAN.md, but keeps their numbers, as
-        // respawn in convex/play.ts does live.
+        // Every player goes back where they stood on the map, or to its spawn point the first time, and
+        // keeps their numbers, as respawn in convex/play.ts does live.
         reset: (scenario) =>
         {
-            setTokens((current) => demoTokens(scenario, current.filter((token) => token.kind === 'player')));
+            const left = { ...stood, [active.id]: Object.fromEntries(players.map(({ id, x, y }) => [id, { x, y }])) };
+
+            setStood(left);
+            setTokens((current) => demoTokens(scenario, current.filter((token) => token.kind === 'player'), left[scenario.id]));
             setDecals([]);
             setFight(null);
         },

@@ -980,6 +980,97 @@ describe('a map\'s own music', () =>
     });
 });
 
+describe('another map', () =>
+{
+    test('players hear the name of the map being played, and of no other', async () =>
+    {
+        const { aliceAs, gmAs, sessionId } = await table();
+        const heard = async () => JSON.stringify([await aliceAs.query(api.play.scenario, { sessionId }), await aliceAs.query(api.play.status, { sessionId })]);
+
+        await gmAs.mutation(api.sessions.save, { sessionId, order: [cave.id, 'crypt'], changed: [{ ...cave, id: 'crypt', name: 'Crypt of the Traitor' }], held: [] });
+
+        expect(await heard()).not.toContain('Traitor');
+
+        await gmAs.mutation(api.play.open, { sessionId, scenarioId: 'crypt' });
+
+        expect(await heard()).toContain('Traitor');
+        expect(await heard()).not.toContain('Cave');
+    });
+
+    test('players start at the spawn point, and come back to where they stood', async () =>
+    {
+        const { aliceAs, aliceToken, gmAs, sessionId, tokenAt } = await table();
+        const crypt = { ...cave, id: 'crypt', spawn: { x: 225, y: 325 } };
+        const open = (scenarioId: string) => gmAs.mutation(api.play.open, { sessionId, scenarioId });
+        const spot = async () =>
+        {
+            const token = await tokenAt(aliceToken);
+
+            return token && { x: token.x, y: token.y };
+        };
+
+        await gmAs.mutation(api.sessions.save, { sessionId, order: [cave.id, crypt.id], changed: [crypt], held: [] });
+        await gmAs.mutation(api.play.move, { tokenId: aliceToken, x: 75, y: 425 });
+        await open(crypt.id);
+
+        expect(await spot()).toEqual(crypt.spawn);
+
+        // A new grid on the map they left carries their spot along.
+        await gmAs.mutation(api.sessions.save, { sessionId, order: [cave.id, crypt.id], changed: [{ ...cave, grid: { ...cave.grid, offsetX: 10 } }], held: [] });
+        await gmAs.mutation(api.play.setStats, { tokenId: aliceToken, hp: 7, maxHp: 20, tempHp: 0, ac: 14, perception: 12 });
+        await open(cave.id);
+
+        expect(await spot()).toEqual({ x: 85, y: 425 });
+        // Only the spot comes back, the rest is as it is now.
+        expect((await tokenAt(aliceToken))?.hp).toBe(7);
+        expect(JSON.stringify(await aliceAs.query(api.play.tokens, { sessionId }))).not.toContain('stood');
+
+        await open(crypt.id);
+
+        expect(await spot()).toEqual(crypt.spawn);
+    });
+});
+
+describe('a map\'s weather', () =>
+{
+    test('the GM sets it and takes it off, every player gets it, and only a known one saves', async () =>
+    {
+        const { aliceAs, gmAs, sessionId } = await table();
+        const saveAs = (who: typeof gmAs, weather?: Scenario['weather']) => who.mutation(api.sessions.save, { sessionId, order: [cave.id], changed: [{ ...cave, weather }], held: [] });
+        const weatherOf = async () => (await aliceAs.query(api.play.scenario, { sessionId }))?.weather;
+
+        await saveAs(gmAs, 'snow');
+
+        expect(await weatherOf()).toBe('snow');
+
+        await expect(saveAs(gmAs, 'frogs' as Scenario['weather'])).rejects.toThrow();
+        await expect(saveAs(aliceAs, 'rain')).rejects.toThrow();
+
+        expect(await weatherOf()).toBe('snow');
+
+        await saveAs(gmAs);
+
+        expect(await weatherOf()).toBeUndefined();
+    });
+
+    test('its intensity is saved with the map, kept in range', async () =>
+    {
+        const { aliceAs, gmAs, sessionId } = await table();
+        const saved = async (weatherIntensity?: number) =>
+        {
+            await gmAs.mutation(api.sessions.save, { sessionId, order: [cave.id], changed: [{ ...cave, weather: 'rain', weatherIntensity }], held: [] });
+
+            return (await aliceAs.query(api.play.scenario, { sessionId }))?.weatherIntensity;
+        };
+
+        expect(await saved(0.8)).toBe(0.8);
+        expect(await saved(9000)).toBe(1);
+        expect(await saved(-1)).toBe(0.1);
+        expect(await saved(NaN)).toBe(0.5);
+        expect(await saved()).toBeUndefined();
+    });
+});
+
 describe('rest', () =>
 {
     test('a player rests only themselves, the GM rests every player, and a stranger cannot', async () =>

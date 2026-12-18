@@ -113,6 +113,54 @@ export function spawnSpots(
 }
 
 /**
+ * Where the players stand on a map the table goes to: back where each stood before, or around the
+ * spawn point the first time, see spawnSpots. A spot taken since, walled in or off the map counts as
+ * the first time. A summon new to the map comes beside its owner. In the order they were given.
+ */
+export function arrivalSpots(
+    scenario: Ground & Pick<Scenario, 'spawn'>,
+    arriving: (Pick<Token, 'id' | 'size' | 'summonOf'> & { stood?: Point })[],
+    staying: Pick<Token, 'x' | 'y' | 'size'>[],
+): Point[]
+{
+    const { grid, width, height } = scenario;
+    const placed = new Map<string, Pick<Token, 'id' | 'x' | 'y' | 'size' | 'summonOf'>>();
+
+    for (const { id, size, summonOf, stood } of arriving)
+    {
+        if (!stood || stood.x < 0 || stood.y < 0 || stood.x > width || stood.y > height)
+            continue;
+
+        const anchor = anchorAt(grid, stood, size);
+        const token = { id, size, summonOf, ...(grid.type === 'none' ? stood : footprintCenter(grid, anchor, size)) };
+        // A companion may have shared its owner's space.
+        const taken = takenBy(grid, [...staying, ...[...placed.values()].filter((other) => !partners(token, other))]);
+
+        if (!stuckAt(scenario, token) && ![...footprintKeys(grid, anchor, size)].some((key) => taken.has(key)))
+            placed.set(id, token);
+
+    }
+
+    // Owners first, so a summon knows where to come to.
+    const rest = arriving.filter(({ id }) => !placed.has(id));
+
+    for (const { id, size, summonOf } of [...rest.filter((token) => !token.summonOf), ...rest.filter((token) => token.summonOf)])
+    {
+        const owner = summonOf ? placed.get(summonOf) : undefined;
+        const [spot] = spawnSpots({ ...scenario, spawn: owner ?? scenario.spawn }, [{ size }], [...staying, ...placed.values()]);
+
+        placed.set(id, { id, size, summonOf, ...spot });
+    }
+
+    return arriving.map(({ id }) =>
+    {
+        const { x, y } = placed.get(id) ?? scenario.spawn;
+
+        return { x, y };
+    });
+}
+
+/**
  * Where tokens stand once the grid changed from another, see GridPanel: each carried along with
  * the lines, then on the cell under its centre with its whole footprint. It never looks for room
  * elsewhere, which would make it hop about while a field is dragged: one the lines carry across a

@@ -3,6 +3,7 @@ import { ConvexError, v } from 'convex/values';
 import { capitalised, listName } from '../content/limits';
 import { demoOgre, demoScenario } from '../content/scenarios';
 import { demoOgreStatBlock } from '../content/statBlocks';
+import { cleanIntensity } from '../content/weather';
 import { sameCells } from '../map/grid';
 
 import type { Id } from './_generated/dataModel';
@@ -355,7 +356,11 @@ export const save = mutation({
 
         for (const sent of changed)
         {
-            const scenario = { ...sent, music: await ownTrack(ctx, session.ownerId, sent.music) };
+            const scenario = {
+                ...sent,
+                music: await ownTrack(ctx, session.ownerId, sent.music),
+                weatherIntensity: sent.weatherIntensity === undefined ? undefined : cleanIntensity(sent.weatherIntensity),
+            };
             const doc = byId.get(scenario.id);
 
             if (doc)

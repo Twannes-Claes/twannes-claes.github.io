@@ -706,6 +706,9 @@ export interface Mist
     density: number;
 }
 
+/** What drifts over a map on every screen, only a look, see map/weather.ts. */
+export type Weather = 'rain' | 'snow' | 'ash' | 'sand' | 'fireflies';
+
 /** One battle map of a session, see PLAN.md. */
 export interface Scenario
 {
@@ -726,6 +729,10 @@ export interface Scenario
     fogOff?: boolean;
     /** Drawn in order, so the last one is on top. */
     mists?: Mist[];
+    /** None when missing. */
+    weather?: Weather;
+    /** How much of it, up to 1, see cleanIntensity in content/weather.ts. The default when missing. */
+    weatherIntensity?: number;
     notes?: Note[];
     /**
      * The GM's track that plays while the table plays this map, a Track's id, see trackToPlay in

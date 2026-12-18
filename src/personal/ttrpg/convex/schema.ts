@@ -74,6 +74,8 @@ export const tokenValidator = v.object({
     y: v.number(),
     path: v.optional(v.array(v.object({ x: v.number(), y: v.number() }))),
     movedAt: v.optional(v.number()),
+    /** Where a player stood on each map they left, to come back to, see respawn in convex/play.ts. */
+    stood: v.optional(v.array(v.object({ scenarioId: v.string(), x: v.number(), y: v.number() }))),
     /** A monster the host keeps off the players' screens, whatever they can see. */
     hidden: v.optional(v.boolean()),
     /**
@@ -181,6 +183,9 @@ export const scenarioValidator = v.object({
             }),
         ),
     ),
+    weather: v.optional(v.union(v.literal('rain'), v.literal('snow'), v.literal('ash'), v.literal('sand'), v.literal('fireflies'))),
+    /** Kept in range by save in sessions.ts. */
+    weatherIntensity: v.optional(v.number()),
     /** Only ever for the host: play.scenario takes them off before a player gets the map. */
     notes: v.optional(v.array(v.object({ id: v.string(), x: v.number(), y: v.number(), title: v.string(), text: v.string() }))),
     /** One of the host's music, checked by save in sessions.ts. Only ever for the host, like the notes. */

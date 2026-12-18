@@ -2,6 +2,7 @@ import type { GameSystem, Spell, SpellElement } from '../types';
 
 import { faded } from './colours.ts';
 import { distance } from './geometry.ts';
+import { programOf } from './shader.ts';
 import { coneSpread } from './tools.ts';
 
 /*
@@ -389,29 +390,11 @@ function painterOf(): Painter | null
     canvas.height = shaderSize;
 
     const gl = canvas.getContext('webgl2', { antialias: false, depth: false });
-    const program = gl?.createProgram();
+    const program = gl && programOf(gl, vertexSource, fragmentSource);
 
     if (!gl || !program)
         return null;
 
-    for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource], [gl.FRAGMENT_SHADER, fragmentSource]] as const)
-    {
-        const shader = gl.createShader(type);
-
-        if (!shader)
-            return null;
-
-        gl.shaderSource(shader, source);
-        gl.compileShader(shader);
-        gl.attachShader(program, shader);
-    }
-
-    gl.linkProgram(program);
-
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS))
-        return null;
-
-    gl.useProgram(program);
     painter = { gl, canvas, uniforms: Object.fromEntries(uniformNames.map((name) => [name, gl.getUniformLocation(program, name)])) as Painter['uniforms'] };
 
     return painter;

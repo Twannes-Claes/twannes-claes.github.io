@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import type { Cell, Drawing, GameSystem, Grid, Mark, Point, Scenario, Token, Wall } from '../types';
 import { cleanConditions } from '../content/conditions.ts';
 import { tokenName } from '../content/limits.ts';
+import { momentFor } from '../content/moments.ts';
 import { trackToPlay } from '../content/music.ts';
+import { cleanIntensity } from '../content/weather.ts';
 import {
     blocksOf,
     demoOgreStatBlock,
@@ -56,7 +58,7 @@ import {
     resizedAt,
     ridesOn,
 } from './size.ts';
-import { regridSpawn, regridSpots, resizedSpot, roomAt, spawnSpots, stuckAt } from './spawn.ts';
+import { arrivalSpots, regridSpawn, regridSpots, resizedSpot, roomAt, spawnSpots, stuckAt } from './spawn.ts';
 import {
     createTool,
     measure,
@@ -69,6 +71,7 @@ import {
 import { scenarioFromUvtt } from './uvtt.ts';
 import { inSight, insidePolygon, sightSegments, visibilityPolygon } from './visibility.ts';
 import { startWalk, walkAt } from './walk.ts';
+import { shiftOf } from './weather.ts';
 
 /*
  * Asserts for the map maths, run with `node src/personal/ttrpg/map/map.check.ts`. Every import
@@ -252,6 +255,24 @@ assert.ok(
         (spot) => cellDistance(base, anchorAt(base, spot, 'medium'), { q: 5, r: 5 }) === 1,
     ),
 );
+
+// Going back to a map: where each stood, the spawn point for the rest, a new summon by its owner.
+{
+    const at = (q: number, r: number) => cellCenter(base, { q, r });
+    const hero = { id: 'hero', ...medium, stood: at(15, 15) };
+    const horse = { id: 'horse', ...medium, summonOf: 'hero' };
+    const near = (spot: Point, q: number, r: number) => cellDistance(base, anchorAt(base, spot, 'medium'), { q, r });
+
+    const [wolf, back, fresh] = arrivalSpots(field, [horse, hero, { id: 'new', ...medium }], []);
+
+    assert.deepEqual([back, fresh], [at(15, 15), field.spawn]);
+    assert.equal(near(wolf, 15, 15), 1);
+    // Riding, they share the space again.
+    assert.deepEqual(arrivalSpots(field, [hero, { ...horse, stood: at(15, 15) }], []), [at(15, 15), at(15, 15)]);
+    // Taken by a monster, or gone with a smaller map.
+    assert.deepEqual(arrivalSpots(field, [hero], [{ ...at(15, 15), ...medium }]), [field.spawn]);
+    assert.deepEqual(arrivalSpots({ ...field, width: at(10, 0).x }, [hero], []), [field.spawn]);
+}
 
 // Large ones take their whole footprint, clear of each other, as near the spawn as it allows.
 const pair = spawnSpots(field, [large, large], []);
@@ -1336,6 +1357,44 @@ assert.deepEqual(
     assert.deepEqual(drawingsAt(lines, { x: 50, y: 3 }, 5), ['mine']);
     assert.deepEqual(drawingsAt(lines, { x: 50, y: 20 }, 5), []);
     assert.deepEqual(drawingsAt(lines, { x: 302, y: 301 }, 5), ['dot']);
+}
+
+// The weather: it moves with the map, and starts over where its cells repeat, so it never jumps and
+// its numbers stay small enough for the shader however long it plays.
+{
+    const layer = { cell: [20, 200] as [number, number], across: 0, along: 900 };
+
+    for (const kind of ['rain', 'snow', 'ash', 'sand', 'fireflies'] as const)
+    {
+        const [x, y] = shiftOf(kind, layer, 500_000, { x: -9000, y: 90_000 });
+
+        assert.ok(Math.abs(x) < 20 * 256 && Math.abs(y) < 200 * 256);
+    }
+
+    const [x, y] = shiftOf('fireflies', { ...layer, along: 0 }, 5, { x: 30, y: -40 });
+
+    assert.deepEqual([x, y], [30, -40]);
+    assert.equal(cleanIntensity(undefined), 0.5);
+    assert.equal(cleanIntensity(3), 1);
+}
+
+// The big titles: one for another map and one for a fight starting, none for a screen just opened.
+{
+    const quiet = { map: 'inn', rolling: false };
+    const rolling = { map: 'inn', rolling: true };
+    const unknown = { map: null, rolling: false };
+
+    assert.equal(momentFor(quiet, { ...quiet, map: 'cave' }), 'map');
+    assert.equal(momentFor(quiet, rolling), 'fight');
+    // The first load, a reload or joining, in a quiet moment or mid-fight, and the session's end.
+    assert.equal(momentFor(unknown, quiet), null);
+    assert.equal(momentFor(unknown, rolling), null);
+    assert.equal(momentFor(quiet, unknown), null);
+    // Still rolling, the turns beginning or the fight ending says nothing.
+    assert.equal(momentFor(rolling, rolling), null);
+    assert.equal(momentFor(rolling, quiet), null);
+    // A fight stays on its map, so leaving it mid-roll is only another map.
+    assert.equal(momentFor(rolling, { ...quiet, map: 'cave' }), 'map');
 }
 
 // The music: the map's own track, unless the GM picked another or stopped it there.

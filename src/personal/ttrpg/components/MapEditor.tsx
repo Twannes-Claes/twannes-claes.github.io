@@ -52,11 +52,13 @@ import { StatBlock } from './StatBlock';
 import { TabBar } from './TabBar';
 import { SelectPanel } from './SelectPanel';
 import { SettingGroup, SettingRow, SwitchRow } from './SettingGroup';
+import { TitleMoment } from './TitleMoment';
 import { PropMenu, TokenMenu } from './TokenMenu';
 import { Tray } from './Tray';
 import { ToolRail } from './ToolRail';
 import { useHistory } from './useHistory';
 import { useLocalTable } from './useLocalTable';
+import { useMoment } from './useMoment';
 import { useUnread } from './useUnread';
 import { useScreenSettings } from './useScreenSettings';
 import { useIdle, useWakeLock } from './useScreen';
@@ -393,6 +395,12 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     if (!musicOpened && session.tracks.some((track) => track.id === playedMap?.music))
         setMusicOpened(true);
 
+    // The map and the fight the table is at, whichever map is open in Edit. Off a live session, the
+    // one tried out in play mode.
+    const fightAtTable = (live?.live ? live : local).initiative;
+    const tableMap = playing ? active : playedMap;
+    const { moment, endMoment } = useMoment(tableMap ?? null, fightAtTable !== null && !fightAtTable.begun);
+
     const report = (promise: Promise<void>) => void promise.catch(fail());
     const monsterControls = session;
     const playerControls = table;
@@ -702,7 +710,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         report(table.resetFog());
     };
 
-    // Playing a live session shows the players the map open here.
+    // From Edit, a live session is run on the map the players are on, whichever was open to edit. With
+    // that map deleted, they come to the one open here.
     const switchMode = (next: Mode) =>
     {
         setMode(next);
@@ -712,7 +721,12 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         // A GM tool like Reveal has no button in the Player view to put it away with.
         setPlayTool('open-doors');
 
-        if (next !== 'edit' && live && live.live && live.activeScenarioId !== active.id)
+        if (playing || next === 'edit' || !live?.live || live.activeScenarioId === active.id)
+            return;
+
+        if (playedMap)
+            open(playedMap);
+        else
             report(live.open(active.id));
 
     };
@@ -752,8 +766,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
 
     const changeScenario = (next: Scenario, merge = false) => updateScenario(next.id, () => next, merge);
 
-    // Every player starts over at the spawn point of the scenario that opens, see reset in
-    // useLocalTable.ts and respawn in convex/play.ts.
+    // The players go along, back where they stood on it before, see reset in useLocalTable.ts and
+    // respawn in convex/play.ts.
     const open = (scenario: Scenario) =>
     {
         setActiveId(scenario.id);
@@ -1007,6 +1021,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 }
             />
 
+            {moment && <TitleMoment key={moment.kind + moment.map.id} moment={moment} onDone={endMoment} />}
+
             <div
                 className={`ttrpg-panel ttrpg-modes${idle ? ' ttrpg-hidden' : ''}`}
                 role="group"
@@ -1033,7 +1049,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     type="button"
                     className="ttrpg-segment"
                     aria-pressed={mode === 'gm'}
-                    title={liveMap ? 'Run the live map' : 'Run with test players'}
+                    title={live?.live ? 'Run the live map' : 'Run with test players'}
                     onClick={() => switchMode('gm')}
                 >
                     <FontAwesomeIcon icon={faHatWizard} />
@@ -1136,7 +1152,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         Movement paused by the GM
                     </Toast>
                 )}
-                {playing && fight && (
+                {/* After the title that says so, see TitleMoment.tsx. */}
+                {playing && fight && moment?.kind !== 'fight' && (
                     <Toast kind="info" icon={faDiceD20}>
                         {fightLine(fight, shown, mode === 'players')}
                     </Toast>
@@ -1243,6 +1260,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     <ScenarioList
                         scenarios={scenarios}
                         activeId={active.id}
+                        playersOn={live?.live ? live.activeScenarioId : null}
+                        onPlayers={(id) => live && report(live.open(id))}
                         onSelect={select}
                         onMove={move}
                         onRename={rename}
@@ -1255,6 +1274,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         onRemoveBackground={removeBackground}
                         onOutside={(colour) => updateScenario(active.id, (scenario) => ({ ...scenario, outside: colour }))}
                         onFogOff={(off) => updateScenario(active.id, (scenario) => ({ ...scenario, fogOff: off || undefined }))}
+                        onWeather={(weather) => updateScenario(active.id, (scenario) => ({ ...scenario, weather }))}
+                        onIntensity={(weatherIntensity, merge) => updateScenario(active.id, (scenario) => ({ ...scenario, weatherIntensity }), merge)}
                         tracks={session.tracks}
                         onMusic={(music) => updateScenario(active.id, (scenario) => ({ ...scenario, music }))}
                         backgroundBytes={active.background ? pictureBytes.get(active.background) : undefined}

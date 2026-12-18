@@ -144,6 +144,233 @@ html:has(.ttrpg[data-theme='light']) {
     cursor: grabbing;
 }
 
+/* The map's weather, see map/weather.ts: over the map, under the pins and every panel. */
+.ttrpg-weather {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    animation: ttrpg-fade calc(var(--ttrpg-slow) * 8) var(--ttrpg-ease-both);
+}
+
+/* Under another map's title it waits, so it comes up after the map rather than being there at once. */
+.ttrpg-weather:not(.ttrpg-leaving):has(~ .ttrpg-moment--map:not(.ttrpg-leaving)) {
+    animation-play-state: paused;
+}
+
+/* Over the old map a title keeps under it, so it fades out with that. */
+.ttrpg-weather.ttrpg-leaving {
+    z-index: 1;
+    animation-duration: var(--ttrpg-slow);
+}
+
+/* A big title for a moment, see TitleMoment.tsx. */
+.ttrpg-moment {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    display: grid;
+    place-items: center;
+    animation: ttrpg-fade var(--ttrpg-slow) var(--ttrpg-ease);
+}
+
+/* Another map covers the whole screen. */
+.ttrpg-moment--map {
+    background: var(--ttrpg-bg);
+}
+
+/* The name goes first, then the new map eases in slowly. Important, to win over .ttrpg-leaving. */
+.ttrpg-moment--map.ttrpg-leaving {
+    animation-duration: calc(var(--ttrpg-slow) * 3.5);
+    animation-timing-function: var(--ttrpg-ease-both) !important;
+}
+
+/* A fight is a torn red banner slashed across the top of the map. It sweeps open, a die rolls in and
+   lands on it, then the words slam down. Flat, as if cut from paper by hand. Presses go
+   through it, so the GM's initiative panel works at once. Its red and cream are its own, on every
+   theme. */
+.ttrpg-moment--fight {
+    --ttrpg-hit: calc(var(--ttrpg-slow) * 1.5);
+    inset-block: 16% auto;
+    height: clamp(11rem, 34vw, 17rem);
+    overflow-x: clip;
+    color: #fff3d6;
+    pointer-events: none;
+}
+
+.ttrpg-moment--fight > * {
+    grid-area: 1 / 1;
+}
+
+.ttrpg-moment__slash {
+    position: relative;
+    width: 112%;
+    height: 62%;
+    rotate: -3deg;
+    animation: ttrpg-slash var(--ttrpg-slow) var(--ttrpg-ease) backwards;
+}
+
+/* The banner, and a darker one showing past its torn edges. */
+.ttrpg-moment__slash::before,
+.ttrpg-moment__slash::after {
+    position: absolute;
+    inset: 0;
+    background: #a3271d;
+    clip-path: polygon(
+        0 14%,
+        7% 8%,
+        15% 12%,
+        24% 4%,
+        33% 9%,
+        45% 3%,
+        56% 8%,
+        66% 1%,
+        78% 7%,
+        89% 2%,
+        100% 9%,
+        100% 88%,
+        92% 94%,
+        81% 89%,
+        70% 97%,
+        58% 91%,
+        47% 98%,
+        35% 92%,
+        23% 99%,
+        12% 92%,
+        0 96%
+    );
+    content: '';
+}
+
+.ttrpg-moment__slash::before {
+    background: #1f0b08;
+    scale: 1 1.16;
+    rotate: 0.8deg;
+}
+
+.ttrpg-moment__die {
+    z-index: 1;
+    align-self: start;
+    font-size: clamp(3rem, 10vw, 5rem);
+    filter: drop-shadow(0.05em 0.06em 0 #1f0b08);
+    animation: ttrpg-die-in var(--ttrpg-hit) var(--ttrpg-ease) backwards;
+}
+
+.ttrpg-moment--fight .ttrpg-moment__title {
+    z-index: 1;
+    font-size: clamp(2.4rem, 10.5vw, 6.5rem);
+    font-weight: 900;
+    line-height: 1;
+    white-space: nowrap;
+    animation: ttrpg-slam calc(var(--ttrpg-slow) * 1.5)
+        calc(var(--ttrpg-hit) - var(--ttrpg-slow) * 0.6) backwards;
+}
+
+.ttrpg-moment--fight .ttrpg-moment__title::before,
+.ttrpg-moment--fight .ttrpg-moment__title::after {
+    content: none;
+}
+
+/* Tilted in here rather than with the title, as a browser blurs what it turns while it moves. */
+.ttrpg-moment--fight .ttrpg-moment__title > span {
+    display: inline-block;
+    rotate: -3deg;
+    -webkit-text-stroke: 0.11em #1f0b08;
+    paint-order: stroke fill;
+    text-shadow: 0.04em 0.06em 0 #1f0b08;
+}
+
+@keyframes ttrpg-slash {
+    from {
+        clip-path: inset(-40% 100% -40% 0);
+    }
+
+    to {
+        clip-path: inset(-40% 0);
+    }
+}
+
+@keyframes ttrpg-die-in {
+    from {
+        opacity: 0;
+        translate: -60vw -3rem;
+        rotate: -720deg;
+    }
+
+    40% {
+        opacity: 1;
+    }
+}
+
+/* Falls onto the banner, then shakes from the blow. */
+@keyframes ttrpg-slam {
+    0% {
+        opacity: 0;
+        scale: 3;
+        animation-timing-function: var(--ttrpg-ease-back);
+    }
+
+    40% {
+        opacity: 1;
+        scale: 0.94;
+        translate: 0 0.06em;
+    }
+
+    55% {
+        scale: 1.04;
+        translate: -0.06em -0.04em;
+    }
+
+    70% {
+        scale: 1;
+        translate: 0.05em 0.02em;
+    }
+
+    85% {
+        translate: -0.02em 0;
+    }
+}
+
+/* It only fades in and out with the title, without the rest. */
+@media (prefers-reduced-motion: reduce) {
+    .ttrpg-moment--fight :is(.ttrpg-moment__slash, .ttrpg-moment__die, .ttrpg-moment__title) {
+        animation: none;
+    }
+}
+
+.ttrpg-moment__title {
+    max-width: min(48rem, 100vw);
+    padding-inline: 1.5rem;
+    animation: ttrpg-enter var(--ttrpg-slow) var(--ttrpg-ease) 120ms backwards;
+    font-family: var(--ttrpg-heading-font);
+    font-size: clamp(2rem, 7vw, 4rem);
+    font-weight: 600;
+    line-height: 1.15;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+}
+
+/* A thin rule above and below, fading out at its ends, like a chapter's title. */
+.ttrpg-moment__title::before,
+.ttrpg-moment__title::after {
+    display: block;
+    height: 1px;
+    margin: 1.25rem auto;
+    max-width: 14rem;
+    background: linear-gradient(to right, transparent, var(--ttrpg-muted), transparent);
+    content: '';
+}
+
+.ttrpg-moment__map {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
 /* A row of buttons floating at the bottom, in thumb reach on a phone. */
 .ttrpg-dock {
     position: fixed;
@@ -1005,8 +1232,8 @@ html:has(.ttrpg[data-theme='light']) {
  * TooltipHost.
  */
 .ttrpg-home,
-.ttrpg-editor > :not(.ttrpg-map, .ttrpg-pins),
-.ttrpg-player > :not(.ttrpg-map, .ttrpg-pins),
+.ttrpg-editor > :not(.ttrpg-map, .ttrpg-pins, .ttrpg-weather, .ttrpg-moment__map),
+.ttrpg-player > :not(.ttrpg-map, .ttrpg-pins, .ttrpg-weather, .ttrpg-moment__map),
 .ttrpg-popover,
 .ttrpg-tip,
 .ttrpg-confirm,
@@ -3517,6 +3744,8 @@ details[open]::details-content {
 /* The maps, in the look of the dropdowns' open lists below. Long sessions scroll. */
 .ttrpg-scenarios__maps {
     display: grid;
+    /* As wide as the panel, so a long name is cut short rather than pushing its button out. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 4px;
     max-height: 13rem;
     margin: 0;
@@ -3525,10 +3754,18 @@ details[open]::details-content {
     list-style: none;
 }
 
+/* A map, and the button that moves the players to it. */
+.ttrpg-scenarios__maps li {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
 /* Each map a row with a dot before its name, like a radio: a quiet fill and an empty ring until
    hovered, the open map in the solid accent with its dot filled in. */
-.ttrpg-scenarios__maps button {
-    width: 100%;
+.ttrpg-scenarios__map {
+    flex: 1;
+    min-width: 0;
     padding: 0.5rem 0.7rem;
     border: 0;
     border-radius: 10px;
@@ -3547,7 +3784,7 @@ details[open]::details-content {
         color var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
-.ttrpg-scenarios__maps button::before {
+.ttrpg-scenarios__map::before {
     display: inline-block;
     width: 8px;
     height: 8px;
@@ -3558,27 +3795,27 @@ details[open]::details-content {
     content: '';
 }
 
-.ttrpg-scenarios__maps button:hover,
-.ttrpg-scenarios__maps button:focus-visible {
+.ttrpg-scenarios__map:hover,
+.ttrpg-scenarios__map:focus-visible {
     background: color-mix(in srgb, var(--ttrpg-ink) 10%, transparent);
     color: var(--ttrpg-ink);
     outline: none;
 }
 
 /* The open map softly tinted, its dot filled in the accent, rather than a loud solid row. */
-.ttrpg-scenarios__maps button[aria-current='true'] {
+.ttrpg-scenarios__map[aria-current='true'] {
     background: var(--ttrpg-tint);
     color: var(--ttrpg-ink);
     font-weight: 600;
 }
 
-.ttrpg-scenarios__maps button[aria-current='true']::before {
+.ttrpg-scenarios__map[aria-current='true']::before {
     border-color: var(--ttrpg-accent);
     background: var(--ttrpg-accent);
 }
 
 /* Where a dragged map lands: the row it hovers. */
-.ttrpg-scenarios__maps button[data-over] {
+.ttrpg-scenarios__map[data-over] {
     box-shadow: inset 0 0 0 2px var(--ttrpg-accent);
 }
 

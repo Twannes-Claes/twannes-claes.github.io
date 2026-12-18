@@ -1,7 +1,9 @@
 import {
     faChevronDown,
+    faCloudRain,
     faCopy,
     faFileImport,
+    faGauge,
     faImage,
     faMusic,
     faPalette,
@@ -9,18 +11,22 @@ import {
     faPlus,
     faSmog,
     faTrashCan,
+    faUsers,
     faXmark,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useState, useSyncExternalStore, type ChangeEvent } from 'react';
+import { useRef, useState, useSyncExternalStore, type ChangeEvent } from 'react';
 
-import type { Scenario, Track } from '../types';
+import type { Scenario, Track, Weather } from '../types';
 
+import { cleanIntensity, leastIntensity } from '../content/weather';
 import { defaultOutside, outsideColours } from '../map/colours';
 import { confirmAction } from '../services/confirm';
 import { fileSize } from '../services/images';
 
 import { Dropdown } from './Dropdown';
+import { Slider } from './FogPanel';
+import { Fold } from './Fold';
 import { RingPicker } from './RingPicker';
 import { SettingRow, SwitchRow } from './SettingGroup';
 
@@ -28,6 +34,9 @@ interface ScenarioListProps
 {
     scenarios: Scenario[];
     activeId: string;
+    /** The map the players are on, null while the session is not live. */
+    playersOn: string | null;
+    onPlayers: (id: string) => void;
     onSelect: (id: string) => void;
     /** Puts the map at index in the list, the order the session keeps. */
     onMove: (id: string, index: number) => void;
@@ -46,6 +55,10 @@ interface ScenarioListProps
     onOutside: (colour: string) => void;
     /** Switches the open map's fog of war off, or back on. */
     onFogOff: (off: boolean) => void;
+    /** Sets the open map's weather, or none. */
+    onWeather: (weather: Weather | undefined) => void;
+    /** Sets how intense it is. merge is true after the first step of a drag, so it undoes as one. */
+    onIntensity: (intensity: number, merge: boolean) => void;
     /** The GM's music, to pick the open map's own from. */
     tracks: Track[];
     /** Sets the open map's own track by its id, or none. */
@@ -53,6 +66,15 @@ interface ScenarioListProps
     /** The open map's picture's file size, for the tip of its button. Missing when unknown. */
     backgroundBytes?: number;
 }
+
+const weathers: { value: Weather | ''; label: string }[] = [
+    { value: '', label: 'None' },
+    { value: 'rain', label: 'Rain' },
+    { value: 'snow', label: 'Snow' },
+    { value: 'ash', label: 'Ash' },
+    { value: 'sand', label: 'Sand' },
+    { value: 'fireflies', label: 'Fireflies' },
+];
 
 /** Where the map panel remembers being folded, in this browser only. */
 const foldedKey = 'ttrpg-map-folded';
@@ -91,14 +113,17 @@ const noChange = () => () => undefined;
 /**
  * The scenarios of the session in the top right corner, one battle map each: a list to open one,
  * dragged or moved with Alt+Up and Alt+Down to reorder, rename, duplicate and delete for the open
- * one under it, then its background, its colour around, its fog of war switch and its music. Rename swaps
- * the dropdown for the name, saved on Enter or a click away, and Esc keeps the old one. The last
+ * one under it. While the session is live, a button on each map moves the players there, whichever
+ * map is open here. Then its background, its colour around, its fog of war switch, its weather and its
+ * music. Rename swaps the dropdown for the name, saved on Enter or a click away, and Esc keeps the old one. The last
  * map cannot be deleted. Below, new maps: blank, imported from Dungeondraft or Dungeon Alchemist,
  * or from a picture. The title folds it to the open map's name, remembered in this browser.
  */
 export function ScenarioList({
     scenarios,
     activeId,
+    playersOn,
+    onPlayers,
     onSelect,
     onMove,
     onRename,
@@ -111,6 +136,8 @@ export function ScenarioList({
     onRemoveBackground,
     onOutside,
     onFogOff,
+    onWeather,
+    onIntensity,
     tracks,
     onMusic,
     backgroundBytes,
@@ -121,7 +148,15 @@ export function ScenarioList({
     // The map being dragged and the row it hovers, which shows where it lands.
     const [dragged, setDragged] = useState<string | null>(null);
     const [over, setOver] = useState<string | null>(null);
+    // Whether the intensity slider already moved since it was last let go.
+    const sliding = useRef(false);
+    const intensity = cleanIntensity(active.weatherIntensity);
     const folded = useSyncExternalStore(noChange, readFolded, () => false);
+
+    const letGo = () =>
+    {
+        sliding.current = false;
+    };
 
     const picked = (handle: (file: File) => void) => (event: ChangeEvent<HTMLInputElement>) =>
     {
@@ -183,6 +218,7 @@ export function ScenarioList({
                                     <li key={scenario.id}>
                                         <button
                                             type="button"
+                                            className="ttrpg-scenarios__map"
                                             aria-current={scenario.id === active.id}
                                             data-over={over === scenario.id && dragged !== scenario.id ? true : undefined}
                                             title="Open, or drag to reorder"
@@ -232,6 +268,19 @@ export function ScenarioList({
                                         >
                                             {scenario.name}
                                         </button>
+                                        {playersOn !== null && (
+                                            <button
+                                                type="button"
+                                                className="ttrpg-icon-button ttrpg-icon-button--small"
+                                                aria-label={`Players on ${scenario.name}`}
+                                                aria-pressed={scenario.id === playersOn}
+                                                title={scenario.id === playersOn ? 'The players are here' : 'Move the players here'}
+                                                // Not again where they are, which would put them back at the spawn point.
+                                                onClick={() => scenario.id !== playersOn && onPlayers(scenario.id)}
+                                            >
+                                                <FontAwesomeIcon icon={faUsers} />
+                                            </button>
+                                        )}
                                     </li>
                                 ))}
                             </ol>
@@ -344,6 +393,27 @@ export function ScenarioList({
                                 <RingPicker value={active.outside ?? defaultOutside} onChange={onOutside} label="Around the map" colours={outsideColours} />
                             </SettingRow>
                             <SwitchRow label="Fog of war" icon={faSmog} hint="Players see what their tokens see" on={active.fogOff !== true} onChange={(on) => onFogOff(!on)} />
+                            <SettingRow label="Weather" icon={faCloudRain} stacked>
+                                <Dropdown label="Weather" value={active.weather ?? ''} options={weathers} onChange={(value) => onWeather(weathers.find((weather) => weather.value === value)?.value || undefined)} />
+                            </SettingRow>
+                            <Fold open={active.weather !== undefined}>
+                                <div onPointerUp={letGo} onKeyUp={letGo}>
+                                    <Slider
+                                        label="Intensity"
+                                        icon={faGauge}
+                                        shown={`${Math.round(intensity * 100)}%`}
+                                        value={intensity}
+                                        min={leastIntensity}
+                                        max={1}
+                                        step={0.05}
+                                        onChange={(next) =>
+                                        {
+                                            onIntensity(next, sliding.current);
+                                            sliding.current = true;
+                                        }}
+                                    />
+                                </div>
+                            </Fold>
                             <SettingRow label="Music" icon={faMusic} hint={tracks.length > 0 ? 'Plays while this map is played' : 'Add links in the GM view, under Music'} stacked>
                                 <Dropdown
                                     label="Music"

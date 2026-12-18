@@ -589,10 +589,12 @@ to take it back rather than leave it behind and make a second (`play.rejoin`).
 
 ### Switching scenario
 
-The GM picks another scenario (the next level). Every screen follows, and **all player tokens
-respawn around the new scenario's spawn point**, every time, also when going back to a scenario
-they were in before. The GM's laptop does the placing for everyone in one batched write, so two
-phones never race for the same cell. NPC tokens belong to their scenario and stay where they were.
+The GM picks another scenario (the next level). Every screen follows, and **each player goes back
+where they stood on it**, or to its spawn point the first time. A spot taken since, walled in or off
+the map counts as the first time, and a summon new to the map comes beside its owner. The server
+places everyone in one write (`arrivalSpots` in `map/spawn.ts`, the spots kept in `tokens.stood`), so
+two phones never race for the same cell, and a new grid carries the kept spots along. NPC tokens
+belong to their scenario and stay where they were. The demo's test players do the same.
 
 ---
 
@@ -846,6 +848,10 @@ Built into play mode neatly, it should look and feel good.
 - **Reorder scenarios, built** (`components/ScenarioList.tsx`): the map dropdown is now a list,
   click to open, drag a map onto another to take its place, or Alt+Up and Alt+Down. A move goes
   through undo like any edit, and the autosave keeps it in `sessions.order`.
+- **Players on a map, built** (`components/ScenarioList.tsx`): while the session is live, each map in
+  the list has a button that moves the players there, lit on the map they are on. A click on the map
+  itself only opens it to edit. Going from Edit to the GM view or Player view opens the map the
+  players are on, rather than taking them to the one being edited.
 - **Haptics, built** (`services/haptics.ts`, a no-op without `navigator.vibrate`, as on iOS
   Safari): a tick per cell gained or taken back while a path is drawn (`extendRoute` in
   `map/view.ts`), and in `components/PlayerView.tsx` a double buzz for the initiative or group
@@ -1582,6 +1588,52 @@ condition off shows it again. The same rule as a hidden monster: the other phone
   Hide stays its own switch. An invisible player's sight still clears the fog, as seen before, and
   the others can still whisper to them (`chat.people`).
 
+#### Extra polish
+
+**60. Weather per map.** Rain, snow, ash, sand or fireflies drifting over the map, or none, picked with
+the map's other settings like its music, and shown on every screen. Light on phones, and still
+for who asks for less motion.
+
+- **Built.** Weather under This map in Edit, beside Music: None, Rain, Snow, Ash, Sand or
+  Fireflies, with an Intensity slider under it that shows live and undoes as one step. Both are saved
+  with the scenario and sent to every screen, Edit too. `map/weather.ts` draws it with a shader on a
+  canvas of its own over the map, 30 frames a second, so the map never redraws for it. It costs the
+  same at any intensity, and draws at most 1.2 million pixels, so a big screen is no heavier. It falls
+  the same everywhere, so it says nothing about the fog. On a map switch it waits under the title and
+  comes up slowly after the map. Left out with reduced motion or without WebGL2.
+
+**61. Map switch moment.** When the table goes to another map, every screen fades over with the
+map's name for a moment, like a new chapter.
+
+- **Built.** `TitleMoment` fades over the old map, shows the new one's name and eases slowly
+  into it, about 3 seconds in all, or longer while its picture loads. `momentFor` in `content/moments.ts` says when:
+  never on opening, a reload or joining, nor for a map the GM only opens in Edit. It shows the name
+  the GM gave the map, which players already received with it, and never another map's.
+
+**62. Fight start moment.** When the GM starts initiative, "Roll initiative!" shows big on every
+screen for a moment, before the phones' roll pop-up.
+
+- **Built.** The same `TitleMoment`, as a torn red banner, flat and cut by hand, that slashes across the map, with a die
+  rolling in and the words slamming down on it. Presses go through it, so the GM's initiative panel
+  works at once. The phones' pop-up and the "Rolling for initiative" pill come as it fades. Once per fight, and not for
+  who joins or reloads during it.
+
+**63. Fight music.** Start initiative offers a track from the GM's music list, or none. It plays
+as the GM's own pick, and the map's music comes back when the fight ends.
+
+**64. Quick sounds.** A few buttons in the Music panel for a short sound over the music, like a
+door, thunder or a roar. Free sounds made by people, played from the GM's tab.
+
+**65. Call everyone here.** The GM points at a spot and every phone and the table screen moves
+there. A ping only flashes where it is, so whoever looks elsewhere misses it.
+
+**66. Player notes.** A private notepad per character on the phone, kept between sessions.
+
+**67. Loot.** A Loot tab beside Chat and Handouts: the party's gold, then a list of things, each
+the party's or one character's. Anyone adds a line. A player takes a thing from the party or puts
+it back, and the chat says so, so the GM always knows. The GM can change every line. It is kept
+when the session ends.
+
 #### Before prod
 
 **51. A clean database.** Before the first prod deploy, go through every table and file on dev
@@ -1778,7 +1830,8 @@ Decided:
 - **What the players look at:** the Player view, on any screen they can see, while the GM runs
   the session from the GM view, see 12. No separate table app or GM device. In the first version
   the players saw the GM's screen.
-- **Scenario switch:** every player respawns at the new scenario's spawn point.
+- **Scenario switch:** every player goes back where they stood on the new scenario, or to its spawn
+  point the first time.
 - **Fog:** smoky shadow (never flat black), dimmed for seen before, clear for seen now. Sight is
   unlimited up to walls, with soft blurred edges and a light haze in the distance.
 - **Diagonals:** 5, 10, 5, 10 by default, or 5 each as a grid setting.

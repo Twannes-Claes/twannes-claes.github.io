@@ -12,7 +12,7 @@ import { cleanFight, cleanRoll, hasRolled, nextTurn, upNext, withRoll } from '..
 import { pathBlocked } from '../map/path';
 import { monsterFrom } from '../map/presets';
 import { cellsAcross, cleanAura, ridesOn } from '../map/size';
-import { regridSpots, resizedSpot, spawnSpots } from '../map/spawn';
+import { arrivalSpots, regridSpots, resizedSpot, spawnSpots } from '../map/spawn';
 import { startWalk } from '../map/walk';
 
 import { internal } from './_generated/api';
@@ -182,7 +182,21 @@ async function memberOf(ctx: QueryCtx, sessionId: Id<'sessions'>): Promise<Doc<'
     return session.ownerId === userId || (await ownToken(ctx, sessionId, userId)) ? session : null;
 }
 
-/** Sends every player to a scenario, around its spawn point. Monsters stay on their own map. */
+/** Maps a token remembers where it stood on, the last ones it left. A session holds no more, see sessions.ts. */
+const maxStood = 100;
+
+/** Where a token stood on each map, with the one it is on now. */
+function stoodOf(token: Doc<'tokens'>)
+{
+    const { scenarioId, x, y } = token;
+
+    return [...(token.stood ?? []).filter((spot) => spot.scenarioId !== scenarioId), { scenarioId, x, y }].slice(-maxStood);
+}
+
+/**
+ * Sends every player to a scenario, back where they stood on it or around its spawn point the first
+ * time, see arrivalSpots in map/spawn.ts. Monsters stay on their own map.
+ */
 async function respawn(ctx: MutationCtx, session: Doc<'sessions'>, scenarioId: string)
 {
     const scenario = await scenarioOf(ctx, session._id, scenarioId);
@@ -194,7 +208,8 @@ async function respawn(ctx: MutationCtx, session: Doc<'sessions'>, scenarioId: s
     // Summons waiting off the map come along to it, still off.
     const players = tokens.filter((token) => token.kind === 'player' && token.tray !== true);
     const monsters = tokens.filter((token) => token.kind === 'npc' && token.scenarioId === scenarioId && token.tray !== true);
-    const spots = spawnSpots(scenario, players, monsters);
+    const arriving = players.map((player) => ({ ...mapped(player), stood: stoodOf(player).find((spot) => spot.scenarioId === scenarioId) }));
+    const spots = arrivalSpots(scenario, arriving, monsters);
 
     for (const summon of tokens.filter((token) => token.kind === 'player' && token.tray === true))
         await ctx.db.patch('tokens', summon._id, { scenarioId });
@@ -205,6 +220,7 @@ async function respawn(ctx: MutationCtx, session: Doc<'sessions'>, scenarioId: s
         await ctx.db.patch('tokens', player._id, {
             scenarioId,
             ...spots[index],
+            stood: stoodOf(player),
             path: undefined,
             movedAt: undefined,
         });
@@ -219,11 +235,13 @@ async function respawn(ctx: MutationCtx, session: Doc<'sessions'>, scenarioId: s
 
 /**
  * Puts every token on a map back on its cells after the editor saved a new grid for it, see
- * regridSpots, players and monsters not yet shown alike, played or not. The caller refreshes sight.
+ * regridSpots, players and monsters not yet shown alike, played or not, and the spots players left
+ * on it. The caller refreshes sight.
  */
 export async function regrid(ctx: MutationCtx, sessionId: Id<'sessions'>, scenario: Scenario, from: Grid)
 {
-    const here = (await tokensOf(ctx, sessionId)).filter((token) => token.scenarioId === scenario.id && token.tray !== true);
+    const tokens = await tokensOf(ctx, sessionId);
+    const here = tokens.filter((token) => token.scenarioId === scenario.id && token.tray !== true);
     const spots = regridSpots(scenario, here, from);
 
     for (const [index, token] of here.entries())
@@ -232,6 +250,13 @@ export async function regrid(ctx: MutationCtx, sessionId: Id<'sessions'>, scenar
 
         if (x !== token.x || y !== token.y)
             await ctx.db.patch('tokens', token._id, { x, y, path: undefined, movedAt: undefined, leavingUntil: undefined });
+
+    }
+
+    for (const { _id, size, stood } of tokens)
+    {
+        if (stood?.some((spot) => spot.scenarioId === scenario.id))
+            await ctx.db.patch('tokens', _id, { stood: stood.map((spot) => (spot.scenarioId === scenario.id ? { ...spot, ...regridSpots(scenario, [{ ...spot, size }], from)[0] } : spot)) });
 
     }
 }
@@ -1548,7 +1573,7 @@ export const freeze = mutation({
     },
 });
 
-/** The host switches the map everyone plays on. Every player starts over at its spawn point. */
+/** The host switches the map everyone plays on, see respawn. */
 export const open = mutation({
     args: { sessionId: v.id('sessions'), scenarioId: v.string() },
     handler: async (ctx, { sessionId, scenarioId }) =>

@@ -49,6 +49,8 @@ const popsIn = [
     '.ttrpg-dock',
     '.ttrpg-tabbar',
     '.ttrpg-scenarios',
+    '.ttrpg-weather',
+    '.ttrpg-moment',
 ].join(', ');
 
 /**
