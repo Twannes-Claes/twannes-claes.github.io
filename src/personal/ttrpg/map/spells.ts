@@ -2,7 +2,7 @@ import type { GameSystem, Spell, SpellElement } from '../types';
 
 import { faded } from './colours.ts';
 import { distance } from './geometry.ts';
-import { programOf } from './shader.ts';
+import { startProgram } from './shader.ts';
 import { coneSpread } from './tools.ts';
 
 /*
@@ -23,10 +23,10 @@ const life = spellLife / 1000;
 const shaderSize = 1024;
 
 /**
- * Shader pixels per screen pixel. Fire, acid and radiant are soft and lose nothing at half, which
- * costs a quarter; ice cracks and bolts are sharp, so they get every pixel.
+ * Shader pixels per screen pixel. Radiant is soft and loses nothing at half, which costs a
+ * quarter; flames and bubbles need a little more, ice cracks and bolts every pixel.
  */
-const shaderScale: Record<SpellElement, number> = { fire: 0.5, frost: 1, lightning: 1, acid: 0.5, radiant: 0.5 };
+const shaderScale: Record<SpellElement, number> = { fire: 0.75, frost: 1, lightning: 1, acid: 0.75, radiant: 0.5 };
 
 // A triangle over the whole canvas, with no buffers, and where each pixel lies in the shape's
 // own cells: from at 0, pointing along x. Row 0 of a picture is its top, so y runs downwards.
@@ -85,7 +85,8 @@ float fbm(vec2 p)
     for (int i = 0; i < 5; i++)
     {
         sum += amp * noise(p);
-        p = p * 2.03 + vec2(1.7, 9.2);
+        // Turned as well as doubled, so the octaves never line up into squares.
+        p = mat2(1.62, 1.22, -1.22, 1.62) * p + vec2(1.7, 9.2);
         amp *= 0.5;
     }
 
@@ -126,6 +127,34 @@ vec2 voronoi(vec2 p, out vec2 id)
 float wiggle(vec2 p)
 {
     return 0.5 * noise(p) + 0.25 * noise(p * 2.03 + vec2(1.7, 9.2)) + 0.125 * noise(p * 4.12 + vec2(5.1, 2.3));
+}
+
+// Noise folded into sharp creases, ragged as flames are.
+float ragged(vec2 p)
+{
+    float sum = 0.0;
+    float amp = 0.5;
+
+    for (int i = 0; i < 4; i++)
+    {
+        sum += amp * abs(noise(p) * 2.0 - 1.0);
+        p = mat2(1.62, 1.22, -1.22, 1.62) * p + vec2(3.1, 5.7);
+        amp *= 0.5;
+    }
+
+    return sum;
+}
+
+// Cracks in ice at p: the seams between scattered cells, bent and splintered so none runs straight,
+// each thinning out to nothing in places.
+float cracks(vec2 p, float wide, float thin)
+{
+    vec2 bent = p + (vec2(wiggle(p * 1.1 + u_seed), wiggle(p * 1.1 + u_seed + 7.7)) - 0.4375) * 0.9 + (vec2(noise(p * 7.0), noise(p * 7.0 + 31.0)) - 0.5) * 0.09;
+    vec2 id;
+    vec2 v = voronoi(bent, id);
+    float width = wide * smoothstep(0.25, 0.65, noise(p * 1.3 + u_seed + 3.0));
+
+    return (1.0 - smoothstep(width * 0.3, width + thin, v.y - v.x)) * smoothstep(0.0, wide * 0.4, width);
 }
 
 // Where a bolt is at x along it: jagged, wandering more the further out it goes, and crinkling all
@@ -178,60 +207,58 @@ void main()
 
     if (u_element == 0)
     {
-        // Fire: flame billowing out from where it started and burning down, after a white-hot
-        // burst.
+        // Fire: ragged flames billowing out from where it started and burning down, after a white-hot
+        // burst, crackling all the while.
         // The pattern swells by shrinking its coordinates, as flowing away from a point pinches it.
-        vec2 q = p / (1.0 + t * 0.35) * 1.3 + u_seed;
-        vec2 warp = vec2(fbm(q + vec2(0.0, t * 0.9)), fbm(q + vec2(5.2, -t * 0.7)));
-        float n = fbm(q * 1.6 + warp * 2.2 - vec2(t * 0.4, t * 0.6));
+        vec2 q = p / (1.0 + t * 0.5) * 1.5 + u_seed;
+        vec2 warp = vec2(fbm(q + vec2(0.0, t * 1.1)), fbm(q + vec2(5.2, -t * 0.9)));
+        float n = 1.0 - ragged(q * 1.3 + warp * 1.6 - vec2(t * 0.5, t * 0.8)) * 2.1;
+        // A second fire of finer, redder flames behind the first, so it fills the gaps with flames.
+        float under = 1.15 - ragged(q * 1.9 + warp * 1.3 + vec2(t * 0.6, -t * 0.7) + 8.3) * 1.5;
         float burst = 1.0 - smoothstep(0.0, 0.5, t);
+        // Patches flare up and drop, each on its own quick beat.
+        float flare = noise(p * 1.7 + vec2(floor(t * 16.0) * 5.3, u_seed)) - 0.5;
         // Tongues lick a little past the edge.
-        float heat = n * 1.3 + (1.0 - reach) * 0.35 - 0.15 - t * 0.1 - max(0.0, d + 0.15) * 3.0;
+        float heat = max(n * 1.5, under) + (1.0 - reach) * 0.3 + flare * 0.35 - 0.05 - t * 0.12 - max(0.0, d + 0.3) * 2.2;
 
         heat += burst * (exp(-reach * 2.0) * 1.2 + exp(-abs(reach - u_front) * 12.0) * 0.8) * inside;
-        // Never a gap inside: at least a red glow, dying down with it.
-        heat = max(heat, 0.3 * inside * (1.0 - t / 4.5));
         heat = clamp(heat * shown, 0.0, 1.6);
 
-        vec3 flame = mix(vec3(1.0, 0.25, 0.02), vec3(1.0, 0.6, 0.1), smoothstep(0.3, 0.75, heat));
+        vec3 flame = mix(vec3(0.7, 0.07, 0.0), vec3(1.0, 0.5, 0.06), smoothstep(0.2, 0.65, heat));
 
-        flame = mix(flame, vec3(1.0, 0.95, 0.7), smoothstep(0.8, 1.3, heat));
-        c = flame * smoothstep(0.0, 0.3, heat) + vec3(1.0, 0.35, 0.05) * 0.12 * body;
-        alpha = smoothstep(0.05, 0.8, heat) * 0.55;
+        flame = mix(flame, vec3(1.0, 0.95, 0.7), smoothstep(0.75, 1.15, heat));
+        c = flame * smoothstep(0.0, 0.3, heat);
+        alpha = smoothstep(0.0, 0.5, heat) * 0.85;
     }
     else if (u_element == 1)
     {
-        // Frost: a blast of cold as it lands, a white flash and a ring of frost rushing out, ice
-        // racing after it along a ragged edge, cracked into crystals, feathered and streaked out
-        // from where it started, under a cold mist that keeps rolling over it.
+        // Frost: a blast of cold as it lands, a white flash and a ring of frost rushing out with
+        // the ice right under them, then cracks running through it, deep ones first and hairlines
+        // splitting off between them, under a cold mist that keeps rolling over it.
         float burst = 1.0 - smoothstep(0.0, 0.7, t);
-        float grow = 1.0 - pow(1.0 - min(1.0, t / 0.5), 3.0);
+        // The ice lands with the flash, its cracks run through it right after.
+        float grow = 1.0 - pow(1.0 - min(1.0, t / 0.6), 3.0);
         float edge = reach + fbm(p * 2.0 + u_seed) * 0.35 - 0.15;
-        float frozen = below(grow, 0.14, edge) * inside;
-        float creeping = exp(-abs(edge - grow) * 18.0) * inside * (1.0 - grow * 0.6);
-        float wave = exp(-abs(reach - min(1.2, t / 0.4)) * 12.0) * burst * shown;
-        float flash = exp(-reach * 2.0) * (1.0 - smoothstep(0.0, 0.35, t)) * inside;
-        // Noise on the direction rather than the angle, which would leave a seam where it wraps.
-        vec2 out_ = u_kind == 2 ? vec2(p.y * 4.0, 0.0) : p / max(r, 0.001) * 5.0;
-        float shards = pow(noise(out_ + u_seed), 3.0) * (0.4 + burst);
+        float frozen = below(u_front * 1.35, 0.3, edge) * inside;
+        float wave = exp(-abs(reach - u_front * 1.2) * 12.0) * burst * shown;
+        float flash = exp(-reach * 2.0) * (1.0 - smoothstep(0.0, 0.35, t)) * inside * shown;
+        float thin = length(fwidth(p)) * 1.5;
+        float deep = cracks(p * 0.9, 0.045, thin) * below(grow * 1.3, 0.1, edge);
+        float fine = cracks(p * 2.3 + 11.0, 0.04, thin * 2.3) * below(grow * 1.3 - 0.15, 0.2, edge);
+        float split = max(deep, fine * 0.5) * frozen;
         // Cold air curling over the ice the whole time, thickest as it lands, spilling a little
         // past the edge.
         vec2 drift = vec2(fbm(p * 0.8 + vec2(t * 0.3, 0.0)), fbm(p * 0.8 + vec2(3.7, -t * 0.25)));
         float wisp = fbm(p * 0.8 + drift * 2.0 + vec2(t * 0.45, -t * 0.3) + u_seed);
         float mist = smoothstep(0.4, 0.75, wisp) * (0.45 + 0.55 * exp(-t * 1.2)) * below(0.2, 0.3, d + (wisp - 0.5) * 0.3) * shown;
-        vec2 id;
-        vec2 v = voronoi(p * 1.3, id);
-        // At least a pixel and a half soft, so a big area's cracks stay smooth.
-        float cracks = below(0.05, max(0.05, fwidth(v.y - v.x) * 1.5), v.y - v.x);
-        float veins = pow(1.0 - abs(fbm(p * 3.0 + u_seed) * 2.0 - 1.0), 10.0);
         float sheen = fbm(p * 1.5 + vec2(t * 0.15, 0.0));
         vec3 ice = mix(vec3(0.2, 0.5, 0.95), vec3(0.85, 0.95, 1.0), sheen);
         vec3 white = vec3(0.9, 0.97, 1.0);
 
         // The mist veils the cracks it passes over.
-        c = (ice * 0.55 + white * (cracks * 0.5 + veins * 0.35 + (1.0 - reach) * 0.25 + shards * 0.35) * (1.0 - mist * 0.6)) * frozen;
-        c += vec3(0.7, 0.9, 1.0) * (creeping * 1.1 + rim * frozen * 0.7 + wave * 1.2) + white * flash * 1.2 + vec3(0.85, 0.93, 1.0) * mist * 0.9;
-        alpha = clamp(frozen * (0.6 + cracks * 0.25) + mist * 0.45 + wave * 0.3, 0.0, 1.0);
+        c = (ice * 0.5 + white * (1.0 - reach) * 0.15) * frozen + white * split * 0.5 * (1.0 - mist * 0.6);
+        c += vec3(0.7, 0.9, 1.0) * (rim * frozen * 0.7 + wave * 1.2) + white * flash * 1.2 + vec3(0.85, 0.93, 1.0) * mist * 0.8;
+        alpha = clamp(frozen * 0.55 + split * 0.4 + mist * 0.4 + wave * 0.3, 0.0, 1.0);
     }
     else if (u_element == 2)
     {
@@ -275,7 +302,8 @@ void main()
             float gap = length(vec2(q.x - x, q.y - zig(x, own, fi, full)));
             float bright = (1.0 - x / full * 0.5) * (1.0 - age * 0.6);
 
-            core += 4.8 * thin / (gap + thin) * bright;
+            // Dark by 0.6 away, where the skip above would cut the glow off straight.
+            core += 4.8 * thin / (gap + thin) * below(0.6, 0.4, gap) * bright;
             halo += exp(-gap * 9.0) * bright;
 
             // A fork leaves partway along and wanders off to one side.
@@ -290,7 +318,7 @@ void main()
                 float forkGap = length(vec2(q.x - fx, q.y - zig(fx, own, fi, full) - bend));
                 float dying = (1.0 - (fx - start) / (full - start)) * bright;
 
-                core += 2.4 * thin / (forkGap + thin) * dying;
+                core += 2.4 * thin / (forkGap + thin) * below(0.6, 0.4, forkGap) * dying;
                 halo += exp(-forkGap * 9.0) * 0.5 * dying;
             }
         }
@@ -313,27 +341,30 @@ void main()
     }
     else if (u_element == 3)
     {
-        // Acid: a murky green cloud filling the shape, lumpy and rolling, each billow shaded like
-        // smoke, specks popping and the edge fizzing where it eats at the ground. Matte, with a
-        // grain, as a gas has no shine.
-        vec2 q = p * 0.9 + u_seed;
-        vec2 warp = vec2(fbm(q + vec2(t * 0.5, t * 0.2)), fbm(q + vec2(4.7, -t * 0.45)));
-        vec2 at = q * 1.3 + warp * 2.5 + vec2(-t * 0.4, t * 0.25);
-        float fume = fbm(at);
-        // The same cloud a step towards the light: where it is thinner there, the billow is lit.
-        float shade = clamp((fume - fbm(at + vec2(0.12))) * 4.0 + 0.5, 0.0, 1.0);
-        float grain = noise(p * 14.0 + t * 2.0) * 0.15;
-        // Full inside, frayed by the vapour itself near the edge.
-        float filled = below(0.0, 0.25, d + (fume - 0.5) * 0.3) * shown;
-        float thick = (0.6 + fume * 0.5) * filled;
+        // Acid: a thin film of liquid spreading over the ground and running together, see-through in
+        // the middle of each pool with a bright lip round it, glinting as it moves, bubbles
+        // swelling and bursting in it and the edge fizzing where it eats at the ground.
+        vec2 q = p * 1.1 + u_seed;
+        vec2 warp = vec2(wiggle(q + vec2(t * 0.35, t * 0.15)), wiggle(q + vec2(4.7, -t * 0.3)));
+        vec2 at = q * 1.3 + warp * 2.2 + vec2(-t * 0.2, t * 0.15);
+        float depth = wiggle(at) / 0.875;
+        // The film's slope, towards the light: what faces it glints.
+        float slope = (depth - wiggle(at + vec2(0.1)) / 0.875) * 6.0;
+        float glint = smoothstep(0.45, 0.9, slope);
+        float lip = exp(-abs(depth - 0.5) * 30.0);
+        float pool = smoothstep(0.46, 0.56, depth);
+        // Runs out in lobes near the edge.
+        float filled = below(0.04, 0.08, d + (depth - 0.5) * 0.5) * shown;
         vec2 id;
-        vec2 v = voronoi(p * 2.5 - vec2(0.0, t * 0.5), id);
-        float pops = below(0.07, 0.07, v.x) * step(0.75, hash(id)) * pow(max(0.0, sin(t * 4.0 + hash(id) * 30.0)), 12.0);
+        vec2 v = voronoi(p * 2.2 + warp * 0.8, id);
+        float swell = fract(t * 0.9 + hash(id + 3.0));
+        float size = 0.05 + 0.2 * swell;
+        float bubble = (exp(-abs(v.x - size) * 45.0) + below(size, 0.1, v.x) * 0.2) * step(0.6, hash(id)) * (1.0 - smoothstep(0.85, 1.0, swell));
         float fizz = exp(-abs(d) * 14.0) * pow(noise(p * 10.0 + t * 5.0), 3.0) * shown;
-        vec3 murk = mix(vec3(0.08, 0.2, 0.02), vec3(0.42, 0.62, 0.08), smoothstep(0.3, 0.75, fume)) * (0.7 + shade * 0.5 - grain);
 
-        c = murk * thick + vec3(0.6, 0.85, 0.2) * pops * 0.5 * filled + vec3(0.7, 0.95, 0.3) * fizz * 0.6;
-        alpha = thick * 0.7;
+        c = vec3(0.3, 0.55, 0.04) * (0.22 + pool * 0.25) * filled;
+        c += (vec3(0.55, 0.85, 0.12) * (lip * 0.4 + bubble * 0.6) + vec3(0.9, 1.0, 0.6) * glint * 0.5) * filled + vec3(0.7, 0.95, 0.3) * fizz * 0.6;
+        alpha = (0.2 + pool * 0.16 + lip * 0.1) * filled;
     }
     else
     {
@@ -374,13 +405,24 @@ interface Painter
     uniforms: Record<(typeof uniformNames)[number], WebGLUniformLocation | null>;
 }
 
-/** The shader, made on the first cast; null once it could not be. */
+/** The shader; undefined before anything asked for it, null while it is made or where it cannot be. */
 let painter: Painter | null | undefined;
 
-function painterOf(): Painter | null
+/** Waits for the graphics driver without holding up the page. */
+async function until(done: () => boolean)
+{
+    while (!done())
+        await new Promise((resolve) => setTimeout(resolve, 50));
+}
+
+/**
+ * Makes the shader in the background, which takes seconds the first time in a browser and would
+ * freeze the page on the first cast. A map calls it as it opens, see createMapView in view.ts.
+ */
+export async function prepareSpells()
 {
     if (painter !== undefined)
-        return painter?.gl.isContextLost() ? null : painter;
+        return;
 
     painter = null;
 
@@ -390,19 +432,41 @@ function painterOf(): Painter | null
     canvas.height = shaderSize;
 
     const gl = canvas.getContext('webgl2', { antialias: false, depth: false });
-    const program = gl && programOf(gl, vertexSource, fragmentSource);
+    const program = gl && startProgram(gl, vertexSource, fragmentSource);
 
     if (!gl || !program)
-        return null;
+        return;
 
+    const parallel = gl.getExtension('KHR_parallel_shader_compile');
+
+    await until(() => gl.isContextLost() || !parallel || gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR));
+
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+        return;
+
+    gl.useProgram(program);
+    // One pixel, as the driver does the last of its work on the first draw.
+    gl.viewport(0, 0, 1, 1);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    const drawn = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+
+    gl.flush();
+    await until(() => gl.isContextLost() || !drawn || gl.getSyncParameter(drawn, gl.SYNC_STATUS) === gl.SIGNALED);
     painter = { gl, canvas, uniforms: Object.fromEntries(uniformNames.map((name) => [name, gl.getUniformLocation(program, name)])) as Painter['uniforms'] };
+}
 
-    return painter;
+/** The shader once it is ready; until then a cast shows its glow. */
+function painterOf(): Painter | null
+{
+    void prepareSpells();
+
+    return painter && !painter.gl.isContextLost() ? painter : null;
 }
 
 const elements: SpellElement[] = ['fire', 'frost', 'lightning', 'acid', 'radiant'];
 
-/** The glow each element shows without the shader. */
+/** The glow each element shows without the shader, or before it is ready. */
 const glows: Record<SpellElement, string> = { fire: '#ff6a1a', frost: '#8fd3ff', lightning: '#9bb8ff', acid: '#7cc832', radiant: '#ffe28a' };
 
 /**

@@ -53,7 +53,7 @@ import {
 import { propAt } from './props.ts';
 import { anchorAt, footprint, footprintCenter, footprintKeys, landingAt, partners } from './size.ts';
 import { stuckAt } from './spawn.ts';
-import { drawSpell, spellLife } from './spells.ts';
+import { drawSpell, prepareSpells, spellLife } from './spells.ts';
 import { drawLine, penWidths } from './drawings.ts';
 import { createTool, drawBox, drawMark, drawPropGhost, fingerGap, tokenFeet, type MapTool, type ToolId, type ToolPointer } from './tools.ts';
 import { insidePolygon, sightSegments, visibilityPolygon, type Segment } from './visibility.ts';
@@ -316,6 +316,10 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         throw new Error('This browser cannot draw on a canvas.');
 
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    if (!calm.matches)
+        void prepareSpells();
+
     let scenario: Scenario | null = null;
     let segments: Segment[] = [];
     /** Backgrounds and prop pictures by address, loaded once each. */

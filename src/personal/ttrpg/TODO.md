@@ -1,13 +1,20 @@
 # TTRPG: to do
 
 What is still to build, in order. Built items move to [PLAN.md](PLAN.md). Start one with
-`/feature` and its number. A new item takes the next free number: 82.
+`/feature` and its number. A new item takes the next free number: 83.
 
 ## Next
 
 **79. More realistic weather.** A pass over all five in `map/weather.ts`. Snow most: its drawn
 snowflakes look like a cartoon, and it seems to stutter (it is drawn at 30 frames a second, check if
 that is why). Intensity goes down to 5% instead of 10%. Still light on a phone.
+
+**82. Token numbers and blood in the new look.** In `map/render.ts`:
+
+- **AC and HP:** the label the GM sees on a token looks dated next to the rest of the app. Redraw it in
+  the new style, still readable at a glance and at any zoom, in every style and theme.
+- **Blood:** nicer looking, both on hurt tokens (the red and its drips) and on the ground (trails and
+  the pools under a body).
 
 ## Before prod
 

@@ -1,5 +1,5 @@
-/** A linked and picked shader program, or null where the browser cannot make one. */
-export function programOf(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram | null
+/** A shader program the browser is still making. Asking whether it linked waits until it is. */
+export function startProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram | null
 {
     const program = gl.createProgram();
 
@@ -17,7 +17,15 @@ export function programOf(gl: WebGL2RenderingContext, vertex: string, fragment: 
 
     gl.linkProgram(program);
 
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+    return program;
+}
+
+/** A linked and picked shader program, or null where the browser cannot make one. */
+export function programOf(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram | null
+{
+    const program = startProgram(gl, vertex, fragment);
+
+    if (!program || !gl.getProgramParameter(program, gl.LINK_STATUS))
         return null;
 
     gl.useProgram(program);

@@ -1324,10 +1324,11 @@ radiant) and it plays there on every screen, drawn in code, a few seconds long.
   elements at its far end (`components/SpellPicker.tsx`), until the next press, another tool or a
   pick. A pick plays the effect in that shape on every screen for three seconds, a line one cell
   wide (`drawSpell` in `map/spells.ts`):
-    - **Fire** bursts white-hot and billows outwards in ragged, crackling flames that throw sparks,
-      then burns down to a deep red.
-    - **Frost** lands in a blast of cold, a flash and a ring rushing out, then fronds of ice
-      grow and branch over a thin sheet, cold mist curling over it the whole time.
+    - **Fire** bursts white-hot and billows outwards in ragged, crackling flames that fill the
+      shape, then burns down to a deep red.
+    - **Frost** lands in a blast of cold, a flash and a ring rushing out with the ice
+      right under them, then cracks run through it, deep ones first and hairlines between them, cold
+      mist curling over it the whole time.
     - **Lightning** strikes forking bolts, each on its own beat, shooting out and dimming, with
       crackle flickering over the area, arcs crawling along the edge and the area lighting up on a
       strike.
@@ -1336,13 +1337,14 @@ radiant) and it plays there on every screen, drawn in code, a few seconds long.
     - **Radiant** lands in a blinding golden flash and two rings of light rushing out, then blazes
       with rays round a pulsing heart, motes rising and a halo spilling past the edge.
 - Each spreads out from where the shape starts, then fades. It is one WebGL2 fragment shader, the
-  renderer's first, painting a canvas off screen as big as the shape on screen, at most 1024
-  pixels, which the map's 2D canvas draws like a picture. Radiant is soft and drawn at half
-  that, a quarter of the cost, fire and acid at three quarters; frost's fronds and the bolts are
-  kept at least a pixel wide, so a big area stays smooth. Bolts have round ends, and every effect fades out before the
-  edge of its picture, so none is cut off in a straight line. Its noise is seeded by the cast's
+  renderer's first, painting a canvas off screen as big as the shape on screen, at most 1024 pixels,
+  which the map's 2D canvas draws like a picture. Radiant is soft and drawn at half that, a quarter
+  of the cost, fire and acid at three quarters; frost's cracks and the bolts are kept at least a
+  pixel wide, so a big area stays smooth. Bolts have round ends, and every effect fades out before
+  the edge of its picture, so none is cut off in a straight line. Its noise is seeded by the cast's
   time, so every screen plays the same one; a 20 ft area costs 2 to 5 ms a frame at 4K. Reduced
-  motion, or no WebGL2, shows a glow over the shape alone, fading in and out.
+  motion, or no WebGL2, shows a glow over the shape alone, fading in and out. The shader is made in
+  the background as the map opens (`prepareSpells`), so the first cast does not freeze the page.
 - Anyone who may measure may cast, the GM and the players at the table. The last cast is one row
   per session in `casts` (`play.cast`, `play.spell`), played like a ping, at most 20 a minute
   per person (`cast` in `convex/limits.ts`). The demo plays it on its own screen.
@@ -1787,10 +1789,11 @@ nothing.
 - **Fire:** has the force, but is too smooth. It should crackle, with sparks and ragged flames.
 - **Lightning and radiant:** already good, a small touch at most.
 
-- **Built.** Frost grows as branching fronds instead of cracks, acid is a thin film of liquid instead of
-  a cloud, and fire has ragged flames, flares and sparks, see 36. Lightning's glow no longer ends in
-  faint straight lines on a big area. On a laptop's built-in graphics a 900 pixel circle takes 2 ms a
-  frame for fire and acid, 1 ms more than before at most, and 3 ms for frost, as before.
+- **Built.** Frost has bent, splintering cracks that spread with the ice instead of square ones,
+  acid is a thin film of liquid instead of a cloud, and fire has two layers of ragged flames, with
+  no gaps, and flares, see 36. Lightning's glow no longer ends in faint straight lines on a big
+  area. On a laptop's built-in graphics a 900 pixel circle takes 2 ms a frame for acid, 3 ms for
+  fire and 4 to 5 ms for frost, 1 to 2 ms more than before.
 
 **80. Tidy new map buttons.** Blank, Import, Picture and Add maps under the map names in Edit
 (`ttrpg-scenarios__new` in `components/ScenarioList.tsx`) are four loose buttons, out of line. They
