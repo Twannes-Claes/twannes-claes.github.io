@@ -6,7 +6,8 @@ import type { Scenario } from '../types';
 
 import { api, internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
-import { maxSoundBytes, maxSounds } from '../content/limits';
+import { maxNotes, maxSoundBytes, maxSounds } from '../content/limits';
+import { stashWorth } from '../content/loot';
 import schema from './schema';
 
 /*
@@ -211,7 +212,7 @@ describe('invisible', () =>
 {
     const invisible = [{ id: 'invisible' }];
 
-    type Table = Awaited<ReturnType<typeof table>>;
+
     const namesFor = async (as: Table['aliceAs'], sessionId: Id<'sessions'>, asPlayer?: boolean) =>
         ((await as.query(api.play.tokens, { sessionId, asPlayer })) ?? []).map((token) => token.name).sort();
 
@@ -1179,5 +1180,209 @@ describe('rest', () =>
 
         expect((await tokenAt(bobToken))?.hp).toBe(20);
         expect((await tokenAt(goblin))?.hp).toBe(2);
+    });
+});
+
+type Table = Awaited<ReturnType<typeof table>>;
+
+/** Carol, signed in with Discord, at the table as her saved character Vex. */
+async function carolJoins({ t, sessionId }: Table)
+{
+    const carol = await t.run((ctx) => ctx.db.insert('users', { name: 'Carol' }));
+    const carolAs = t.withIdentity({ subject: `${carol}|test` });
+    const vex = { name: 'Vex', color: '#3366ff', size: 'medium' as const, maxHp: 20, ac: 14, perception: 12 };
+    const characterId = await carolAs.mutation(api.characters.save, vex);
+    const join = () => carolAs.mutation(api.play.join, { sessionId, password, ...vex, characterId });
+
+    return { carolAs, characterId, join, carolToken: await join() };
+}
+
+describe('player notes', () =>
+{
+    const secret = 'The mayor is a vampire';
+
+    test('only the character\'s own player reads and writes them', async () =>
+    {
+        const at = await table();
+        const { t, gmAs, aliceAs, strangerAs, sessionId } = at;
+        const { carolAs, characterId } = await carolJoins(at);
+        const dave = await t.run((ctx) => ctx.db.insert('users', { name: 'Dave' }));
+        const others = [gmAs, aliceAs, strangerAs, t.withIdentity({ subject: `${dave}|test` }), t];
+
+        await carolAs.mutation(api.notes.save, { characterId, text: secret, from: 0 });
+        expect((await carolAs.query(api.notes.mine, { characterId }))?.text).toBe(secret);
+
+        for (const other of others)
+        {
+            expect(await other.query(api.notes.mine, { characterId })).toBeNull();
+            await expect(other.mutation(api.notes.save, { characterId, text: 'Mine now', from: 1 })).rejects.toThrow();
+        }
+
+        expect((await carolAs.query(api.notes.mine, { characterId }))?.text).toBe(secret);
+
+        // Nothing else the GM or the table gets holds them, or says which character has some.
+        const heard = JSON.stringify([
+            await gmAs.query(api.play.status, { sessionId: sessionId as string }),
+            await gmAs.query(api.play.tokens, { sessionId }),
+            await aliceAs.query(api.play.tokens, { sessionId }),
+            await gmAs.query(api.chat.list, { sessionId }),
+            await gmAs.query(api.loot.list, { sessionId }),
+            await carolAs.query(api.characters.mine, {}),
+        ]);
+
+        expect(heard).not.toContain(secret);
+        expect((await carolAs.query(api.play.status, { sessionId: sessionId as string }))?.characterId).toBe(characterId);
+        expect((await aliceAs.query(api.play.status, { sessionId: sessionId as string }))?.characterId).toBeNull();
+        expect((await gmAs.query(api.play.status, { sessionId: sessionId as string }))?.characterId).toBeNull();
+    });
+
+    test('outlive the session, and go with the character', async () =>
+    {
+        const at = await table();
+        const { carolAs, characterId } = await carolJoins(at);
+
+        await carolAs.mutation(api.notes.save, { characterId, text: secret, from: 0 });
+        await at.gmAs.mutation(api.play.end, { sessionId: at.sessionId });
+        expect((await carolAs.query(api.notes.mine, { characterId }))?.text).toBe(secret);
+        await carolAs.mutation(api.characters.remove, { characterId });
+        expect(await at.t.run((ctx) => ctx.db.query('notes').collect())).toEqual([]);
+    });
+
+    test('keep what two devices wrote, and have a limit', async () =>
+    {
+        const at = await table();
+        const { carolAs, characterId } = await carolJoins(at);
+
+        expect(await carolAs.mutation(api.notes.save, { characterId, text: 'From the laptop', from: 0 })).toBe(1);
+        expect(await carolAs.mutation(api.notes.save, { characterId, text: 'From the phone', from: 0 })).toBeNull();
+        expect((await carolAs.query(api.notes.mine, { characterId }))?.text).toBe('From the laptop\n\nFrom the phone');
+        // The same writing sent twice, as after a save whose answer never came.
+        expect(await carolAs.mutation(api.notes.save, { characterId, text: 'From the laptop\n\nFrom the phone, more', from: 0 })).toBe(3);
+        await expect(carolAs.mutation(api.notes.save, { characterId, text: 'x'.repeat(maxNotes + 1), from: 3 })).rejects.toThrow(/under/);
+    });
+});
+
+describe('loot', () =>
+{
+    const things = async ({ gmAs, sessionId }: Table) => (await gmAs.query(api.loot.list, { sessionId }))?.things ?? [];
+    const owners = async (at: Table) => (await things(at)).map((thing) => [thing.text, thing.owner?.name ?? 'Party']);
+    const idOf = async (at: Table, text: string) => (await things(at)).find((thing) => thing.text === text)?.id ?? '';
+
+    test('anyone at the table adds, takes and puts back, and the chat says so', async () =>
+    {
+        const at = await table();
+        const { aliceAs, bobAs, gmAs, strangerAs, sessionId, aliceToken, bobToken } = at;
+
+        await aliceAs.mutation(api.loot.change, { sessionId, change: { kind: 'add', text: 'rope' } });
+        await bobAs.mutation(api.loot.change, { sessionId, change: { kind: 'add', text: 'Gem', to: bobToken } });
+        await expect(aliceAs.mutation(api.loot.change, { sessionId, change: { kind: 'add', text: 'Curse', to: bobToken } })).rejects.toThrow(/Only the GM/);
+
+        const rope = await idOf(at, 'Rope');
+
+        await aliceAs.mutation(api.loot.change, { sessionId, change: { kind: 'take', id: rope } });
+        expect(await owners(at)).toEqual([['Rope', 'Alice'], ['Gem', 'Bob']]);
+        expect((await bobAs.query(api.loot.list, { sessionId }))?.things[0].owner?.tokenId).toBe(aliceToken);
+        await aliceAs.mutation(api.loot.change, { sessionId, change: { kind: 'back', id: rope } });
+        await aliceAs.mutation(api.loot.change, { sessionId, change: { kind: 'gold', by: 30 } });
+        await expect(bobAs.mutation(api.loot.change, { sessionId, change: { kind: 'gold', by: -31 } })).rejects.toThrow(/30 GP/);
+
+        expect((await gmAs.query(api.chat.list, { sessionId })).map((message) => `${message.name} ${message.text}`)).toEqual(['Alice added Rope', 'Bob picked up Gem', 'Alice took Rope', 'Alice put Rope back', 'Alice added 30 GP, 30 GP in all']);
+
+        expect(await strangerAs.query(api.loot.list, { sessionId })).toBeNull();
+        await expect(strangerAs.mutation(api.loot.change, { sessionId, change: { kind: 'gold', by: 1 } })).rejects.toThrow(/Join/);
+    });
+
+    test('a player cannot touch another\'s things or change a line, the GM can do it all', async () =>
+    {
+        const at = await table();
+        const { aliceAs, bobAs, gmAs, sessionId, aliceToken, bobToken } = at;
+
+        await bobAs.mutation(api.loot.change, { sessionId, change: { kind: 'add', text: 'Gem', to: bobToken } });
+
+        const id = await idOf(at, 'Gem');
+
+        for (const change of [{ kind: 'take', id }, { kind: 'back', id }, { kind: 'remove', id }, { kind: 'edit', id, text: 'Glass' }, { kind: 'edit', id, text: 'Gem', to: aliceToken }] as const)
+            await expect(aliceAs.mutation(api.loot.change, { sessionId, change })).rejects.toThrow();
+
+        // Not even their own, only take and put back.
+        await expect(bobAs.mutation(api.loot.change, { sessionId, change: { kind: 'remove', id } })).rejects.toThrow(/Only the GM/);
+        expect(await owners(at)).toEqual([['Gem', 'Bob']]);
+
+        await gmAs.mutation(api.loot.change, { sessionId, change: { kind: 'edit', id, text: 'Ruby', to: aliceToken } });
+        expect(await owners(at)).toEqual([['Ruby', 'Alice']]);
+        await gmAs.mutation(api.loot.change, { sessionId, change: { kind: 'edit', id, text: 'Ruby' } });
+        expect(await owners(at)).toEqual([['Ruby', 'Party']]);
+        await gmAs.mutation(api.loot.change, { sessionId, change: { kind: 'remove', id } });
+        expect(await owners(at)).toEqual([]);
+    });
+
+    test('a thing can have a value, only the GM changes it', async () =>
+    {
+        const at = await table();
+        const { aliceAs, gmAs, sessionId } = at;
+
+        await aliceAs.mutation(api.loot.change, { sessionId, change: { kind: 'add', text: 'Ruby', value: 50 } });
+        await aliceAs.mutation(api.loot.change, { sessionId, change: { kind: 'add', text: 'Letter' } });
+        expect((await things(at)).map((thing) => thing.value)).toEqual([50, undefined]);
+        await expect(aliceAs.mutation(api.loot.change, { sessionId, change: { kind: 'add', text: 'Debt', value: -5 } })).rejects.toThrow(/in GP/);
+
+        // The stash counts as party gold, but only coins can be spent.
+        await aliceAs.mutation(api.loot.change, { sessionId, change: { kind: 'gold', by: 10 } });
+        expect(stashWorth(await things(at))).toBe(50);
+        await expect(aliceAs.mutation(api.loot.change, { sessionId, change: { kind: 'gold', by: -11 } })).rejects.toThrow(/10 GP in coins/);
+
+        // It keeps its value when taken, and loses it when the GM clears it.
+        await aliceAs.mutation(api.loot.change, { sessionId, change: { kind: 'take', id: await idOf(at, 'Ruby') } });
+        expect((await things(at))[0].value).toBe(50);
+        expect(stashWorth(await things(at))).toBe(0);
+        await gmAs.mutation(api.loot.change, { sessionId, change: { kind: 'edit', id: await idOf(at, 'Letter'), text: 'Letter', value: 5 } });
+        await gmAs.mutation(api.loot.change, { sessionId, change: { kind: 'edit', id: await idOf(at, 'Letter'), text: 'Letter' } });
+        expect((await things(at))[1].value).toBeUndefined();
+        expect((await gmAs.query(api.chat.list, { sessionId })).map((message) => message.text)).toEqual(['added Ruby (50 GP)', 'added Letter', 'added 10 GP, 60 GP in all', 'took Ruby', 'changed Letter to Letter (5 GP)', 'changed Letter (5 GP) to Letter']);
+    });
+
+    test('silver and copper are the two decimals, and add up exactly', async () =>
+    {
+        const { aliceAs, gmAs, sessionId } = await table();
+        const pay = (by: number) => aliceAs.mutation(api.loot.change, { sessionId, change: { kind: 'gold', by } });
+
+        await pay(0.1);
+        await pay(0.2);
+        await pay(12.04);
+        await pay(-0.34);
+        expect((await gmAs.query(api.loot.list, { sessionId }))?.gold).toBe(12);
+        expect((await gmAs.query(api.chat.list, { sessionId })).at(-1)?.text).toBe('spent 0.34 GP, 12 GP left');
+        await expect(pay(0.005)).rejects.toThrow(/two decimals/);
+    });
+
+    test('a saved character finds its things again, an anonymous one\'s go to the party', async () =>
+    {
+        const at = await table();
+        const { t, aliceAs, gmAs, sessionId, aliceToken } = at;
+        const { carolAs, join, carolToken } = await carolJoins(at);
+
+        if (!carolToken)
+            throw new Error('Carol could not join.');
+
+        await carolAs.mutation(api.loot.change, { sessionId, change: { kind: 'add', text: 'Sword', to: carolToken } });
+        await aliceAs.mutation(api.loot.change, { sessionId, change: { kind: 'add', text: 'Shield', to: aliceToken } });
+        await aliceAs.mutation(api.loot.change, { sessionId, change: { kind: 'gold', by: 50 } });
+        await gmAs.mutation(api.play.end, { sessionId });
+
+        expect(await owners(at)).toEqual([['Sword', 'Vex'], ['Shield', 'Party']]);
+        expect((await gmAs.query(api.loot.list, { sessionId }))?.gold).toBe(50);
+        expect(await gmAs.query(api.chat.list, { sessionId })).toEqual([]);
+
+        // The GM rewords it while Vex is away, and it stays with Vex.
+        await gmAs.mutation(api.loot.change, { sessionId, change: { kind: 'edit', id: await idOf(at, 'Sword'), text: 'Long sword', to: carolToken } });
+        await gmAs.mutation(api.play.start, { sessionId, password, scenarioId: cave.id, freshFog: true });
+
+        const again = await join();
+
+        expect((await things(at))[0].owner).toEqual({ tokenId: again, name: 'Vex' });
+        await carolAs.mutation(api.loot.change, { sessionId, change: { kind: 'back', id: await idOf(at, 'Long sword') } });
+
+        await gmAs.mutation(api.sessions.remove, { sessionId });
+        expect(await t.run((ctx) => ctx.db.query('loot').collect())).toEqual([]);
     });
 });

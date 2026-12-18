@@ -1,9 +1,10 @@
 import { useState } from 'react';
 
-import type { ChatMessage, Decal, DiceRoll, Drawing, FogSettings, GameSystem, GroupCheck, Initiative, Live, LoggedHit, Ping, Point, Preset, Scenario, SharedHit, Sound, Spell, Token, Track } from '../types';
+import type { ChatMessage, Decal, DiceRoll, Drawing, FogSettings, GameSystem, GroupCheck, Initiative, Live, LoggedHit, Loot, Ping, Point, Preset, Scenario, SharedHit, Sound, Spell, Token, Track } from '../types';
 
 import { cleanConditions } from '../content/conditions';
 import { byName, listName, tokenName } from '../content/limits';
+import { changedLoot } from '../content/loot';
 import { videoId } from '../content/music';
 import { demoTokens } from '../content/scenarios';
 import { demoOgrePreset } from '../content/statBlocks';
@@ -87,6 +88,7 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
     const [check, setCheck] = useState<GroupCheck | null>(null);
     const [rolls, setRolls] = useState<DiceRoll[]>([]);
     const [chat, setChat] = useState<ChatMessage[]>([]);
+    const [loot, setLoot] = useState<Loot>({ gold: 0, things: [] });
     // Each on the map it was drawn on.
     const [drawings, setDrawings] = useState<(Drawing & { scenarioId: string })[]>([]);
     const [fogLook, setFogLook] = useState<FogSettings>(defaultFogSettings);
@@ -198,6 +200,8 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
         move: (id, to, path) => change(id, (token) => ({ ...token, ...to, ...(path ? walkFromNow(path) : {}) })),
         kick: (id) =>
         {
+            // Back to the party, like those of an anonymous player, see releaseLoot in convex/loot.ts.
+            setLoot((current) => ({ ...current, things: current.things.map((thing) => (thing.owner?.tokenId === id ? { ...thing, owner: undefined } : thing)) }));
             setTokens((current) => current.filter((token) => token.id !== id));
 
             return done();
@@ -376,6 +380,25 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
         deleteChat: (id) =>
         {
             setChat((current) => current.filter((message) => message.id !== id));
+
+            return done();
+        },
+        loot,
+        // As the GM, and said in the chat, as convex/loot.ts does.
+        changeLoot: (change) =>
+        {
+            const to = 'to' in change ? tokens.find((token) => token.id === change.to) : undefined;
+            const changed = changedLoot(loot, change, { actor: null, to: to && { tokenId: to.id, name: to.name }, id: crypto.randomUUID() });
+
+            if (typeof changed === 'string')
+                return Promise.reject(new Error(changed));
+
+            const { gold, things, said } = changed;
+
+            setLoot({ gold, things });
+
+            if (said)
+                setChat((current) => [...current, { id: crypto.randomUUID(), name: 'GM', color: gm, byGm: true, text: said, handout: false, mine: true, loot: true }].slice(-50));
 
             return done();
         },

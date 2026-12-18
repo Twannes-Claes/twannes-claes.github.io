@@ -1,5 +1,6 @@
 import { useConvexAuth } from '@convex-dev/auth/react';
 import { useConvex, useMutation, useQuery } from 'convex/react';
+import type { FunctionArgs } from 'convex/server';
 import { ConvexError } from 'convex/values';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -155,6 +156,8 @@ function Session({ sessionId, debug }: SessionEditorProps)
     const chat = useQuery(api.chat.list, hosting ? { sessionId: id } : 'skip');
     const sendChat = useMutation(api.chat.send);
     const removeChat = useMutation(api.chat.remove);
+    const loot = useQuery(api.loot.list, hosting ? { sessionId: id } : 'skip');
+    const changeLoot = useMutation(api.loot.change);
     const startSession = useMutation(api.play.start);
     const endSession = useMutation(api.play.end);
     const freezeSession = useMutation(api.play.freeze);
@@ -293,6 +296,8 @@ function Session({ sessionId, debug }: SessionEditorProps)
 
                         }),
                 ),
+            loot: loot ?? null,
+            changeLoot: (change) => friendly(changeLoot({ sessionId: id, change: change as FunctionArgs<typeof api.loot.change>['change'] })),
             upNext: status.upNext,
             setUpNext: (on) => friendly(setUpNext({ sessionId: id, upNext: on })),
             presets: presets ?? noPresets,

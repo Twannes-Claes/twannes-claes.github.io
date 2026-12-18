@@ -23,6 +23,10 @@ const rates = {
     roll: { max: 30, window: minute },
     /** Chat messages and handouts, see chat.ts. */
     chat: { max: 30, window: minute },
+    /** Changes to the loot, each with a line in the chat, see loot.ts. */
+    loot: { max: 30, window: minute },
+    /** Notes saved while typing, at most one every 1.5 seconds, see useNotes.ts. */
+    note: { max: 60, window: minute },
     /** A player's pictures in the chat, on top of chat: each one is stored, see chat.allowPicture. */
     picture: { max: 10, window: 10 * minute },
     /** Spell effects, each played on every screen for a few seconds, see play.cast. */

@@ -12,6 +12,7 @@ import { requireHost, requireSession } from './access';
 import { clearChat } from './chat';
 import { clearRolls } from './dice';
 import { clearHitLog } from './hitLog';
+import { clearLoot } from './loot';
 import { regrid } from './play';
 import { scenarioValidator, systemValidator } from './schema';
 import { refreshSight, tokensOf } from './sight';
@@ -264,6 +265,7 @@ export const remove = mutation({
         await clearRolls(ctx, sessionId);
         await clearHitLog(ctx, sessionId);
         await clearChat(ctx, sessionId);
+        await clearLoot(ctx, sessionId);
         await ctx.db.delete('sessions', sessionId);
 
         return null;

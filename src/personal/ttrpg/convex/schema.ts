@@ -56,6 +56,14 @@ export const checkValidator = v.object({
 /** A condition on a token, see Condition in types.ts. */
 export const conditionValidator = v.object({ id: v.string(), value: v.optional(v.number()) });
 
+/** One change to the loot, see LootChange in types.ts. */
+export const lootChangeValidator = v.union(
+    v.object({ kind: v.literal('add'), text: v.string(), value: v.optional(v.number()), to: v.optional(v.id('tokens')) }),
+    v.object({ kind: v.literal('edit'), id: v.string(), text: v.string(), value: v.optional(v.number()), to: v.optional(v.id('tokens')) }),
+    v.object({ kind: v.union(v.literal('take'), v.literal('back'), v.literal('remove')), id: v.string() }),
+    v.object({ kind: v.literal('gold'), by: v.number() }),
+);
+
 /** A token as stored, see the tokens table. */
 export const tokenValidator = v.object({
     sessionId: v.id('sessions'),
@@ -465,9 +473,25 @@ export default defineSchema({
         handout: v.boolean(),
         /** A picture sent in the chat or as a handout, deleted with it. */
         storageId: v.optional(v.id('_storage')),
+        /** What they did with the loot, said by the app, see say in chat.ts. */
+        loot: v.optional(v.boolean()),
     })
         .index('by_sessionId_and_handout', ['sessionId', 'handout'])
         .index('by_storageId', ['storageId']),
+    /** The party's gold and at most maxLoot things, one row per session, kept when it ends, see loot.ts. */
+    loot: defineTable({
+        sessionId: v.id('sessions'),
+        gold: v.number(),
+        things: v.array(
+            v.object({
+                id: v.string(),
+                text: v.string(),
+                value: v.optional(v.number()),
+                /** None for the party's. The saved character, if it is one, finds its things again. */
+                owner: v.optional(v.object({ tokenId: v.id('tokens'), characterId: v.optional(v.id('characters')), name: v.string() })),
+            }),
+        ),
+    }).index('by_sessionId', ['sessionId']),
     /** How often each player did something lately, so a script cannot spam it, see limits.ts. */
     limits: defineTable({
         /** None for the count every anonymous player shares, see spend in limits.ts. */
@@ -557,6 +581,13 @@ export default defineSchema({
     })
         .index('by_userId', ['userId'])
         .index('by_avatarId', ['avatarId']),
+    /** A player's private notes for a saved character, which only they can read, see notes.ts. */
+    notes: defineTable({
+        characterId: v.id('characters'),
+        text: v.string(),
+        /** One higher with every save, so one from another device is noticed. */
+        version: v.number(),
+    }).index('by_characterId', ['characterId']),
     /** A saved character's summons and companions, which come along to every table, see summons.ts. */
     companions: defineTable({
         characterId: v.id('characters'),

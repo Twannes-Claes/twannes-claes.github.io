@@ -490,6 +490,9 @@ export interface Live
     sendChat: (message: ChatSend) => Promise<void>;
     /** The GM takes a message out of the chat. */
     deleteChat: (id: string) => Promise<void>;
+    /** The session's loot, also before it starts. Null until it has loaded. */
+    loot: Loot | null;
+    changeLoot: (change: LootChange) => Promise<void>;
     /** Whoever comes after the current turn hears so. */
     upNext: boolean;
     setUpNext: (on: boolean) => Promise<void>;
@@ -610,7 +613,52 @@ export interface ChatMessage
     byGm: boolean;
     /** Sent from this account. */
     mine: boolean;
+    /** Not written but said by the app, behind the name: what they did with the loot. */
+    loot?: boolean;
 }
+
+/**
+ * The player's character a thing is with. The token is the one it had when it got the thing or last
+ * joined, so it can be gone while its player is away, see releaseLoot in convex/loot.ts.
+ */
+export interface LootOwner
+{
+    tokenId: string;
+    name: string;
+}
+
+/** A line of the loot: the party's, or with an owner one character's. */
+export interface LootThing
+{
+    id: string;
+    text: string;
+    /** What it is worth in GP, missing when nobody said. */
+    value?: number;
+    owner?: LootOwner;
+}
+
+/** What the party has, see Loot in PLAN.md. */
+export interface Loot
+{
+    /**
+     * In coins, in GP: the first decimal is silver, the second copper. The party's gold as shown
+     * also counts the stash, see stashWorth in content/loot.ts.
+     */
+    gold: number;
+    things: LootThing[];
+}
+
+/**
+ * One change to the loot, see content/loot.ts for who may. to is a player's token, or none for the
+ * party. Take and back are a player's own, the GM edits instead.
+ */
+export type LootChange =
+    | { kind: 'add'; text: string; value?: number; to?: string }
+    | { kind: 'edit'; id: string; text: string; value?: number; to?: string }
+    | { kind: 'take'; id: string }
+    | { kind: 'back'; id: string }
+    | { kind: 'remove'; id: string }
+    | { kind: 'gold'; by: number };
 
 /** What the chat sends: to everyone, or a whisper to one player's token or the GM. Handouts are the GM's. */
 export interface ChatSend

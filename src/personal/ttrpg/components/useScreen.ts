@@ -81,11 +81,18 @@ export function useWakeLock(active: boolean)
     }, [active]);
 }
 
+/** Whether the cursor is in a field to write in, rather than on a slider or a switch. */
+function isWriting(): boolean
+{
+    return document.activeElement?.matches('textarea, input:not([type="range"], [type="checkbox"], [type="radio"], [type="file"])') ?? false;
+}
+
 /**
  * True once there has been no mouse, touch or key for a while, false again on any of them. Like
  * waking a phone, a press on the map while idle only brings the controls back: the faded
  * controls let presses through, so without this a tap on the table screen meant for a button
  * would open a door or pan the map instead. A mouse wakes them on moving, before it clicks.
+ * Never while writing, as hiding a panel throws away what is half typed in it.
  */
 export function useIdle(after: number, active: boolean): boolean
 {
@@ -101,6 +108,13 @@ export function useIdle(after: number, active: boolean): boolean
 
         const sleep = () =>
         {
+            if (isWriting())
+            {
+                timer = window.setTimeout(sleep, after);
+
+                return;
+            }
+
             asleep = true;
             setIdle(true);
         };

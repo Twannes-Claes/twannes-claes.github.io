@@ -62,6 +62,13 @@ export async function clearChat(ctx: MutationCtx, sessionId: Id<'sessions'>)
     await trim(ctx, sessionId, true, 0);
 }
 
+/** A line the app says in someone's name, what they did with the loot. mine is null for the GM. */
+export async function say(ctx: MutationCtx, sessionId: Id<'sessions'>, userId: Id<'users'>, mine: Doc<'tokens'> | null, text: string)
+{
+    await ctx.db.insert('messages', { sessionId, userId, name: mine ? mine.name : 'GM', color: mine?.color, text, handout: false, loot: true });
+    await trim(ctx, sessionId, false, maxMessages);
+}
+
 /**
  * The chat oldest first, for the host and the players. The host gets every whisper, but players'
  * to each other when the table keeps those private, a player what is for everyone and the
@@ -105,6 +112,7 @@ export const list = query({
                 handout: doc.handout,
                 byGm: doc.userId === session.ownerId,
                 picture: doc.storageId,
+                loot: doc.loot,
                 // A player who joins again on a new sign-in has a new account, so their own lines
                 // are also known by their character. Only where a line sits, never who sees it.
                 mine: doc.userId === userId || (mine !== null && doc.userId !== session.ownerId && doc.name === mine.name),

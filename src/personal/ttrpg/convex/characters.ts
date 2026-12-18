@@ -10,6 +10,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { requireAccount } from './access';
 import { limit } from './limits';
+import { clearNotes } from './notes';
 import { storedPicture } from './pictures';
 import { maxAvatarBytes } from './play';
 import { sizeValidator } from './schema';
@@ -97,7 +98,7 @@ export async function saveCharacter(ctx: MutationCtx, userId: Id<'users'>, chara
 }
 
 /**
- * A player deletes a saved character, its picture and its saved summons. A token at a table joined
+ * A player deletes a saved character, its picture, its notes and its saved summons. A token at a table joined
  * as it keeps playing, with its initial in place of the picture.
  */
 export const remove = mutation({
@@ -114,6 +115,7 @@ export const remove = mutation({
             await dropFile(ctx, character.avatarId);
 
         await ctx.db.delete('characters', characterId);
+        await clearNotes(ctx, characterId);
 
         // Its summons go with it, see summons.ts; at a table they stay until the session ends.
         const companions = await ctx.db
@@ -154,7 +156,8 @@ function cleanName(name: string): string
     return clean;
 }
 
-async function ownCharacter(ctx: QueryCtx, userId: Id<'users'>, characterId: Id<'characters'>): Promise<Doc<'characters'>>
+/** A character of the player's own, or an error for the page to show. */
+export async function ownCharacter(ctx: QueryCtx, userId: Id<'users'>, characterId: Id<'characters'>): Promise<Doc<'characters'>>
 {
     const character = await ctx.db.get('characters', characterId);
 

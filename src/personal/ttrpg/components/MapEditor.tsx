@@ -37,6 +37,7 @@ import { ChatPanel } from './ChatPanel';
 import { DicePanel } from './DicePanel';
 import { InitiativePanel } from './InitiativePanel';
 import { LiveControls, Players } from './LiveControls';
+import { LootList } from './LootList';
 import { MapCanvas } from './MapCanvas';
 import { MonsterList, Monsters } from './Monsters';
 import { MoveSheet } from './MoveSheet';
@@ -591,6 +592,9 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const chatUnread = useUnread(chat, panel === 'chat');
     const sendChat = (message: ChatSend) => chatting.sendChat(message);
     const deleteChat = (id: string) => report(chatting.deleteChat(id));
+    // The session's own also before it starts, when its players are not there yet: the tokens shown
+    // are this tab's test players.
+    const lootPlayers = live && !live.live ? [] : shown.filter((token) => token.kind === 'player' && !token.summonOf);
     const upNext = session.upNext;
     const setUpNext = (on: boolean) => report(session.setUpNext(on));
     const clearDecals = () => report(table.clearDecals());
@@ -1410,6 +1414,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     host={mode === 'gm'}
                     onDelete={mode === 'gm' ? deleteChat : undefined}
                     players={mode === 'gm' ? shown.filter((token) => token.kind === 'player' && !token.summonOf) : []}
+                    loot={<LootList loot={session.loot} host={mode === 'gm'} players={lootPlayers} onChange={(change) => session.changeLoot(change)} />}
                     onClose={() => setPanel(null)}
                 />
             )}

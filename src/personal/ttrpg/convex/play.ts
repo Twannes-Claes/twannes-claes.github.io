@@ -24,6 +24,7 @@ import { clearChat } from './chat';
 import { clearRolls } from './dice';
 import { clearHitLog, logHit, standing } from './hitLog';
 import { limit, spend } from './limits';
+import { claimLoot, releaseLoot } from './loot';
 import { bloodSettingsValidator, conditionValidator, fogSettingsValidator, initiativeValidator, sizeValidator } from './schema';
 import { refreshSight, shownTo, tokensOf, tokensOn } from './sight';
 import { bringCompanions, controllerOf, dropSummonsOf } from './summons';
@@ -171,7 +172,7 @@ function forgetFog(ctx: MutationCtx, doc: Doc<'fog'>)
  * The session, for its host or a player who joined it. Null for anyone else, and for a session
  * that is gone: the pages follow these queries live, so they show a message rather than fail.
  */
-async function memberOf(ctx: QueryCtx, sessionId: Id<'sessions'>): Promise<Doc<'sessions'> | null>
+export async function memberOf(ctx: QueryCtx, sessionId: Id<'sessions'>): Promise<Doc<'sessions'> | null>
 {
     const userId = await getAuthUserId(ctx);
     const session = await ctx.db.get('sessions', sessionId);
@@ -314,6 +315,8 @@ export const status = query({
             frozen: session.frozen === true,
             activeScenarioId: session.activeScenarioId ?? null,
             mine: mine ? mine._id : null,
+            // Only a saved one, for its notes, see notes.ts.
+            characterId: mine?.characterId ?? null,
             kicked: session.kicked?.includes(userId) === true,
             fogLook: session.fogLook ?? null,
             blood: session.blood ?? null,
@@ -714,6 +717,9 @@ export const join = mutation({
 
             await ctx.db.patch('tokens', existing._id, { name: character, color, size, ...at, ...stats, initiative: stats.initiative, ...kept });
 
+            if (saved)
+                await claimLoot(ctx, sessionId, saved._id, existing._id, character);
+
             return existing._id;
         }
 
@@ -751,6 +757,7 @@ export const join = mutation({
             if (owner)
                 await bringCompanions(ctx, owner, saved._id);
 
+            await claimLoot(ctx, sessionId, saved._id, tokenId, character);
         }
 
         await refreshSight(ctx, sessionId, scenario);
@@ -1979,11 +1986,17 @@ export async function dropDraftOf(ctx: MutationCtx, tokenId: Id<'tokens'>)
 
 }
 
-/** Takes a token off the table with its own picture. A saved character's or companion's stays. */
+/**
+ * Takes a token off the table with its own picture. A saved character's or companion's stays. What
+ * happens to a player's things is in releaseLoot in loot.ts.
+ */
 export async function dropToken(ctx: MutationCtx, token: Doc<'tokens'>)
 {
     if (token.avatarId)
         await dropFile(ctx, token.avatarId);
+
+    if (token.kind === 'player' && !token.summonOf)
+        await releaseLoot(ctx, token);
 
     await ctx.db.delete('tokens', token._id);
     await dropDraftOf(ctx, token._id);

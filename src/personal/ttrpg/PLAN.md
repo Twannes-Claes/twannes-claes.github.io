@@ -1649,10 +1649,28 @@ there. A ping only flashes where it is, so whoever looks elsewhere misses it.
 
 **66. Player notes.** A private notepad per character on the phone, kept between sessions.
 
+- **Built.** Your notes in the Me tab, for a player signed in with Discord on a saved character, up to
+  5000 letters. It saves 1.5 seconds after the last letter. Until the server has it the text is kept in
+  the browser (`useNotes.ts`), so a lost connection or a closed page loses nothing. Written on two
+  devices at once, both texts are kept. The notes are a table of their own that only the two calls in
+  `convex/notes.ts` open, both for the character's own player alone. They go with the character.
+
 **67. Loot.** A Loot tab beside Chat and Handouts: the party's gold, then a list of things, each
 the party's or one character's. Anyone adds a line. A player takes a thing from the party or puts
 it back, and the chat says so, so the GM always knows. The GM can change every line. It is kept
 when the session ends.
+
+- **Built.** The Loot tab (`LootList.tsx`), in the demo too. Anyone adds or spends gold, adds a line for
+  the party or themselves, takes from the party and puts their own back. Changing, giving and removing
+  is the GM's. Every change is a quiet line in the chat. The rules are in `content/loot.ts`, for the
+  server and the demo alike. At most 100 lines of 100 letters, and 30 changes a minute each.
+- **When a token leaves**, by leaving, a kick or End session: a saved character keeps its things under
+  its name and has them again when it joins. An anonymous one cannot be known again, so its things go
+  back to the party. The GM can always move what belongs to someone away.
+- **Since then:** a thing can have a value in gold, or none. The list is in two parts: Stash, which
+  anyone takes from, and Carried, what each character has. Party gold is the coins plus what the stash
+  is worth, so it drops when a thing is taken. Only coins can be spent. A value without a name adds coins.
+  Amounts are in GP with two decimals, silver and copper: 12.34 GP is 12 gold, 3 silver and 4 copper.
 
 **68. Feedback in the main menu.** A folded Feedback card just above Look, with the form the gear
 already has (`ReportGroup` in `components/Report.tsx`), for anyone signed in, players too. Today a
@@ -1680,6 +1698,34 @@ corner stay. The phones and the Player view inside the GM's own window keep thei
 
 - **Built.** The table screen has no bar, and no longer loads the rolls or the chat. With no Dice,
   Chat or Health button there, no panel but Move or Cancel can open on it.
+
+**71. Played sessions.** Playing never changes a prepared session, so it can be run again with other
+people, and a game can stop and go on later.
+
+- Start on a prepared session copies it, with its maps, monsters and settings, into a new one under
+  **Played sessions**, named after it with the date. The table plays in the copy. Start again makes a
+  fresh copy.
+- Closing the table replaces End session: players go offline, and everything stays, their tokens, HP,
+  conditions, places, monsters, fog, loot and chat. Only Delete removes it.
+- Continue opens the same table again with the same QR code, and players find their token where they
+  left it: with Discord on any phone, without an account in the same browser.
+- Closing a table no player ever joined deletes it, after asking if the GM changed something in it.
+- Later changes to the prepared session do not reach games already started. The maps in a played
+  session can still be edited.
+- Copies share the map pictures, so a picture goes only when no session shows it anymore.
+
+**72. Add maps from any session.** An Add maps button in every session, prepared or played, shows the
+GM's sessions with their maps. The GM ticks the ones to bring in. Comes after 71.
+
+- Adding a map always makes a copy, with its monsters, fog, music, weather and notes. Changing the copy
+  never touches the original, nor the other way round.
+- In a played session the same players go on there with their HP, conditions, gold and loot.
+- Only what was prepared comes along: no players, and nothing they left behind.
+- No separate list of template maps. A GM who wants one keeps a session for it.
+
+**73. Folding settings.** Every section on a player's Me page and under This screen in the GM's settings
+folds shut and open by its title, and stays as it was left in that browser. The GM's Table tab stays
+as it is. With `Fold` and `useStored`, like the home page cards.
 
 #### Before prod
 

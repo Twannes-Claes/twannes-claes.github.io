@@ -21,6 +21,22 @@ export const maxSoundSeconds = 10;
 /** MP3, M4A, OGG and WAV, each under every name a browser gives it. */
 export const soundTypes = ['audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/ogg', 'audio/wav', 'audio/x-wav', 'audio/wave'];
 
+/** The lines of a session's loot, the letters of one, and the party's gold, see content/loot.ts. */
+export const maxLoot = 100;
+export const maxLootText = 100;
+export const maxGold = 9_999_999;
+/** The letters of a character's notes, a few pages. */
+export const maxNotes = 5000;
+
+/**
+ * Notes written on two devices at once, both kept: the one that holds the other, or else one under
+ * the other.
+ */
+export function joinedNotes(saved: string, written: string): string
+{
+    return written.includes(saved) ? written : saved.includes(written) ? saved : `${saved}\n\n${written}`;
+}
+
 /** Any name as shown: starting with a capital, whatever was typed or saved before. */
 export function capitalised(name: string): string
 {

@@ -11,10 +11,11 @@ import { faDiscord } from '@fortawesome/free-brands-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useAuthActions, useAuthToken, useConvexAuth } from '@convex-dev/auth/react';
 import { useConvex, useMutation, useQuery } from 'convex/react';
+import type { FunctionArgs } from 'convex/server';
 import { ConvexError } from 'convex/values';
 import { useActionState, useEffect, useState, type ReactNode } from 'react';
 
-import type { BloodSettings, ChatSend, DiceAsk, FogSettings, GameSystem, HitKind, Pen, PlayerCheck, PlayerFight, Scenario } from '../types';
+import type { BloodSettings, ChatSend, DiceAsk, FogSettings, GameSystem, HitKind, LootChange, Pen, PlayerCheck, PlayerFight, Scenario } from '../types';
 
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
@@ -42,9 +43,11 @@ import { DicePanel } from './DicePanel';
 import { DrawPicker, type Sketch } from './DrawPicker';
 import { Loading, Spinner, Toast, Toasts } from './Feedback';
 import { FullscreenCorner } from './FullscreenCorner';
+import { LootList } from './LootList';
 import { MapCanvas } from './MapCanvas';
 import { HealthButton, HitSheet } from './HitSheet';
 import { MoveSheet } from './MoveSheet';
+import { NotesGroup } from './NotesGroup';
 import { ReportGroup } from './Report';
 import { RollSheet } from './RollSheet';
 import { RulerPicker, type Measure } from './RulerPicker';
@@ -55,6 +58,7 @@ import { SummonList } from './SummonList';
 import { TabBar, type PlayTab } from './TabBar';
 import { TitleMoment } from './TitleMoment';
 import { useMoment } from './useMoment';
+import { useNotes } from './useNotes';
 import { useUnread } from './useUnread';
 import { useIdle, useWakeLock } from './useScreen';
 import { useScreenSettings } from './useScreenSettings';
@@ -139,7 +143,7 @@ function Player({ sessionId, table }: PlayerViewProps)
     }
 
     if (table && status.host)
-        return <Table sessionId={status.sessionId} mine={null} frozen={status.frozen} fogLook={status.fogLook} blood={status.blood} secretSaves={status.secretSaves} system={status.system} fight={status.fight} check={status.playerCheck} />;
+        return <Table sessionId={status.sessionId} mine={null} characterId={null} frozen={status.frozen} fogLook={status.fogLook} blood={status.blood} secretSaves={status.secretSaves} system={status.system} fight={status.fight} check={status.playerCheck} />;
 
     if (status.kicked)
     {
@@ -154,7 +158,7 @@ function Player({ sessionId, table }: PlayerViewProps)
     if (!status.mine)
         return <JoinForm sessionId={status.sessionId} name={status.name} />;
 
-    return <Table sessionId={status.sessionId} mine={status.mine} frozen={status.frozen} fogLook={status.fogLook} blood={status.blood} secretSaves={status.secretSaves} system={status.system} fight={status.fight} check={status.playerCheck} />;
+    return <Table sessionId={status.sessionId} mine={status.mine} characterId={status.characterId} frozen={status.frozen} fogLook={status.fogLook} blood={status.blood} secretSaves={status.secretSaves} system={status.system} fight={status.fight} check={status.playerCheck} />;
 }
 
 interface JoinFormProps
@@ -357,6 +361,8 @@ interface TableProps
     sessionId: Id<'sessions'>;
     /** The player's own token, or null on the table screen, where the GM moves any token. */
     mine: Id<'tokens'> | null;
+    /** The saved character they play, which has notes, or null for a player without an account. */
+    characterId: Id<'characters'> | null;
     frozen: boolean;
     /** How the GM set the fog to look, null for the default. */
     fogLook: FogSettings | null;
@@ -379,7 +385,7 @@ interface TableProps
  * fades out like the GM view's controls, and it saves what the party saw, so the fog is remembered
  * while the GM view is in Edit, see saveFog in convex/play.ts.
  */
-function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, fight, check }: TableProps)
+function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSaves, system, fight, check }: TableProps)
 {
     const onTable = mine === null;
     // What a press does: open doors on the table screen, as in the editor, or on a phone with no
@@ -427,6 +433,10 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
     const sendChat = useMutation(api.chat.send);
     const [tab, setTab] = useState<PlayTab>('map');
     const chatUnread = useUnread(chat, tab === 'chat', true);
+    // Followed only while the panel it is in is open.
+    const loot = useQuery(api.loot.list, tab === 'chat' ? { sessionId } : 'skip');
+    const changeLoot = useMutation(api.loot.change);
+    const notes = useNotes(characterId);
     const endTurn = useMutation(api.play.endTurn);
     const authToken = useAuthToken();
     const [pending, setPending] = useState<PendingMove | null>(null);
@@ -544,6 +554,9 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                     throw new Error(explain(reason, 'That message did not go through. Try again.'));
                 },
             );
+
+    // The panel only names this player's own token, see LootList.tsx.
+    const sendLoot = (change: LootChange) => changeLoot({ sessionId, change: change as FunctionArgs<typeof api.loot.change>['change'] }).then(() => undefined);
 
     const sendCheck = (roll: number) =>
         rollCheck({ sessionId, roll }).then(
@@ -697,6 +710,7 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                     onSend={sendMessage}
                     players={people}
                     own={mine ?? undefined}
+                    loot={<LootList loot={loot ?? null} own={mine ?? undefined} onChange={sendLoot} />}
                     phone
                     onClose={() => setTab('map')}
                 />
@@ -722,6 +736,7 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                             />
                         </SettingGroup>
                     )}
+                    {notes && <NotesGroup notes={notes} />}
                     {mine && <SummonList sessionId={sessionId} system={system} />}
                     {token && mine && (
                         <SettingGroup title="Your conditions">

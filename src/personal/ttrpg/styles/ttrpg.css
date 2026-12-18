@@ -1026,6 +1026,15 @@ html:has(.ttrpg[data-theme='light']) {
     }
 }
 
+/* The notes' heading, with whether they are saved at the end of its line, see NotesGroup.tsx. */
+.ttrpg-notes__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-right: 0.25rem;
+}
+
 /* In an opened row, itself a card in a list's well, the rows go flat, so cards do not stack. */
 :is(.ttrpg-row-edit, .ttrpg-rows) .ttrpg-group__card {
     padding-inline: 0;
@@ -1848,6 +1857,14 @@ html:has(.ttrpg[data-theme='light']) {
     height: 16rem;
 }
 
+/* The Chat or Loot tab, its line to write on at the bottom. */
+.ttrpg-chat__pane {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: space-between;
+    gap: 0.875rem;
+}
+
 /* A log that scrolls inside a popover's own scroll, like the chat's or the dice', stays in its
    room: reaching into the padding as the outer one does would widen the panel sideways. */
 .ttrpg-popover__scroll .ttrpg-popover__scroll {
@@ -1958,7 +1975,64 @@ html:has(.ttrpg[data-theme='light']) {
     -webkit-line-clamp: 3;
 }
 
-/* Two choices side by side, like a switch: the chat or its handouts, a picture or a letter. */
+/* What the app says someone did with the loot, quiet in the middle between the bubbles. */
+.ttrpg-chat__said {
+    margin-block: 4px;
+    color: var(--ttrpg-muted);
+    font-size: 0.75rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+
+/* The loot, see LootList.tsx: the gold's card and the things under it. */
+.ttrpg-loot {
+    align-content: start;
+}
+
+.ttrpg-loot__gold {
+    flex: none;
+    font-size: 1.25rem;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Wide enough for the word and the arrows beside it. */
+.ttrpg .ttrpg-loot .ttrpg-group__row > input[type='number'] {
+    width: 7rem;
+}
+
+/* What a thing is worth, on the right of its row. */
+.ttrpg-loot__value {
+    flex: none;
+    padding-inline: 0.5rem;
+    color: var(--ttrpg-muted);
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Who it is for and its value on one line, the value only as wide as a number. */
+.ttrpg-chat__compose > .ttrpg-dropdown {
+    flex: 1;
+    min-width: 0;
+}
+
+.ttrpg-chat__compose > .ttrpg-loot__worth {
+    flex: none;
+    width: 7rem;
+}
+
+/* Wraps rather than cuts off: what it is, is all a line says. */
+.ttrpg-loot .ttrpg-row__name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.ttrpg-loot .ttrpg-row__detail {
+    color: var(--ttrpg-muted);
+    font-size: 0.75rem;
+}
+
+/* Choices side by side, like a switch: the chat, its handouts or the loot, a picture or a letter. */
 .ttrpg-chat__tabs {
     display: flex;
     flex: 1;
@@ -1987,6 +2061,9 @@ html:has(.ttrpg[data-theme='light']) {
     font-size: 0.8rem;
     font-weight: 600;
     cursor: pointer;
+    transition:
+        background-color var(--ttrpg-quick) var(--ttrpg-ease),
+        color var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 .ttrpg-chat__tabs button[aria-pressed='true'] {
@@ -2100,7 +2177,7 @@ html:has(.ttrpg[data-theme='light']) {
 .ttrpg-chat__compose {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 8px;
 }
 
 /* A player's picture picked to send, over the line, with a way to take it off. */
@@ -2203,6 +2280,14 @@ html:has(.ttrpg[data-theme='light']) {
     .ttrpg-chat__new textarea {
         font-size: 1rem;
     }
+}
+
+/* Smaller than the line it sends. */
+.ttrpg-chat__send {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
 }
 
 .ttrpg-chat__send:not(:disabled) {
