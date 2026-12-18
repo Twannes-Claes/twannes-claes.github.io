@@ -59,3 +59,16 @@ export function trackToPlay(tracks: Track[], map: MapMusic | null, picked: Track
 
     return (map && !sameMusic(map, quiet) && tracks.find((track) => track.id === map.music)) || null;
 }
+
+/**
+ * The GM's pick once the fight's track goes from one to the other, null outside a fight or for one
+ * without music. A fight's track takes over as the pick, and goes with the fight, so the map's own
+ * comes back. One the GM picked by hand since stays.
+ */
+export function pickForFight(picked: Track | null, was: Track | null, now: Track | null): Track | null
+{
+    if (now)
+        return now;
+
+    return picked?.id === was?.id ? null : picked;
+}

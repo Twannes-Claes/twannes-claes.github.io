@@ -4,13 +4,14 @@ import { ConvexError } from 'convex/values';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
-import type { ChatMessage, ChatSend, Decal, DiceRoll, Draft, Drawing, Live, LoggedHit, PictureBytes, Preset, PropPicture, Scenario, SharedMark, Token, Track } from '../types';
+import type { ChatMessage, ChatSend, Decal, DiceRoll, Draft, Drawing, Live, LoggedHit, PictureBytes, Preset, PropPicture, Scenario, SharedMark, Sound, Token, Track } from '../types';
 
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
 import { sessionStore, upload } from '../services/backend';
-import { toAvatar, toWebp } from '../services/images';
+import { baseName, toAvatar, toWebp } from '../services/images';
 import { explain } from '../services/notify';
+import { checkSound } from '../services/sounds';
 
 import { Backend } from './Backend';
 import { Loading } from './Feedback';
@@ -80,6 +81,7 @@ const noHits: LoggedHit[] = [];
 const noChat: ChatMessage[] = [];
 const noPresets: Preset[] = [];
 const noTracks: Track[] = [];
+const noSounds: Sound[] = [];
 const noMonsters: Live['monsters'] = [];
 
 /**
@@ -131,6 +133,9 @@ function Session({ sessionId, debug }: SessionEditorProps)
     const tracks = useQuery(api.music.list, hosting ? {} : 'skip');
     const saveTrack = useMutation(api.music.save);
     const removeTrack = useMutation(api.music.remove);
+    const sounds = useQuery(api.sounds.list, hosting ? {} : 'skip');
+    const addSound = useMutation(api.sounds.add);
+    const removeSound = useMutation(api.sounds.remove);
     const saveFog = useMutation(api.play.saveFog);
     const resetFog = useMutation(api.play.resetFog);
     const setFogLook = useMutation(api.play.setFogLook);
@@ -309,6 +314,20 @@ function Session({ sessionId, debug }: SessionEditorProps)
             tracks: tracks ?? noTracks,
             saveTrack: (track, trackId) => friendly(saveTrack({ ...track, trackId: trackId as Id<'music'> | undefined })),
             removeTrack: (trackId) => friendly(removeTrack({ trackId: trackId as Id<'music'> })),
+            sounds: sounds ?? noSounds,
+            addSound: (file) =>
+                friendly(
+                    checkSound(file)
+                        .then(() => upload(file))
+                        .then((storageId) => addSound({ storageId, name: baseName(file) }))
+                        .then((added) =>
+                        {
+                            if (!added)
+                                throw new Error(`${file.name} was refused. Pick another file.`);
+
+                        }),
+                ),
+            removeSound: (soundId) => friendly(removeSound({ soundId: soundId as Id<'sounds'> })),
         }
         : undefined;
 

@@ -514,6 +514,14 @@ export default defineSchema({
         name: v.string(),
         videoId: v.string(),
     }).index('by_ownerId', ['ownerId']),
+    /** The quick sounds of each game master, files of their own, see sounds.ts. */
+    sounds: defineTable({
+        ownerId: v.id('users'),
+        storageId: v.id('_storage'),
+        name: v.string(),
+    })
+        .index('by_ownerId', ['ownerId'])
+        .index('by_storageId', ['storageId']),
     /** The monster presets of each game master, stat blocks in Markdown, see presets.ts. */
     presets: defineTable({
         ownerId: v.id('users'),

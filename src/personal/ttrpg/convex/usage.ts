@@ -3,7 +3,7 @@ import type { MutationCtx, QueryCtx } from './_generated/server';
 
 /*
  * The running total of stored bytes behind the storage meter, so it never reads every file. It
- * counts the files something keeps: a prop, a map picture or a token picture. An upload on its
+ * counts the files something keeps: a prop, a map picture, a token picture or a sound. An upload on its
  * way, or one refused, is not counted, and is deleted with ctx.storage.delete as it is. A kept
  * file is deleted with dropFile, so the total stays true.
  */
@@ -14,7 +14,7 @@ export async function totalBytes(ctx: QueryCtx): Promise<number>
     return (await ctx.db.query('usage').first())?.bytes ?? 0;
 }
 
-/** Adds bytes to the total, or takes them off when negative, see storedPicture in pictures.ts. */
+/** Adds bytes to the total, or takes them off when negative, see storedFile in pictures.ts. */
 export async function count(ctx: MutationCtx, bytes: number)
 {
     const row = await ctx.db.query('usage').first();

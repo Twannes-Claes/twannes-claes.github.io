@@ -6,6 +6,7 @@ import type { Scenario } from '../types';
 
 import { api, internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
+import { maxSoundBytes, maxSounds } from '../content/limits';
 import schema from './schema';
 
 /*
@@ -759,6 +760,7 @@ describe('every other door', () =>
             () => aliceAs.mutation(api.sessions.remove, { sessionId }),
             () => aliceAs.query(api.music.list, {}),
             () => aliceAs.mutation(api.music.save, { name: 'Song', link: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }),
+            () => aliceAs.query(api.sounds.list, {}),
             () => aliceAs.query(api.presets.list, {}),
             () => aliceAs.mutation(api.presets.save, { name: 'Wolf', markdown: '', downs: true, color: '#aa0000' }),
             () => aliceAs.mutation(api.pictures.uploadUrl, {}),
@@ -884,6 +886,70 @@ describe('chat pictures', () =>
         expect(await stored(t)).toBe(1);
         expect(await aliceAs.mutation(api.chat.send, { sessionId, text: '', storageId })).toBe(true);
         expect((await bobAs.query(api.chat.list, { sessionId })).some((message) => message.picture)).toBe(true);
+    });
+});
+
+describe('quick sounds', () =>
+{
+    /** Two GMs, and a way to store a file as an upload address would: any type, any size. */
+    async function sounding()
+    {
+        const { t, gmAs, aliceAs } = await table();
+        const other = await t.run(async (ctx) =>
+        {
+            const userId = await ctx.db.insert('users', { name: 'Other' });
+
+            await ctx.db.insert('hosts', { userId, approvedAt: 0 });
+
+            return userId;
+        });
+        const store = (type = 'audio/mpeg', bytes = 100) => t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(bytes)], { type })));
+        const files = () => t.run(async (ctx) => (await ctx.db.system.query('_storage').collect()).length);
+
+        return { t, gmAs, aliceAs, otherAs: t.withIdentity({ subject: `${other}|test` }), store, files };
+    }
+
+    test('are kept for their GM alone, and go with their file', async () =>
+    {
+        const { t, gmAs, aliceAs, otherAs, store, files } = await sounding();
+        const storageId = await store();
+        const soundId = await gmAs.mutation(api.sounds.add, { storageId, name: 'door' });
+
+        if (!soundId)
+            throw new Error('The sound was refused.');
+
+        expect(await gmAs.query(api.sounds.list, {})).toEqual([{ id: soundId, name: 'Door', src: storageId }]);
+        expect(await otherAs.query(api.sounds.list, {})).toEqual([]);
+        await expect(aliceAs.mutation(api.sounds.remove, { soundId })).rejects.toThrow();
+
+        // Neither another GM nor the sweep of left uploads takes it, nor can it be claimed twice.
+        await otherAs.mutation(api.sounds.remove, { soundId });
+        expect(await otherAs.mutation(api.sounds.add, { storageId, name: 'Mine now' })).toBeNull();
+        vi.useFakeTimers({ now: Date.now() + 60 * 60 * 1000, toFake: ['Date'] });
+        await t.mutation(internal.pictures.sweep, { since: 0 });
+        vi.useRealTimers();
+        expect(await files()).toBe(1);
+
+        await gmAs.mutation(api.sounds.remove, { soundId });
+        expect(await gmAs.query(api.sounds.list, {})).toEqual([]);
+        expect(await files()).toBe(0);
+    });
+
+    test('refuse players, other files, big files and one too many', async () =>
+    {
+        const { gmAs, aliceAs, store, files } = await sounding();
+
+        expect(await gmAs.mutation(api.sounds.add, { storageId: await store('text/html'), name: 'Page' })).toBeNull();
+        expect(await gmAs.mutation(api.sounds.add, { storageId: await store('audio/mpeg', maxSoundBytes + 1), name: 'Long' })).toBeNull();
+        expect(await files()).toBe(0);
+
+        await expect(aliceAs.mutation(api.sounds.add, { storageId: await store(), name: 'Mine' })).rejects.toThrow();
+
+        for (let at = 0; at < maxSounds; at++)
+            await gmAs.mutation(api.sounds.add, { storageId: await store(), name: `Sound ${at}` });
+
+        await expect(gmAs.mutation(api.sounds.add, { storageId: await store(), name: 'Extra' })).rejects.toThrow(/Delete one first/);
+        expect(await gmAs.query(api.sounds.list, {})).toHaveLength(maxSounds);
     });
 });
 

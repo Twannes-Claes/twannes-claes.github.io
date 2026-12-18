@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import type { ChatMessage, Decal, DiceRoll, Drawing, FogSettings, GameSystem, GroupCheck, Initiative, Live, LoggedHit, Ping, Point, Preset, Scenario, SharedHit, Spell, Token, Track } from '../types';
+import type { ChatMessage, Decal, DiceRoll, Drawing, FogSettings, GameSystem, GroupCheck, Initiative, Live, LoggedHit, Ping, Point, Preset, Scenario, SharedHit, Sound, Spell, Token, Track } from '../types';
 
 import { cleanConditions } from '../content/conditions';
 import { byName, listName, tokenName } from '../content/limits';
@@ -14,7 +14,8 @@ import { cleanStats, conditionsAt, defaultBlood, downedPool, hitOn, restedOn, un
 import { monsterFrom } from '../map/presets';
 import { cleanAura } from '../map/size';
 import { regridSpots, resizedSpot, spawnSpots } from '../map/spawn';
-import { toAvatar } from '../services/images';
+import { baseName, toAvatar } from '../services/images';
+import { checkSound } from '../services/sounds';
 
 /*
  * The table kept in this tab: the demo's, and a saved session's off its live map, where the GM
@@ -98,6 +99,7 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
     // Starting with the ogre on the demo's map.
     const [presets, setPresets] = useState<Preset[]>(() => [demoOgrePreset]);
     const [tracks, setTracks] = useState<Track[]>([]);
+    const [sounds, setSounds] = useState<Sound[]>([]);
 
     const gm = session ? session.gmColor : gmColor;
     const rules = session ? session.system : system;
@@ -426,6 +428,22 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
         removeTrack: (id) =>
         {
             setTracks((current) => current.filter((track) => track.id !== id));
+
+            return done();
+        },
+        sounds,
+        // Stays in this tab as a local address, like the demo's pictures.
+        addSound: async (file) =>
+        {
+            await checkSound(file);
+
+            const sound = { id: crypto.randomUUID(), name: listName(baseName(file)) || 'Sound', src: URL.createObjectURL(file) };
+
+            setSounds((current) => [...current, sound].sort(byName));
+        },
+        removeSound: (id) =>
+        {
+            setSounds((current) => current.filter((sound) => sound.id !== id));
 
             return done();
         },

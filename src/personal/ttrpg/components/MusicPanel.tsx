@@ -1,12 +1,17 @@
-import { faBackwardStep, faCheck, faLink, faMap, faMusic, faPause, faPen, faPlay, faPlus, faRepeat, faSignature, faStop, faTrash, faVolumeHigh, faVolumeXmark } from '@fortawesome/free-solid-svg-icons';
+import { faBackwardStep, faCheck, faLink, faMap, faMusic, faPause, faPen, faPlay, faPlus, faRepeat, faSignature, faStop, faTrash, faUpload, faVolumeHigh, faVolumeXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type FormEvent } from 'react';
 
-import type { MusicControls, Scenario, Track } from '../types';
+import type { MusicControls, Scenario, Sound, Track } from '../types';
 
-import { defaultVolume, sameMusic, trackToPlay, videoId, type MapMusic } from '../content/music';
+import { defaultVolume, pickForFight, sameMusic, trackToPlay, videoId, type MapMusic } from '../content/music';
+import { maxSoundSeconds, soundTypes } from '../content/limits';
+import { confirmAction } from '../services/confirm';
 import { fail, notify } from '../services/notify';
+import { playSound } from '../services/sounds';
 
+import { Spinner } from './Feedback';
+import { Slider } from './FogPanel';
 import { Fold } from './Fold';
 import { Popover } from './Popover';
 import { SettingRow } from './SettingGroup';
@@ -23,6 +28,8 @@ interface MusicPanelProps
     onMapVolumeDone: () => void;
     mapMuted: boolean;
     onMapMuted: (muted: boolean) => void;
+    /** The track the fight was started with, or null for none and outside a fight. */
+    fightTrack: Track | null;
     /**
      * Unseen rather than gone while closed or in Edit, so the music plays on, see MapEditor.tsx.
      */
@@ -34,9 +41,10 @@ interface MusicPanelProps
  * The GM's music above the play dock: YouTube links with a name each, for all their sessions, and
  * the player that plays one in this tab, see Music in PLAN.md. The map being played has its own
  * track on whenever the GM has not picked another, see trackToPlay in content/music.ts. The player
- * shows only the GM's picks, with the map's track in a small row under it.
+ * shows only the GM's picks, with the map's track in a small row under it. The GM's own quick
+ * sounds play over it all.
  */
-export function MusicPanel({ controls, map, mapVolume, onMapVolume, onMapVolumeDone, mapMuted, onMapMuted, shown, onClose }: MusicPanelProps)
+export function MusicPanel({ controls, map, mapVolume, onMapVolume, onMapVolumeDone, mapMuted, onMapMuted, fightTrack, shown, onClose }: MusicPanelProps)
 {
     /** The GM's own pick, which switching maps leaves alone, and whether it plays or is on hold. */
     const [picked, setPicked] = useState<Track | null>(null);
@@ -49,16 +57,31 @@ export function MusicPanel({ controls, map, mapVolume, onMapVolume, onMapVolumeD
     /** How loud the GM's own picks play. */
     const [pickVolume, setPickVolume] = useState(defaultVolume);
     const [pickMuted, setPickMuted] = useState(false);
+    /** How loud the quick sounds play. */
+    const [soundVolume, setSoundVolume] = useState(defaultVolume);
     const [name, setName] = useState('');
     const [link, setLink] = useState('');
-    // The list or the form to add a link, one at a time under the player.
-    const [adding, setAdding] = useState(false);
+    // The links, the form to add one or the quick sounds, one at a time under the player.
+    const [tab, setTab] = useState<'links' | 'add' | 'sounds'>('links');
+    const adding = tab === 'add';
+    const [uploading, setUploading] = useState(false);
     const nameField = useRef<HTMLInputElement>(null);
     /** The link being changed in the form, or null while it adds one. */
     const [editing, setEditing] = useState<string | null>(null);
+    /** The fight's track as last heard of, to notice a fight starting or ending. */
+    const [wasFightTrack, setWasFightTrack] = useState<Track | null>(null);
 
     if (quiet && !sameMusic(quiet, map))
         setQuiet(null);
+
+    if (wasFightTrack !== fightTrack)
+    {
+        const next = pickForFight(picked, wasFightTrack, fightTrack);
+
+        setWasFightTrack(fightTrack);
+        setPicked(next);
+        setPickOn(fightTrack !== null || (pickOn && next !== null));
+    }
 
     const mapTrack = trackToPlay(controls.tracks, map, null, null);
     // The map's own track plays whenever the GM's pick does not.
@@ -106,10 +129,10 @@ export function MusicPanel({ controls, map, mapVolume, onMapVolume, onMapVolumeD
         setPickMuted(false);
     };
 
-    // Back to the list, the form emptied for the next link.
-    const showLinks = () =>
+    // Away from the form, emptied for the next link.
+    const leaveForm = (next: 'links' | 'sounds') =>
     {
-        setAdding(false);
+        setTab(next);
         setEditing(null);
         setName('');
         setLink('');
@@ -128,7 +151,7 @@ export function MusicPanel({ controls, map, mapVolume, onMapVolume, onMapVolumeD
 
         controls
             .saveTrack({ name, link }, editing ?? undefined)
-            .then(showLinks)
+            .then(() => leaveForm('links'))
             .catch(fail('That link did not save.'));
     };
 
@@ -137,8 +160,26 @@ export function MusicPanel({ controls, map, mapVolume, onMapVolume, onMapVolumeD
         setEditing(track.id);
         setName(track.name);
         setLink(`https://www.youtube.com/watch?v=${track.videoId}`);
-        setAdding(true);
+        setTab('add');
     };
+
+    const addSounds = (event: ChangeEvent<HTMLInputElement>) =>
+    {
+        const files = [...(event.target.files ?? [])];
+
+        // Cleared, so picking the same files again still adds them.
+        event.target.value = '';
+        setUploading(true);
+        void Promise.all(files.map((file) => controls.addSound(file).catch(fail('That sound did not upload.')))).finally(() => setUploading(false));
+    };
+
+    const removeSound = (sound: Sound) =>
+        void confirmAction(`Delete ${sound.name} from your sounds?`, 'Delete').then((yes) =>
+        {
+            if (yes)
+                controls.removeSound(sound.id).catch(fail('That sound was not deleted.'));
+
+        });
 
     const remove = (track: Track) => controls.removeTrack(track.id).catch(fail('That link was not removed.'));
 
@@ -224,14 +265,17 @@ export function MusicPanel({ controls, map, mapVolume, onMapVolume, onMapVolumeD
                 </Fold>
             </div>
             <div className="ttrpg-tabs" role="group">
-                <button type="button" className="ttrpg-tabs__tab" aria-pressed={!adding} onClick={showLinks}>
+                <button type="button" className="ttrpg-tabs__tab" aria-pressed={tab === 'links'} onClick={() => leaveForm('links')}>
                     Links
                 </button>
-                <button type="button" className="ttrpg-tabs__tab" aria-pressed={adding} onClick={() => setAdding(true)}>
+                <button type="button" className="ttrpg-tabs__tab" aria-pressed={adding} onClick={() => setTab('add')}>
                     {editing ? 'Edit' : 'Add'}
                 </button>
+                <button type="button" className="ttrpg-tabs__tab" aria-pressed={tab === 'sounds'} onClick={() => leaveForm('sounds')}>
+                    Quick sounds
+                </button>
             </div>
-            <Fold open={!adding}>
+            <Fold open={tab === 'links'}>
                 <div className="ttrpg-popover__body">
                     {controls.tracks.length === 0 && <p className="ttrpg-empty">No music yet.</p>}
                     <ul className="ttrpg-rows">
@@ -266,6 +310,35 @@ export function MusicPanel({ controls, map, mapVolume, onMapVolume, onMapVolumeD
                         {editing ? 'Save' : 'Add'}
                     </button>
                 </form>
+            </Fold>
+            <Fold open={tab === 'sounds'}>
+                <div className="ttrpg-popover__body">
+                    {controls.sounds.length > 0 && (
+                        <div className="ttrpg-group__card">
+                            <Slider label="Volume" icon={faVolumeHigh} shown={`${soundVolume}%`} value={soundVolume} min={0} max={100} step={1} onChange={setSoundVolume} />
+                        </div>
+                    )}
+                    {controls.sounds.length > 0 && (
+                        <ul className="ttrpg-rows">
+                            {controls.sounds.map((sound) => (
+                                <li key={sound.id} className="ttrpg-row">
+                                    <button type="button" className="ttrpg-row__main" title="Play this" onClick={() => void playSound(sound, soundVolume).catch(fail('That sound did not play.'))}>
+                                        <span className="ttrpg-row__name">{sound.name}</span>
+                                    </button>
+                                    <button type="button" className="ttrpg-icon-button ttrpg-icon-button--small" aria-label={`Delete ${sound.name}`} title="Delete" onClick={() => removeSound(sound)}>
+                                        <FontAwesomeIcon icon={faTrash} />
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                    <p className="ttrpg-empty">{`Up to ${maxSoundSeconds} seconds and 2 MB.`}</p>
+                    <label className="ttrpg-segment ttrpg-segment--block">
+                        {uploading ? <Spinner /> : <FontAwesomeIcon icon={faUpload} />}
+                        Upload sounds
+                        <input type="file" accept={soundTypes.join()} multiple disabled={uploading} className="ttrpg-hidden-input" onChange={addSounds} />
+                    </label>
+                </div>
             </Fold>
         </Popover>
     );

@@ -38,7 +38,7 @@ const maxSide = 3072;
  */
 const propSide = 1024;
 
-/** Sends a host's picture to Convex storage, to a one-time address from convex/pictures.ts. */
+/** Sends a host's picture or sound to Convex storage, to a one-time address from convex/pictures.ts. */
 export async function upload(blob: Blob): Promise<Id<'_storage'>>
 {
     return post(await client.mutation(api.pictures.uploadUrl, {}), blob);
@@ -88,13 +88,12 @@ async function post(address: string, blob: Blob): Promise<Id<'_storage'>>
     });
 
     if (!response.ok)
-        throw new Error('The picture did not upload. Check the connection and try again.');
+        throw new Error('The file did not upload. Check the connection and try again.');
 
     const { storageId } = (await response.json()) as { storageId: Id<'_storage'> };
 
     return storageId;
 }
-
 
 /**
  * Sends a picture to the /avatar route in convex/http.ts, which checks it before it is stored and

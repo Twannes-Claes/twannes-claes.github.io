@@ -13,6 +13,13 @@ export const maxAura = 500;
 export const maxCharacters = 20;
 /** A stat block's Markdown, far past the longest, a dragon with lair and legendary actions. */
 export const maxMarkdown = 20_000;
+/** Quick sounds per game master. With maxSoundBytes, at most 48 MB of the storage. */
+export const maxSounds = 24;
+export const maxSoundBytes = 2 * 1024 * 1024;
+/** How long a quick sound may be. Checked in the browser only, as the server cannot play a file. */
+export const maxSoundSeconds = 10;
+/** MP3, M4A, OGG and WAV, each under every name a browser gives it. */
+export const soundTypes = ['audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/ogg', 'audio/wav', 'audio/x-wav', 'audio/wave'];
 
 /** Any name as shown: starting with a capital, whatever was typed or saved before. */
 export function capitalised(name: string): string
@@ -27,7 +34,7 @@ export function tokenName(name: string): string
     return capitalised(name.trim().slice(0, 30));
 }
 
-/** A session's, a preset's, a track's or a picture's name, tidied the same way for its list. */
+/** A session's, a preset's, a track's, a sound's or a picture's name, tidied the same way for its list. */
 export function listName(name: string): string
 {
     return capitalised(name.trim().slice(0, 60));

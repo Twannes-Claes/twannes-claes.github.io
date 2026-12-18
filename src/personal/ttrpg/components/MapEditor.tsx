@@ -2,7 +2,7 @@ import { faBell, faCheck, faDiceD20, faDroplet, faHatWizard, faHeartCrack, faPal
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEffect, useEffectEvent, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react';
 
-import type { BloodSettings, ChatSend, DiceAsk, FogSettings, GameSystem, HitKind, Initiative, Live, PictureBytes, Pen, Point, PropPicture, Scenario, Store, Token } from '../types';
+import type { BloodSettings, ChatSend, DiceAsk, FogSettings, GameSystem, HitKind, Initiative, Live, PictureBytes, Pen, Point, PropPicture, Scenario, Store, Token, Track } from '../types';
 
 import { isConcealed } from '../content/conditions';
 import { maxPlayers } from '../content/limits';
@@ -194,6 +194,9 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     // The music panel stays once opened, or once a map with music is played, so it plays on in Edit
     // and while closed.
     const [musicOpened, setMusicOpened] = useState(false);
+    /** The track this tab started the fight with, until it ends. */
+    const [fightTrack, setFightTrack] = useState<Track | null>(null);
+    const [fighting, setFighting] = useState(false);
     // A map's music volume while its slider is dragged, saved once it is let go, so undo takes one step.
     const [volumeDraft, setVolumeDraft] = useState<{ id: string; volume: number } | null>(null);
     const [pen, setPen] = useState<Pen>({ width: penWidths.start });
@@ -398,10 +401,30 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     // The map and the fight the table is at, whichever map is open in Edit. Off a live session, the
     // one tried out in play mode.
     const fightAtTable = (live?.live ? live : local).initiative;
+
+    if (fighting !== (fightAtTable !== null))
+    {
+        setFighting(!fighting);
+
+        if (fighting)
+            setFightTrack(null);
+
+    }
+
     const tableMap = playing ? active : playedMap;
     const { moment, endMoment } = useMoment(tableMap ?? null, fightAtTable !== null && !fightAtTable.begun);
 
     const report = (promise: Promise<void>) => void promise.catch(fail());
+    // The music panel plays it, so it is there from now on, unseen if it was never opened.
+    const startFightMusic = (track: Track | null) =>
+    {
+        setFightTrack(track);
+
+        if (track)
+            setMusicOpened(true);
+
+    };
+
     const monsterControls = session;
     const playerControls = table;
     const testCount = local.tokens.filter((token) => token.kind === 'player').length;
@@ -1362,7 +1385,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             )}
 
             {mode === 'gm' && !pending && !idle && panel === 'initiative' && (
-                <InitiativePanel fight={fight} tokens={shown} system={system} presets={monsterControls.presets} rolls={rolls} onRoll={roll} onChange={setFight} hits={hitLog} onUndo={undoHit} onClose={() => setPanel(null)} />
+                <InitiativePanel fight={fight} tokens={shown} system={system} presets={monsterControls.presets} rolls={rolls} onRoll={roll} onChange={setFight} tracks={session.tracks} onMusic={startFightMusic} hits={hitLog} onUndo={undoHit} onClose={() => setPanel(null)} />
             )}
 
             {/* In the Player view, as on the table screen, without the hidden rolls. */}
@@ -1401,6 +1424,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     onMapVolumeDone={saveMusicVolume}
                     mapMuted={playedMap ? musicMuted(playedMap) : false}
                     onMapMuted={(muted) => playedMap && muteMusic(playedMap.id, muted)}
+                    fightTrack={fighting ? fightTrack : null}
                     shown={mode === 'gm' && !pending && !idle && panel === 'music'}
                     onClose={() => setPanel(null)}
                 />

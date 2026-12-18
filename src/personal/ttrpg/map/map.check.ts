@@ -4,7 +4,7 @@ import type { Cell, Drawing, GameSystem, Grid, Mark, Point, Scenario, Token, Wal
 import { cleanConditions } from '../content/conditions.ts';
 import { tokenName } from '../content/limits.ts';
 import { momentFor } from '../content/moments.ts';
-import { trackToPlay } from '../content/music.ts';
+import { pickForFight, trackToPlay } from '../content/music.ts';
 import { cleanIntensity } from '../content/weather.ts';
 import {
     blocksOf,
@@ -1422,4 +1422,14 @@ assert.deepEqual(
     assert.equal(trackToPlay(tracks, null, null, null), null);
     assert.equal(trackToPlay(tracks, { id: 'road' }, null, null), null);
     assert.equal(trackToPlay([battle], inn, null, null), null);
+
+    // A fight's track plays over the map's and the GM's pick, and the map's is back after it.
+    const duringFight = pickForFight(tavern, null, battle);
+    const afterFight = pickForFight(duringFight, battle, null);
+
+    assert.equal(trackToPlay(tracks, inn, duringFight, null), battle);
+    assert.equal(trackToPlay(tracks, inn, afterFight, null), tavern);
+    // Stopped during the fight, it stays off. Another the GM picked by hand plays on after it.
+    assert.equal(pickForFight(null, battle, null), null);
+    assert.equal(pickForFight(tavern, battle, null), tavern);
 }

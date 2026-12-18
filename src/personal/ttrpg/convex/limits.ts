@@ -15,7 +15,7 @@ interface Rule { max: number; window: number; pool?: number }
 const rates = {
     /** Joining, making characters and companions, calling summons, music links. */
     make: { max: 30, window: 10 * minute },
-    /** Map, prop and player pictures. */
+    /** Map, prop and player pictures, and quick sounds. */
     upload: { max: 60, window: 10 * minute, pool: 120 },
     move: { max: 60, window: minute },
     hit: { max: 60, window: minute },

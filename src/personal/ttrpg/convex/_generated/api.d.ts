@@ -25,6 +25,7 @@ import type * as play from "../play.js";
 import type * as presets from "../presets.js";
 import type * as sessions from "../sessions.js";
 import type * as sight from "../sight.js";
+import type * as sounds from "../sounds.js";
 import type * as summons from "../summons.js";
 import type * as usage from "../usage.js";
 
@@ -52,6 +53,7 @@ declare const fullApi: ApiFromModules<{
   presets: typeof presets;
   sessions: typeof sessions;
   sight: typeof sight;
+  sounds: typeof sounds;
   summons: typeof summons;
   usage: typeof usage;
 }>;

@@ -168,6 +168,15 @@ export interface Track
     videoId: string;
 }
 
+/** A short sound the GM uploaded, for all their sessions, see Music in PLAN.md. */
+export interface Sound
+{
+    id: string;
+    name: string;
+    /** A storage id, or an address in the demo, see pictureSrc in services/config.ts. */
+    src: string;
+}
+
 /** A monster's stat block in the GM's library, for all their sessions, see Monster presets. */
 export interface Preset
 {
@@ -494,10 +503,15 @@ export interface Live
     /** Adds a link, or with an id renames or relinks that one. */
     saveTrack: (track: { name: string; link: string }, id?: string) => Promise<void>;
     removeTrack: (id: string) => Promise<void>;
+    /** The game master's quick sounds, by name. */
+    sounds: Sound[];
+    /** Keeps a sound under its file's name. Fails with the message to show. */
+    addSound: (file: File) => Promise<void>;
+    removeSound: (id: string) => Promise<void>;
 }
 
 /** What the music panel works with: a saved session's, see Live, or the tab's own. */
-export type MusicControls = Pick<Live, 'tracks' | 'saveTrack' | 'removeTrack'>;
+export type MusicControls = Pick<Live, 'tracks' | 'saveTrack' | 'removeTrack' | 'sounds' | 'addSound' | 'removeSound'>;
 
 /**
  * What the Monsters panels work with: a saved session's, see Live, or the tab's own,

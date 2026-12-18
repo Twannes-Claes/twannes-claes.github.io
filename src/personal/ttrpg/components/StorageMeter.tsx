@@ -6,7 +6,7 @@ const storageBudget = 1024 ** 3;
 interface StorageMeterProps
 {
     propBytes: number;
-    /** Every other stored file: maps, token pictures, and other hosts' props. */
+    /** Every other stored file: maps, token pictures, sounds, and other hosts' props. */
     otherBytes: number;
     /** A bar of the whole plan, on the dashboard, rather than of what is used, in the props panel. */
     plan?: boolean;
@@ -36,7 +36,7 @@ export function StorageMeter({ propBytes, otherBytes, plan = false }: StorageMet
             </div>
             <ul className="ttrpg-storage__legend">
                 <li className="ttrpg-storage__props">{`Props ${fileSize(propBytes)}`}</li>
-                {otherBytes > 0 && <li>{`Maps and tokens ${fileSize(otherBytes)}`}</li>}
+                {otherBytes > 0 && <li>{`Other files ${fileSize(otherBytes)}`}</li>}
             </ul>
         </div>
     );

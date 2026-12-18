@@ -26,7 +26,7 @@ const maxPictureBytes = 15 * 1024 * 1024;
 export const pictureTypes = ['image/webp', 'image/png', 'image/jpeg'];
 
 /**
- * Whether a stored file already belongs to a prop, a map, a token, a preset or a handout. A storage id is part
+ * Whether a stored file already belongs to a prop, a map, a token, a preset, a handout or a sound. A storage id is part
  * of the file's public address, so without this a host could register someone else's file as their
  * own and then delete it.
  */
@@ -60,30 +60,28 @@ async function claimed(ctx: QueryCtx, storageId: Id<'_storage'>): Promise<boolea
         .query('messages')
         .withIndex('by_storageId', (q) => q.eq('storageId', storageId))
         .first();
+    const sound = await ctx.db
+        .query('sounds')
+        .withIndex('by_storageId', (q) => q.eq('storageId', storageId))
+        .first();
 
-    return prop !== null || map !== null || avatar !== null || preset !== null || character !== null || companion !== null || handout !== null;
+    return prop !== null || map !== null || avatar !== null || preset !== null || character !== null || companion !== null || handout !== null || sound !== null;
 }
 
 /**
- * An uploaded picture's storage id, once it is kept. Anyone with an upload address can send any
- * file, so what arrived is checked here: a missing file, one that is not a picture or one too big
- * gives null, and is deleted. A file that already belongs to something gives null and stays, see
+ * An uploaded file's storage id, once it is kept. Anyone with an upload address can send any file,
+ * so what arrived is checked here: a missing file, one of another type or one too big gives null, and is deleted. A file that already belongs to something gives null and stays, see
  * claimed. A kept file counts towards the storage meter, see usage.ts, since every caller keeps
  * it. Null rather than an error, since an error would undo the delete too.
  */
-export async function storedPicture(
-    ctx: MutationCtx,
-    storageId: Id<'_storage'>,
-    maxBytes = maxPictureBytes,
-): Promise<string | null>
+export async function storedFile(ctx: MutationCtx, storageId: Id<'_storage'>, types: string[], maxBytes: number): Promise<string | null>
 {
     if (await claimed(ctx, storageId))
         return null;
 
     const file = await ctx.db.system.get('_storage', storageId);
 
-
-    if (file && pictureTypes.includes(file.contentType ?? '') && file.size <= maxBytes)
+    if (file && types.includes(file.contentType ?? '') && file.size <= maxBytes)
     {
         await count(ctx, file.size);
 
@@ -94,6 +92,12 @@ export async function storedPicture(
         await ctx.storage.delete(storageId);
 
     return null;
+}
+
+/** storedFile for a picture. */
+export function storedPicture(ctx: MutationCtx, storageId: Id<'_storage'>, maxBytes = maxPictureBytes): Promise<string | null>
+{
+    return storedFile(ctx, storageId, pictureTypes, maxBytes);
 }
 
 /**

@@ -1,8 +1,8 @@
-import { faArrowDown, faArrowUp, faBurst, faDice, faDiceD20, faForwardStep, faHeart, faPlay, faRotateLeft, faSkull, faStop, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faArrowDown, faArrowUp, faBurst, faDice, faDiceD20, faForwardStep, faHeart, faMusic, faPlay, faRotateLeft, faSkull, faStop, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 
-import type { DiceAsk, DiceRoll, GameSystem, Initiative, LoggedHit, Preset, Token } from '../types';
+import type { DiceAsk, DiceRoll, GameSystem, Initiative, LoggedHit, Preset, Token, Track } from '../types';
 
 import { inColour } from '../map/colours';
 import { diceName, rollDice } from '../map/dice';
@@ -10,8 +10,10 @@ import { begun, cleanRoll, hasRolled, newFight, nextTurn, swapped, withoutRoll, 
 import { initiativeBonus } from '../map/presets';
 
 import { DicePanel } from './DicePanel';
+import { Dropdown } from './Dropdown';
 import { glide, morph, place, readMs, type Placed } from './morph';
 import { Popover } from './Popover';
+import { SettingRow } from './SettingGroup';
 import { StatChips } from './StatsForm';
 import { explain, notify } from '../services/notify';
 
@@ -30,6 +32,10 @@ interface InitiativePanelProps
     onRoll: (ask: DiceAsk) => Promise<Pick<DiceRoll, 'dice' | 'total'>>;
     /** A roll that failed without the dice to say so. */
     onChange: (fight: Initiative | null) => void;
+    /** The GM's music, to start the fight with one of. */
+    tracks: Track[];
+    /** The fight starts with this track, or null for none. */
+    onMusic: (track: Track | null) => void;
     /** The fight's hits, newest first, see LoggedHit. */
     hits: LoggedHit[];
     /** Takes back the newest hit, settling once the log shows it gone. */
@@ -63,7 +69,7 @@ const foldMs = 420;
  * A token can also be rolled for with the dice, which the panel turns into and back from, like
  * the phone's roll pop-up, see morph.ts.
  */
-export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll, onChange, hits, onUndo, onClose }: InitiativePanelProps)
+export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll, onChange, tracks, onMusic, hits, onUndo, onClose }: InitiativePanelProps)
 {
     // The hits there when the panel opened show at once; only those after grow in.
     const [shown] = useState(() => new Set(hits.map((hit) => hit.id)));
@@ -75,6 +81,8 @@ export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll,
     const [throwing, setThrowing] = useState<Throw | null>(null);
     // Once it has morphed, the panel comes back without its own rise, see .ttrpg-roll-swap.
     const [morphed, setMorphed] = useState(false);
+    /** The id of the track picked to start the fight with, empty for none. */
+    const [music, setMusic] = useState('');
 
     useEffect(() =>
     {
@@ -242,11 +250,29 @@ export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll,
 
     if (!fight)
     {
+        const start = () =>
+        {
+            onMusic(tracks.find((track) => track.id === music) ?? null);
+            change(newFight);
+        };
+
         return (
             <Popover title="Initiative" className="ttrpg-dock-panel ttrpg-initiative" onClose={onClose}>
                 <div className="ttrpg-popover__body ttrpg-settings">
                     <p className="ttrpg-empty">Players roll on their phones. Type the monsters&apos; rolls here.</p>
-                    <button type="button" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" onClick={() => change(newFight)}>
+                    {tracks.length > 0 && (
+                        <div className="ttrpg-group__card">
+                            <SettingRow label="Fight music" icon={faMusic} hint="Plays until the fight ends" stacked>
+                                <Dropdown
+                                    label="Fight music"
+                                    value={music}
+                                    options={[{ value: '', label: 'None' }, ...tracks.map((track) => ({ value: track.id, label: track.name }))]}
+                                    onChange={setMusic}
+                                />
+                            </SettingRow>
+                        </div>
+                    )}
+                    <button type="button" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" onClick={start}>
                         <FontAwesomeIcon icon={faDiceD20} />
                         Start initiative
                     </button>

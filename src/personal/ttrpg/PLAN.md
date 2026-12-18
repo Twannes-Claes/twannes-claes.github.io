@@ -308,6 +308,7 @@ scenarios             sessionId, scenario     one document per scenario
   }
 
 pictures              ownerId, storageId, name, src, width, height    the prop library
+sounds                ownerId, storageId, name                        the GM's quick sounds
 
 tokens (phase 4)
   sessionId, userId                         players: their anonymous user
@@ -1621,8 +1622,21 @@ screen for a moment, before the phones' roll pop-up.
 **63. Fight music.** Start initiative offers a track from the GM's music list, or none. It plays
 as the GM's own pick, and the map's music comes back when the fight ends.
 
-**64. Quick sounds.** A few buttons in the Music panel for a short sound over the music, like a
-door, thunder or a roar. Free sounds made by people, played from the GM's tab.
+- **Built.** Fight music above Start initiative, once the GM has a link: None, or one of them. It
+  starts with the fight as the pick in the Music panel, and goes when the fight ends, so the map's own
+  comes back. Music the GM changes by hand wins: another pick plays on after the fight, and one
+  stopped stays off. A pick from before the fight does not come back. `pickForFight` in
+  `content/music.ts` decides. It plays in the tab that started the fight, so a reload drops it.
+
+**64. Quick sounds.** Short sounds of the GM's own, like a door, thunder or a roar, played over the
+music from the GM's tab.
+
+- **Built.** Quick sounds is a tab in the Music panel: upload, play with a press, delete, and one
+  volume for them all. They are kept for all the GM's sessions, named after their file, and load
+  when pressed. Only a GM can add them, MP3, M4A, OGG or WAV, up to 10 seconds, 2 MB each and 24
+  in all. `convex/sounds.ts` checks who, type, size and count, on the same upload path and rate
+  limit as pictures; the browser checks the length. In the demo they stay in the tab. Built-in
+  sounds were tried and left out.
 
 **65. Call everyone here.** The GM points at a spot and every phone and the table screen moves
 there. A ping only flashes where it is, so whoever looks elsewhere misses it.
