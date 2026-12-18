@@ -4327,6 +4327,13 @@ details[open]::details-content {
     background: #000;
 }
 
+/* The map's own track, heard and not seen. */
+.ttrpg-music__behind {
+    position: absolute;
+    inset: 0;
+    visibility: hidden;
+}
+
 /* Over the player while nothing plays, which YouTube would fill with an error. */
 .ttrpg-music__idle {
     position: absolute;
@@ -4391,6 +4398,26 @@ details[open]::details-content {
     align-items: center;
     gap: 8px;
     padding-left: 8px;
+}
+
+/* Narrower, so five buttons leave the volume room. */
+.ttrpg-music__controls .ttrpg-segment {
+    padding-inline: 7px;
+}
+
+/* The map's own track, a small row under the player's controls. */
+.ttrpg-music__map {
+    margin-top: 8px;
+}
+
+.ttrpg-music__map .ttrpg-music__controls {
+    margin-top: 0;
+}
+
+.ttrpg-music__map input {
+    flex: 1;
+    width: 0;
+    margin-left: 8px;
 }
 
 /* No width of its own, so it takes only the room the buttons leave and never widens the panel. */

@@ -183,6 +183,10 @@ export const scenarioValidator = v.object({
     ),
     /** Only ever for the host: play.scenario takes them off before a player gets the map. */
     notes: v.optional(v.array(v.object({ id: v.string(), x: v.number(), y: v.number(), title: v.string(), text: v.string() }))),
+    /** One of the host's music, checked by save in sessions.ts. Only ever for the host, like the notes. */
+    music: v.optional(v.string()),
+    musicVolume: v.optional(v.number()),
+    musicMuted: v.optional(v.boolean()),
     spawn: v.object({ x: v.number(), y: v.number() }),
 });
 

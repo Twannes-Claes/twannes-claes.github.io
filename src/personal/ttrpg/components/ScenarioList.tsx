@@ -3,6 +3,7 @@ import {
     faCopy,
     faFileImport,
     faImage,
+    faMusic,
     faPalette,
     faPen,
     faPlus,
@@ -13,12 +14,13 @@ import {
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useState, useSyncExternalStore, type ChangeEvent } from 'react';
 
-import type { Scenario } from '../types';
+import type { Scenario, Track } from '../types';
 
 import { defaultOutside, outsideColours } from '../map/colours';
 import { confirmAction } from '../services/confirm';
 import { fileSize } from '../services/images';
 
+import { Dropdown } from './Dropdown';
 import { RingPicker } from './RingPicker';
 import { SettingRow, SwitchRow } from './SettingGroup';
 
@@ -44,6 +46,10 @@ interface ScenarioListProps
     onOutside: (colour: string) => void;
     /** Switches the open map's fog of war off, or back on. */
     onFogOff: (off: boolean) => void;
+    /** The GM's music, to pick the open map's own from. */
+    tracks: Track[];
+    /** Sets the open map's own track by its id, or none. */
+    onMusic: (trackId: string | undefined) => void;
     /** The open map's picture's file size, for the tip of its button. Missing when unknown. */
     backgroundBytes?: number;
 }
@@ -85,7 +91,7 @@ const noChange = () => () => undefined;
 /**
  * The scenarios of the session in the top right corner, one battle map each: a list to open one,
  * dragged or moved with Alt+Up and Alt+Down to reorder, rename, duplicate and delete for the open
- * one under it, then its background, its colour around and its fog of war switch. Rename swaps
+ * one under it, then its background, its colour around, its fog of war switch and its music. Rename swaps
  * the dropdown for the name, saved on Enter or a click away, and Esc keeps the old one. The last
  * map cannot be deleted. Below, new maps: blank, imported from Dungeondraft or Dungeon Alchemist,
  * or from a picture. The title folds it to the open map's name, remembered in this browser.
@@ -105,6 +111,8 @@ export function ScenarioList({
     onRemoveBackground,
     onOutside,
     onFogOff,
+    tracks,
+    onMusic,
     backgroundBytes,
 }: ScenarioListProps)
 {
@@ -336,6 +344,15 @@ export function ScenarioList({
                                 <RingPicker value={active.outside ?? defaultOutside} onChange={onOutside} label="Around the map" colours={outsideColours} />
                             </SettingRow>
                             <SwitchRow label="Fog of war" icon={faSmog} hint="Players see what their tokens see" on={active.fogOff !== true} onChange={(on) => onFogOff(!on)} />
+                            <SettingRow label="Music" icon={faMusic} hint={tracks.length > 0 ? 'Plays while this map is played' : 'Add links in the GM view, under Music'} stacked>
+                                <Dropdown
+                                    label="Music"
+                                    // A track removed since is none.
+                                    value={tracks.find((track) => track.id === active.music)?.id ?? ''}
+                                    options={[{ value: '', label: 'None' }, ...tracks.map((track) => ({ value: track.id, label: track.name }))]}
+                                    onChange={(id) => onMusic(id || undefined)}
+                                />
+                            </SettingRow>
                         </div>
                     </section>
                 </div>

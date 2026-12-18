@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { Cell, Drawing, GameSystem, Grid, Mark, Point, Scenario, Token, Wall } from '../types';
 import { cleanConditions } from '../content/conditions.ts';
 import { tokenName } from '../content/limits.ts';
+import { trackToPlay } from '../content/music.ts';
 import {
     blocksOf,
     demoOgreStatBlock,
@@ -1335,4 +1336,31 @@ assert.deepEqual(
     assert.deepEqual(drawingsAt(lines, { x: 50, y: 3 }, 5), ['mine']);
     assert.deepEqual(drawingsAt(lines, { x: 50, y: 20 }, 5), []);
     assert.deepEqual(drawingsAt(lines, { x: 302, y: 301 }, 5), ['dot']);
+}
+
+// The music: the map's own track, unless the GM picked another or stopped it there.
+{
+    const tavern = { id: 'tavern', name: 'Tavern', videoId: 'aaaaaaaaaaa' };
+    const battle = { id: 'battle', name: 'Battle', videoId: 'bbbbbbbbbbb' };
+    const tracks = [tavern, battle];
+    const inn = { id: 'inn', music: 'tavern' };
+    const cellar = { id: 'cellar', music: 'tavern' };
+    const arena = { id: 'arena', music: 'battle' };
+
+    assert.equal(trackToPlay(tracks, inn, null, null), tavern);
+    assert.equal(trackToPlay(tracks, arena, null, null), battle);
+    // The same track on two maps is the same one, so it plays on.
+    assert.equal(trackToPlay(tracks, inn, null, null), trackToPlay(tracks, cellar, null, null));
+    // The GM's own pick stays on whichever map is played, and without one.
+    assert.equal(trackToPlay(tracks, inn, battle, null), battle);
+    assert.equal(trackToPlay(tracks, null, battle, null), battle);
+    // Stopped on this map, on again on the next, even with the same track.
+    assert.equal(trackToPlay(tracks, inn, null, inn), null);
+    assert.equal(trackToPlay(tracks, cellar, null, inn), tavern);
+    // And on again once the GM picks this map another track.
+    assert.equal(trackToPlay(tracks, { ...inn, music: 'battle' }, null, inn), battle);
+    // No live table, a map without music, and a track removed since.
+    assert.equal(trackToPlay(tracks, null, null, null), null);
+    assert.equal(trackToPlay(tracks, { id: 'road' }, null, null), null);
+    assert.equal(trackToPlay([battle], inn, null, null), null);
 }

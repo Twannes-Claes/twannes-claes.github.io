@@ -6,6 +6,7 @@ import type { BloodSettings, ChatSend, DiceAsk, FogSettings, GameSystem, HitKind
 
 import { isConcealed } from '../content/conditions';
 import { maxPlayers } from '../content/limits';
+import { defaultVolume } from '../content/music';
 import { blankScenario } from '../content/scenarios';
 import { gameSystems } from '../content/systems';
 import { penWidths } from '../map/drawings';
@@ -188,8 +189,11 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const [playTool, setPlayTool] = useState<PlayTool>('open-doors');
     // The one panel open above the play dock.
     const [panel, setPanel] = useState<'monsters' | 'fog' | 'initiative' | 'check' | 'music' | 'dice' | 'chat' | null>(null);
-    // The music panel stays once opened, so it plays on in Edit and while closed.
+    // The music panel stays once opened, or once a map with music is played, so it plays on in Edit
+    // and while closed.
     const [musicOpened, setMusicOpened] = useState(false);
+    // A map's music volume while its slider is dragged, saved once it is let go, so undo takes one step.
+    const [volumeDraft, setVolumeDraft] = useState<{ id: string; volume: number } | null>(null);
     const [pen, setPen] = useState<Pen>({ width: penWidths.start });
     // The tokens picked for an attack or a heal, or null when not picking, see HitSheet.
     const [targets, setTargets] = useState<string[] | null>(null);
@@ -381,6 +385,13 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             local.regrid(standingOn.grid);
 
     }
+
+    // The map whose music plays: the live session's, whichever is open here. The demo has no session,
+    // so there it is the one open in play mode.
+    const playedMap = live ? scenarios.find((scenario) => live.live && scenario.id === live.activeScenarioId) : playing ? active : undefined;
+
+    if (!musicOpened && session.tracks.some((track) => track.id === playedMap?.music))
+        setMusicOpened(true);
 
     const report = (promise: Promise<void>) => void promise.catch(fail());
     const monsterControls = session;
@@ -723,6 +734,21 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             (current) => current.map((scenario) => (scenario.id === id ? update(scenario) : scenario)),
             merge,
         );
+
+    const musicVolume = (scenario: Scenario) => (volumeDraft?.id === scenario.id ? volumeDraft.volume : (scenario.musicVolume ?? defaultVolume));
+
+    // Moving the slider unmutes.
+    const musicMuted = (scenario: Scenario) => scenario.musicMuted === true && volumeDraft?.id !== scenario.id;
+    const muteMusic = (id: string, muted: boolean) => updateScenario(id, (scenario) => ({ ...scenario, musicMuted: muted || undefined }));
+
+    const saveMusicVolume = () =>
+    {
+        if (!volumeDraft)
+            return;
+
+        updateScenario(volumeDraft.id, (scenario) => ({ ...scenario, musicVolume: volumeDraft.volume, musicMuted: undefined }));
+        setVolumeDraft(null);
+    };
 
     const changeScenario = (next: Scenario, merge = false) => updateScenario(next.id, () => next, merge);
 
@@ -1229,6 +1255,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         onRemoveBackground={removeBackground}
                         onOutside={(colour) => updateScenario(active.id, (scenario) => ({ ...scenario, outside: colour }))}
                         onFogOff={(off) => updateScenario(active.id, (scenario) => ({ ...scenario, fogOff: off || undefined }))}
+                        tracks={session.tracks}
+                        onMusic={(music) => updateScenario(active.id, (scenario) => ({ ...scenario, music }))}
                         backgroundBytes={active.background ? pictureBytes.get(active.background) : undefined}
                     />
                     {store.save && <SaveState unsaved={unsaved} failed={saveFailed} />}
@@ -1344,7 +1372,17 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             )}
 
             {musicOpened && (
-                <MusicPanel controls={session} shown={mode === 'gm' && !pending && !idle && panel === 'music'} onClose={() => setPanel(null)} />
+                <MusicPanel
+                    controls={session}
+                    map={playedMap ?? null}
+                    mapVolume={playedMap ? musicVolume(playedMap) : defaultVolume}
+                    onMapVolume={(volume) => playedMap && setVolumeDraft({ id: playedMap.id, volume })}
+                    onMapVolumeDone={saveMusicVolume}
+                    mapMuted={playedMap ? musicMuted(playedMap) : false}
+                    onMapMuted={(muted) => playedMap && muteMusic(playedMap.id, muted)}
+                    shown={mode === 'gm' && !pending && !idle && panel === 'music'}
+                    onClose={() => setPanel(null)}
+                />
             )}
 
             {mode === 'gm' && !pending && !idle && panel === 'monsters' && (

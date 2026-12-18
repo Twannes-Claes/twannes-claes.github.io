@@ -1525,6 +1525,18 @@ full HP and without conditions, in one press.
 **53. A map's own music.** Each map can keep a track that plays in the background while that map
 is open, unless the GM is playing something else. Switching maps switches it.
 
+- **Built.** Music under This map in Edit picks one of the GM's links, or None. Live, the map
+  being played has its track on, on loop, and a map without one is quiet. A track the GM plays by
+  hand stays on over map switches, and the map's comes back when it is paused, stopped or ends.
+  Pausing the map's own lasts until the table switches map, the GM presses play, or the map gets
+  another track. `trackToPlay` in `content/music.ts` picks what plays. The track's id is saved
+  with the scenario, only if it is the GM's own, and never sent to players. YouTube loads once a
+  live map has a track. Where the browser blocks sound, a toast says so and the next click starts
+  it. The Music panel's player is for the GM's own picks, which stay in it while on hold; the
+  map's track has a small row under it with play, restart, mute and volume, the last two saved
+  with the map. It carries on where it was when a map comes back, and starts over with the
+  session. In the demo it plays in the GM and Player views.
+
 **54. Auras.** A ring around a token that moves with it, like a paladin's 10 ft aura or a spell's
 range, drawn like the ruler's circle.
 

@@ -727,6 +727,15 @@ export interface Scenario
     /** Drawn in order, so the last one is on top. */
     mists?: Mist[];
     notes?: Note[];
+    /**
+     * The GM's track that plays while the table plays this map, a Track's id, see trackToPlay in
+     * content/music.ts. One removed since is no music. Never sent to a player, like the notes.
+     */
+    music?: string;
+    /** How loud that track plays, 0 to 100, defaultVolume in content/music.ts when missing. */
+    musicVolume?: number;
+    /** That track muted, its volume kept for when it is not. */
+    musicMuted?: boolean;
     /** Where players appear when they join or the scenario changes. */
     spawn: Point;
 }

@@ -316,6 +316,18 @@ export const load = query({
 });
 
 /**
+ * A map's track if it is the host's own, else none. Dropped rather than refused, so a track removed
+ * since never stops a map from saving.
+ */
+async function ownTrack(ctx: QueryCtx, ownerId: Id<'users'>, music: string | undefined): Promise<string | undefined>
+{
+    const trackId = music === undefined ? null : ctx.db.normalizeId('music', music);
+    const track = trackId && (await ctx.db.get('music', trackId));
+
+    return track && track.ownerId === ownerId ? track._id : undefined;
+}
+
+/**
  * The editor's autosave: the scenario ids in order, and only the scenarios that changed since the
  * last save. Scenarios missing from the order were deleted. A map picture no saved map shows is
  * deleted too, unless it is in held: the backgrounds the editor's undo and redo can still bring
@@ -341,8 +353,9 @@ export const save = mutation({
         const docs = await scenariosOf(ctx, sessionId);
         const byId = new Map(docs.map((doc) => [doc.scenario.id, doc]));
 
-        for (const scenario of changed)
+        for (const sent of changed)
         {
+            const scenario = { ...sent, music: await ownTrack(ctx, session.ownerId, sent.music) };
             const doc = byId.get(scenario.id);
 
             if (doc)

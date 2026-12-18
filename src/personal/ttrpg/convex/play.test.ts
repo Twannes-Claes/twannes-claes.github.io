@@ -912,6 +912,74 @@ describe('deleting a session', () =>
     });
 });
 
+describe('a map\'s own music', () =>
+{
+    /** The saved music of the cave, and a save of it with another track. */
+    async function musical()
+    {
+        const seeded = await table();
+        const { t, gm, gmAs, sessionId } = seeded;
+        const [song, theirs, other] = await t.run(async (ctx) =>
+        {
+            const host = await ctx.db.insert('users', { name: 'Other GM' });
+
+            await ctx.db.insert('hosts', { userId: host, approvedAt: 0 });
+
+            return [
+                await ctx.db.insert('music', { ownerId: gm, name: 'Cave', videoId: 'dQw4w9WgXcQ' }),
+                await ctx.db.insert('music', { ownerId: host, name: 'Theirs', videoId: 'dQw4w9WgXcQ' }),
+                host,
+            ];
+        });
+        const saveAs = (who: typeof gmAs, music?: string) => who.mutation(api.sessions.save, { sessionId, order: [cave.id], changed: [{ ...cave, music, musicVolume: 30, musicMuted: true }], held: [] });
+        const musicOf = async () => (await gmAs.query(api.sessions.load, { sessionId })).scenarios[0].music;
+
+        return { ...seeded, song, theirs, otherAs: t.withIdentity({ subject: `${other}|test` }), saveAs, musicOf };
+    }
+
+    test('the GM sets one of their own tracks, and players never receive it', async () =>
+    {
+        const { aliceAs, gmAs, sessionId, song, saveAs, musicOf } = await musical();
+
+        await saveAs(gmAs, song);
+
+        expect(await musicOf()).toBe(song);
+
+        const map = await aliceAs.query(api.play.scenario, { sessionId });
+
+        expect(JSON.stringify(map)).not.toContain(song);
+        expect(map?.musicVolume).toBeUndefined();
+        expect(map?.musicMuted).toBeUndefined();
+
+        await saveAs(gmAs);
+
+        expect(await musicOf()).toBeUndefined();
+    });
+
+    test('a player or another GM cannot set it', async () =>
+    {
+        const { aliceAs, otherAs, song, theirs, saveAs, musicOf } = await musical();
+
+        await expect(saveAs(aliceAs, song)).rejects.toThrow();
+        await expect(saveAs(otherAs, theirs)).rejects.toThrow();
+        expect(await musicOf()).toBeUndefined();
+    });
+
+    test('another GM\'s track, or one removed since, saves the map without music', async () =>
+    {
+        const { gmAs, song, theirs, saveAs, musicOf } = await musical();
+
+        await saveAs(gmAs, theirs);
+
+        expect(await musicOf()).toBeUndefined();
+
+        await gmAs.mutation(api.music.remove, { trackId: song });
+        await saveAs(gmAs, song);
+
+        expect(await musicOf()).toBeUndefined();
+    });
+});
+
 describe('rest', () =>
 {
     test('a player rests only themselves, the GM rests every player, and a stranger cannot', async () =>

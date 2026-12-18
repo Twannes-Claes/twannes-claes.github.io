@@ -315,7 +315,7 @@ export const status = query({
 /**
  * The map being played, for players. Their host has it open in the editor already. Without the
  * props the GM hides, so the dev tools on a phone show nothing the table does not, and without the
- * GM's notes, which only the host ever gets, see Note in types.ts.
+ * GM's notes and the map's music, which only the host ever gets, see Scenario in types.ts.
  */
 export const scenario = query({
     args: { sessionId: v.id('sessions') },
@@ -324,7 +324,7 @@ export const scenario = query({
         const session = await memberOf(ctx, sessionId);
         const scenario = session && session.activeScenarioId ? await scenarioOf(ctx, sessionId, session.activeScenarioId) : null;
 
-        return scenario && { ...scenario, notes: undefined, props: scenario.props.filter((prop) => prop.hidden !== true) };
+        return scenario && { ...scenario, notes: undefined, music: undefined, musicVolume: undefined, musicMuted: undefined, props: scenario.props.filter((prop) => prop.hidden !== true) };
     },
 });
 

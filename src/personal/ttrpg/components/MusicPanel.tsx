@@ -1,92 +1,28 @@
-import { faCheck, faLink, faMusic, faPause, faPen, faPlay, faPlus, faRepeat, faSignature, faStop, faTrash, faVolumeHigh, faVolumeXmark } from '@fortawesome/free-solid-svg-icons';
+import { faBackwardStep, faCheck, faLink, faMap, faMusic, faPause, faPen, faPlay, faPlus, faRepeat, faSignature, faStop, faTrash, faVolumeHigh, faVolumeXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 
-import type { MusicControls, Track } from '../types';
+import type { MusicControls, Scenario, Track } from '../types';
 
-import { videoId } from '../content/music';
+import { defaultVolume, sameMusic, trackToPlay, videoId, type MapMusic } from '../content/music';
 import { fail, notify } from '../services/notify';
 
 import { Fold } from './Fold';
 import { Popover } from './Popover';
 import { SettingRow } from './SettingGroup';
-
-/** The few calls of the YouTube IFrame API used here, see developers.google.com/youtube. */
-interface YouTubePlayer
-{
-    loadVideoById: (video: { videoId: string; startSeconds: number }) => void;
-    getCurrentTime: () => number;
-    playVideo: () => void;
-    pauseVideo: () => void;
-    stopVideo: () => void;
-    seekTo: (seconds: number) => void;
-    setVolume: (volume: number) => void;
-    mute: () => void;
-    unMute: () => void;
-    destroy: () => void;
-}
-
-interface YouTubeApi
-{
-    Player: new (
-        element: HTMLElement,
-        options: {
-            width: string;
-            height: string;
-            playerVars: Record<string, number>;
-            events: { onReady: () => void; onStateChange: (event: { data: number }) => void };
-        },
-    ) => YouTubePlayer;
-}
-
-declare global
-{
-    interface Window
-    {
-        YT?: YouTubeApi;
-        onYouTubeIframeAPIReady?: () => void;
-    }
-}
-
-let youTube: Promise<YouTubeApi> | null = null;
-
-/** Loads the IFrame API once, the first time the panel opens. A failed load is tried again. */
-function loadYouTube(): Promise<YouTubeApi>
-{
-    youTube ??= new Promise((resolve, reject) =>
-    {
-        // Loaded already, by this page before a reload of this module, and it only calls back once.
-        if (window.YT?.Player)
-        {
-            resolve(window.YT);
-
-            return;
-        }
-
-        window.onYouTubeIframeAPIReady = () => resolve(window.YT as YouTubeApi);
-
-        const script = document.createElement('script');
-
-        script.src = 'https://www.youtube.com/iframe_api';
-        script.onerror = () =>
-        {
-            youTube = null;
-            script.remove();
-            reject(new Error('YouTube did not load.'));
-        };
-
-        document.head.append(script);
-    });
-
-    return youTube;
-}
-
-const ended = 0;
-const playing = 1;
+import { YouTube } from './YouTube';
 
 interface MusicPanelProps
 {
     controls: MusicControls;
+    /** The map the table plays, whose track plays by itself, or null without a live table. */
+    map: Scenario | null;
+    /** How loud the map's own track plays: every step of its slider, and when it is let go. */
+    mapVolume: number;
+    onMapVolume: (volume: number) => void;
+    onMapVolumeDone: () => void;
+    mapMuted: boolean;
+    onMapMuted: (muted: boolean) => void;
     /**
      * Unseen rather than gone while closed or in Edit, so the music plays on, see MapEditor.tsx.
      */
@@ -96,18 +32,23 @@ interface MusicPanelProps
 
 /**
  * The GM's music above the play dock: YouTube links with a name each, for all their sessions, and
- * the player that plays one in this tab, see Music in PLAN.md.
+ * the player that plays one in this tab, see Music in PLAN.md. The map being played has its own
+ * track on whenever the GM has not picked another, see trackToPlay in content/music.ts. The player
+ * shows only the GM's picks, with the map's track in a small row under it.
  */
-export function MusicPanel({ controls, shown, onClose }: MusicPanelProps)
+export function MusicPanel({ controls, map, mapVolume, onMapVolume, onMapVolumeDone, mapMuted, onMapMuted, shown, onClose }: MusicPanelProps)
 {
-    const host = useRef<HTMLDivElement>(null);
-    const player = useRef<YouTubePlayer | null>(null);
-    const [ready, setReady] = useState(false);
-    const [current, setCurrent] = useState<Track | null>(null);
-    const [paused, setPaused] = useState(true);
+    /** The GM's own pick, which switching maps leaves alone, and whether it plays or is on hold. */
+    const [picked, setPicked] = useState<Track | null>(null);
+    const [pickOn, setPickOn] = useState(false);
+    /** The map whose own track the GM paused, until it gets another or the table switches map. */
+    const [quiet, setQuiet] = useState<MapMusic | null>(null);
+    const [pickRestarts, setPickRestarts] = useState(0);
+    const [mapRestarts, setMapRestarts] = useState(0);
     const [loop, setLoop] = useState(true);
-    const [volume, setVolume] = useState(50);
-    const [muted, setMuted] = useState(false);
+    /** How loud the GM's own picks play. */
+    const [pickVolume, setPickVolume] = useState(defaultVolume);
+    const [pickMuted, setPickMuted] = useState(false);
     const [name, setName] = useState('');
     const [link, setLink] = useState('');
     // The list or the form to add a link, one at a time under the player.
@@ -115,112 +56,54 @@ export function MusicPanel({ controls, shown, onClose }: MusicPanelProps)
     const nameField = useRef<HTMLInputElement>(null);
     /** The link being changed in the form, or null while it adds one. */
     const [editing, setEditing] = useState<string | null>(null);
-    // Where each link was left, by its id, so switching back carries on from there.
-    const left = useRef(new Map<string, number>());
 
-    const failed = useEffectEvent(() => notify('YouTube did not load. Check the connection and try again.'));
+    if (quiet && !sameMusic(quiet, map))
+        setQuiet(null);
 
-    const changed = useEffectEvent((state: number) =>
-    {
-        if (state === ended && loop)
-        {
-            player.current?.seekTo(0);
-            player.current?.playVideo();
-
-            return;
-        }
-
-        setPaused(state !== playing);
-    });
-
-    const started = useEffectEvent(() =>
-    {
-        player.current?.setVolume(volume);
-        setReady(true);
-    });
-
-    useEffect(() =>
-    {
-        let gone = false;
-        // The API swaps the element it is given for its iframe, so it gets one React does not own.
-        const slot = document.createElement('div');
-
-        host.current?.append(slot);
-
-        loadYouTube()
-            .then((api) =>
-            {
-                if (gone)
-                    return;
-
-                player.current = new api.Player(slot, {
-                    width: '100%',
-                    height: '100%',
-                    playerVars: { playsinline: 1, rel: 0 },
-                    events: { onReady: () => started(), onStateChange: (event) => changed(event.data) },
-                });
-            })
-            .catch(failed);
-
-        return () =>
-        {
-            gone = true;
-            player.current?.destroy();
-            player.current = null;
-        };
-    }, []);
+    const mapTrack = trackToPlay(controls.tracks, map, null, null);
+    // The map's own track plays whenever the GM's pick does not.
+    const current = trackToPlay(controls.tracks, map, pickOn ? picked : null, quiet);
+    const mapOn = current !== null && !pickOn;
 
     const play = (track: Track) =>
     {
-        if (track.id === current?.id)
-        {
-            player.current?.playVideo();
-
-            return;
-        }
-
-        if (current && player.current)
-            left.current.set(current.id, player.current.getCurrentTime());
-
-        setCurrent(track);
-        player.current?.loadVideoById({ videoId: track.videoId, startSeconds: left.current.get(track.id) ?? 0 });
+        setPicked(track);
+        setPickOn(true);
     };
 
-    // A link stopped starts from the beginning next time.
+    const restart = () =>
+    {
+        setPickOn(true);
+        setPickRestarts(pickRestarts + 1);
+    };
+
     const stop = () =>
     {
-        if (current)
-            left.current.delete(current.id);
-
-        setCurrent(null);
-        player.current?.stopVideo();
+        setPicked(null);
+        setPickOn(false);
     };
 
-    const toggle = () =>
+    // On in place of the GM's pick.
+    const playMap = () =>
     {
-        if (paused)
-            player.current?.playVideo();
-        else
-            player.current?.pauseVideo();
-
+        setQuiet(null);
+        setPickOn(false);
     };
 
+    const restartMap = () =>
+    {
+        playMap();
+        setMapRestarts(mapRestarts + 1);
+    };
+
+    // Off until the GM plays it again.
+    const pauseMap = () => map && setQuiet({ id: map.id, music: map.music });
+
+    // Moving the slider unmutes.
     const turn = (next: number) =>
     {
-        setVolume(next);
-        player.current?.setVolume(next);
-        hush(false);
-    };
-
-    const hush = (next: boolean) =>
-    {
-        setMuted(next);
-
-        if (next)
-            player.current?.mute();
-        else
-            player.current?.unMute();
-
+        setPickVolume(next);
+        setPickMuted(false);
     };
 
     // Back to the list, the form emptied for the next link.
@@ -271,8 +154,10 @@ export function MusicPanel({ controls, shown, onClose }: MusicPanelProps)
         <Popover title="Music" className={`ttrpg-dock-panel ttrpg-music${shown ? '' : ' ttrpg-away'}`} onClose={onClose}>
             <div className="ttrpg-popover__body">
                 <div className="ttrpg-music__stage">
-                    <div ref={host} className="ttrpg-music__screen" />
-                    {!current && (
+                    {/* Two players, so a pick on hold stays on screen while the map's track plays. */}
+                    <YouTube video={picked?.videoId ?? null} on={pickOn} loop={loop} restarts={pickRestarts} volume={pickVolume} muted={pickMuted} onPlaying={(playing) => setPickOn(playing && picked !== null)} className="ttrpg-music__screen" />
+                    {map && <YouTube video={mapTrack?.videoId ?? null} keepsPlace on={mapOn} loop restarts={mapRestarts} volume={mapVolume} muted={mapMuted} className="ttrpg-music__behind" />}
+                    {!picked && (
                         <div className="ttrpg-music__idle">
                             <span className="ttrpg-music__disc">
                                 <FontAwesomeIcon icon={faMusic} />
@@ -283,30 +168,60 @@ export function MusicPanel({ controls, shown, onClose }: MusicPanelProps)
                     )}
                 </div>
                 <div className="ttrpg-music__controls">
-                    <button type="button" className="ttrpg-segment" disabled={!ready || !current} aria-label={paused ? 'Play' : 'Pause'} title={paused ? 'Play' : 'Pause'} onClick={toggle}>
-                        <FontAwesomeIcon icon={paused ? faPlay : faPause} fixedWidth />
+                    <button type="button" className="ttrpg-segment" disabled={!picked} aria-label={pickOn ? 'Pause' : 'Play'} title={pickOn ? 'Pause' : 'Play'} onClick={() => setPickOn(!pickOn)}>
+                        <FontAwesomeIcon icon={pickOn ? faPause : faPlay} fixedWidth />
                     </button>
-                    <button type="button" className="ttrpg-segment" disabled={!ready || !current} aria-label="Stop" title="Stop" onClick={stop}>
+                    <button type="button" className="ttrpg-segment" disabled={!picked} aria-label="Restart" title="Start from the beginning" onClick={restart}>
+                        <FontAwesomeIcon icon={faBackwardStep} fixedWidth />
+                    </button>
+                    <button type="button" className="ttrpg-segment" disabled={!picked} aria-label="Stop" title="Stop" onClick={stop}>
                         <FontAwesomeIcon icon={faStop} />
                     </button>
                     <button type="button" className="ttrpg-segment" aria-pressed={loop} aria-label="Loop" title="Start again at the end" onClick={() => setLoop(!loop)}>
                         <FontAwesomeIcon icon={faRepeat} />
                     </button>
-                    <button type="button" className="ttrpg-segment" aria-pressed={muted} aria-label="Mute" title={muted ? 'Unmute' : 'Mute'} onClick={() => hush(!muted)}>
-                        <FontAwesomeIcon icon={muted ? faVolumeXmark : faVolumeHigh} fixedWidth />
+                    <button type="button" className="ttrpg-segment" aria-pressed={pickMuted} aria-label="Mute" title={pickMuted ? 'Unmute' : 'Mute'} onClick={() => setPickMuted(!pickMuted)}>
+                        <FontAwesomeIcon icon={pickMuted ? faVolumeXmark : faVolumeHigh} fixedWidth />
                     </button>
                     <label className="ttrpg-music__volume" title="Volume">
                         <input
                             type="range"
                             min={0}
                             max={100}
-                            value={volume}
+                            value={pickVolume}
                             aria-label="Volume"
-                            style={{ '--fill': `${volume}%` } as CSSProperties}
+                            style={{ '--fill': `${pickVolume}%` } as CSSProperties}
                             onChange={(event) => turn(event.target.valueAsNumber)}
                         />
                     </label>
                 </div>
+                <Fold open={mapTrack !== null}>
+                    <div className="ttrpg-group__card ttrpg-music__map">
+                        <SettingRow label={mapTrack?.name ?? ''} icon={faMap} hint="This map's music" stacked>
+                            <span className="ttrpg-music__controls" onPointerUp={onMapVolumeDone} onKeyUp={onMapVolumeDone}>
+                                <button type="button" className="ttrpg-icon-button ttrpg-icon-button--small" aria-label={mapOn ? 'Pause map music' : 'Play map music'} title={mapOn ? 'Pause' : 'Play'} onClick={mapOn ? pauseMap : playMap}>
+                                    <FontAwesomeIcon icon={mapOn ? faPause : faPlay} fixedWidth />
+                                </button>
+                                <button type="button" className="ttrpg-icon-button ttrpg-icon-button--small" aria-label="Restart map music" title="Start from the beginning" onClick={restartMap}>
+                                    <FontAwesomeIcon icon={faBackwardStep} fixedWidth />
+                                </button>
+                                <button type="button" className="ttrpg-icon-button ttrpg-icon-button--small" aria-pressed={mapMuted} aria-label="Mute map music" title={mapMuted ? 'Unmute' : 'Mute'} onClick={() => onMapMuted(!mapMuted)}>
+                                    <FontAwesomeIcon icon={mapMuted ? faVolumeXmark : faVolumeHigh} fixedWidth />
+                                </button>
+                                <input
+                                    type="range"
+                                    min={0}
+                                    max={100}
+                                    value={mapVolume}
+                                    aria-label="Map music volume"
+                                    title="Volume"
+                                    style={{ '--fill': `${mapVolume}%` } as CSSProperties}
+                                    onChange={(event) => onMapVolume(event.target.valueAsNumber)}
+                                />
+                            </span>
+                        </SettingRow>
+                    </div>
+                </Fold>
             </div>
             <div className="ttrpg-tabs" role="group">
                 <button type="button" className="ttrpg-tabs__tab" aria-pressed={!adding} onClick={showLinks}>
@@ -322,7 +237,7 @@ export function MusicPanel({ controls, shown, onClose }: MusicPanelProps)
                     <ul className="ttrpg-rows">
                         {controls.tracks.map((track) => (
                             <li key={track.id} className="ttrpg-row">
-                                <button type="button" className="ttrpg-row__main" aria-pressed={current?.id === track.id} disabled={!ready} title="Play this" onClick={() => play(track)}>
+                                <button type="button" className="ttrpg-row__main" aria-pressed={picked?.id === track.id} title="Play this" onClick={() => play(track)}>
                                     <span className="ttrpg-row__name">{track.name}</span>
                                 </button>
                                 <button type="button" className="ttrpg-icon-button ttrpg-icon-button--small" aria-label="Edit" title="Change name or link" onClick={() => edit(track)}>
