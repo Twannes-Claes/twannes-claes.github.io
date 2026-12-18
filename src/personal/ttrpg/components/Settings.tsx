@@ -53,6 +53,7 @@ const shortcuts: { title: string; keys: [string, string][] }[] = [
         title: 'GM view',
         keys: [
             ['Long press', 'Ping a spot for everyone'],
+            ['Longer press', 'Call everyone to a spot'],
             ['Enter', 'Move along the path'],
             ['Esc', 'Cancel the path'],
             ['Alt', 'Drag a monster freely'],

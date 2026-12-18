@@ -15,6 +15,7 @@ import { CharacterList } from './CharacterList';
 import { Loading, Spinner } from './Feedback';
 import { FeedbackList } from './FeedbackList';
 import { HostList } from './HostList';
+import { ReportForm } from './Report';
 import { RowLabel } from './SettingGroup';
 import { SessionList } from './SessionList';
 import { StorageMeter } from './StorageMeter';
@@ -36,8 +37,9 @@ export function Account(slots: Slots)
 /** The page's cards for everyone, which the account places among its own. */
 interface Slots
 {
+    /** Not for a host, who adds the demo map as a session of their own, see SessionList.tsx. */
     demo: ReactNode;
-    /** Last, under the owner's Admin. */
+    /** Last, under Feedback. */
     look: ReactNode;
 }
 
@@ -46,13 +48,13 @@ function Home({ demo, look }: Slots)
     const { isLoading, isAuthenticated } = useConvexAuth();
     const { signOut } = useAuthActions();
     const me = useQuery(api.hosts.me);
+    const sendFeedback = useMutation(api.feedback.send);
 
     if (isLoading || (isAuthenticated && me === undefined))
     {
         return (
             <>
                 <Loading>Checking your account</Loading>
-                {demo}
                 {look}
             </>
         );
@@ -93,8 +95,11 @@ function Home({ demo, look }: Slots)
                     </p>
                 </section>
             )}
-            {demo}
+            {!hosting && demo}
             {me.role === 'owner' ? <Admin /> : hosting && <Storage />}
+            <Card title="Feedback" folded>
+                <ReportForm onSend={sendFeedback} />
+            </Card>
             {look}
         </>
     );

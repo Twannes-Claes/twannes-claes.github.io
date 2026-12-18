@@ -827,6 +827,7 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                         // Only a preview for the table: the move itself still checks and says what failed.
                     })}
                 ping={ping}
+                follow
                 spell={spell}
                 onCast={({ kind, from, to }, element) =>
                     void cast({ sessionId, kind, from, to, element }).catch(fail('That spell did not go through. Try again.'))}

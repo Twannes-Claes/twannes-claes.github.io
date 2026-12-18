@@ -997,6 +997,9 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 onExplored={liveMap ? (fog, forget) => report(liveMap.saveFog(fog, forget)) : undefined}
                 ping={table.ping}
                 onPing={(at) => report(table.sendPing(at))}
+                onCall={(at) => report(table.sendPing(at, true))}
+                gmColor={gmColor}
+                follow={mode === 'players'}
                 spell={table.spell}
                 onCast={(drawn, element) => report(table.cast(drawn, element))}
                 drafts={liveMap ? liveMap.drafts : undefined}

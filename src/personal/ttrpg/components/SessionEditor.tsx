@@ -246,7 +246,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
             saveFog: (shared, forget) => friendly(saveFog({ sessionId: id, ...shared, forget })),
             resetFog: () => friendly(resetFog({ sessionId: id })),
             ping,
-            sendPing: (at) => friendly(sendPing({ sessionId: id, ...at })),
+            sendPing: (at, call) => friendly(sendPing({ sessionId: id, ...at, call })),
             spell,
             cast: ({ kind, from, to }, element) => friendly(castSpell({ sessionId: id, kind, from, to, element })),
             drafts: drafts ?? noDrafts,

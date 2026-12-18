@@ -1535,8 +1535,8 @@ is open, unless the GM is playing something else. Switching maps switches it.
 - **Built.** Music under This map in Edit picks one of the GM's links, or None. Live, the map
   being played has its track on, on loop, and a map without one is quiet. A track the GM plays by
   hand stays on over map switches, and the map's comes back when it is paused, stopped or ends.
-  Pausing the map's own lasts until the table switches map, the GM presses play, or the map gets
-  another track. `trackToPlay` in `content/music.ts` picks what plays. The track's id is saved
+  Pausing the map's own lasts until the GM presses play or the map gets another track, kept per map
+  in the GM's browser, so also after leaving the session. `trackToPlay` in `content/music.ts` picks what plays. The track's id is saved
   with the scenario, only if it is the GM's own, and never sent to players. YouTube loads once a
   live map has a track. Where the browser blocks sound, a toast says so and the next click starts
   it. The Music panel's player is for the GM's own picks, which stay in it while on hold; the
@@ -1641,12 +1641,29 @@ music from the GM's tab.
 **65. Call everyone here.** The GM points at a spot and every phone and the table screen moves
 there. A ping only flashes where it is, so whoever looks elsewhere misses it.
 
+- **Built.** The ping's long press, held a second longer on the GM's own screen while a glow fills up.
+  Letting go early pings instead. Every phone and Player view then glides there at its own zoom, and
+  the spot flashes twice once it is there. The GM view stays put. One mid drag goes once let go. It is
+  a ping with `call`, which the server takes from the GM alone and never drops for coming right after
+  a ping.
+
 **66. Player notes.** A private notepad per character on the phone, kept between sessions.
 
 **67. Loot.** A Loot tab beside Chat and Handouts: the party's gold, then a list of things, each
 the party's or one character's. Anyone adds a line. A player takes a thing from the party or puts
 it back, and the chat says so, so the GM always knows. The GM can change every line. It is kept
 when the session ends.
+
+**68. Feedback in the main menu.** A folded Feedback card just above Look, with the form the gear
+already has (`ReportGroup` in `components/Report.tsx`), for anyone signed in, players too. Today a
+bug or an idea can only be sent from inside a map or a session.
+
+- **Built.** The Feedback card, with `ReportForm` split from `ReportGroup`, which keeps its heading
+  in the gear.
+
+**69. A nicer move.** The line of a token being moved (`drawRoute` in `map/render.ts`) and the panel
+that asks Move or Cancel (`components/MoveSheet.tsx`) get a better look. They work well and stay
+as they work now. The look fits the app's current style. Mockups first, then the user picks.
 
 #### Before prod
 

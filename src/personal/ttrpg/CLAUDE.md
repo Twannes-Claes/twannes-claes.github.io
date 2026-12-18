@@ -53,7 +53,8 @@ into the shared piece, not beside it.
   Every form and panel uses them, `field` for a text box and `Slider` in `FogPanel.tsx` for a
   slider. A list is a `ttrpg-rows`, which takes the same card look.
 - **Home page cards:** `Card` in `components/Card.tsx`, whose title folds it, with a short note
-  beside the title for when it is folded. The owner's tools sit together in one Admin card.
+  beside the title for when it is folded. It stays as it was left. The owner's tools sit together
+  in one Admin card.
 - **A few lines of text:** `ttrpg-group__text`, a text area straight in a settings card, as in
   `components/Report.tsx`.
 - **Picking from a list:** `Dropdown` in `components/Dropdown.tsx`, never a native select, whose
@@ -70,6 +71,8 @@ into the shared piece, not beside it.
   `components/useOpenRow.ts`.
 - **Motion:** `--ttrpg-quick`, `--ttrpg-swift`, `--ttrpg-slow`, `--ttrpg-ease`, `--ttrpg-ease-both`,
   `--ttrpg-lift`, `--ttrpg-pop` and the shared keyframes in `styles/ttrpg.css`.
+- **Remembering:** `useStored` in `components/useStored.ts`, for state the browser keeps, like a
+  folded card or paused music.
 - **Lazy modules:** `useModule` in `components/useModule.ts`.
 
 ## Code

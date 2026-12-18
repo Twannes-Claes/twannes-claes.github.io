@@ -288,6 +288,8 @@ export default defineSchema({
         /** A player's ring colour. Missing for the host, whose pings take the app's own. */
         color: v.optional(v.string()),
         at: v.number(),
+        /** The GM calls everyone there, so every phone and the table screen moves to it. */
+        call: v.optional(v.boolean()),
     }).index('by_sessionId', ['sessionId']),
     /**
      * The last spell effect of a session, one row each, played in a ruler's shape on every

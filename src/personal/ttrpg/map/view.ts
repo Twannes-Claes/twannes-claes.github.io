@@ -32,6 +32,7 @@ import {
     drawElevation,
     drawHealth,
     drawHit,
+    drawHold,
     drawPill,
     drawPing,
     drawFootprint,
@@ -77,6 +78,10 @@ const landedFor = 3000;
 const exploredDelay = 1500;
 /** How long a press is held still before it pings, a little under a phone's own long press. */
 const holdDelay = 450;
+/** How much longer the GM holds it to call everyone there instead, while a glow fills up. */
+const callDelay = 1000;
+/** How long a called screen takes to glide to the spot. */
+const followTime = 700;
 /** How long a ping flashes. */
 const pingLife = 1600;
 /** How long an attack or a heal plays on its targets. */
@@ -142,8 +147,15 @@ export interface MapViewOptions
     onToolCancel?: () => void;
     /** The path waiting for its Move or Cancel was dropped, by a right click or a new path. */
     onPathCancel?: () => void;
-    /** A long press on an empty spot in play mode, to flash it on every screen, see ping. */
+    /**
+     * A long press on an empty spot in play mode, to flash it on every screen, see ping. Where
+     * callColor gives one it comes on letting go, as the press may still become a call.
+     */
     onPing?: (at: Point) => void;
+    /** The GM's colour for the glow of a press held on to call everyone, or null for who cannot. */
+    callColor?: () => string | null;
+    /** That press held until its glow is full, to bring the other screens there, see follow. */
+    onCall?: (at: Point) => void;
     /** A player's path as it changes, to show on every other screen, or null once it goes, see Draft. */
     onDraft?: (id: string, points: Point[] | null, feet: number) => void;
     /** This screen's ruler or area as it is dragged, to show on every other screen, see Mark. */
@@ -206,6 +218,11 @@ export interface MapView
     setPeek: (peek: boolean) => void;
     /** Flashes a spot: rings spread from it for a moment, in a player's colour or the GM's. */
     ping: (at: Point, color?: string) => void;
+    /**
+     * Glides to a spot the GM calls everyone to, at this screen's own zoom, and flashes it there.
+     * Waits for a drag to end first.
+     */
+    follow: (at: Point, color?: string) => void;
     /** Plays an attack or a heal on where its targets stood, see drawHit in map/render.ts. */
     hit: (hit: SharedHit) => void;
     /** Plays a spell effect in its ruler's shape, see drawSpell in map/spells.ts. */
@@ -371,8 +388,13 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     let toolPointerId: number | null = null;
     /** The mouse panning with its middle button, which shows the closed hand while it does. */
     let middlePan: number | null = null;
-    /** A press held still on an empty spot, which pings once it has been held for holdDelay. */
-    let hold: { pointerId: number; from: Point; timer: number } | null = null;
+    /**
+     * A press held still on an empty spot, which pings once it has been held for holdDelay. On the
+     * GM's screen it fills up from then, since filling, and calls everyone after callDelay more.
+     */
+    let hold: { pointerId: number; from: Point; at: Point; timer: number; filling?: number; color?: string } | null = null;
+    /** The spot the GM called this screen to, and once it glides there, since when and from where. */
+    let called: { to: Point; color?: string; glide?: { start: number; from: Point } } | null = null;
     /** The pings flashing now, with when each started on the clock frames are drawn with. */
     let pings: { x: number; y: number; color?: string; start: number }[] = [];
     /** The attacks and heals playing now, like pings. */
@@ -432,8 +454,15 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         if (hold)
             window.clearTimeout(hold.timer);
 
+        // Its glow goes too.
+        if (hold?.filling !== undefined)
+            redraw();
+
         hold = null;
     };
+
+    /** Whether a finger or the mouse is dragging something, the map included. */
+    const busy = () => pointers.size > 0 || toolPointerId !== null || dragging !== null || route !== null || boxing !== null;
 
     /** A picture ready to draw, or null while it loads; it asks for a frame once it has. */
     const loaded = (src: string): HTMLImageElement | null =>
@@ -980,6 +1009,37 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         }
     };
 
+    /**
+     * Moves the camera a frame further to the spot the GM called this screen to. A press on the way
+     * pauses it, and it goes on from there once let go.
+     */
+    const glideToCall = (time: number) =>
+    {
+        if (!called)
+            return;
+
+        if (busy())
+        {
+            called.glide = undefined;
+
+            return;
+        }
+
+        called.glide ??= { start: time, from: toWorld(camera, { x: viewport.width / 2, y: viewport.height / 2 }) };
+
+        const { to, color, glide: { start, from } } = called;
+        const step = calm.matches ? 1 : Math.min(1, Math.max(0, (time - start) / followTime));
+
+        camera = centerOn(lerp(from, to, step * step * (3 - 2 * step)), viewport, camera.zoom);
+
+        if (step < 1)
+            return;
+
+        called = null;
+        // Only now, and twice, so nobody misses it while their view still moves.
+        pings.push({ ...to, color, start: time }, { ...to, color, start: time + pingLife * 0.7 });
+    };
+
     const draw = (time: number) =>
     {
         frame = 0;
@@ -988,6 +1048,11 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             return;
 
         const walking = walks.size > 0;
+
+        glideToCall(time);
+
+        // A press filling up, or this screen on its way to a call.
+        const calling = hold?.filling !== undefined || called?.glide !== undefined;
 
         // The fog or a token still fading in or out.
         pings = pings.filter((ping) => time - ping.start < pingLife);
@@ -1015,7 +1080,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         ];
         const decalsMoving = blood.ground && (clearedDecals.length > 0 || decals.some((decal) => progress(decal.at, decalSpread) < 1));
         const settling =
-            fading.size > 0 || ringsMoving(time) || mounting.size > 0 || pings.length > 0 || hits.length > 0 || spells.length > 0 || decalsMoving || (layers !== null && time - layers.changedAt < fogSettings.fade);
+            calling || fading.size > 0 || ringsMoving(time) || mounting.size > 0 || pings.length > 0 || hits.length > 0 || spells.length > 0 || decalsMoving || (layers !== null && time - layers.changedAt < fogSettings.fade);
 
         // Only the smoke is moving: skip frames until its own rate comes round.
         if (!urgent && !walking && !settling && time - drawnAt < 1000 / smokeFps)
@@ -1230,8 +1295,11 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             drawPropGhost(context, propGhost, loaded(propGhost.src), camera.zoom);
 
 
-        for (const ping of pings)
+        for (const ping of pings.filter(({ start }) => start <= time))
             drawPing(context, ping, (time - ping.start) / pingLife, camera.zoom, !calm.matches);
+
+        if (hold?.filling !== undefined)
+            drawHold(context, hold.at, Math.min(1, Math.max(0, time - hold.filling) / callDelay), camera.zoom, hold.color ?? highlight);
 
         for (const hit of hits)
             drawHit(context, hit, (time - hit.start) / hitLife, camera.zoom, !calm.matches);
@@ -1243,7 +1311,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         // the next frame. Reduced motion keeps the smoke still and skips the fades; a walk still
         // plays. Only once: the fog refreshed above may already have asked, and two would draw
         // every frame twice.
-        if ((walking || fading.size > 0 || ringsMoving(time) || mounting.size > 0 || pings.length > 0 || hits.length > 0 || spells.length > 0 || decalsMoving || ((fog || scenario.mists?.length) && !calm.matches)) && frame === 0)
+        if ((walking || calling || fading.size > 0 || ringsMoving(time) || mounting.size > 0 || pings.length > 0 || hits.length > 0 || spells.length > 0 || decalsMoving || ((fog || scenario.mists?.length) && !calm.matches)) && frame === 0)
             frame = requestAnimationFrame(draw);
 
         measure(time, performance.now() - started);
@@ -1559,6 +1627,8 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             return;
         }
 
+        // A second finger means a pinch, not a ping.
+        letGo();
         canvas.setPointerCapture(event.pointerId);
 
         // The middle mouse button always pans, whatever tool is on and whatever is under it, with
@@ -1696,10 +1766,8 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         else
             pointers.set(event.pointerId, point);
 
-        // One finger or the mouse held still on the floor in play mode pings; a second finger means
-        // a pinch instead.
-        letGo();
-
+        // One finger or the mouse held still on the floor in play mode pings. On the GM's screen it
+        // pings on letting go, see up, or calls everyone when held on.
         if (!token && fogEnabled && options.onPing && pointers.size === 1 && scenario)
         {
             const at = onMap(scenario, toWorld(camera, point));
@@ -1708,10 +1776,29 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             hold = {
                 pointerId: event.pointerId,
                 from: point,
+                at,
                 timer: window.setTimeout(() =>
                 {
-                    hold = null;
-                    onPing(at);
+                    const color = options.callColor?.();
+
+                    if (!color || !hold)
+                    {
+                        hold = null;
+                        onPing(at);
+
+                        return;
+                    }
+
+                    hold.color = color;
+                    hold.filling = performance.now();
+                    hold.timer = window.setTimeout(() =>
+                    {
+                        letGo();
+                        // The press has done its work, so this screen can move there while it is still held.
+                        pointers.delete(event.pointerId);
+                        options.onCall?.(at);
+                    }, callDelay);
+                    redraw();
                 }, holdDelay),
             };
         }
@@ -1861,6 +1948,11 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     const up = (event: PointerEvent) =>
     {
         pointers.delete(event.pointerId);
+
+        // Let go before it was full: a ping after all.
+        if (hold?.filling !== undefined && event.type === 'pointerup')
+            options.onPing?.(hold.at);
+
         letGo();
 
         if (route?.pointerId === event.pointerId || dragging?.pointerId === event.pointerId)
@@ -1944,6 +2036,14 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             landed.set(id, { to, until: performance.now() + landedFor });
             options.onTokenMove?.(id, to);
         }
+    };
+
+    /** A call that waited for a drag to end goes now. After up, which ends the drag. */
+    const released = () =>
+    {
+        if (called)
+            redraw();
+
     };
 
     /** Drops a path being drawn, or puts a dragged token back. False when neither was going on. */
@@ -2075,6 +2175,8 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     canvas.addEventListener('pointermove', move);
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('pointerup', released);
+    canvas.addEventListener('pointercancel', released);
     canvas.addEventListener('mousedown', middleDown);
     canvas.addEventListener('contextmenu', contextMenu);
     // Not passive, so preventDefault keeps the page itself from zooming or scrolling.
@@ -2102,6 +2204,9 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
                 // The old map's blood does not fade out over this one.
                 decals = [];
                 clearedDecals = [];
+                // A press or a call on the old map means nothing on this one.
+                called = null;
+                letGo();
                 clearTimeout(exploredTimer);
             }
 
@@ -2240,6 +2345,11 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         ping: (at, color) =>
         {
             pings.push({ ...at, color, start: performance.now() });
+            redraw();
+        },
+        follow: (at, color) =>
+        {
+            called = { to: { x: at.x, y: at.y }, color };
             redraw();
         },
         hit: ({ kind, targets: struck }) =>
@@ -2393,6 +2503,8 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             canvas.removeEventListener('pointermove', move);
             canvas.removeEventListener('pointerup', up);
             canvas.removeEventListener('pointercancel', up);
+            canvas.removeEventListener('pointerup', released);
+            canvas.removeEventListener('pointercancel', released);
             canvas.removeEventListener('mousedown', middleDown);
             canvas.removeEventListener('contextmenu', contextMenu);
             canvas.removeEventListener('wheel', wheel);

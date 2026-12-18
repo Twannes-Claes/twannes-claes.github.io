@@ -433,8 +433,8 @@ export interface Live
     resetFog: () => Promise<void>;
     /** The last ping on the map being played, undefined while it loads, see Ping. */
     ping: Ping | null | undefined;
-    /** Flashes a spot of the map being played on every screen. */
-    sendPing: (at: Point) => Promise<void>;
+    /** Flashes a spot of the map being played on every screen, and with call moves them there. */
+    sendPing: (at: Point, call?: boolean) => Promise<void>;
     /** The last spell effect on the map being played, undefined while it loads, see Spell. */
     spell: Spell | null | undefined;
     /** Plays a spell effect in a ruler's shape on every screen. */
@@ -691,6 +691,8 @@ export interface Ping
     /** A player's ring colour. Missing for the game master's, which take the app's own. */
     color?: string;
     at: number;
+    /** The GM calls everyone there: every phone and the table screen moves to it. */
+    call?: boolean;
 }
 
 /**

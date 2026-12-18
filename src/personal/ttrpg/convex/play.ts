@@ -1609,14 +1609,17 @@ export const ping = query({
         if (!session || !doc || !session.live || doc.scenarioId !== session.activeScenarioId)
             return null;
 
-        return { x: doc.x, y: doc.y, color: doc.color, at: doc.at };
+        return { x: doc.x, y: doc.y, color: doc.color, at: doc.at, call: doc.call };
     },
 });
 
-/** The host or a player at the table flashes a spot on the map being played, on every screen. */
+/**
+ * The host or a player at the table flashes a spot on the map being played, on every screen. With
+ * call, the host's alone, every phone and the table screen moves there too.
+ */
 export const sendPing = mutation({
-    args: { sessionId: v.id('sessions'), x: v.number(), y: v.number() },
-    handler: async (ctx, { sessionId, x, y }) =>
+    args: { sessionId: v.id('sessions'), x: v.number(), y: v.number(), call: v.optional(v.boolean()) },
+    handler: async (ctx, { sessionId, x, y, call }) =>
     {
         const userId = await requireUser(ctx);
         const session = await sessionOf(ctx, sessionId);
@@ -1625,6 +1628,9 @@ export const sendPing = mutation({
 
         if (session.ownerId !== userId && !mine)
             throw new ConvexError('Join the session to ping.');
+
+        if (call && mine)
+            throw new ConvexError('Only the GM can call everyone.');
 
         const scenario = scenarioId && session.live ? await scenarioOf(ctx, sessionId, scenarioId) : null;
 
@@ -1636,11 +1642,12 @@ export const sendPing = mutation({
             .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
             .unique();
         const at = Date.now();
-        const ping = { sessionId, scenarioId, x, y, at, color: mine ? mine.color : gmColorOf(session) };
+        const ping = { sessionId, scenarioId, x, y, at, color: mine ? mine.color : gmColorOf(session), call };
 
         if (!doc)
             await ctx.db.insert('pings', ping);
-        else if (at - doc.at >= pingGap)
+        // A call always goes through, also right after someone's ping.
+        else if (call || at - doc.at >= pingGap)
             await ctx.db.replace('pings', doc._id, ping);
 
         return null;

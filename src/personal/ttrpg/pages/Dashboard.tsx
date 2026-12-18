@@ -50,13 +50,14 @@ export default function Dashboard()
                     <p>Battle maps for the table.</p>
                 </header>
 
-                {/* The account places the two among its own cards, the owner's Admin between them. */}
+                {/* The account places the two among its own cards. */}
                 {account ? (
                     <account.Account demo={demo} look={look} />
                 ) : (
                     <>
                         {convexUrl ? <Loading>Loading</Loading> : <p className="ttrpg-dashboard__note">The backend is not set up yet, see README.md.</p>}
-                        {demo}
+                        {/* With a backend it waits for the account, as a host never sees it. */}
+                        {!convexUrl && demo}
                         {look}
                     </>
                 )}

@@ -262,9 +262,9 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
         saveFog: done,
         resetFog: done,
         ping,
-        sendPing: (at) =>
+        sendPing: (at, call) =>
         {
-            setPing({ ...at, at: Date.now() });
+            setPing({ ...at, color: gm, at: Date.now(), call });
 
             return done();
         },

@@ -1137,6 +1137,27 @@ describe('a map\'s weather', () =>
     });
 });
 
+describe('calling everyone', () =>
+{
+    test('the GM\'s call goes through right after a ping, a player\'s is refused', async () =>
+    {
+        const { gmAs, aliceAs, strangerAs, sessionId } = await table();
+        const heard = () => aliceAs.query(api.play.ping, { sessionId });
+
+        await gmAs.mutation(api.play.sendPing, { sessionId, x: 100, y: 100 });
+        await gmAs.mutation(api.play.sendPing, { sessionId, x: 200, y: 100 });
+        expect(await heard()).toMatchObject({ x: 100, y: 100 });
+        expect((await heard())?.call).toBeUndefined();
+
+        await gmAs.mutation(api.play.sendPing, { sessionId, x: 300, y: 100, call: true });
+        expect(await heard()).toMatchObject({ x: 300, y: 100, call: true });
+
+        await expect(aliceAs.mutation(api.play.sendPing, { sessionId, x: 50, y: 50, call: true })).rejects.toThrow(/Only the GM/);
+        await expect(strangerAs.mutation(api.play.sendPing, { sessionId, x: 50, y: 50, call: true })).rejects.toThrow(/Join the session/);
+        expect(await heard()).toMatchObject({ x: 300, y: 100 });
+    });
+});
+
 describe('rest', () =>
 {
     test('a player rests only themselves, the GM rests every player, and a stranger cannot', async () =>

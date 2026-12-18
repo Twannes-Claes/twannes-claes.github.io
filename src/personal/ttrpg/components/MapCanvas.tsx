@@ -78,6 +78,15 @@ interface MapCanvasProps
     ping?: Ping | null;
     /** A long press on an empty spot in play mode, to ping it. */
     onPing?: (at: Point) => void;
+    /**
+     * The same press held longer, to call everyone there. Only the GM's own screen has it, where
+     * the ping waits for letting go.
+     */
+    onCall?: (at: Point) => void;
+    /** The GM's colour, for the glow of that press. */
+    gmColor?: string;
+    /** Whether this screen moves to a spot the GM calls everyone to: every one but the GM view. */
+    follow?: boolean;
     /** Other screens' paths, see Draft. */
     drafts?: Draft[];
     /** Hears this screen's path as it is drawn, to share, see onDraft in map/view.ts. */
@@ -181,6 +190,9 @@ export function MapCanvas({
     onExplored,
     ping,
     onPing,
+    onCall,
+    gmColor,
+    follow = false,
     drafts = noDrafts,
     onDraft,
     marks = noMarks,
@@ -235,6 +247,16 @@ export function MapCanvas({
     const pathCancelled = useEffectEvent(() => onPathCancel?.());
     const explored = useEffectEvent((fog: SharedFog, forget?: boolean) => onExplored?.(fog, forget));
     const pinged = useEffectEvent((at: Point) => onPing?.(at));
+    const callColor = useEffectEvent(() => (onCall && gmColor) || null);
+    const called = useEffectEvent((at: Point) => onCall?.(at));
+    const flashed = useEffectEvent((next: Ping) =>
+    {
+        if (follow && next.call)
+            view.current?.follow(next, next.color);
+        else
+            view.current?.ping(next, next.color);
+
+    });
     const drafted = useEffectEvent((id: string, points: Point[] | null, feet: number) => onDraft?.(id, points, feet));
     const markedOut = useEffectEvent((mark: Mark | null) => onMark?.(mark));
     const lineDrawn = useEffectEvent((key: string, points: Point[], used: Pen) => onDrawLine?.(key, points, used));
@@ -286,6 +308,8 @@ export function MapCanvas({
             onPathCancel: () => pathCancelled(),
             onExplored: (fog, forget) => explored(fog, forget),
             onPing: (at) => pinged(at),
+            callColor: () => callColor(),
+            onCall: (at) => called(at),
             onDraft: (id, points, feet) => drafted(id, points, feet),
             onMark: (mark) => markedOut(mark),
             onDrawn: (mark) => setDrawn(mark),
@@ -415,7 +439,7 @@ export function MapCanvas({
             return;
 
         if (lastPing.current !== undefined && ping && ping.at !== lastPing.current?.at)
-            view.current?.ping(ping, ping.color);
+            flashed(ping);
 
         lastPing.current = ping;
     }, [ping]);

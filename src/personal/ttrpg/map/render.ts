@@ -301,6 +301,31 @@ export function drawPing(ctx: CanvasRenderingContext2D, at: Point & { color?: st
     ctx.fill();
 }
 
+/**
+ * A held press on its way to calling everyone, progress 0 to 1: a soft glow growing from the spot
+ * to a thin ring, in the GM's colour, the same size on screen at any zoom and wide enough to show
+ * around a finger.
+ */
+export function drawHold(ctx: CanvasRenderingContext2D, at: Point, progress: number, zoom: number, colour: string)
+{
+    const alpha = Math.min(1, progress * 5);
+    const reach = 52 / zoom;
+    const radius = Math.max(reach * progress, 6 / zoom);
+    const glow = ctx.createRadialGradient(at.x, at.y, 0, at.x, at.y, radius);
+
+    glow.addColorStop(0, faded(colour, 0.15 * alpha));
+    glow.addColorStop(1, faded(colour, 0.6 * alpha));
+    ctx.beginPath();
+    ctx.arc(at.x, at.y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = glow;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(at.x, at.y, reach, 0, Math.PI * 2);
+    ctx.strokeStyle = faded(colour, 0.7 * alpha);
+    ctx.lineWidth = 2 / zoom;
+    ctx.stroke();
+}
+
 /** One target's part of an attack or a heal, where it stood, see SharedHit. */
 export interface HitEffect extends Point
 {

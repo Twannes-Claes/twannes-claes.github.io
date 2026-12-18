@@ -42,15 +42,15 @@ export function videoId(link: string): string | null
 export type MapMusic = Pick<Scenario, 'id' | 'music'>;
 
 /** Whether both are the same map with the same track. */
-export function sameMusic(a: MapMusic | null, b: MapMusic | null): boolean
+function sameMusic(a: MapMusic | null, b: MapMusic | null): boolean
 {
     return a?.id === b?.id && a?.music === b?.music;
 }
 
 /**
  * What the music player should have on: the track the GM picked, else the one of the map the table
- * plays. map is null without a live table, and quiet is the map and its track as the GM stopped it,
- * so another map, or another pick for this one, plays again.
+ * plays. map is null without a live table, and quiet is the map and its track as the GM paused it,
+ * so another map, or another pick for this one, plays.
  */
 export function trackToPlay(tracks: Track[], map: MapMusic | null, picked: Track | null, quiet: MapMusic | null): Track | null
 {

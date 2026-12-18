@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type
 
 import type { MusicControls, Scenario, Sound, Track } from '../types';
 
-import { defaultVolume, pickForFight, sameMusic, trackToPlay, videoId, type MapMusic } from '../content/music';
+import { defaultVolume, pickForFight, trackToPlay, videoId } from '../content/music';
 import { maxSoundSeconds, soundTypes } from '../content/limits';
 import { confirmAction } from '../services/confirm';
 import { fail, notify } from '../services/notify';
@@ -15,7 +15,13 @@ import { Slider } from './FogPanel';
 import { Fold } from './Fold';
 import { Popover } from './Popover';
 import { SettingRow } from './SettingGroup';
+import { useStored } from './useStored';
 import { YouTube } from './YouTube';
+
+/** Each map whose music the GM paused, with that track. */
+type Quiet = Record<string, string | undefined>;
+
+const noQuiet: Quiet = {};
 
 interface MusicPanelProps
 {
@@ -49,8 +55,11 @@ export function MusicPanel({ controls, map, mapVolume, onMapVolume, onMapVolumeD
     /** The GM's own pick, which switching maps leaves alone, and whether it plays or is on hold. */
     const [picked, setPicked] = useState<Track | null>(null);
     const [pickOn, setPickOn] = useState(false);
-    /** The map whose own track the GM paused, until it gets another or the table switches map. */
-    const [quiet, setQuiet] = useState<MapMusic | null>(null);
+    /**
+     * The maps whose own track the GM paused, until they play it or the map gets another. Kept in the
+     * browser, so paused music stays so when they come back.
+     */
+    const [quiet, setQuiet] = useStored('ttrpg-music-paused', noQuiet);
     const [pickRestarts, setPickRestarts] = useState(0);
     const [mapRestarts, setMapRestarts] = useState(0);
     const [loop, setLoop] = useState(true);
@@ -71,9 +80,6 @@ export function MusicPanel({ controls, map, mapVolume, onMapVolume, onMapVolumeD
     /** The fight's track as last heard of, to notice a fight starting or ending. */
     const [wasFightTrack, setWasFightTrack] = useState<Track | null>(null);
 
-    if (quiet && !sameMusic(quiet, map))
-        setQuiet(null);
-
     if (wasFightTrack !== fightTrack)
     {
         const next = pickForFight(picked, wasFightTrack, fightTrack);
@@ -85,7 +91,7 @@ export function MusicPanel({ controls, map, mapVolume, onMapVolume, onMapVolumeD
 
     const mapTrack = trackToPlay(controls.tracks, map, null, null);
     // The map's own track plays whenever the GM's pick does not.
-    const current = trackToPlay(controls.tracks, map, pickOn ? picked : null, quiet);
+    const current = trackToPlay(controls.tracks, map, pickOn ? picked : null, map && { id: map.id, music: quiet[map.id] });
     const mapOn = current !== null && !pickOn;
 
     const play = (track: Track) =>
@@ -109,7 +115,9 @@ export function MusicPanel({ controls, map, mapVolume, onMapVolume, onMapVolumeD
     // On in place of the GM's pick.
     const playMap = () =>
     {
-        setQuiet(null);
+        if (map)
+            setQuiet({ ...quiet, [map.id]: undefined });
+
         setPickOn(false);
     };
 
@@ -120,7 +128,7 @@ export function MusicPanel({ controls, map, mapVolume, onMapVolume, onMapVolumeD
     };
 
     // Off until the GM plays it again.
-    const pauseMap = () => map && setQuiet({ id: map.id, music: map.music });
+    const pauseMap = () => map && setQuiet({ ...quiet, [map.id]: map.music });
 
     // Moving the slider unmutes.
     const turn = (next: number) =>

@@ -7,7 +7,7 @@ import type { api } from '../convex/_generated/api';
 import { fail, notify } from '../services/notify';
 
 import { Spinner } from './Feedback';
-import { RowLabel, SettingGroup, SettingRow } from './SettingGroup';
+import { RowLabel, SettingRow } from './SettingGroup';
 import { useLook } from './useLook';
 
 /** A bug or an idea, with where it was sent from filled in here, see send in convex/feedback.ts. */
@@ -19,7 +19,7 @@ const kinds = [
     { kind: 'idea', label: 'Idea' },
 ] as const;
 
-interface ReportGroupProps
+interface ReportFormProps
 {
     onSend: (report: Report) => Promise<unknown>;
     /** The player's token name, as a player's Discord name is unknown. */
@@ -27,10 +27,11 @@ interface ReportGroupProps
 }
 
 /**
- * A bug or an idea for the owner, at the bottom of the gear, see Settings.tsx. The page, screen
- * size and look go along, so the owner can find a bug again. Read in the Admin card.
+ * A bug or an idea for the owner, on the home page, see Account.tsx, and in the gear, see
+ * ReportGroup. The page, screen size and look go along, so the owner can find a bug again. Read in
+ * the Admin card.
  */
-export function ReportGroup({ onSend, as }: ReportGroupProps)
+export function ReportForm({ onSend, as }: ReportFormProps)
 {
     const { style, theme } = useLook();
     const [kind, setKind] = useState<ReportKind>('bug');
@@ -53,7 +54,7 @@ export function ReportGroup({ onSend, as }: ReportGroupProps)
     };
 
     return (
-        <SettingGroup title="Feedback">
+        <div className="ttrpg-group__card">
             <SettingRow label="Kind" icon={kind === 'bug' ? faBug : faLightbulb}>
                 <div className="ttrpg-settings__choices">
                     {kinds.map((choice) => (
@@ -83,6 +84,17 @@ export function ReportGroup({ onSend, as }: ReportGroupProps)
                 <RowLabel label="Send" icon={faPaperPlane} hint="To the app's maker" />
                 {busy && <Spinner />}
             </button>
-        </SettingGroup>
+        </div>
+    );
+}
+
+/** The form under its own heading, at the bottom of the gear, see Settings.tsx. */
+export function ReportGroup(props: ReportFormProps)
+{
+    return (
+        <section className="ttrpg-group" aria-label="Feedback">
+            <h3 className="ttrpg-group__title">Feedback</h3>
+            <ReportForm {...props} />
+        </section>
     );
 }
