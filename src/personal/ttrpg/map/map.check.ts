@@ -44,7 +44,7 @@ import {
     withoutRoll,
     withRoll,
 } from './initiative.ts';
-import { extendPath, pathBlocked, pathFeet, withRise } from './path.ts';
+import { extendPath, pathBlocked, pathFeet, speedReach, withRise } from './path.ts';
 import { initiativeBonus } from './presets.ts';
 import { placedSize, propAt, snapCenter, snapSize } from './props.ts';
 import {
@@ -202,6 +202,16 @@ assert.equal(
 );
 assert.equal(pathFeet(base, [{ q: 0, r: 0 }]), 0);
 assert.equal(pathFeet(grids[1], straight), 15);
+
+// What lies past a token's speed is drawn apart, diagonals counted over the whole path as ever.
+const centres = (cells: Cell[]) => cells.map((cell) => footprintCenter(base, cell, 'medium'));
+
+assert.equal(speedReach(base, centres(straight), 'medium', 10), 2);
+assert.equal(speedReach(base, centres(straight), 'medium', 15), 3);
+assert.equal(speedReach(base, centres(diagonal(4)), 'medium', 20), 3);
+assert.equal(speedReach(base, centres(straight), 'medium', 0), 0);
+assert.equal(speedReach(base, diagonal(4).map((cell) => footprintCenter(base, cell, 'large')), 'large', 15), 2);
+assert.equal(speedReach({ ...base, type: 'none' }, centres(straight), 'medium', 10), 2);
 
 // Retracing cuts the path back, and a skipped stretch is filled in.
 const filled = extendPath(base, [], [{ q: 0, r: 0 }], { q: 4, r: 0 });
@@ -968,6 +978,15 @@ const corner = startWalk(
     0,
     100,
 );
+
+// It sweeps round the turn: no frame's worth of it changes direction sharply.
+const headings = corner.points
+    .slice(1)
+    .map((point, index) => ({ x: point.x - corner.points[index].x, y: point.y - corner.points[index].y }))
+    .filter(({ x, y }) => Math.hypot(x, y) > 1e-9)
+    .map(({ x, y }) => Math.atan2(y, x));
+
+assert.ok(headings.slice(1).every((heading, index) => Math.abs(heading - headings[index]) < Math.PI / 12));
 
 assert.deepEqual(
     [corner.points[0], corner.points[corner.points.length - 1]],

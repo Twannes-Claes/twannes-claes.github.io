@@ -26,7 +26,7 @@ interface TabBarProps
 }
 
 /**
- * The bar at the bottom of a player's screen and the GM's Player view, like a phone app's: Map,
+ * The bar at the bottom of a player's screen and the Player view in the GM's own window, like a phone app's: Map,
  * Dice, Chat and Me. Each tab but Map opens its panel above the bar, and pressing the open tab
  * again goes back to the map.
  */

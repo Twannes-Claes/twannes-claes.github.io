@@ -1,6 +1,6 @@
 import type { Point } from '../types';
 
-import { distance, lerp } from './geometry.ts';
+import { distance, lerp, midpoint } from './geometry.ts';
 
 /*
  * A token walking its path, played the same on every screen from the path and the moment it
@@ -23,26 +23,30 @@ export interface Walk
     duration: number;
 }
 
+/** Pieces each turn is played in, enough that no single one shows as a kink. */
+const turnPieces = 8;
+
 /**
- * Cuts every corner of a path once, keeping its two ends, so a walk across a grid curves round
- * its turns instead of zigzagging from cell centre to cell centre. The curve stays within a
- * quarter of a step of the path drawn.
+ * Bends every corner of a path into a curve, from halfway the step before it to halfway the step
+ * after, so a walk sweeps round its turns instead of snapping to a new direction. The curve stays
+ * within a quarter of a step of the path drawn, and the two ends stay put.
  */
 function rounded(points: Point[]): Point[]
 {
-    if (points.length < 3)
-        return points;
-
     const curve = [points[0]];
 
-    for (let index = 0; index < points.length - 1; index++)
+    for (let index = 1; index < points.length - 1; index++)
     {
-        if (index > 0)
-            curve.push(lerp(points[index], points[index + 1], 0.25));
+        const corner = points[index];
+        const from = midpoint(points[index - 1], corner);
+        const to = midpoint(corner, points[index + 1]);
 
-        if (index < points.length - 2)
-            curve.push(lerp(points[index], points[index + 1], 0.75));
+        for (let piece = 0; piece <= turnPieces; piece++)
+        {
+            const t = piece / turnPieces;
 
+            curve.push(lerp(lerp(from, corner, t), lerp(corner, to, t), t));
+        }
     }
 
     curve.push(points[points.length - 1]);

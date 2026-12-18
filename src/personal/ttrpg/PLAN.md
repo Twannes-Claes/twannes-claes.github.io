@@ -1663,7 +1663,23 @@ bug or an idea can only be sent from inside a map or a session.
 
 **69. A nicer move.** The line of a token being moved (`drawRoute` in `map/render.ts`) and the panel
 that asks Move or Cancel (`components/MoveSheet.tsx`) get a better look. They work well and stay
-as they work now. The look fits the app's current style. Mockups first, then the user picks.
+as they work now. The look fits the app's current style. No mockups.
+
+- **Built.** The line is a flat dashed trail in the token's colour, round at the corners, to an X
+  where it ends. Past the token's speed it turns into red dots (`speedReach` in `map/path.ts`). The
+  ruler shares it. The panel is a settings card: the token's name as its heading, the feet large
+  with what is left under them, and a bar of the speed used in a slider's groove. Beads, outlines
+  and a big number were tried and looked generic.
+- **Since then:** a walking token sweeps round its turns in a curve (`rounded` in `map/walk.ts`)
+  instead of snapping to each new direction.
+
+**70. Only the map on the table screen.** The Player view opened with Ctrl+click (`onTable` in
+`components/PlayerView.tsx`) loses its bottom bar, and with it the dice, chat, ruler, drawing and
+Health there: the GM has them in the GM view. Moving tokens, opening doors, pings and the full screen
+corner stay. The phones and the Player view inside the GM's own window keep their bar.
+
+- **Built.** The table screen has no bar, and no longer loads the rolls or the chat. With no Dice,
+  Chat or Health button there, no panel but Move or Cancel can open on it.
 
 #### Before prod
 

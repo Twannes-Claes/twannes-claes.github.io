@@ -6,7 +6,7 @@ import { conditionKind, type ConditionKind } from '../content/conditions.ts';
 import { toWorld, type Camera } from './camera.ts';
 import { accent, blood, bloodDark, danger, door as doorColour, faded, ground, heal, highlight, ink, defaultOutside, lift, steel, tempHp } from './colours.ts';
 import { drawFog, drawMists, type FogLayers, type FogLook } from './fog.ts';
-import { distance, type Area } from './geometry.ts';
+import { distance, lerp, type Area } from './geometry.ts';
 import { cellAt, cellCenter, cellCorners, hexRadius } from './grid.ts';
 import { healthState, stateOf } from './health.ts';
 import { auraReach, cellsAcross, ridesOn } from './size.ts';
@@ -226,51 +226,93 @@ export function paintArea(ctx: CanvasRenderingContext2D, colour: string, zoom: n
     ctx.setLineDash([]);
 }
 
+/** Draws the current path as a flat stroke, on a soft shadow like the labels', so it reads on a pale floor too. */
+function inkTrail(ctx: CanvasRenderingContext2D, colour: string, zoom: number, dash: number[] = [])
+{
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.setLineDash(dash.map((length) => length / zoom));
+
+    ctx.shadowColor = 'rgb(0 0 0 / 0.5)';
+    ctx.shadowBlur = 6;
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = 6 / zoom;
+    ctx.stroke();
+    ctx.restore();
+}
+
+/** A trail's dashes, and the dots it turns into where a path should not go, in screen pixels. */
+const dashes = [9, 12];
+const dots = [0, 12];
+
 /**
- * A path through the middle of every cell walked, with a dot on each step, the way a token is
- * about to go or is going. Sizes are in screen pixels, so it reads the same at any zoom.
+ * A path through the middle of every cell walked, the way a token is about to go or is going: a
+ * dashed trail in its colour, round at the corners, to an X where it ends. What lies past the
+ * point at reach, further than the token's speed, is red dots. Sizes are in screen pixels, so it
+ * reads the same at any zoom.
  */
-export function drawRoute(ctx: CanvasRenderingContext2D, points: Point[], zoom: number, colour: string)
+export function drawRoute(ctx: CanvasRenderingContext2D, points: Point[], zoom: number, colour: string, reach = points.length - 1)
 {
     if (points.length < 2)
         return;
 
-    ctx.beginPath();
-    ctx.moveTo(points[0].x, points[0].y);
+    const end = points[points.length - 1];
+    const before = points[points.length - 2];
+    const own = lift(colour);
+    // Stops short of the X, so its strokes stay clear.
+    const stop = lerp(end, before, Math.min(0.5, 14 / zoom / (distance(end, before) || 1)));
+    const trail = [...points.slice(0, -1), stop];
 
-    for (const point of points.slice(1))
-        ctx.lineTo(point.x, point.y);
-
-    ctx.strokeStyle = colour;
-    ctx.lineWidth = 4 / zoom;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.stroke();
-
-    for (const point of points.slice(1))
+    const stretch = (part: Point[]) =>
     {
         ctx.beginPath();
-        ctx.arc(point.x, point.y, 5 / zoom, 0, Math.PI * 2);
-        ctx.fillStyle = colour;
-        ctx.fill();
+        ctx.moveTo(part[0].x, part[0].y);
+
+        for (let index = 1; index < part.length - 1; index++)
+        {
+            const round = 0.3 * Math.min(distance(part[index - 1], part[index]), distance(part[index], part[index + 1]));
+
+            ctx.arcTo(part[index].x, part[index].y, part[index + 1].x, part[index + 1].y, round);
+        }
+
+        ctx.lineTo(part[part.length - 1].x, part[part.length - 1].y);
+    };
+
+    const past = reach < points.length - 1;
+
+    if (reach > 0)
+    {
+        stretch(trail.slice(0, reach + 1));
+        inkTrail(ctx, own, zoom, dashes);
     }
+
+    if (past)
+    {
+        stretch(trail.slice(reach));
+        inkTrail(ctx, danger, zoom, dots);
+    }
+
+    const arm = 6 / zoom;
+
+    ctx.beginPath();
+    ctx.moveTo(end.x - arm, end.y - arm);
+    ctx.lineTo(end.x + arm, end.y + arm);
+    ctx.moveTo(end.x + arm, end.y - arm);
+    ctx.lineTo(end.x - arm, end.y + arm);
+    inkTrail(ctx, past ? danger : own, zoom);
 }
 
 /**
- * The step a path cannot take, from its end to the finger in ground nobody has seen: dashed and
- * faint, with a label saying why. A straight line that ignores walls, so it gives none away.
+ * The step a path cannot take, from its end to the finger in ground nobody has seen: pale dots,
+ * with a label saying why. A straight line that ignores walls, so it gives none away.
  */
 export function drawUnknownStep(ctx: CanvasRenderingContext2D, from: Point, to: Point, zoom: number)
 {
     ctx.beginPath();
     ctx.moveTo(from.x, from.y);
     ctx.lineTo(to.x, to.y);
-    ctx.setLineDash([8 / zoom, 8 / zoom]);
-    ctx.strokeStyle = faded(ink, 0.6);
-    ctx.lineWidth = 3 / zoom;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-    ctx.setLineDash([]);
+    inkTrail(ctx, ink, zoom, dots);
     drawPill(ctx, 'Unknown', to, zoom, ground);
 }
 

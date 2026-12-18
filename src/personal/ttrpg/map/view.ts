@@ -1,4 +1,4 @@
-import type { BloodSettings, Cell, CreatureSize, Decal, Draft, Drawing, FogSettings, GameSystem, Mark, Pen, Point, Prop, PropPicture, Scenario, SharedFog, SharedHit, SharedMark, Spell, Token } from '../types';
+import type { BloodSettings, Cell, CreatureSize, Decal, Draft, Drawing, FogSettings, GameSystem, Grid, Mark, Pen, Point, Prop, PropPicture, Scenario, SharedFog, SharedHit, SharedMark, Spell, Token } from '../types';
 
 import { isConcealed } from '../content/conditions.ts';
 import { pictureSrc } from '../services/config.ts';
@@ -24,7 +24,7 @@ import {
 import { accent, ground, highlight, ink, tooFar } from './colours.ts';
 import { distance, lerp, midpoint, onMap } from './geometry.ts';
 import { defaultBlood, stateOf } from './health.ts';
-import { extendPath, lineFeet, pathBlocked, pathFeet } from './path.ts';
+import { extendPath, lineFeet, pathBlocked, pathFeet, speedReach } from './path.ts';
 import {
     badgeName,
     conditionBadgeAt,
@@ -780,7 +780,20 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         redraw();
     };
 
-    /** The path being drawn or waiting, in its token's ring colour, red past the token's speed. */
+    /** A path with what its token says about it: its ring colour, and how far its speed takes it. */
+    const withToken = <Path extends Draft>(grid: Grid, path: Path, token: Token | undefined) =>
+    {
+        const over = token !== undefined && path.feet > token.speed;
+
+        return {
+            ...path,
+            over,
+            colour: token?.color ?? accent,
+            reach: over ? speedReach(grid, path.points, token.size, token.speed) : undefined,
+        };
+    };
+
+    /** The path being drawn or waiting. */
     const pathShown = (current: Scenario) =>
     {
         const shown = route
@@ -790,10 +803,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         if (!shown)
             return null;
 
-        const token = tokens.find((candidate) => candidate.id === shown.id);
-        const over = token !== undefined && shown.feet > token.speed;
-
-        return { ...shown, over, colour: over ? tooFar : (token?.color ?? accent) };
+        return withToken(current.grid, shown, tokens.find((candidate) => candidate.id === shown.id));
     };
 
     /**
@@ -909,6 +919,10 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
      */
     const pillScale = () => Math.min(1, Math.max(2 / 3, ((scenario?.grid.size ?? 0) * camera.zoom) / 40));
 
+    /** A path's feet. The pill stays dark unless the path is too long: a light ring colour would hide its words. */
+    const drawFeet = ({ feet, over }: { feet: number; over: boolean }, at: Point, centred = false) =>
+        drawPill(context, `${feet} ft`, at, camera.zoom, over ? tooFar : ground, pillScale(), centred);
+
     /** The path's labels, over the tokens: its feet beside its end, or why it cannot go on. */
     const drawPathLabels = (shown: NonNullable<ReturnType<typeof pathShown>>) =>
     {
@@ -918,8 +932,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             drawUnknownStep(context, end, route.unknown, camera.zoom);
 
         if (shown.points.length > 1)
-            // The pill stays dark unless the path is too long: a light ring colour would hide its words.
-            drawPill(context, `${shown.feet} ft`, route?.finger ? { x: route.finger.x, y: route.finger.y - fingerGap / camera.zoom } : end, camera.zoom, shown.over ? tooFar : ground, pillScale(), route?.finger !== undefined);
+            drawFeet(shown, route?.finger ? { x: route.finger.x, y: route.finger.y - fingerGap / camera.zoom } : end, route?.finger !== undefined);
 
     };
 
@@ -1115,6 +1128,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
 
         const fog = fogEnabled && !scenario.fogOff ? layers : null;
         const background = scenario.background ? loaded(scenario.background) : null;
+        const { grid } = scenario;
         const path = pathShown(scenario);
         // Other screens' paths, for tokens this screen shows, never the one drawn here.
         const others = drafts.flatMap((draft) =>
@@ -1124,9 +1138,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             if (!token || !shows(token) || draft.id === path?.id)
                 return [];
 
-            const over = draft.feet > token.speed;
-
-            return [{ ...draft, over, colour: over ? tooFar : token.color }];
+            return [withToken(grid, draft, token)];
         });
 
         shareDraft(path);
@@ -1149,7 +1161,6 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             alpha: 0.8,
             lift: 1,
         };
-        const { grid } = scenario;
         const anchor = landing && grid.type !== 'none' ? anchorAt(grid, landing, landing.size) : null;
 
         const scene: Scene = {
@@ -1174,10 +1185,10 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             beneath: () =>
             {
                 for (const draft of others)
-                    drawRoute(context, draft.points, camera.zoom, draft.colour);
+                    drawRoute(context, draft.points, camera.zoom, draft.colour, draft.reach);
 
                 if (path)
-                    drawRoute(context, path.points, camera.zoom, path.colour);
+                    drawRoute(context, path.points, camera.zoom, path.colour, path.reach);
 
                 if (landing)
                     drawFootprint(context, grid, anchor ? footprint(grid, anchor, landing.size) : [], landing, tokenRadius(grid, landing.size), camera.zoom);
@@ -1275,7 +1286,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             drawPill(context, badgeName(badge), badge, camera.zoom, ground, pillScale());
 
         for (const draft of others)
-            drawPill(context, `${draft.feet} ft`, draft.points[draft.points.length - 1], camera.zoom, draft.over ? tooFar : ground, pillScale());
+            drawFeet(draft, draft.points[draft.points.length - 1]);
 
         if (path)
             drawPathLabels(path);

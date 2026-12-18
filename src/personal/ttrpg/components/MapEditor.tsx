@@ -1391,7 +1391,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 <InitiativePanel fight={fight} tokens={shown} system={system} presets={monsterControls.presets} rolls={rolls} onRoll={roll} onChange={setFight} tracks={session.tracks} onMusic={startFightMusic} hits={hitLog} onUndo={undoHit} onClose={() => setPanel(null)} />
             )}
 
-            {/* In the Player view, as on the table screen, without the hidden rolls. */}
+            {/* In the Player view without the hidden rolls. */}
             {mode !== 'edit' && !pending && !idle && panel === 'dice' && (
                 <DicePanel
                     rolls={mode === 'gm' ? rolls : rolls.filter((entry) => !entry.hidden)}
@@ -1402,7 +1402,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 />
             )}
 
-            {/* The Player view, like the table screen, has only what is for everyone. */}
+            {/* The Player view has only what is for everyone. */}
             {mode !== 'edit' && !pending && !idle && panel === 'chat' && (
                 <ChatPanel
                     messages={mode === 'gm' ? chat : chat.filter((message) => !message.to && !message.toGm)}

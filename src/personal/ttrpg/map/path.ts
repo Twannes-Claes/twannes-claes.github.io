@@ -2,7 +2,7 @@ import type { Cell, CreatureSize, Grid, Point, Wall } from '../types';
 
 import { distance, segmentsTouch } from './geometry.ts';
 import { cellLine, sameCell } from './grid.ts';
-import { footprintBlocked } from './size.ts';
+import { anchorAt, footprintBlocked } from './size.ts';
 
 /**
  * Grows a path of anchor cells, which starts where the creature stands, towards the anchor under
@@ -101,6 +101,20 @@ export function lineFeet(grid: Grid, points: Point[]): number
         pixels += distance(points[index - 1], points[index]);
 
     return (pixels / grid.size) * grid.feetPerCell;
+}
+
+/**
+ * How far along a path a token gets on its speed: the index of the last point within it, counted
+ * like the path itself, so the map can draw what lies past it apart.
+ */
+export function speedReach(grid: Grid, points: Point[], size: CreatureSize, speed: number): number
+{
+    const cells = grid.type === 'none' ? [] : points.map((point) => anchorAt(grid, point, size));
+    const feetTo = (end: number) =>
+        grid.type === 'none' ? Math.round(lineFeet(grid, points.slice(0, end))) : pathFeet(grid, cells.slice(0, end));
+    const past = points.findIndex((_, index) => feetTo(index + 1) > speed);
+
+    return (past === -1 ? points.length : past) - 1;
 }
 
 /**

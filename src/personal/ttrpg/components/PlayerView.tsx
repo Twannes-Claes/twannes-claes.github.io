@@ -374,16 +374,16 @@ interface TableProps
 
 /**
  * The map on the phone: everyone's tokens and the fog, and paths drawn from the player's own
- * token. Without one it is the Player view on the table screen, the editor's own Player view
- * without its top bar: the GM opens doors and moves any token from it. Kept awake, its buttons
- * fade out like the GM view's controls, and it saves what the party saw, so the fog is remembered
+ * token. Without one it is the Player view on the table screen, only the map: the GM opens doors
+ * and moves any token from it, and has the rest in the GM view. Kept awake, its full screen button
+ * fades out like the GM view's controls, and it saves what the party saw, so the fog is remembered
  * while the GM view is in Edit, see saveFog in convex/play.ts.
  */
 function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, fight, check }: TableProps)
 {
     const onTable = mine === null;
-    // What a press does with no ruler on: open doors on the table screen, as in the editor, or on
-    // a phone draw paths from the own token.
+    // What a press does: open doors on the table screen, as in the editor, or on a phone with no
+    // ruler on draw paths from the own token.
     const resting = onTable ? 'open-doors' : 'select';
     const scenario = useQuery(api.play.scenario, { sessionId });
     const tokens = useQuery(api.play.tokens, { sessionId, asPlayer: onTable });
@@ -420,13 +420,13 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
     const saveAura = useMutation(api.play.setAura);
     const rollInitiative = useMutation(api.play.rollInitiative);
     const rollCheck = useMutation(api.play.rollCheck);
-    const rolls = useQuery(api.dice.list, { sessionId, asPlayer: onTable });
+    const rolls = useQuery(api.dice.list, onTable ? 'skip' : { sessionId });
     const rollDice = useMutation(api.dice.roll);
-    const chat = useQuery(api.chat.list, { sessionId, asPlayer: onTable });
-    const people = useQuery(api.chat.people, { sessionId });
+    const chat = useQuery(api.chat.list, onTable ? 'skip' : { sessionId });
+    const people = useQuery(api.chat.people, onTable ? 'skip' : { sessionId });
     const sendChat = useMutation(api.chat.send);
     const [tab, setTab] = useState<PlayTab>('map');
-    const chatUnread = useUnread(chat, tab === 'chat', !onTable);
+    const chatUnread = useUnread(chat, tab === 'chat', true);
     const endTurn = useMutation(api.play.endTurn);
     const authToken = useAuthToken();
     const [pending, setPending] = useState<PendingMove | null>(null);
@@ -650,8 +650,8 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
     return (
         <main className="ttrpg-player">
             {/* The bar makes way for the move sheet and the hit sheet at the bottom. */}
-            {!pending && !targets && !rolling && !checking && (
-                <TabBar tab={tab} onTab={setTab} chatUnread={chatUnread} me={!onTable} hidden={idle}>
+            {!onTable && !pending && !targets && !rolling && !checking && (
+                <TabBar tab={tab} onTab={setTab} chatUnread={chatUnread} me>
                     <RulerPicker
                         tool={tool}
                         onMeasure={(next) => setTool(next ?? resting)}
@@ -662,11 +662,11 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                         onSketch={(next) => setTool(next ?? resting)}
                         pen={pen}
                         onPen={setPen}
-                        colour={tokens?.find((token) => token.id === mine)?.color ?? highlight}
+                        colour={ownColour ?? highlight}
                         start
                     />
                     {/* Frozen, or waiting for their turn, players cannot attack, see play.hit. */}
-                    <HealthButton onClick={startTargets} disabled={held && !onTable} />
+                    <HealthButton onClick={startTargets} disabled={held} />
                     {myTurn && (
                         <button
                             type="button"
@@ -697,7 +697,7 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                     onSend={sendMessage}
                     players={people}
                     own={mine ?? undefined}
-                    phone={!onTable}
+                    phone
                     onClose={() => setTab('map')}
                 />
             )}
@@ -813,11 +813,10 @@ function Table({ sessionId, mine, frozen, fogLook, blood, secretSaves, system, f
                 onStats={screen.frameRate ? setStats : undefined}
                 drafts={drafts}
                 marks={marks}
-                // Only a preview for the table, like a path being drawn. The table screen keeps its
-                // own: it runs as the host, so its ruler would come back to it as the GM's too.
-                onMark={onTable ? undefined : (next) => void mark({ sessionId, mark: next }).catch(() => undefined)}
+                // Only a preview for the table, like a path being drawn.
+                onMark={(next) => void mark({ sessionId, mark: next }).catch(() => undefined)}
                 drawings={drawings}
-                // No message when a send fails: the map drops a refused line. The table screen draws too, as the GM.
+                // No message when a send fails: the map drops a refused line.
                 onDrawLine={(key, points, used) => drawLine({ sessionId, key, points, pen: used }).then(() => undefined)}
                 pen={pen}
                 onEraseDrawings={(ids) => void eraseDrawings({ sessionId, drawingIds: ids as Id<'drawings'>[] }).catch(fail())}
