@@ -720,7 +720,7 @@ export function drawHealth(ctx: CanvasRenderingContext2D, token: Lifted, radius:
 
     const unit = scale / zoom;
     const iconSize = 11 * unit;
-    const height = 30 * unit;
+    const height = 32 * unit;
     const pad = 10 * unit;
 
     ctx.font = `600 ${14 * unit}px 'Onest Variable', system-ui, sans-serif`;
@@ -765,8 +765,8 @@ export function drawHealth(ctx: CanvasRenderingContext2D, token: Lifted, radius:
     ctx.fillStyle = ink;
     ctx.fillText(ac, left + pad + iconSize + 5 * unit, middle + 0.5 * unit);
 
-    // The HP and its bar sit in the middle of the card together.
-    const line = middle - 2.5 * unit;
+    // Nearly level with the AC, with the bar tucked under it, or the HP crowds the card's top.
+    const line = middle - unit;
 
     ctx.fillText(hp, hpLeft, line);
     ctx.fillStyle = faded(ink, 0.6);
@@ -775,7 +775,7 @@ export function drawHealth(ctx: CanvasRenderingContext2D, token: Lifted, radius:
     ctx.fillText(temp, hpLeft + hpWidth + maxWidth, line);
 
     const bar = 3 * unit;
-    const barTop = middle + 7 * unit;
+    const barTop = middle + 7.5 * unit;
 
     ctx.beginPath();
     ctx.roundRect(hpLeft, barTop, numbers, bar, bar / 2);
