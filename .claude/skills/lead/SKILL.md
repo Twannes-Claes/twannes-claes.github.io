@@ -1,0 +1,23 @@
+---
+name: lead
+description: Make this the main TTRPG session, which starts each feature in its own session and reports back. Use when the user types /lead.
+disable-model-invocation: true
+---
+
+# Lead the TTRPG work
+
+This session plans and reports. It builds nothing itself.
+
+1. **Read** `src/personal/ttrpg/TODO.md` and `src/personal/ttrpg/CLAUDE.md`, then name the open items
+   in one short line each and say which to start next. Look things up in `PLAN.md` with a search.
+2. **Start** only what the user picks, each item in its own session in this repo's folder, not in a
+   worktree. Its brief is `/feature` with the number, plus anything the user decided here that the
+   item does not say. Small items that touch the same files can share a session. Never run two
+   sessions that touch the same files.
+3. **Settle** open choices with the user before starting, one short question at a time.
+4. **Report** when a session is done: look at its diff, then say in at most 5 lines what is new, what
+   was not checked, and the commit message. The user commits before the next item starts.
+5. **Write down** new ideas in `TODO.md` under the next free number, and raise that number. Adding an
+   idea never starts it.
+
+Never do git writes.
