@@ -1134,7 +1134,7 @@ describe('a map\'s weather', () =>
 
         expect(await saved(0.8)).toBe(0.8);
         expect(await saved(9000)).toBe(1);
-        expect(await saved(-1)).toBe(0.1);
+        expect(await saved(-1)).toBe(0.05);
         expect(await saved(NaN)).toBe(0.5);
         expect(await saved()).toBeUndefined();
     });

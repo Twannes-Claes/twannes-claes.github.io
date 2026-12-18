@@ -2,7 +2,7 @@ import type { GameSystem, Spell, SpellElement } from '../types';
 
 import { faded } from './colours.ts';
 import { distance } from './geometry.ts';
-import { startProgram } from './shader.ts';
+import { programOf } from './shader.ts';
 import { coneSpread } from './tools.ts';
 
 /*
@@ -408,13 +408,6 @@ interface Painter
 /** The shader; undefined before anything asked for it, null while it is made or where it cannot be. */
 let painter: Painter | null | undefined;
 
-/** Waits for the graphics driver without holding up the page. */
-async function until(done: () => boolean)
-{
-    while (!done())
-        await new Promise((resolve) => setTimeout(resolve, 50));
-}
-
 /**
  * Makes the shader in the background, which takes seconds the first time in a browser and would
  * freeze the page on the first cast. A map calls it as it opens, see createMapView in view.ts.
@@ -432,27 +425,11 @@ export async function prepareSpells()
     canvas.height = shaderSize;
 
     const gl = canvas.getContext('webgl2', { antialias: false, depth: false });
-    const program = gl && startProgram(gl, vertexSource, fragmentSource);
+    const program = gl && await programOf(gl, vertexSource, fragmentSource);
 
     if (!gl || !program)
         return;
 
-    const parallel = gl.getExtension('KHR_parallel_shader_compile');
-
-    await until(() => gl.isContextLost() || !parallel || gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR));
-
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS))
-        return;
-
-    gl.useProgram(program);
-    // One pixel, as the driver does the last of its work on the first draw.
-    gl.viewport(0, 0, 1, 1);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-    const drawn = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-
-    gl.flush();
-    await until(() => gl.isContextLost() || !drawn || gl.getSyncParameter(drawn, gl.SYNC_STATUS) === gl.SIGNALED);
     painter = { gl, canvas, uniforms: Object.fromEntries(uniformNames.map((name) => [name, gl.getUniformLocation(program, name)])) as Painter['uniforms'] };
 }
 

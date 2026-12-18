@@ -1,13 +1,9 @@
 # TTRPG: to do
 
 What is still to build, in order. Built items move to [PLAN.md](PLAN.md). Start one with
-`/feature` and its number. A new item takes the next free number: 83.
+`/feature` and its number. A new item takes the next free number: 85.
 
 ## Next
-
-**79. More realistic weather.** A pass over all five in `map/weather.ts`. Snow most: its drawn
-snowflakes look like a cartoon, and it seems to stutter (it is drawn at 30 frames a second, check if
-that is why). Intensity goes down to 5% instead of 10%. Still light on a phone.
 
 **82. Token numbers and blood in the new look.** In `map/render.ts`:
 
@@ -15,6 +11,15 @@ that is why). Intensity goes down to 5% instead of 10%. Still light on a phone.
   the new style, still readable at a glance and at any zoom, in every style and theme.
 - **Blood:** nicer looking, both on hurt tokens (the red and its drips) and on the ground (trails and
   the pools under a body).
+
+**83. Doors at a glance.** In the GM view a door only shows under the pointer. Mark every door all the
+time with something small and quiet, a line or a door icon on its wall, in `map/render.ts` or
+`map/tools.ts`. Open and closed read apart, and the hover stays as it is. Only the GM sees it: never
+on a player's screen or the table screen.
+
+**84. Rest one player.** A Rest button on each player in the GM's Players panel, beside the Rest for
+everyone in the Table drawer. It does the same for that one player: full HP, no temp HP and no
+conditions (`restedOn` in `map/health.ts`).
 
 ## Before prod
 

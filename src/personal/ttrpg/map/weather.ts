@@ -9,14 +9,14 @@ import { programOf } from './shader.ts';
  * over the map's, so the map never redraws for it, see components/MapCanvas.tsx. It knows nothing of
  * walls or fog and falls the same everywhere, so it never hints at what is unexplored. Each weather
  * is a few layers of cells, far to near, with at most one drop or flake in a cell, over a drifting
- * veil. So it costs the same whatever the intensity, and a screen without WebGL2 goes without.
+ * veil. So it costs the same whatever the intensity, but for a snowstorm, and a screen without WebGL2 goes without.
  */
 
-/** Frames a second, enough for something this soft, and half the work on a phone. */
-const weatherFps = 30;
+/** At most this many frames a second. At 30 a flake close by jumps pixels at a time and stutters. */
+const weatherFps = 60;
 
-/** Sharper than this costs a phone pixels nobody sees, and the most it ever draws, as each pixel costs. */
-const maxDpr = 1.5;
+/** All of it is soft, so sharper only costs a phone work, and the most it ever draws, as each pixel costs. */
+const maxDpr = 1;
 const maxPixels = 1_200_000;
 
 /** Cells repeat after this many, so a layer's place can start over long before it loses precision. */
@@ -44,36 +44,39 @@ interface Look
 
 const looks: Record<Weather, Look> = {
     rain: {
-        cell: [22, 190],
-        layers: [0.5, 0.65, 0.85, 1.1, 1.5].map((scale) => ({ scale, across: 0, along: 420 + scale * 780 })),
+        cell: [11, 125],
+        layers: [0.5, 0.65, 0.85, 1.1, 1.5].map((scale) => ({ scale, across: 0, along: 600 + scale * 900 })),
         veil: { cell: [150, 420], across: 20, along: 700 },
         breeze: 0,
     },
     snow: {
-        cell: [58, 58],
-        layers: [0.4, 0.55, 0.8, 1.15, 1.6, 2.5].map((scale) => ({ scale, across: 6 + scale * 10, along: 18 + scale * 48 })),
+        cell: [46, 46],
+        layers: [0.32, 0.45, 0.65, 0.95, 1.5, 2.6].map((scale) => ({ scale, across: 6 + scale * 10, along: 18 + scale * 48 })),
         veil: { cell: [300, 220], across: 34, along: 26 },
         breeze: 70,
     },
     ash: {
-        cell: [66, 66],
+        cell: [44, 44],
         layers: [0.5, 0.7, 1, 1.4, 2].map((scale) => ({ scale, across: 14 + scale * 16, along: 10 + scale * 26 })),
         veil: { cell: [280, 220], across: 26, along: 10 },
         breeze: 60,
     },
     sand: {
-        cell: [15, 120],
+        cell: [11, 110],
         layers: [0.5, 0.7, 0.95, 1.3, 1.8].map((scale) => ({ scale, across: 0, along: 500 + scale * 620 })),
         veil: { cell: [120, 520], across: 14, along: 520 },
         breeze: 24,
     },
     fireflies: {
-        cell: [120, 120],
-        layers: [0.75, 1.2].map((scale) => ({ scale, across: 0, along: 0 })),
+        cell: [96, 96],
+        layers: [0.7, 1.15].map((scale) => ({ scale, across: 0, along: 0 })),
         veil: { cell: [320, 320], across: 5, along: 4 },
         breeze: 0,
     },
 };
+
+/** Which way a snowstorm blows, and how hard: pixels a second for all of it, and more for what is close. */
+const gale = { x: 0.93, y: 0.37, all: 340, close: 600 };
 
 const kinds = Object.keys(looks) as Weather[];
 
@@ -105,7 +108,7 @@ void main()
     gl_Position = vec4(vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)) * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
-// Every drop and flake has a darker or paler edge, so it reads on a pale map and a dark one alike.
+// Every drop and flake lies on a faint shade, so it reads on a pale map and a dark one alike.
 // The colours are premultiplied: little alpha adds light, as a glow does.
 const fragmentSource = `#version 300 es
 precision highp float;
@@ -118,6 +121,7 @@ uniform vec2 u_size;
 uniform float u_scale;
 uniform float u_time;
 uniform float u_amount;
+uniform float u_storm;
 uniform vec2 u_cell;
 uniform int u_count;
 uniform vec3 u_layers[6];
@@ -163,7 +167,13 @@ vec4 over(vec4 under, vec3 tone, float alpha)
     return vec4(tone * alpha, alpha) + under * (1.0 - alpha);
 }
 
-/** A drop or grain in flight: round at its head, thin at its tail. The line, and its edge. */
+/** How much of a drop or flake shows, by its luck, so more fade in rather than pop up. */
+float shown(float luck, float density)
+{
+    return 1.0 - smoothstep(density * 0.7, density, luck);
+}
+
+/** A grain in flight: round at its head, thin at its tail. The line, and its shade. */
 vec2 streak(vec2 p, int layer, float density, float width)
 {
     vec3 at = u_layers[layer];
@@ -187,14 +197,42 @@ vec2 streak(vec2 p, int layer, float density, float width)
         return vec2(0.0);
 
     float body = (1.0 - tail) * smoothstep(0.0, 0.05, tail);
-    float off = abs(f.x - 0.25 - 0.5 * r.y) * cell.x;
+    // Each a touch aslant of its own, or they would look ruled.
+    float off = abs(f.x - 0.25 - 0.5 * r.y - (s.z - 0.5) * 0.5 * (f.y - 0.5)) * cell.x;
     float half_ = width * at.z * (1.0 - tail * 0.6);
 
-    return vec2(1.0 - smoothstep(half_ * 0.4, half_ + 0.7, off), 1.0 - smoothstep(half_, half_ + 1.8, off)) * body * (0.6 + 0.4 * r.z);
+    return vec2(1.0 - smoothstep(half_ * 0.4, half_ + 0.7, off), 1.0 - smoothstep(half_, half_ + 1.8, off)) * body * (0.6 + 0.4 * r.z) * shown(r.x, density);
 }
 
-/** Where a flake in this cell is from here, in pixels, with its luck. False for an empty cell. */
-bool flake(vec2 p, int layer, float density, out vec2 from, out vec3 r, out vec3 s)
+/** A raindrop, as long as it falls in a blink and clear as glass: the light down one side, the dark down the other. */
+vec2 raindrop(vec2 p, int layer, float density, float close)
+{
+    vec2 cell = u_cell * u_layers[layer].z;
+    vec2 q = (p - u_layers[layer].xy) / cell;
+
+    q.y += random(ivec2(int(floor(q.x)), 9), layer).x;
+
+    ivec2 id = ivec2(floor(q));
+    vec3 r = random(id, layer + 10);
+    vec3 s = random(id, layer + 20);
+
+    if (r.x > density)
+        return vec2(0.0);
+
+    vec2 f = fract(q);
+    float size = 0.28 + 0.3 * s.y;
+    float down = (f.y - s.x * (1.0 - size)) / size;
+    float body = smoothstep(0.0, 0.65, down) * (1.0 - smoothstep(0.7, 1.0, down));
+    // Each a touch aslant of its own, or they would look ruled.
+    float side = (f.x - 0.3 - 0.4 * r.y - (s.z - 0.5) * 0.3 * (f.y - 0.5)) * cell.x;
+    float wide = mix(0.55, 0.95, close);
+    vec2 off = vec2(side + wide * 0.4, side - wide * 0.8) / wide;
+
+    return exp(-off * off) * body * (0.25 + 0.75 * r.z * r.z) * shown(r.x, density);
+}
+
+/** Where a flake in this cell is from here, in pixels, with its luck. Returns how much of it shows. */
+float flake(vec2 p, int layer, float density, out vec2 from, out vec3 r, out vec3 s)
 {
     vec3 at = u_layers[layer];
     vec2 cell = u_cell * at.z;
@@ -207,11 +245,11 @@ bool flake(vec2 p, int layer, float density, out vec2 from, out vec3 r, out vec3
     r = random(id, layer + 10);
     s = random(id, layer + 20);
 
-    vec2 centre = vec2(0.5) + (s.xy - 0.5) * 0.36 + 0.1 * vec2(sin(u_time * (0.5 + r.y) + r.z * 40.0), cos(u_time * (0.4 + r.z) + r.y * 40.0));
+    vec2 centre = vec2(0.5) + (s.xy - 0.5) * 0.4 + 0.1 * vec2(sin(u_time * (0.5 + r.y) + r.z * 40.0), cos(u_time * (0.4 + r.z) + r.y * 40.0));
 
     from = (fract(q) - centre) * cell;
 
-    return r.x <= density;
+    return shown(r.x, density);
 }
 
 vec2 turned(vec2 p, float angle)
@@ -219,16 +257,12 @@ vec2 turned(vec2 p, float angle)
     return vec2(cos(angle) * p.x + sin(angle) * p.y, cos(angle) * p.y - sin(angle) * p.x);
 }
 
-/** How far from a drawn out snowflake, six arms with two twigs each. */
-float crystal(vec2 p, float radius)
+/** Eddies in the air, so flakes swirl past each other instead of falling as one sheet. */
+vec2 eddy(vec2 p)
 {
-    float angle = mod(atan(p.y, p.x), 1.0471976) - 0.5235988;
-    vec2 q = length(p) * vec2(cos(angle), abs(sin(angle)));
-    float arm = length(vec2(q.x - clamp(q.x, 0.0, radius), q.y));
-    vec2 twig = q - vec2(radius * 0.5, 0.0);
-    float along = clamp(dot(twig, vec2(0.6, 0.8)), 0.0, radius * 0.36);
+    vec2 q = p - u_ground;
 
-    return min(arm, length(twig - vec2(0.6, 0.8) * along));
+    return vec2(sin(q.y / 130.0 + u_time * 0.5) + 0.5 * sin(q.y / 57.0 - u_time * 0.8), 0.7 * sin(q.x / 160.0 - u_time * 0.4)) * 11.0;
 }
 
 void main()
@@ -236,6 +270,7 @@ void main()
     vec2 p = vec2(gl_FragCoord.x, u_size.y * u_scale - gl_FragCoord.y) / u_scale;
     vec4 c = vec4(0.0);
     float strong = u_amount * u_amount;
+    float thin = min(1.0, u_amount * 2.0);
     vec2 from;
     vec3 r;
     vec3 s;
@@ -245,16 +280,18 @@ void main()
         // Rain, in gusts that sweep over, with drops splashing where they land.
         vec2 q = vec2(p.x + p.y * 0.17, p.y);
         float gust = billows(q);
+        // The rain too fine to tell apart, in the gusts.
+        float combed = noise((q - u_veil.xy) / u_veil.zw * vec2(60.0, 6.0), 7);
 
-        c = over(c, vec3(0.66, 0.74, 0.83), smoothstep(0.35, 0.85, gust) * (0.05 + 0.3 * strong));
+        c = over(c, vec3(0.66, 0.74, 0.83), smoothstep(0.35, 0.85, gust) * (0.5 + combed) * (0.08 * thin + 0.3 * strong));
 
         for (int ring = 0; ring < 2; ring++)
         {
-            float size = ring == 0 ? 34.0 : 52.0;
+            float size = ring == 0 ? 27.0 : 41.0;
             vec2 g = (p - u_ground) / size + float(ring) * 0.5;
             ivec2 id = ivec2(floor(g));
             vec3 luck = random(id, 30 + ring);
-            float turns = mod(u_time * (1.3 + luck.y * 0.6) + luck.x, 256.0);
+            float turns = mod(u_time * (1.8 + luck.y * 0.8) + luck.x, 256.0);
             float age = fract(turns);
 
             r = random(id, 40 + ring + int(turns) * 2);
@@ -262,83 +299,110 @@ void main()
             if (r.x > u_amount * 0.9)
                 continue;
 
-            float away = length((fract(g) - 0.32 - 0.36 * r.yz) * size);
-            float open = 1.0 + age * size * 0.26;
-            float fade = (1.0 - age) * (1.0 - age);
+            vec2 spot = (fract(g) - 0.32 - 0.36 * r.yz) * size;
+            float away = length(spot);
+            float open = 0.5 + sqrt(age) * size * (0.07 + 0.1 * luck.z);
+            // Broken up, as a splash is never a clean ring.
+            float torn = 0.6 + 0.4 * sin(atan(spot.y, spot.x) * 3.0 + luck.z * 40.0);
+            float fade = (1.0 - age) * (1.0 - age) * shown(r.x, u_amount * 0.9);
 
-            c = over(c, vec3(0.1, 0.15, 0.24), (1.0 - smoothstep(0.8, 2.4, abs(away - open))) * fade * 0.4);
-            c = over(c, vec3(0.86, 0.93, 1.0), (1.0 - smoothstep(0.2, 1.3, abs(away - open))) * fade * 0.85);
-            c = over(c, vec3(0.92, 0.97, 1.0), (1.0 - smoothstep(0.6, 2.0, away)) * (1.0 - smoothstep(0.0, 0.25, age)) * 0.9);
+            c = over(c, vec3(0.1, 0.15, 0.24), (1.0 - smoothstep(0.4, 2.6, abs(away - open - 0.8))) * fade * 0.22);
+            c = over(c, vec3(0.86, 0.93, 1.0), (1.0 - smoothstep(0.1, 1.4, abs(away - open))) * fade * torn * 0.5);
         }
+
+        // One slow curve over the whole screen, as rain does not sway.
+        float bend = 34.0 * sin(p.y / 620.0 + p.x / 1100.0 + u_time * 0.15);
 
         for (int layer = 0; layer < u_count; layer++)
         {
             float close = float(layer) / float(u_count - 1);
-            vec2 line = streak(q, layer, u_amount * (0.75 + gust * 0.5), 0.85) * (0.5 + 0.4 * close);
+            float leaning = (fract(float(layer) * 0.618) - 0.5) * 0.05;
+            vec2 drop = raindrop(q + vec2(bend + p.y * leaning, 0.0), layer, u_amount * (0.6 + gust * 0.8), close);
 
-            c = over(c, vec3(0.1, 0.15, 0.24), line.y * 0.4);
-            c = over(c, vec3(0.83, 0.9, 0.98), line.x);
+            c = over(c, vec3(0.07, 0.12, 0.2), drop.y * mix(0.1, 0.2, close));
+            c = over(c, vec3(0.9, 0.96, 1.0), drop.x * mix(0.35, 0.6, close));
         }
     }
     else if (u_kind == 1)
     {
-        // Snow, from specks far off to big soft flakes right in front, some drawn out in the middle.
-        c = over(c, vec3(0.93, 0.96, 1.0), smoothstep(0.3, 0.85, billows(p)) * (0.04 + 0.46 * strong));
+        // Snow, from specks far off to big flakes right in front, out of focus.
+        vec2 air = eddy(p);
 
-        for (int layer = 0; layer < u_count; layer++)
+        c = over(c, vec3(0.93, 0.96, 1.0), smoothstep(0.3, 0.85, billows(p)) * (0.06 * thin + 0.44 * strong) + u_storm * 0.28);
+
+        // A storm has every flake twice, from so many cells on that no screen shows the same two.
+        int passes = u_storm > 0.0 ? u_count * 2 : u_count;
+
+        for (int each = 0; each < passes; each++)
         {
-            if (!flake(p, layer, u_amount, from, r, s))
+            bool again = each >= u_count;
+            int layer = again ? each - u_count : each;
+            float scale = u_layers[layer].z;
+            float seen = flake(p + air * scale + (again ? 97.5 * u_cell * scale : vec2(0.0)), layer, again ? u_storm : u_amount, from, r, s);
+
+            if (seen <= 0.0)
                 continue;
 
-            float scale = u_layers[layer].z;
-            bool soft = scale > 2.0;
-            float radius = (1.6 + 1.6 * s.z) * scale * (soft ? 1.5 : 1.0);
-            float away;
+            float near = smoothstep(1.1, 2.6, scale);
+            float radius = (1.7 + 1.9 * s.z * s.z) * scale;
+            // A speck under a pixel is drawn bigger but fainter, or it would flicker as it moves.
+            float wide = max(radius, 1.0);
 
-            if (scale > 0.7 && !soft && r.z > 0.45)
-            {
-                radius *= 2.1;
-                away = crystal(turned(from, u_time * (r.y - 0.5) + r.z * 9.0), radius) - 0.35 * scale;
-            }
-            else
-                away = length(from) - radius * (soft ? 0.2 : 0.75);
+            // A touch drawn out along the wind, any more and it looks like rain.
+            from = turned(from, ${Math.atan2(gale.y, gale.x).toFixed(4)}) * mix(vec2(1.0), vec2(0.9, 1.2), u_storm);
 
-            c = over(c, vec3(0.16, 0.22, 0.34), (1.0 - smoothstep(0.0, 2.0 + scale * 0.6, away)) * (soft ? 0.12 : 0.34));
-            c = over(c, vec3(0.98, 0.99, 1.0), (1.0 - smoothstep(soft ? 0.0 : -0.3, soft ? radius * 0.9 : 0.8, away)) * (soft ? 0.5 : 0.94));
+            vec2 q = turned(from, (u_time * (r.y - 0.5) + r.z * 9.0) * step(u_storm, 0.0));
+            float angle = atan(q.y, q.x);
+            // A clump of crystals, so never quite round.
+            float lump = 1.0 + 0.09 * sin(angle * 3.0 + s.x * 20.0) + 0.07 * sin(angle * 5.0 + s.y * 30.0);
+            float away = length(q * vec2(1.0, 1.0 + 0.4 * s.x)) / (wide * lump);
+
+            seen *= radius / wide;
+            c = over(c, vec3(0.16, 0.22, 0.34), exp(-away * away * 0.35) * seen * mix(0.22, 0.08, near));
+            c = over(c, vec3(0.98, 0.99, 1.0), exp(-pow(away, mix(3.0, 2.0, near))) * seen * mix(0.95, 0.5, near));
         }
     }
     else if (u_kind == 2)
     {
-        // Ash: thin dark flakes turning over in the smoke, and embers that still glow.
-        c = over(c, vec3(0.25, 0.22, 0.21), smoothstep(0.3, 0.85, billows(p)) * (0.06 + 0.52 * strong));
+        // Ash: thin flakes, charred to pale, turning over in the smoke, and a few embers that still glow.
+        vec2 air = eddy(p);
+
+        c = over(c, vec3(0.25, 0.22, 0.21), smoothstep(0.3, 0.85, billows(p)) * (0.08 * thin + 0.5 * strong));
 
         for (int layer = 0; layer < u_count; layer++)
         {
-            if (!flake(p, layer, u_amount, from, r, s))
+            float scale = u_layers[layer].z;
+            float seen = flake(p + air * scale, layer, u_amount, from, r, s);
+
+            if (seen <= 0.0)
                 continue;
 
-            float scale = u_layers[layer].z;
-
-            if (r.z > 0.72)
+            if (r.z > 0.86)
             {
-                float heat = 0.6 + 0.4 * sin(u_time * (2.0 + r.y * 3.0) + r.y * 60.0);
-                float away = length(from);
-                float glow = 1.0 - smoothstep(0.0, 15.0 * scale, away);
+                float heat = 0.55 + 0.3 * sin(u_time * (2.0 + r.y * 3.0) + r.y * 60.0) + 0.15 * sin(u_time * 11.0 + r.y * 90.0);
+                float away = length(from) / scale;
 
-                c += vec4(1.0, 0.36, 0.07, 0.25) * glow * glow * heat * 0.75;
-                c = over(c, vec3(1.0, 0.72 + 0.2 * heat, 0.4), (1.0 - smoothstep(0.5 * scale, 1.2 * scale + 0.5, away)) * (0.6 + 0.4 * heat));
+                c += vec4(1.0, 0.3, 0.05, 0.3) * (exp(-away * away * 0.035) * 0.22 + exp(-away * away * 0.25) * 0.4) * heat * seen;
+                c = over(c, vec3(1.0, 0.5 + 0.35 * heat, 0.2 + 0.25 * heat), exp(-away * away * 1.3) * (0.4 + 0.6 * heat) * seen);
                 continue;
             }
 
-            vec2 q = turned(from, r.y * 6.3 + u_time * (r.z - 0.35));
+            vec2 q = turned(from, r.y * 6.3 + u_time * (r.z - 0.4));
 
-            q.x /= 0.3 + 0.7 * abs(cos(u_time * (0.6 + r.y) + r.y * 30.0));
+            // Seen from the side as it turns over, and longer than wide.
+            q.x /= 0.25 + 0.75 * abs(cos(u_time * (0.6 + r.y) + r.y * 30.0));
+            q.y *= 1.2 + 0.8 * s.y;
 
             float angle = atan(q.y, q.x);
-            float away = length(q) - (1.3 + 1.9 * s.z) * scale * (0.8 + 0.16 * sin(angle * 3.0 + r.y * 20.0) + 0.1 * sin(angle * 5.0 + r.y * 50.0));
+            float radius = (1.8 + 2.6 * s.z * s.z) * scale;
+            float wide = max(radius, 1.0);
+            float away = length(q) / (wide * (1.0 + 0.2 * sin(angle * 2.0 + r.y * 20.0) + 0.14 * sin(angle * 5.0 + r.y * 50.0)));
+            float near = smoothstep(1.0, 2.0, scale);
+            vec3 tone = mix(vec3(0.15, 0.14, 0.14), vec3(0.72, 0.7, 0.68), s.x);
 
-            c = over(c, vec3(0.9, 0.87, 0.84), (1.0 - smoothstep(0.2, 1.9, away)) * 0.42);
-            c = over(c, mix(vec3(0.2, 0.18, 0.17), vec3(0.42, 0.39, 0.37), s.x), (1.0 - smoothstep(-0.4, 0.7, away)) * 0.94);
+            seen *= radius / wide;
+            c = over(c, vec3(0.08), exp(-away * away * 0.35) * seen * 0.15);
+            c = over(c, tone * (1.0 + 0.25 * sin(q.x * 1.4 / scale + s.y * 9.0)), exp(-pow(away, mix(4.0, 2.5, near))) * seen * mix(0.92, 0.7, near));
         }
     }
     else if (u_kind == 3)
@@ -350,20 +414,26 @@ void main()
 
         float sheet = billows(q);
         float ridge = smoothstep(0.42, 0.78, sheet);
+        vec2 fine = (q - u_veil.xy) / u_veil.zw;
+        // The dust in it, combed out long by the wind.
+        float combed = noise(fine * vec2(30.0, 5.0), 7) * 0.6 + noise(fine * vec2(60.0, 9.0), 8) * 0.4;
 
-        c = over(c, mix(vec3(0.66, 0.47, 0.26), vec3(0.93, 0.78, 0.52), ridge), (0.25 + 0.75 * ridge) * (0.14 + 0.62 * strong));
+        c = over(c, mix(vec3(0.68, 0.51, 0.31), vec3(0.93, 0.8, 0.58), ridge * 0.6 + combed * 0.4), (0.25 + 0.75 * ridge) * (0.55 + 0.9 * combed) * (0.16 * thin + 0.6 * strong));
 
         for (int layer = 0; layer < u_count; layer++)
         {
-            vec2 line = streak(q, layer, u_amount * (0.55 + sheet * 0.8), 0.8);
+            vec2 line = streak(q, layer, u_amount * (0.35 + sheet * 1.1), 0.5);
 
-            c = over(c, vec3(0.36, 0.23, 0.1), line.y * 0.35);
-            c = over(c, vec3(0.99, 0.88, 0.64), line.x * 0.8);
+            c = over(c, vec3(0.36, 0.23, 0.1), line.y * 0.18);
+            c = over(c, vec3(0.97, 0.86, 0.65), line.x * 0.5);
         }
     }
     else
     {
-        // Fireflies, each glowing up and going dark in its own time as it wanders.
+        // Fireflies, each lighting up at once and dying down slowly as it wanders.
+        // Most are dark at any moment, so a few are there even at the least.
+        float crowd = 0.12 + u_amount * 0.75;
+
         for (int layer = 0; layer < u_count; layer++)
         {
             vec3 at = u_layers[layer];
@@ -379,19 +449,21 @@ void main()
                 r = random(id, layer + 10);
                 s = random(id, layer + 20);
 
-                if (r.x > u_amount * 0.85)
+                if (r.x > crowd)
                     continue;
 
                 float own = u_time * (0.35 + 0.3 * r.y);
                 vec2 centre = vec2(id) + 0.2 + 0.6 * s.xy + 0.24 * vec2(sin(own + r.z * 40.0) + 0.4 * sin(own * 2.7 + r.y * 9.0), cos(own * 0.8 + r.y * 40.0) + 0.4 * cos(own * 2.1 + r.z * 9.0));
                 float away = length((q - centre) * cell);
-                float lit = smoothstep(-0.35, 0.8, sin(u_time * (0.7 + 0.5 * s.z) + s.z * 40.0));
-                float halo = max(0.0, 1.0 - away / (46.0 * at.z));
+                float turn = fract(u_time * (0.16 + 0.12 * s.z) + s.z * 40.0);
+                float lit = smoothstep(0.0, 0.1, turn) * (1.0 - smoothstep(0.15, 0.75, turn)) * shown(r.x, crowd);
+                float edge = max(0.0, 1.0 - away / (40.0 * at.z));
+                float halo = edge * edge / (1.0 + away * away / (28.0 * at.z));
 
-                halo *= halo;
-                c += vec4(0.95, 0.8, 0.22, 0.35) * (halo * halo * 0.8 + halo * 0.14) * lit;
-                c = over(c, vec3(0.2, 0.17, 0.03), (1.0 - smoothstep(1.6 * at.z, 3.6 * at.z, away)) * lit * 0.45);
-                c = over(c, vec3(1.0, 0.98, 0.76), (1.0 - smoothstep(0.9 * at.z, 2.3 * at.z, away)) * lit);
+                // A little dusk around it, or its light would be lost on a pale map.
+                c = over(c, vec3(0.1, 0.11, 0.03), edge * edge * lit * 0.22);
+                c += vec4(0.88, 0.8, 0.2, 0.3) * (halo * 0.75 + edge * edge * 0.12) * lit;
+                c = over(c, vec3(1.0, 0.98, 0.72), exp(-away * away / (2.2 * at.z)) * lit);
             }
         }
     }
@@ -400,7 +472,7 @@ void main()
     colour = min(c + (random(ivec2(gl_FragCoord.xy), 50).x - 0.5) / 255.0 * c.a, 1.0);
 }`;
 
-const uniformNames = ['u_kind', 'u_size', 'u_scale', 'u_time', 'u_amount', 'u_cell', 'u_count', 'u_layers', 'u_veil', 'u_ground'] as const;
+const uniformNames = ['u_kind', 'u_size', 'u_scale', 'u_time', 'u_amount', 'u_storm', 'u_cell', 'u_count', 'u_layers', 'u_veil', 'u_ground'] as const;
 
 export interface WeatherView
 {
@@ -427,6 +499,7 @@ export function createWeather(canvas: HTMLCanvasElement, kind: Weather): Weather
     const { cell, layers, veil } = looks[kind];
     const started = performance.now();
     const drift = { x: 0, y: 0 };
+    let program: WebGLProgram | null = null;
     let uniforms: Record<(typeof uniformNames)[number], WebGLUniformLocation | null> | null = null;
     let intensity = defaultIntensity;
     let last: Camera | null = null;
@@ -434,40 +507,59 @@ export function createWeather(canvas: HTMLCanvasElement, kind: Weather): Weather
     let height = 0;
     let frame = 0;
     let drawnAt = 0;
+    let blown = 0;
 
-    const prepare = () =>
+    const prepare = async () =>
     {
-        const program = programOf(gl, vertexSource, fragmentSource);
+        const made = await programOf(gl, vertexSource, fragmentSource);
 
-        uniforms = program && Object.fromEntries(uniformNames.map((name) => [name, gl.getUniformLocation(program, name)])) as typeof uniforms;
+        program = made;
+        uniforms = made && Object.fromEntries(uniformNames.map((name) => [name, gl.getUniformLocation(made, name)])) as typeof uniforms;
     };
 
     const draw = (time: number) =>
     {
         frame = requestAnimationFrame(draw);
 
-        // A little early counts, or a 60 Hz screen would wait for every third frame.
+        // A little early counts, or a 60 Hz screen would skip every other frame.
         if (!uniforms || width === 0 || time - drawnAt < 1000 / weatherFps - 4)
             return;
 
-        drawnAt = time;
-
         // From ten minutes in, so it starts in full flow.
         const seconds = 600 + (time - started) / 1000;
-        const placed = layers.flatMap((layer) => [...shiftOf(kind, { ...layer, cell: [cell[0] * layer.scale, cell[1] * layer.scale] }, seconds, drift), layer.scale]);
+        // Snow from half on turns into a storm.
+        const storm = kind === 'snow' ? Math.max(0, intensity * 2 - 1) : 0;
 
+        // Added up, as the wind comes in gusts and the slider changes it, and nothing may jump.
+        blown += storm * (0.8 + 0.2 * Math.sin(seconds * 0.9)) * (time - drawnAt) / 1000;
+        drawnAt = time;
+
+        const blownBy = (scale: number) =>
+        {
+            const far = blown * (gale.all + gale.close * scale);
+
+            return { x: drift.x + far * gale.x, y: drift.y + far * gale.y };
+        };
+
+        const placed = layers.flatMap((layer) => [...shiftOf(kind, { ...layer, cell: [cell[0] * layer.scale, cell[1] * layer.scale] }, seconds, blownBy(layer.scale)), layer.scale]);
+
+        // Each time, as React's strict mode has two views make one on the same canvas.
+        gl.useProgram(program);
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.uniform1i(uniforms.u_kind, kinds.indexOf(kind));
         gl.uniform2f(uniforms.u_size, width, height);
         gl.uniform1f(uniforms.u_scale, canvas.height / height);
         gl.uniform1f(uniforms.u_time, seconds);
         gl.uniform1f(uniforms.u_amount, intensity);
+        gl.uniform1f(uniforms.u_storm, storm);
         gl.uniform2fv(uniforms.u_cell, cell);
         gl.uniform1i(uniforms.u_count, layers.length);
         gl.uniform3fv(uniforms.u_layers, placed);
-        gl.uniform4f(uniforms.u_veil, ...shiftOf(kind, veil, seconds, drift), ...veil.cell);
+        gl.uniform4f(uniforms.u_veil, ...shiftOf(kind, veil, seconds, blownBy(0.6)), ...veil.cell);
         gl.uniform2f(uniforms.u_ground, drift.x, drift.y);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
+        // Only now does it fade in, see .ttrpg-weather in styles/ttrpg.css.
+        canvas.dataset.ready = '';
     };
 
     const observer = new ResizeObserver(() =>
@@ -483,8 +575,8 @@ export function createWeather(canvas: HTMLCanvasElement, kind: Weather): Weather
 
     // A phone may take the graphics away from a page in the background, and give them back after.
     canvas.addEventListener('webglcontextlost', (event) => event.preventDefault());
-    canvas.addEventListener('webglcontextrestored', prepare);
-    prepare();
+    canvas.addEventListener('webglcontextrestored', () => void prepare());
+    void prepare();
     observer.observe(canvas);
     frame = requestAnimationFrame(draw);
 

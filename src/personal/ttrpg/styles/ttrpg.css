@@ -154,7 +154,8 @@ html:has(.ttrpg[data-theme='light']) {
     animation: ttrpg-fade calc(var(--ttrpg-slow) * 8) var(--ttrpg-ease-both);
 }
 
-/* Under another map's title it waits, so it comes up after the map rather than being there at once. */
+/* It waits for its shader, and under another map's title, so it comes up after the map. */
+.ttrpg-weather:not(.ttrpg-leaving, [data-ready]),
 .ttrpg-weather:not(.ttrpg-leaving):has(~ .ttrpg-moment--map:not(.ttrpg-leaving)) {
     animation-play-state: paused;
 }
