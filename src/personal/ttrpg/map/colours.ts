@@ -74,8 +74,6 @@ export const danger = '#e0565b';
 export const erasing = '#ff1a1a';
 /** Healing, the app's green for what worked. */
 export const heal = '#6fcf8e';
-/** AC, the cool grey-blue of a steel shield. */
-export const steel = '#a9bdd6';
 /** The ring colours a player is offered first: earthy, to read on any map, and dark enough for
     the cream text on them when one is picked as the accent. */
 export const ringColours = [defaultAccent, '#a3403a', '#a86a22', '#4e7a34', '#2d7372', '#3b649a'];

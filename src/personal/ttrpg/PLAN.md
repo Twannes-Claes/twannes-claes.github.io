@@ -1599,7 +1599,7 @@ for who asks for less motion.
 - **Built.** Weather under This map in Edit, beside Music: None, Rain, Snow, Ash, Sand or
   Fireflies, with an Intensity slider under it that shows live and undoes as one step. Both are saved
   with the scenario and sent to every screen, Edit too. `map/weather.ts` draws it with a shader on a
-  canvas of its own over the map, 30 frames a second, so the map never redraws for it. It costs the
+  canvas of its own over the map, so the map never redraws for it. It costs the
   same at any intensity, and draws at most 1.2 million pixels, so a big screen is no heavier. It falls
   the same everywhere, so it says nothing about the fog. On a map switch it waits under the title and
   comes up slowly after the map. Left out with reduced motion or without WebGL2.
@@ -1802,6 +1802,18 @@ a short hint: Blank, Import, Picture and From a session.
 
 - **Built.** New map folds open into a card of rows, and shuts once a map is on its way. From a session
   opens Add maps and leaves the card open, so the same row can close it again.
+
+**79. More realistic weather.** A pass over all five in `map/weather.ts`. Snow most: its drawn
+snowflakes looked like a cartoon, and it stuttered.
+
+- **Built.** Snow is soft clumps that swirl, specks far off and out of focus close by. Ash is charred to
+  pale with a few embers, rain is soft thin drops in one slow curve, with small torn splashes, sand has combed dust, and
+  fireflies light up and die down without a ring. Drawing took about 2 ms, so the stutter was the 30
+  frames a second: a flake close by jumped 4 to 5 pixels each time. It is 60 now (72 on a 144 Hz
+  screen), at one pixel per CSS pixel, which is less work in all on a phone than before. The shader is
+  made in the background through `programOf` in `map/shader.ts`, shared with the spell effects, and
+  the weather fades in once it is ready. The least intensity is 5%. Snow over 50% builds into a storm:
+  a hard wind, twice the flakes and a white haze.
 
 ### Dropped
 

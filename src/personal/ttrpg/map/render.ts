@@ -4,7 +4,7 @@ import type { Cell, CreatureSize, Decal, Grid, HealthState, Point, Scenario, Tok
 import { conditionKind, type ConditionKind } from '../content/conditions.ts';
 
 import { toWorld, type Camera } from './camera.ts';
-import { accent, blood, bloodDark, brighten, danger, door as doorColour, faded, ground, heal, highlight, ink, defaultOutside, lift, steel, tempHp } from './colours.ts';
+import { accent, blood, bloodDark, brighten, danger, door as doorColour, faded, ground, heal, highlight, ink, defaultOutside, lift, tempHp } from './colours.ts';
 import { drawFog, drawMists, type FogLayers, type FogLook } from './fog.ts';
 import { distance, lerp, type Area } from './geometry.ts';
 import { cellAt, cellCenter, cellCorners, hexRadius } from './grid.ts';
@@ -79,7 +79,8 @@ export interface Scene
 
 /**
  * A number from 0 to 1 that a text and a salt always give, so a decal or a drip has the same
- * shape on every screen without anyone sending it. FNV-1a.
+ * shape on every screen without anyone sending it. FNV-1a, stirred once more at the end, or salts
+ * next to each other give numbers next to each other.
  */
 function seeded(text: string, salt: number): number
 {
@@ -88,75 +89,106 @@ function seeded(text: string, salt: number): number
     for (const char of text)
         hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
 
-    return (hash >>> 0) / 4294967296;
+    hash = Math.imul(hash ^ (hash >>> 15), 0x85ebca6b);
+    hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35);
+
+    return ((hash ^ (hash >>> 16)) >>> 0) / 4294967296;
 }
 
 /**
- * A pool of blood about a creature's size with splashes around it, shaped by its id: what a killed
- * monster left, or, scale times as wide, the one a downed player lies in.
+ * Adds an uneven round puddle to the path: points around it, each a little nearer or further,
+ * joined by curves through the middles between them so it has no corners.
+ */
+function tracePuddle(ctx: CanvasRenderingContext2D, { x, y }: Point, radius: number, points: number, random: (salt: number) => number)
+{
+    const edge = Array.from({ length: points }, (_, index) =>
+    {
+        const turn = ((index + 0.5 * random(index + 100)) / points) * Math.PI * 2;
+        const reach = radius * (0.68 + 0.5 * random(index + 120));
+
+        return { x: x + Math.cos(turn) * reach, y: y + Math.sin(turn) * reach };
+    });
+    const start = lerp(edge[points - 1], edge[0], 0.5);
+
+    ctx.moveTo(start.x, start.y);
+
+    for (const [index, point] of edge.entries())
+    {
+        const next = lerp(point, edge[(index + 1) % points], 0.5);
+
+        ctx.quadraticCurveTo(point.x, point.y, next.x, next.y);
+    }
+
+    ctx.closePath();
+}
+
+/** Blood dark where it lies thick, at the middle, fading out towards reach. */
+function thickBlood(ctx: CanvasRenderingContext2D, { x, y }: Point, reach: number, alpha: number): CanvasGradient
+{
+    const fill = ctx.createRadialGradient(x, y, 0, x, y, reach);
+
+    fill.addColorStop(0, faded(bloodDark, alpha));
+    fill.addColorStop(1, faded(bloodDark, 0));
+
+    return fill;
+}
+
+/**
+ * A pool of blood about a creature's size with a few drops beside it, shaped by its id: what a
+ * killed monster left, or, scale times as wide, the one a downed player lies in. A little
+ * see-through, like a stain, and darker towards the middle.
  */
 function drawDecal(ctx: CanvasRenderingContext2D, decal: Decal, grid: Grid, scale = 1)
 {
     const radius = tokenRadius(grid, decal.size) * scale;
     const random = (salt: number) => seeded(decal.id, salt);
 
-    // Overlapping circles in one path fill as one shape, so where they overlap is no darker.
+    // Puddles run together in the middle, then drops around them. One path, so where they overlap
+    // is no darker.
     ctx.beginPath();
 
-    for (let index = 0; index < 11; index++)
+    for (let index = 0; index < 17; index++)
     {
-        const pool = index < 5;
-        const angle = random(index) * Math.PI * 2;
-        const reach = radius * (pool ? 0.4 * random(index + 20) : 0.85 + 0.45 * random(index + 20));
-        const size = radius * (pool ? 0.4 + 0.25 * random(index + 40) : 0.05 + 0.07 * random(index + 40));
-        const x = decal.x + Math.cos(angle) * reach;
-        const y = decal.y + Math.sin(angle) * reach;
+        const pool = index < 6;
+        const turn = random(index) * Math.PI * 2;
+        const reach = radius * (pool ? 0.25 + 0.35 * random(index + 20) : 0.9 + 0.55 * random(index + 20));
+        const size = radius * (pool ? 0.35 + 0.3 * random(index + 40) : 0.03 + 0.12 * random(index + 40) ** 2);
 
-        ctx.moveTo(x + size, y);
-        ctx.arc(x, y, size, 0, Math.PI * 2);
+        tracePuddle(ctx, { x: decal.x + Math.cos(turn) * reach, y: decal.y + Math.sin(turn) * reach }, size, pool ? 9 : 5, (salt) => random(salt + index * 200));
     }
 
-    ctx.fillStyle = bloodFill(ctx, decal.x, decal.y, radius * 1.1, 0.8);
+    // One in the very middle, so the others always meet.
+    tracePuddle(ctx, decal, radius * 0.6, 9, random);
+
+    ctx.fillStyle = faded(blood, 0.8);
+    ctx.fill();
+    ctx.fillStyle = thickBlood(ctx, decal, radius, 0.85);
     ctx.fill();
 }
 
-/** Blood dark where it lies thick at the middle, thinning to red towards reach and past it. */
-function bloodFill(ctx: CanvasRenderingContext2D, x: number, y: number, reach: number, alpha: number): CanvasGradient
-{
-    const fill = ctx.createRadialGradient(x, y, 0, x, y, reach);
-
-    fill.addColorStop(0, faded(bloodDark, alpha));
-    fill.addColorStop(1, faded(blood, alpha));
-
-    return fill;
-}
-
 /**
- * A drop of blood a walking token left: an uneven blob of three circles close together, and up to
- * three specks scattered round it, never in a row, so a trail reads as blood rather than as
- * footprints. One shape, so where they overlap is no darker.
+ * A drop of blood a walking token left: two small puddles run together, and up to four specks
+ * round them, never in a row, so a trail reads as blood rather than as footprints. Solid, so the
+ * drops of a smear run together without seams.
  */
 function drawDrop(ctx: CanvasRenderingContext2D, { x, y, radius, seed, alpha }: Drop)
 {
     const random = (salt: number) => seeded(String(seed), salt);
-    const specks = Math.floor(random(0) * 4);
+    const specks = Math.floor(random(0) * 5);
 
     ctx.beginPath();
 
-    for (let index = 0; index < 3 + specks; index++)
+    for (let index = 0; index < 2 + specks; index++)
     {
-        const blob = index < 3;
+        const blob = index < 2;
         const turn = random(index + 10) * Math.PI * 2;
-        const reach = radius * (blob ? 0.35 * random(index + 20) : 1.4 + random(index + 20));
-        const size = radius * (blob ? 0.6 + 0.3 * random(index + 30) : 0.1 + 0.15 * random(index + 30));
-        const partX = x + Math.cos(turn) * reach;
-        const partY = y + Math.sin(turn) * reach;
+        const reach = radius * (blob ? 0.8 * index : 1.3 + random(index + 20));
+        const size = radius * (blob ? 1 - 0.35 * index * random(index + 30) : 0.12 + 0.22 * random(index + 30));
 
-        ctx.moveTo(partX + size, partY);
-        ctx.arc(partX, partY, size, 0, Math.PI * 2);
+        tracePuddle(ctx, { x: x + Math.cos(turn) * reach, y: y + Math.sin(turn) * reach }, size, blob ? 7 : 5, (salt) => random(salt + index * 200));
     }
 
-    ctx.fillStyle = bloodFill(ctx, x, y, radius * 1.2, 0.85 * alpha);
+    ctx.fillStyle = faded(blood, alpha);
     ctx.fill();
 }
 
@@ -664,30 +696,22 @@ function drawPillAt(
     return width;
 }
 
-/** The colour of a token's HP and its bar, green when unhurt, warmer and redder the more hurt. */
+/** The colour of a token's HP bar, green when unhurt, warmer and redder the more hurt. */
 const healthColour: Record<HealthState, string> = {
     unhurt: heal,
     hurt: doorColour,
     bloodied: danger,
     critical: danger,
-    down: faded(ink, 0.45),
-};
-
-/** The HP half of a token's plate, a wash of how hurt it is. */
-const healthWash: Record<HealthState, string> = {
-    unhurt: faded(heal, 0.13),
-    hurt: faded(doorColour, 0.15),
-    bloodied: faded(danger, 0.17),
-    critical: faded(danger, 0.22),
-    down: faded(ink, 0.05),
+    down: danger,
 };
 
 /**
- * A token's numbers on a plate under it, for the screens that have them: the GM's for every token,
- * a phone for its own. AC on the left behind a steel shield, on a steel wash. HP on the right in
- * the colour of how hurt it is, on a wash of it, with temp HP after it as a blue +4 in a pill of
- * its own while there is any. A bar along the bottom fills with the HP left. The shadow and edge
- * of the page's tooltips, see .ttrpg-tip in styles/ttrpg.css. Nothing for a token without numbers.
+ * A token's numbers on a small card under it, for the screens that have them: the GM's for every
+ * token, a phone for its own. In the look of the page's tooltips, see .ttrpg-tip in
+ * styles/ttrpg.css: AC behind a muted shield, a hairline, then the HP over a slim bar of how much
+ * is left, the only part that takes the colour of how hurt it is. Temp HP follows as a blue +4.
+ * Dark in every style and theme, since the map is what it has to read on. Nothing for a token
+ * without numbers.
  */
 export function drawHealth(ctx: CanvasRenderingContext2D, token: Lifted, radius: number, zoom: number, scale = 1)
 {
@@ -695,120 +719,119 @@ export function drawHealth(ctx: CanvasRenderingContext2D, token: Lifted, radius:
         return;
 
     const unit = scale / zoom;
-    const state = healthState(token.hp, token.maxHp);
-    const fontSize = 14 * unit;
-    const iconSize = 12 * unit;
-    const height = 28 * unit;
-    const bar = 3 * unit;
-    const pad = 9 * unit;
-    const gap = 8 * unit;
+    const iconSize = 11 * unit;
+    const height = 30 * unit;
+    const pad = 10 * unit;
 
-    ctx.font = `600 ${fontSize}px 'JetBrains Mono Variable', ui-monospace, monospace`;
+    ctx.font = `600 ${14 * unit}px 'Onest Variable', system-ui, sans-serif`;
 
     const ac = String(token.ac ?? 0);
-    const hp = `${token.hp}/${token.maxHp}`;
-    const temp = token.tempHp ? `+${token.tempHp}` : '';
+    const hp = String(token.hp);
+    const max = ` / ${token.maxHp}`;
+    const temp = token.tempHp ? ` +${token.tempHp}` : '';
     const acWidth = ctx.measureText(ac).width;
     const hpWidth = ctx.measureText(hp).width;
-    const tempPill = temp ? ctx.measureText(temp).width + 10 * unit : 0;
-    const acPart = pad + iconSize + 4 * unit + acWidth + gap;
-    const hpPart = gap + hpWidth + (temp ? 6 * unit + tempPill : 0) + pad;
-    const width = acPart + hpPart;
+    const maxWidth = ctx.measureText(max).width;
+    const numbers = hpWidth + maxWidth + (temp ? ctx.measureText(temp).width : 0);
+    const acPart = pad + iconSize + 5 * unit + acWidth + pad;
+    const width = acPart + pad + numbers + pad;
     const left = token.x - width / 2;
-    const top = token.y + radius + 4 * unit;
-    const plate = new Path2D();
+    const top = token.y + radius + 6 * unit;
+    const card = new Path2D();
 
-    plate.roundRect(left, top, width, height, 8 * unit);
+    card.roundRect(left, top, width, height, 10 * unit);
 
     ctx.save();
-    ctx.shadowColor = 'rgb(0 0 0 / 0.5)';
-    ctx.shadowBlur = 16 * unit;
-    ctx.shadowOffsetY = 6 * unit;
+    ctx.shadowColor = 'rgb(0 0 0 / 0.4)';
+    ctx.shadowBlur = 12 * unit;
+    ctx.shadowOffsetY = 4 * unit;
     ctx.fillStyle = ground;
-    ctx.fill(plate);
+    ctx.fill(card);
     ctx.restore();
-
-    // The two washes and the bar, inside the plate's rounded corners.
-    ctx.save();
-    ctx.clip(plate);
-    ctx.fillStyle = faded(steel, 0.16);
-    ctx.fillRect(left, top, acPart, height - bar);
-    ctx.fillStyle = healthWash[state];
-    ctx.fillRect(left + acPart, top, hpPart, height - bar);
-    ctx.fillStyle = faded(ink, 0.1);
-    ctx.fillRect(left, top + height - bar, width, bar);
-    ctx.fillStyle = healthColour[state];
-    ctx.fillRect(left, top + height - bar, width * Math.min(1, Math.max(0, token.hp / token.maxHp)), bar);
-    ctx.restore();
-
     ctx.lineWidth = unit;
     ctx.strokeStyle = faded(ink, 0.2);
-    ctx.stroke(plate);
+    ctx.stroke(card);
 
-    // The text sits in the middle of what the bar leaves.
-    const middle = top + (height - bar) / 2 + unit;
-    let x = left + pad;
+    const middle = top + height / 2;
+    const hpLeft = left + acPart + pad;
+
+    ctx.fillStyle = faded(ink, 0.12);
+    ctx.fillRect(left + acPart, top + 8 * unit, unit, height - 16 * unit);
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = steel;
-    drawIcon(ctx, faShield, { x: x + iconSize / 2, y: middle - unit }, iconSize);
-    x += iconSize + 4 * unit;
+    ctx.fillStyle = faded(ink, 0.6);
+    drawIcon(ctx, faShield, { x: left + pad + iconSize / 2, y: middle }, iconSize);
     ctx.fillStyle = ink;
-    ctx.fillText(ac, x, middle);
-    x = left + acPart + gap;
-    ctx.fillStyle = healthColour[state];
-    ctx.fillText(hp, x, middle);
+    ctx.fillText(ac, left + pad + iconSize + 5 * unit, middle + 0.5 * unit);
 
-    if (temp)
-    {
-        const pillLeft = x + hpWidth + 6 * unit;
+    // The HP and its bar sit in the middle of the card together.
+    const line = middle - 2.5 * unit;
 
-        ctx.beginPath();
-        ctx.roundRect(pillLeft, top + 5 * unit, tempPill, height - bar - 10 * unit, 5 * unit);
-        ctx.fillStyle = faded(tempHp, 0.2);
-        ctx.fill();
-        ctx.fillStyle = tempHp;
-        ctx.fillText(temp, pillLeft + 5 * unit, middle);
-    }
+    ctx.fillText(hp, hpLeft, line);
+    ctx.fillStyle = faded(ink, 0.6);
+    ctx.fillText(max, hpLeft + hpWidth, line);
+    ctx.fillStyle = tempHp;
+    ctx.fillText(temp, hpLeft + hpWidth + maxWidth, line);
+
+    const bar = 3 * unit;
+    const barTop = middle + 7 * unit;
+
+    ctx.beginPath();
+    ctx.roundRect(hpLeft, barTop, numbers, bar, bar / 2);
+    ctx.fillStyle = faded(ink, 0.12);
+    ctx.fill();
+
+    if (token.hp <= 0)
+        return;
+
+    ctx.beginPath();
+    ctx.roundRect(hpLeft, barTop, Math.max(bar, numbers * Math.min(1, token.hp / token.maxHp)), bar, bar / 2);
+    ctx.fillStyle = healthColour[healthState(token.hp, token.maxHp)];
+    ctx.fill();
 }
 
 /**
- * How far up the picture the red of a wound reaches, as a share of it, and how deep it is at the
- * bottom, for each state. Critical reaches past the top, so the whole picture is red.
+ * How far in from the rim a hurt token's picture is red, as a share of it, and how deep that red
+ * is, for each state. The middle stays clear, so the face still reads.
  */
-const woundLook: Record<Exclude<HealthState, 'unhurt' | 'down'>, { reach: number; alpha: number }> = {
-    hurt: { reach: 0.4, alpha: 0.35 },
-    bloodied: { reach: 0.7, alpha: 0.55 },
-    critical: { reach: 1.3, alpha: 0.7 },
+const woundLook: Record<Exclude<HealthState, 'unhurt' | 'down'>, { rim: number; alpha: number }> = {
+    hurt: { rim: 0.45, alpha: 0.5 },
+    bloodied: { rim: 0.65, alpha: 0.75 },
+    critical: { rim: 0.95, alpha: 0.95 },
 };
 
-/** How long one drip takes to run down a badly hurt token. */
-const dripTime = 2200;
+/** How long one drop takes to run down a badly hurt token. */
+const dripTime = 3600;
 
 /**
- * Blood running down a bloodied token's picture, two drips, three when critical. Each starts at
- * its own moment, from the token's id, so a row of hurt tokens does not drip in step. Still,
- * halfway down, when motion is reduced. Inside the clip of the picture.
+ * Small drops running down a bloodied token's picture, two, or three when critical, fading in and
+ * out on the way. Each sets off at its own moment, from the token's id, so a row of hurt tokens
+ * does not drip in step. Still, halfway down, when motion is reduced. Inside the clip of the picture.
  */
 function drawDrips(ctx: CanvasRenderingContext2D, token: Lifted, inner: number, critical: boolean, time: number, motion: boolean)
 {
-    for (const [index, across] of (critical ? [-0.4, 0.15, 0.5] : [-0.3, 0.4]).entries())
+    const size = inner * 0.055;
+
+    for (const [index, across] of (critical ? [-0.5, 0.1, 0.55] : [-0.45, 0.5]).entries())
     {
         const phase = motion ? (time / dripTime + seeded(token.id, index)) % 1 : 0.5;
         const x = token.x + across * inner;
-        const y = token.y - inner * 0.1 + phase * inner * 0.9;
+        const y = token.y - inner * 0.4 + phase * inner * 1.1;
 
         ctx.beginPath();
-        ctx.ellipse(x, y, inner * 0.06, inner * 0.11, 0, 0, Math.PI * 2);
-        ctx.fillStyle = `rgb(150 18 24 / ${0.85 * Math.sin(Math.PI * phase)})`;
+        ctx.moveTo(x, y - size * 3);
+        ctx.quadraticCurveTo(x + size * 0.5, y - size, x + size, y);
+        ctx.arc(x, y, size, 0, Math.PI);
+        ctx.quadraticCurveTo(x - size * 0.5, y - size, x, y - size * 3);
+        ctx.fillStyle = faded(blood, 0.9 * Math.sin(Math.PI * phase));
         ctx.fill();
     }
 }
 
 /**
- * How hurt a token looks, over its picture: red rising from the bottom as it gets hurt, blood
- * dripping once it is bloodied, and a downed one darkened with a skull. Everyone sees this,
+ * How hurt a token looks, over its picture: red closing in from the rim as it gets hurt,
+ * drops running down it once it is bloodied, and a downed one darkened with a skull. Everyone sees this,
  * numbers or not, see map/health.ts. Without wounds, as the GM can set, only the skull.
  */
 function drawWound(ctx: CanvasRenderingContext2D, token: Lifted, inner: number, time: number, motion: boolean, wounds: boolean)
@@ -834,12 +857,11 @@ function drawWound(ctx: CanvasRenderingContext2D, token: Lifted, inner: number, 
         return;
     }
 
-    const { reach, alpha } = woundLook[state];
-    const bottom = token.y + inner;
-    const wound = ctx.createLinearGradient(token.x, bottom, token.x, bottom - inner * 2 * reach);
+    const { rim, alpha } = woundLook[state];
+    const wound = ctx.createRadialGradient(token.x, token.y, inner * (1 - rim), token.x, token.y, inner);
 
-    wound.addColorStop(0, `rgb(150 18 24 / ${alpha})`);
-    wound.addColorStop(1, 'rgb(150 18 24 / 0)');
+    wound.addColorStop(0, faded(blood, 0));
+    wound.addColorStop(1, faded(blood, alpha));
     ctx.fillStyle = wound;
     ctx.fill();
 
@@ -1007,8 +1029,8 @@ function drawToken(
 }
 
 /**
- * A token's elevation on a small plate set into the top of its ring, in the look of the HP plate
- * under it in the token's colour: the page's tooltip shadow, an edge like its ring on a wash of
+ * A token's elevation on a small plate set into the top of its ring, dark like the HP
+ * under it, in the token's colour: the page's tooltip shadow, an edge like its ring on a wash of
  * it, the arrow in that colour lifted, the feet in ink. Sized by the token like its condition badges, which are drawn over it where they meet. Drawn again over a
  * target's or a picked token's ring, see map/view.ts, without its shadow, which is there already.
  * Nothing on the ground.
@@ -1355,6 +1377,15 @@ export function render(
 
     for (const drop of drops)
         drawDrop(ctx, drop);
+
+    // The dark middles over all of them, or each drop of a smear would cut into the one before.
+    for (const drop of drops)
+    {
+        ctx.beginPath();
+        ctx.arc(drop.x, drop.y, drop.radius * 0.75, 0, Math.PI * 2);
+        ctx.fillStyle = thickBlood(ctx, drop, drop.radius * 0.75, 0.75 * drop.alpha);
+        ctx.fill();
+    }
 
     ctx.lineCap = 'round';
 
