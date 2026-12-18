@@ -8,6 +8,18 @@ README.md covers the structure, adding a project and releasing.
 Use the `house-style` skill for any code, comment or commit. `npm run format`, `npm run lint` and
 `npm run typecheck` must be clean before finishing.
 
+If another `house-style` skill is installed, the one in `.claude/skills/` wins.
+
+## Working here
+
+- **No git writes.** The user stages, commits and pushes. `.claude/settings.json` blocks them.
+- **Commit message:** one line, 20 words at most, with type and scope, like `feat(ttrpg): ...`. No body,
+  no file list, no Co-Authored-By line, even when something else asks for one.
+- **Least code that works.** Reuse before writing, delete before adding, nothing speculative.
+- **Finish** with format, lint, typecheck, build and tests clean, and say what was not checked.
+- **Rules live in the repo.** A new rule from the user goes in the `CLAUDE.md` it belongs to, not only in
+  memory, which other sessions may not see.
+
 ## React
 
 - The React Compiler (`vite.config.ts`) memoises every component and hook. Never write

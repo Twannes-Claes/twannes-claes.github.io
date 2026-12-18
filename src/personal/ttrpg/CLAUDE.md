@@ -1,6 +1,7 @@
 # TTRPG
 
-A battle map app at `/ttrpg`. `PLAN.md` is the spec and the to-do list. Say GM, never DM or D&D.
+A battle map app at `/ttrpg`. `TODO.md` is what is left to build, `PLAN.md` the spec of what is built:
+search it, never read it whole. The `feature` skill is how an item gets built. Say GM, never DM or D&D.
 
 ## Look and feel
 
@@ -12,6 +13,9 @@ Every feature, fix or quality-of-life change follows these, without being asked.
   CSS or SVG noise.
 - **Copy is short.** Labels, tooltips and hints say in a few words what a control does. No tooltip
   where the label already says it. No side notes about what a control leaves alone. No em dashes.
+- **No undo hints**, like "Ctrl+Z brings it back", in a tooltip or toast.
+- **Nested corners.** A rounded thing tight inside another: outer radius = inner radius + padding +
+  border, the inner one 8px or more.
 - **Centred.** Icons, text, badges and controls sit on one middle line in every button, row, chip
   and input.
 - **Smooth.** Nothing pops in or snaps shut. Use the shared eases and durations, never a new one.
@@ -82,3 +86,5 @@ into the shared piece, not beside it.
 - Senior engineer standard: one shared piece over duplicates, and a pattern only where it removes
   code or confusion. Simplicity and readability win over pattern count.
 - The repo's `CLAUDE.md` and the `house-style` skill apply too.
+- Only a dev Convex deployment exists, so no migrations or fallbacks for old data. Drop this line after
+  the first prod deploy.

@@ -5,7 +5,7 @@ portfolio. It is not tied to one game: the rules it needs (5 ft cells, 5 and 10 
 shared by the common systems. Think Roll20's map, with less clutter and built for one setup: a big screen lying on the table, and
 everyone's phone as their controller.
 
-This file is the whole plan. [README.md](README.md) holds the routes and the one-time setup.
+This file is the spec, with everything built. What is still to do is in [TODO.md](TODO.md). [README.md](README.md) holds the routes and the one-time setup.
 
 ---
 
@@ -1087,10 +1087,9 @@ own and fit in anywhere.
 13's menu, and 7 fills 14's tray. 17 is built with 6, which shares its pop-up. 12, 15 and 18 stand
 on their own.
 
-### Still to build
+### Built since
 
-Everything above is built. This is what is left, in the order to build it unless a session picks
-otherwise, one feature per session as before. Each gets a **Built.** note once it is done.
+Everything here is built too, each with a **Built.** note. What is left is in [TODO.md](TODO.md).
 
 #### Rules
 
@@ -1769,19 +1768,6 @@ error, then fix its cause. A broken music panel should never take the whole sess
   first report may have had another cause, like the backend changing. `Failsafe` now says whether the
   server or the page broke, the music panel has its own with Try again, and a failed list of music or
   sounds no longer stops the session.
-
-#### Before prod
-
-**51. A clean database.** Before the first prod deploy, go through every table and file on dev
-and decide what moves over: no test sessions, test players, demo uploads, old feedback, expired
-sign-ins or files nothing points at. Prod starts with only what a real table needs.
-
-### Maybe later, very optional
-
-- **Decals from uploaded art.** Blood and loot from art the GM uploads, instead of drawn in code.
-- **Lights (38).** Built once and taken out, it did not feel right: a Day or Night switch per map,
-  lights placed by hand or imported from `.dd2vtt`, and a light a token carries. Redo it only if
-  the table asks for dark dungeons, and from a fresh design rather than the first one.
 
 ### Dropped
 
