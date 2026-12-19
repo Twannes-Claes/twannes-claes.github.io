@@ -2,7 +2,7 @@ import { faBell, faCheck, faDiceD20, faDroplet, faHatWizard, faHeartCrack, faPal
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEffect, useEffectEvent, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react';
 
-import type { BloodSettings, ChatSend, DiceAsk, FogSettings, GameSystem, HitKind, Initiative, Live, MapPick, PictureBytes, Pen, Point, PropPicture, Scenario, Store, Token, Track } from '../types';
+import type { BloodSettings, ChatSend, DiceAsk, FogSettings, GameSystem, HitKind, Initiative, Live, MapPick, Mark, PictureBytes, Pen, Point, PropPicture, Scenario, SpellElement, Store, Token, Track } from '../types';
 
 import { isConcealed } from '../content/conditions';
 import { maxPlayers } from '../content/limits';
@@ -208,6 +208,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const [pen, setPen] = useState<Pen>({ width: penWidths.start });
     // The tokens picked for an attack or a heal, or null when not picking, see HitSheet.
     const [targets, setTargets] = useState<string[] | null>(null);
+    // The line, circle or cone the targets came from, for an element to play in with the damage.
+    const [area, setArea] = useState<Mark>();
     // The token the GM picked to hit as, or gmAttacker, over the one whose turn it is.
     const [chosen, setChosen] = useState<string | null>(null);
     // Whether the next token tapped while picking becomes the attacker, see HitSheet.
@@ -633,11 +635,11 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         setTargets((picked) => picked && picked.filter((other) => other !== id));
     };
 
-    const dealHit = (kind: HitKind, amount: number, halved: string[]) =>
+    const dealHit = (kind: HitKind, amount: number, halved: string[], element?: SpellElement) =>
     {
         const ids = shown.filter((token) => aimed?.includes(token.id) && (kind === 'heal' || hurts(token))).map((token) => token.id);
 
-        return table.hit(ids, kind, amount, halved, attacker?.id).then(() => setTargets(null));
+        return table.hit(ids, kind, amount, halved, attacker?.id, area && element && { kind: area.kind, from: area.from, to: area.to, element }).then(() => setTargets(null));
 
     };
 
@@ -659,12 +661,14 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         setChosen(null);
         setChoosing(false);
         setTargets([]);
+        setArea(undefined);
     };
 
-    const startTargetsOn = (ids: string[]) =>
+    const startTargetsOn = (ids: string[], from?: Mark) =>
     {
         startTargets();
         setTargets(ids);
+        setArea(from);
     };
 
     // A right click with nothing half done: stop picking targets or placing a picture, or go back
@@ -1267,6 +1271,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     onAttacker={chooseAttacker}
                     choosing={choosing}
                     onChoose={() => setChoosing((on) => !on)}
+                    area={area !== undefined}
                     onApply={dealHit}
                     onCancel={() => setTargets(null)}
                 />

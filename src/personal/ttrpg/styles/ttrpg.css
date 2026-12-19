@@ -2858,6 +2858,16 @@ html:has(.ttrpg[data-theme='light']) {
 }
 
 @media (width < 560px) {
+    /* Four choices in one row would run off the screen. */
+    .ttrpg-pop__row--pairs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .ttrpg-pop__row--pairs .ttrpg-segment {
+        padding-inline: 0.6rem;
+    }
+
     .ttrpg-dock,
     .ttrpg-tabbar {
         anchor-name: --ttrpg-bar;

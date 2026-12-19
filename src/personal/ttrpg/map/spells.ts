@@ -469,7 +469,7 @@ export function drawSpell(ctx: CanvasRenderingContext2D, spell: Spell, seconds: 
     {
         ctx.beginPath();
 
-        if (kind === 'ruler')
+        if (kind === 'line')
             ctx.rect(0, -0.5, reach, 1);
         else
         {
@@ -492,7 +492,7 @@ export function drawSpell(ctx: CanvasRenderingContext2D, spell: Spell, seconds: 
 
     // The shape's box in its own cells, with room for the glow round its edge.
     const room = 0.3;
-    const side = kind === 'ruler' ? 0.5 : kind === 'cone' ? reach * Math.sin(spread) : reach;
+    const side = kind === 'line' ? 0.5 : kind === 'cone' ? reach * Math.sin(spread) : reach;
     const box = [kind === 'area' ? -reach - room : -room, -side - room, reach + room, side + room];
     const pixels = cell * zoom * (window.devicePixelRatio || 1) * shaderScale[element];
     const across = (box[2] - box[0]) * pixels;
@@ -508,7 +508,7 @@ export function drawSpell(ctx: CanvasRenderingContext2D, spell: Spell, seconds: 
     gl.uniform4f(uniforms.u_box, box[0], box[1], box[2], box[3]);
     gl.uniform1i(uniforms.u_kind, kind === 'area' ? 0 : kind === 'cone' ? 1 : 2);
     gl.uniform1i(uniforms.u_element, elements.indexOf(element));
-    gl.uniform1i(uniforms.u_bolts, kind === 'ruler' ? 2 : Math.min(8, Math.max(3, Math.round(reach * (kind === 'area' ? 1.5 : 0.8)))));
+    gl.uniform1i(uniforms.u_bolts, kind === 'line' ? 2 : Math.min(8, Math.max(3, Math.round(reach * (kind === 'area' ? 1.5 : 0.8)))));
     gl.uniform1f(uniforms.u_reach, reach);
     gl.uniform1f(uniforms.u_spread, spread);
     gl.uniform1f(uniforms.u_time, seconds);

@@ -8,7 +8,7 @@ import { cellAt, cellCenter, cellLine, nearestCorner, snapPoint } from './grid.t
 import { lineFeet, pathFeet, withRise } from './path.ts';
 import { fromLocal, newProp, propAt, propCorners, propHandles, snapCenter, snapSize } from './props.ts';
 import { drawPill, drawRoute, paintArea, tokenRadius } from './render.ts';
-import { anchorAt, footprint } from './size.ts';
+import { anchorAt, cellsAcross, footprint } from './size.ts';
 import { insidePolygon, sightSegments, visibilityPolygon } from './visibility.ts';
 
 import { pictureSrc } from '../services/config.ts';
@@ -34,6 +34,7 @@ export type ToolId =
     | 'monsters'
     | 'open-doors'
     | 'measure'
+    | 'line'
     | 'area'
     | 'cone'
     | 'reveal'
@@ -697,11 +698,11 @@ export const fingerGap = 50;
 export const coneSpread = (system: GameSystem) => (system === 'pf2e' ? Math.PI / 4 : Math.atan(0.5));
 
 /**
- * A ruler or an area of effect, in its colour: the line through the cells with its feet, or the
- * circle or cone with its reach in feet. A cone has a rounded end and follows the system: as wide
- * as it is long in 5e, a quarter circle in Pathfinder 2e. A circle's feet sit in its middle. Given the
- * finger dragging it, the feet sit just above it and follow it between cells, clear
- * of the thumb.
+ * A ruler or an area of effect, in its colour: the route through the cells with its feet, or the
+ * line, circle or cone with its reach in feet. A cone has a rounded end and follows the system: as
+ * wide as it is long in 5e, a quarter circle in Pathfinder 2e. A circle's feet sit in its middle.
+ * Given the finger dragging it, the feet sit just above it and follow it between cells, clear of the
+ * thumb.
  */
 export function drawMark(ctx: CanvasRenderingContext2D, mark: Mark, zoom: number, scenario: Scenario, colour: string, system: GameSystem, finger?: Point)
 {
@@ -726,6 +727,16 @@ export function drawMark(ctx: CanvasRenderingContext2D, mark: Mark, zoom: number
 
     if (mark.kind === 'area')
         ctx.arc(from.x, from.y, reach, 0, Math.PI * 2);
+    else if (mark.kind === 'line')
+    {
+        const aside = { x: ((to.y - from.y) / reach) * (grid.size / 2), y: ((from.x - to.x) / reach) * (grid.size / 2) };
+
+        ctx.moveTo(from.x + aside.x, from.y + aside.y);
+        ctx.lineTo(to.x + aside.x, to.y + aside.y);
+        ctx.lineTo(to.x - aside.x, to.y - aside.y);
+        ctx.lineTo(from.x - aside.x, from.y - aside.y);
+        ctx.closePath();
+    }
     else
     {
         const angle = Math.atan2(to.y - from.y, to.x - from.x);
@@ -746,21 +757,29 @@ export function drawMark(ctx: CanvasRenderingContext2D, mark: Mark, zoom: number
 }
 
 /**
- * Whether a circle or a cone, as drawMark draws it, covers a token: the middle of any cell it
- * stands on, or of the token itself without a grid. One exactly on the edge counts, as a circle
- * round a cell's middle reaches whole cells. A cone never covers the spot it comes from.
+ * Whether an area, as drawMark draws it, covers a token: the middle of any cell it stands on, or of
+ * the token itself without a grid. One exactly on the edge counts, as a circle round a cell's
+ * middle reaches whole cells. A cone never covers the spot it comes from, nor a line whoever stands
+ * there. A ruler covers nobody.
  */
 export function markCovers({ kind, from, to }: Mark, grid: Grid, token: Pick<Token, 'x' | 'y' | 'size'>, system: GameSystem): boolean
 {
     const reach = distance(from, to);
     const slack = 1e-6;
+
+    if (kind === 'ruler' || (kind === 'line' && distance(from, token) <= (grid.size * cellsAcross(token.size)) / 2))
+        return false;
+
     const middles = grid.type === 'none' ? [token] : footprint(grid, anchorAt(grid, token, token.size), token.size).map((cell) => cellCenter(grid, cell));
 
     return middles.some((middle) =>
     {
+        if (kind === 'line')
+            return distanceToSegment(middle, from, to) <= (grid.size / 2) * (1 + slack);
+
         const away = distance(from, middle);
 
-        if (kind === 'ruler' || away > reach * (1 + slack))
+        if (away > reach * (1 + slack))
             return false;
 
         if (kind === 'area')
@@ -899,11 +918,11 @@ function areaTool(share: ShareMark, ring: () => string): MapTool
 }
 
 /**
- * A cone, like a dragon's breath: drag from where it starts the way it points, out to how far it
- * reaches. In Pathfinder 2e it points straight or diagonally on a grid, the ways its cones are
- * counted in cells.
+ * A cone, like a dragon's breath, or a line, like a lightning bolt: drag from where it starts the
+ * way it points, out to how far it reaches. In Pathfinder 2e a cone points straight or diagonally on
+ * a grid, the ways its cones are counted in cells. A line starts in a cell's middle, as from a corner it would be two cells wide.
  */
-function coneTool(share: ShareMark, ring: () => string): MapTool
+function pointedTool(kind: 'line' | 'cone', share: ShareMark, ring: () => string): MapTool
 {
     const eighth = Math.PI / 4;
 
@@ -911,13 +930,23 @@ function coneTool(share: ShareMark, ring: () => string): MapTool
     {
         const { world, free, scenario, system } = pointer;
         const raw = Math.atan2(world.y - from.y, world.x - from.x);
-        const angle = system === 'pf2e' && !free && scenario.grid.type !== 'none' ? Math.round(raw / eighth) * eighth : raw;
+        const angle = kind === 'cone' && system === 'pf2e' && !free && scenario.grid.type !== 'none' ? Math.round(raw / eighth) * eighth : raw;
         const reach = reachAt(pointer, from);
 
-        return { kind: 'cone', from, to: { x: from.x + Math.cos(angle) * reach, y: from.y + Math.sin(angle) * reach } };
+        return { kind, from, to: { x: from.x + Math.cos(angle) * reach, y: from.y + Math.sin(angle) * reach } };
     };
 
-    return markTool(share, ring, (pointer) => reaching(areaStart(pointer), pointer), (mark, pointer) => reaching(mark.from, pointer));
+    const startAt = (pointer: ToolPointer) =>
+    {
+        const { world, free, scenario: { grid } } = pointer;
+
+        if (kind === 'cone')
+            return areaStart(pointer);
+
+        return free || grid.type === 'none' ? world : cellCenter(grid, cellAt(grid, world));
+    };
+
+    return markTool(share, ring, (pointer) => reaching(startAt(pointer), pointer), (mark, pointer) => reaching(mark.from, pointer));
 }
 
 /** The draw tool: drag to draw a line every screen sees, see Drawing. */
@@ -1882,8 +1911,9 @@ export function createTool(
             return measureTool(share, sketching.ring);
         case 'area':
             return areaTool(share, sketching.ring);
+        case 'line':
         case 'cone':
-            return coneTool(share, sketching.ring);
+            return pointedTool(id, share, sketching.ring);
         case 'reveal':
         case 'hide':
             return revealTool(reveal, id === 'hide', snap);

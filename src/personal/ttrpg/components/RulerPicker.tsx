@@ -1,8 +1,8 @@
-import { faCircle, faRulerHorizontal, faWifi } from '@fortawesome/free-solid-svg-icons';
+import { faCircle, faMinus, faRulerHorizontal, faWifi } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
-/** What the ruler measures: a line, or a circle or a cone for an area of effect, see map/tools.ts. */
-export type Measure = 'measure' | 'area' | 'cone';
+/** The ruler, which only measures, or a line, a circle or a cone for an area of effect, see map/tools.ts. */
+export type Measure = 'measure' | 'line' | 'area' | 'cone';
 
 interface RulerPickerProps
 {
@@ -14,13 +14,13 @@ interface RulerPickerProps
 }
 
 /**
- * The ruler, for the game master and the players alike. Pressing it turns it on with a line, and
- * while it is on a pop-out above it picks a line, a circle or a cone, like Reveal's, see
+ * The ruler, for the game master and the players alike. Pressing it turns it on to measure, and
+ * while it is on a pop-out above it picks that, a line, a circle or a cone, like Reveal's, see
  * PlayDock.tsx. Pressing it again puts it away.
  */
 export function RulerPicker({ tool, onMeasure, start = false }: RulerPickerProps)
 {
-    const measure = tool === 'measure' || tool === 'area' || tool === 'cone' ? tool : null;
+    const measure = tool === 'measure' || tool === 'line' || tool === 'area' || tool === 'cone' ? tool : null;
 
     return (
         <span className="ttrpg-pop">
@@ -37,7 +37,7 @@ export function RulerPicker({ tool, onMeasure, start = false }: RulerPickerProps
             </button>
             {measure && (
                 <span className={`ttrpg-panel ttrpg-pop__menu${start ? ' ttrpg-pop__menu--start' : ''}`} role="group" aria-label="Ruler">
-                    <span className="ttrpg-pop__row">
+                    <span className="ttrpg-pop__row ttrpg-pop__row--pairs">
                         <button
                             type="button"
                             className="ttrpg-segment"
@@ -46,6 +46,16 @@ export function RulerPicker({ tool, onMeasure, start = false }: RulerPickerProps
                             onClick={() => onMeasure('measure')}
                         >
                             <FontAwesomeIcon icon={faRulerHorizontal} />
+                            Measure
+                        </button>
+                        <button
+                            type="button"
+                            className="ttrpg-segment"
+                            aria-pressed={measure === 'line'}
+                            title="Drag the way it goes"
+                            onClick={() => onMeasure('line')}
+                        >
+                            <FontAwesomeIcon icon={faMinus} />
                             Line
                         </button>
                         <button

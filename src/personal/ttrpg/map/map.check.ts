@@ -1222,7 +1222,8 @@ assert.equal(hitOn({ kind: 'npc', hp: 20, maxHp: 30 }, 'attack', 9, true).after?
 assert.equal(hitOn({ kind: 'npc', hp: 1, maxHp: 30 }, 'attack', 1, true).died, false);
 assert.equal(hitOn({ kind: 'npc', hp: 10, maxHp: 30 }, 'heal', 9, true).after?.hp, 19);
 
-// Who stands in a circle or a cone: any cell of theirs, edge included, and never a cone's own spot.
+// Who stands in a circle, a cone or a line: any cell of theirs, edge included, and never the spot a
+// cone or a line comes from.
 const covered = (mark: Mark, x: number, y: number, size: Token['size'] = 'medium', system: GameSystem = '5e') =>
     markCovers(mark, { ...base, size: 50, offsetX: 0, offsetY: 0 }, { x, y, size }, system);
 const ball: Mark = { kind: 'area', from: { x: 125, y: 125 }, to: { x: 225, y: 125 } };
@@ -1233,6 +1234,11 @@ assert.ok(covered(ball, 250, 150, 'large'));
 assert.ok(covered(breath, 225, 125) && !covered(breath, 125, 125) && !covered(breath, 25, 125));
 assert.ok(!covered(breath, 175, 175) && covered(breath, 175, 175, 'medium', 'pf2e'));
 assert.ok(!covered({ ...ball, kind: 'ruler' }, 175, 125));
+
+const bolt: Mark = { ...ball, kind: 'line' };
+
+assert.ok(covered(bolt, 175, 125) && covered(bolt, 225, 125) && !covered(bolt, 275, 125) && !covered(bolt, 175, 175));
+assert.ok(covered(bolt, 200, 150, 'large') && !covered(bolt, 125, 125) && !covered(bolt, 150, 150, 'large'));
 
 // A monster that goes down at 0 lies there like a player rather than dying.
 assert.deepEqual(hitOn({ kind: 'npc', hp: 5, maxHp: 30, downs: true }, 'attack', 9), {
@@ -1355,6 +1361,13 @@ assert.deepEqual(
     cone?.up?.(at(cell * 3.9, cell * 1.6, '5e'));
     assert.equal(shared.at(-1), null);
     assert.deepEqual(left, free);
+
+    // A line starts in the middle of the cell pressed, even near its corner.
+    const line = createTool('line', () => {}, null, undefined, 1, (mark) => shared.push(mark));
+
+    line?.down(at(cell + 2, cell + 2, '5e'));
+    line?.move(at(cell * 4.4, cell * 1.5, '5e'), true);
+    assert.deepEqual(shared.at(-1), { kind: 'line', from: { x: cell * 1.5, y: cell * 1.5 }, to: { x: cell * 4.5, y: cell * 1.5 } });
 }
 
 // A line takes a point only once the pointer moved a few screen pixels, and stops at its limit.

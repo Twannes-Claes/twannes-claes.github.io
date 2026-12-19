@@ -231,7 +231,7 @@ export interface MapView
     cast: (spell: Spell) => void;
     /** Drops the ruler or area kept for a spell effect, see onDrawn. */
     forgetDrawn: () => void;
-    /** The tokens this screen shows in a circle or a cone, see markCovers in map/tools.ts. */
+    /** The tokens this screen shows in a circle, a cone or a line, see markCovers in map/tools.ts. */
     tokensIn: (mark: Mark) => string[];
     /**
      * Picking targets for an attack or a heal, with the ones picked so far ringed, or null when
@@ -683,7 +683,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     const shows = (token: Token) =>
         !fogEnabled || peek || isOwn(token) || (!isConcealed(token) && (token.kind === 'player' || scenario?.fogOff === true || lit.some((polygon) => insidePolygon(token, polygon))));
 
-    /** Who a circle or a cone hits of the tokens this screen shows, never who it comes from. */
+    /** Who a circle, a cone or a line hits of the tokens this screen shows, never who it comes from. */
     const tokensIn = (mark: Mark) =>
         tokens.filter((token) => scenario && token.id !== attacker && shows(token) && markCovers(mark, scenario.grid, token, system)).map((token) => token.id);
 
@@ -1241,7 +1241,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             context.globalAlpha = 1;
         }
 
-        // A circle or a cone rings who it would hit, from its first drag until Hit or the next press.
+        // An area rings who it would hit, from its first drag until Hit or the next press.
         const area = tool?.mark?.() ?? drawn;
         const ringed = targets ?? (area ? tokensIn(area) : []);
 

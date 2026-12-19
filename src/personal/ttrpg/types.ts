@@ -204,12 +204,13 @@ export interface Condition
 
 /**
  * A ruler or an area of effect being dragged out, shown live on every screen at the table, see
- * marks in convex/play.ts. A ruler runs from one point to the other; an area is a circle around
- * from, out to to; a cone spreads from from towards to, shaped by the game system, see drawMark.
+ * marks in convex/play.ts. A ruler only measures from one point to the other; a line is one
+ * cell wide between them; an area is a circle around from, out to to; a cone spreads from from
+ * towards to, shaped by the game system, see drawMark.
  */
 export interface Mark
 {
-    kind: 'ruler' | 'area' | 'cone';
+    kind: 'ruler' | 'line' | 'area' | 'cone';
     from: Point;
     to: Point;
     /** A ruler between tokens at different heights: the feet between them, see withRise. */
@@ -427,7 +428,7 @@ export interface Live
     /** The last attack or heal, null before any, see SharedHit. */
     lastHit: SharedHit | null;
     /** Deals damage to tokens, half to those in halved, or heals them, see hit in convex/play.ts. */
-    hit: (tokenIds: string[], kind: HitKind, amount: number, halved: string[], attackerId?: string) => Promise<void>;
+    hit: (tokenIds: string[], kind: HitKind, amount: number, halved: string[], attackerId?: string, spell?: Omit<Spell, 'at' | 'rise'>) => Promise<void>;
     /** The fight's hits, newest first, see LoggedHit. */
     hitLog: LoggedHit[];
     /** Takes back the newest hit, see undo in convex/hitLog.ts. */

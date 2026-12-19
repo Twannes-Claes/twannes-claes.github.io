@@ -25,7 +25,7 @@ import { clearRolls } from './dice';
 import { clearHitLog, logHit, standing } from './hitLog';
 import { limit, spend } from './limits';
 import { claimLoot, releaseLoot } from './loot';
-import { bloodSettingsValidator, conditionValidator, fogSettingsValidator, initiativeValidator, sizeValidator } from './schema';
+import { bloodSettingsValidator, conditionValidator, fogSettingsValidator, initiativeValidator, markKindValidator, sizeValidator } from './schema';
 import { dropSession } from './sessions';
 import { refreshSight, shownTo, tokensOf, tokensOn } from './sight';
 import { bringCompanions, controllerOf, dropSummonsOf } from './summons';
@@ -1745,6 +1745,45 @@ export const spell = query({
     },
 });
 
+const spellFields = {
+    kind: markKindValidator,
+    from: v.object({ x: v.number(), y: v.number() }),
+    to: v.object({ x: v.number(), y: v.number() }),
+    element: v.union(v.literal('fire'), v.literal('frost'), v.literal('lightning'), v.literal('acid'), v.literal('radiant')),
+};
+
+/**
+ * A spell effect ready to play, or null off the map. Apart from playing it, as a hit has to ask
+ * what it would give away before it takes the dead off the map.
+ */
+async function spellOf(ctx: QueryCtx, session: Doc<'sessions'>, userId: Id<'users'>, shape: Omit<Spell, 'at' | 'rise'>): Promise<Omit<Doc<'casts'>, '_id' | '_creationTime'> | null>
+{
+    const sessionId = session._id;
+    const scenarioId = session.activeScenarioId;
+    const scenario = scenarioId && session.live ? await scenarioOf(ctx, sessionId, scenarioId) : null;
+
+    if (!scenarioId || !scenario || !onScenario(scenario, shape.from) || ![shape.to.x, shape.to.y].every(Number.isFinite))
+        return null;
+
+    const secret = session.ownerId === userId && (await givesAway(ctx, sessionId, scenarioId, [shape.from, shape.to], null));
+
+    return { sessionId, scenarioId, ...shape, secret: secret || undefined, at: Date.now() };
+}
+
+async function playSpell(ctx: MutationCtx, row: NonNullable<Awaited<ReturnType<typeof spellOf>>>)
+{
+    const doc = await ctx.db
+        .query('casts')
+        .withIndex('by_sessionId', (q) => q.eq('sessionId', row.sessionId))
+        .unique();
+
+    if (doc)
+        await ctx.db.replace('casts', doc._id, row);
+    else
+        await ctx.db.insert('casts', row);
+
+}
+
 /**
  * The host or a player at the table plays a spell effect in the shape of the ruler they drew, on
  * every screen. Anyone who may measure may cast, as it is only a picture.
@@ -1752,38 +1791,23 @@ export const spell = query({
 export const cast = mutation({
     args: {
         sessionId: v.id('sessions'),
-        kind: v.union(v.literal('ruler'), v.literal('area'), v.literal('cone')),
-        from: v.object({ x: v.number(), y: v.number() }),
-        to: v.object({ x: v.number(), y: v.number() }),
-        element: v.union(v.literal('fire'), v.literal('frost'), v.literal('lightning'), v.literal('acid'), v.literal('radiant')),
+        ...spellFields,
     },
     handler: async (ctx, { sessionId, ...shape }) =>
     {
         const userId = await requireUser(ctx);
         const session = await sessionOf(ctx, sessionId);
-        const scenarioId = session.activeScenarioId;
 
         if (session.ownerId !== userId && !(await ownToken(ctx, sessionId, userId)))
             throw new ConvexError('Join the session to cast.');
 
-        const scenario = scenarioId && session.live ? await scenarioOf(ctx, sessionId, scenarioId) : null;
+        const played = await spellOf(ctx, session, userId, shape);
 
-        if (!scenarioId || !scenario || !onScenario(scenario, shape.from) || ![shape.to.x, shape.to.y].every(Number.isFinite))
+        if (!played)
             return null;
 
         await limit(ctx, userId, 'cast');
-
-        const doc = await ctx.db
-            .query('casts')
-            .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
-            .unique();
-        const secret = session.ownerId === userId && (await givesAway(ctx, sessionId, scenarioId, [shape.from, shape.to], null));
-        const row = { sessionId, scenarioId, ...shape, secret: secret || undefined, at: Date.now() };
-
-        if (doc)
-            await ctx.db.replace('casts', doc._id, row);
-        else
-            await ctx.db.insert('casts', row);
+        await playSpell(ctx, played);
 
         return null;
     },
@@ -1915,7 +1939,7 @@ export const lastHit = query({
  * dies and leaves the map, and a decal where it fell; a player is down and stays, in a pool. A
  * token without numbers takes nothing, but still shows the hit. The GM hits as attackerId, a token on
  * the map being played, whose name and colour go in the hit log. Those in halved take half the
- * damage, see hitOn in map/health.ts.
+ * damage, see hitOn in map/health.ts. A spell plays along with the damage, as cast plays it.
  */
 export const hit = mutation({
     args: {
@@ -1925,8 +1949,9 @@ export const hit = mutation({
         amount: v.number(),
         attackerId: v.optional(v.id('tokens')),
         halved: v.optional(v.array(v.id('tokens'))),
+        spell: v.optional(v.object(spellFields)),
     },
-    handler: async (ctx, { sessionId, tokenIds, kind, amount, attackerId, halved = [] }) =>
+    handler: async (ctx, { sessionId, tokenIds, kind, amount, attackerId, halved = [], spell }) =>
     {
         const userId = await requireUser(ctx);
         const session = await sessionOf(ctx, sessionId);
@@ -1961,6 +1986,7 @@ export const hit = mutation({
             throw new ConvexError('That token is not on the map.');
 
         const by = attacker ?? own;
+        const played = spell && kind === 'attack' ? await spellOf(ctx, session, userId, spell) : null;
         const points = Number.isFinite(amount) ? Math.min(9999, Math.max(0, Math.round(amount))) : 0;
         const targets = [];
         const logged: Doc<'hitLog'>['targets'] = [];
@@ -2021,6 +2047,9 @@ export const hit = mutation({
 
         if (targets.length === 0)
             return null;
+
+        if (played)
+            await playSpell(ctx, played);
 
         if (fight)
             await logHit(ctx, { sessionId, by: by ? by.name : 'GM', color: by ? by.color : gmColorOf(session), kind, amount: points, targets: logged });
@@ -2254,7 +2283,7 @@ export const mark = mutation({
         sessionId: v.id('sessions'),
         mark: v.union(
             v.object({
-                kind: v.union(v.literal('ruler'), v.literal('area'), v.literal('cone')),
+                kind: markKindValidator,
                 from: v.object({ x: v.number(), y: v.number() }),
                 to: v.object({ x: v.number(), y: v.number() }),
                 rise: v.optional(v.number()),

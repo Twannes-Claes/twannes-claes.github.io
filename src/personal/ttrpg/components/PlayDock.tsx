@@ -34,7 +34,7 @@ import { RulerPicker } from './RulerPicker';
 import { SettingRow } from './SettingGroup';
 
 /** What a press on the map does in play mode, besides drawing paths and dragging monsters. */
-export type PlayTool = 'open-doors' | 'measure' | 'area' | 'cone' | 'reveal' | 'reveal-circle' | 'hide' | 'hide-circle' | 'draw' | 'rub-out';
+export type PlayTool = 'open-doors' | 'measure' | 'line' | 'area' | 'cone' | 'reveal' | 'reveal-circle' | 'hide' | 'hide-circle' | 'draw' | 'rub-out';
 
 /** Reveal's tool for a choice in its pop-out: uncover or hide, with a polygon or a circle. */
 function fogTool(hide: boolean, circle: boolean): PlayTool

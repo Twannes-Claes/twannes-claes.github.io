@@ -1,13 +1,15 @@
-import { faBurst, faCrosshairs, faHeart, faHeartPulse } from '@fortawesome/free-solid-svg-icons';
+import { faBurst, faCrosshairs, faHeart, faHeartPulse, faWandMagicSparkles } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useState, type FormEvent } from 'react';
 
-import type { HitKind, Token } from '../types';
+import type { HitKind, SpellElement, Token } from '../types';
 
 import { Dropdown } from './Dropdown';
 import { Spinner } from './Feedback';
+import { Fold } from './Fold';
 import { SettingRow } from './SettingGroup';
 import { useKeydown } from './useKeys';
+import { elements } from '../content/elements';
 import { fail } from '../services/notify';
 
 interface HitButtonProps
@@ -52,8 +54,10 @@ interface HitSheetProps
     /** Whether the next token tapped on the map becomes the attacker, turned on by onChoose. */
     choosing?: boolean;
     onChoose?: () => void;
-    /** Hears who takes half the damage too. Fails with the message to show. */
-    onApply: (kind: HitKind, amount: number, halved: string[]) => Promise<void>;
+    /** Whether the targets come from an area, which an element can then play in. */
+    area?: boolean;
+    /** Hears who takes half the damage and the element to play too. Fails with the message to show. */
+    onApply: (kind: HitKind, amount: number, halved: string[], element?: SpellElement) => Promise<void>;
     onCancel: () => void;
 }
 
@@ -63,11 +67,12 @@ interface HitSheetProps
  * Enter deals damage, or heals once no target may take damage, and Esc stops picking. With
  * attackers, the GM hits as one of them or as the GM.
  */
-export function HitSheet({ targets, hurts = () => true, attackers = [], attacker = gmAttacker, onAttacker, choosing = false, onChoose, onApply, onCancel }: HitSheetProps)
+export function HitSheet({ targets, hurts = () => true, attackers = [], attacker = gmAttacker, onAttacker, choosing = false, onChoose, area = false, onApply, onCancel }: HitSheetProps)
 {
     const [amount, setAmount] = useState('0');
     const [busy, setBusy] = useState(false);
     const [halved, setHalved] = useState<string[]>([]);
+    const [element, setElement] = useState<SpellElement>();
     const value = Number(amount);
     const ready = targets.length > 0 && amount !== '' && Number.isInteger(value) && value >= 1 && !busy;
     const damage = targets.length === 0 || targets.some(hurts);
@@ -85,7 +90,7 @@ export function HitSheet({ targets, hurts = () => true, attackers = [], attacker
             return;
 
         setBusy(true);
-        onApply(kind, value, halved)
+        onApply(kind, value, halved, kind === 'attack' ? element : undefined)
             .catch(fail())
             .finally(() => setBusy(false));
     };
@@ -162,6 +167,27 @@ export function HitSheet({ targets, hurts = () => true, attackers = [], attacker
                         onChange={(event) => setAmount(event.target.value)}
                     />
                 </SettingRow>
+                {area && (
+                    <Fold open={damage}>
+                        <SettingRow label="Effect" icon={faWandMagicSparkles}>
+                            <div className="ttrpg-settings__choices" role="group" aria-label="Effect">
+                                {elements.map((option) => (
+                                    <button
+                                        key={option.element}
+                                        type="button"
+                                        className="ttrpg-segment"
+                                        title={option.name}
+                                        aria-label={option.name}
+                                        aria-pressed={element === option.element}
+                                        onClick={() => setElement(element === option.element ? undefined : option.element)}
+                                    >
+                                        <FontAwesomeIcon icon={option.icon} />
+                                    </button>
+                                ))}
+                            </div>
+                        </SettingRow>
+                    </Fold>
+                )}
             </div>
             <div className="ttrpg-popover__foot">
                 <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={onCancel}>

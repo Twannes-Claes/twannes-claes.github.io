@@ -15,7 +15,7 @@ import type { FunctionArgs } from 'convex/server';
 import { ConvexError } from 'convex/values';
 import { useActionState, useEffect, useState, type ReactNode } from 'react';
 
-import type { BloodSettings, ChatSend, DiceAsk, FogSettings, GameSystem, HitKind, LootChange, Pen, PlayerCheck, PlayerFight, Scenario } from '../types';
+import type { BloodSettings, ChatSend, DiceAsk, FogSettings, GameSystem, HitKind, LootChange, Mark, Pen, PlayerCheck, PlayerFight, Scenario, SpellElement } from '../types';
 
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
@@ -403,6 +403,8 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
     const sendFeedback = useMutation(api.feedback.send);
     // The tokens picked for an attack or a heal, or null when not picking, see HitSheet.
     const [targets, setTargets] = useState<string[] | null>(null);
+    // The line, circle or cone the targets came from, for an element to play in with the damage.
+    const [area, setArea] = useState<Mark>();
     const drafts = useQuery(api.play.drafts, { sessionId, asPlayer: onTable });
     const marks = useQuery(api.play.marks, { sessionId, asPlayer: onTable });
     const mark = useMutation(api.play.mark);
@@ -569,8 +571,8 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
 
     const picked = targets ? tokens.filter((candidate) => targets.includes(candidate.id)) : [];
 
-    const dealHit = (kind: HitKind, amount: number, halved: string[]) =>
-        hit({ sessionId, tokenIds: picked.map((target) => target.id as Id<'tokens'>), kind, amount, halved: halved as Id<'tokens'>[] }).then(
+    const dealHit = (kind: HitKind, amount: number, halved: string[], element?: SpellElement) =>
+        hit({ sessionId, tokenIds: picked.map((target) => target.id as Id<'tokens'>), kind, amount, halved: halved as Id<'tokens'>[], spell: area && element && { kind: area.kind, from: area.from, to: area.to, element } }).then(
             () => setTargets(null),
             (reason: unknown) =>
             {
@@ -585,6 +587,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
     {
         setTool(resting);
         setTargets([]);
+        setArea(undefined);
     };
 
     const confirm = () =>
@@ -849,10 +852,11 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
                 onHit={
                     held
                         ? undefined
-                        : (ids) =>
+                        : (ids, drawn) =>
                         {
                             startTargets();
                             setTargets(ids);
+                            setArea(drawn);
                         }
                 }
                 onPing={(at) =>
@@ -897,6 +901,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
                 <HitSheet
                     targets={picked}
                     hurts={(target) => mayHurt(fight !== null, mine, target)}
+                    area={area !== undefined}
                     onApply={dealHit}
                     onCancel={() => setTargets(null)}
                 />

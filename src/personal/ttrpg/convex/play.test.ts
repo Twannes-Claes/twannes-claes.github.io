@@ -552,6 +552,33 @@ describe('rulers and spells', () =>
         expect(await aliceAs.query(api.play.spell, { sessionId })).not.toBeNull();
     });
 
+    test('a spell with a hit that kills a hidden monster stays on GM screens', async () =>
+    {
+        const { aliceAs, gmAs, sessionId, imp, goblin } = await table();
+        const spell = { kind: 'area' as const, from: { x: 325, y: 125 }, to: { x: 325, y: 225 }, element: 'fire' as const };
+        const blast = { sessionId, kind: 'attack' as const, amount: 99, spell };
+
+        await gmAs.mutation(api.play.hit, { ...blast, tokenIds: [imp], kind: 'heal' });
+        expect(await gmAs.query(api.play.spell, { sessionId })).toBeNull();
+
+        await gmAs.mutation(api.play.hit, { ...blast, tokenIds: [imp] });
+        expect(await aliceAs.query(api.play.spell, { sessionId })).toBeNull();
+        expect(await gmAs.query(api.play.spell, { sessionId })).not.toBeNull();
+
+        await gmAs.mutation(api.play.hit, { ...blast, tokenIds: [goblin], spell: { ...spell, from: { x: 275, y: 125 } } });
+        expect(await aliceAs.query(api.play.spell, { sessionId })).not.toBeNull();
+    });
+
+    test('a refused hit plays no spell', async () =>
+    {
+        const { aliceAs, gmAs, sessionId, goblin } = await table();
+        const spell = { kind: 'area' as const, from: { x: 275, y: 125 }, to: { x: 275, y: 225 }, element: 'fire' as const };
+
+        await gmAs.mutation(api.play.freeze, { sessionId, frozen: true });
+        await expect(aliceAs.mutation(api.play.hit, { sessionId, tokenIds: [goblin], kind: 'attack', amount: 5, spell })).rejects.toThrow();
+        expect(await gmAs.query(api.play.spell, { sessionId })).toBeNull();
+    });
+
     test('a player\'s ruler is shared as before', async () =>
     {
         const { aliceAs, bobAs, sessionId } = await table();

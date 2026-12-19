@@ -97,10 +97,10 @@ interface MapCanvasProps
     onMark?: (mark: Mark | null) => void;
     /** The last spell effect on this map. Each new one plays, like a ping, see Spell. */
     spell?: Spell | null;
-    /** A spell effect picked for this screen's ruler or area once let go, see SpellPicker.tsx. */
+    /** A spell effect picked for this screen's area once let go, see SpellPicker.tsx. */
     onCast?: (mark: Mark, element: SpellElement) => void;
-    /** Hears Hit on this screen's circle or cone, with the tokens in it that this screen shows. */
-    onHit?: (ids: string[]) => void;
+    /** Hears Hit on this screen's area, with the tokens in it that this screen shows. */
+    onHit?: (ids: string[], area: Mark) => void;
     /** The lines drawn on the map, see Drawing. */
     drawings?: Drawing[];
     /** Hears this screen's line as it is drawn, see onDrawLine in map/view.ts. */
@@ -604,7 +604,7 @@ export function MapCanvas({
             {weather && <canvas key={scenario.id + weather} ref={sky} className="ttrpg-weather" aria-hidden="true" />}
             <div ref={layer} className="ttrpg-pins">
                 {overlay}
-                {onCast && drawn && (
+                {onCast && drawn && drawn.kind !== 'ruler' && (
                     <SpellPicker
                         mark={drawn}
                         onCast={(element) =>
@@ -613,10 +613,10 @@ export function MapCanvas({
                             view.current?.forgetDrawn();
                         }}
                         onHit={
-                            onHit && drawn.kind !== 'ruler'
+                            onHit
                                 ? () =>
                                 {
-                                    onHit(view.current?.tokensIn(drawn) ?? []);
+                                    onHit(view.current?.tokensIn(drawn) ?? [], drawn);
                                     view.current?.forgetDrawn();
                                 }
                                 : undefined

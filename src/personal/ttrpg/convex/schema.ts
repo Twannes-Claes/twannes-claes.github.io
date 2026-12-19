@@ -35,6 +35,9 @@ export const whereValidator = v.object({
     as: v.optional(v.string()),
 });
 
+/** What a ruler or area is, see Mark in types.ts. */
+export const markKindValidator = v.union(v.literal('ruler'), v.literal('line'), v.literal('area'), v.literal('cone'));
+
 /** The game a session is played in, see GameSystem in types.ts. */
 export const systemValidator = v.union(v.literal('5e'), v.literal('pf2e'), v.literal('other'));
 
@@ -312,7 +315,7 @@ export default defineSchema({
     casts: defineTable({
         sessionId: v.id('sessions'),
         scenarioId: v.string(),
-        kind: v.union(v.literal('ruler'), v.literal('area'), v.literal('cone')),
+        kind: markKindValidator,
         from: v.object({ x: v.number(), y: v.number() }),
         to: v.object({ x: v.number(), y: v.number() }),
         element: v.union(v.literal('fire'), v.literal('frost'), v.literal('lightning'), v.literal('acid'), v.literal('radiant')),
@@ -412,7 +415,7 @@ export default defineSchema({
         scenarioId: v.string(),
         /** The player or the host, whose own screen draws it already. */
         userId: v.id('users'),
-        kind: v.union(v.literal('ruler'), v.literal('area'), v.literal('cone')),
+        kind: markKindValidator,
         from: v.object({ x: v.number(), y: v.number() }),
         to: v.object({ x: v.number(), y: v.number() }),
         rise: v.optional(v.number()),

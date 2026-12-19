@@ -115,7 +115,7 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
         return done();
     };
 
-    const hit: Live['hit'] = (ids, kind, amount, halved, attackerId) =>
+    const hit: Live['hit'] = (ids, kind, amount, halved, attackerId, cast) =>
     {
         const by = standing.find((token) => token.id === attackerId);
         const struck = tokens.filter((token) => ids.includes(token.id)).map((token) => ({ token, ...hitOn(token, kind, amount, halved.includes(token.id)) }));
@@ -124,6 +124,10 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
         );
 
         setLastHit({ at: Date.now(), kind, targets: struck.map(({ token: { x, y, size }, died }) => ({ x, y, size, died })) });
+
+        if (cast)
+            setSpell({ ...cast, at: Date.now() });
+
         setDecals((current) => [...current, ...pools]);
         setTokens((current) =>
             current.flatMap((token) =>

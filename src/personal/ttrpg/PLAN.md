@@ -281,8 +281,10 @@ every phone and Player view glides to it at its own zoom, as whoever looks elsew
 
 ### Rulers and areas
 
-- Line, circle and cone, for everyone, live on every screen while dragged. A circle or cone starts
-  on a grid corner or a cell's middle and reaches in whole cells.
+- Measure, line, circle and cone, for everyone, live on every screen while dragged. Measure follows
+  the cells and only measures. The other three are areas, with the elements and Hit, and reach in
+  whole cells. A circle or cone starts on a grid corner or a cell's middle, a line, straight and one
+  cell wide, in a cell's middle.
 - The cone follows the system: in 5e as wide as it is long, in Pathfinder 2e a quarter circle,
   straight or diagonal.
 - **Height** counts. From or to a token off the ground, the height between the two ends is a third
@@ -291,12 +293,14 @@ every phone and Player view glides to it at its own zoom, as whoever looks elsew
   40 ft. Without a grid it is a straight line through the air.
 - A GM ruler, area or spell that starts or ends on a monster the players cannot see only reaches GM
   screens.
-- **Spell effects:** a shape let go offers five elements, each played in it on every screen for
+- **Spell effects:** an area let go offers five elements, each played in it on every screen for
   three seconds. Only a look. The noise is seeded by the cast's time, so every screen plays the same
   one.
 - **Hitting an area:** Hit, beside the elements, picks every token in the shape that this screen
   shows, friends too, never the attacker. A token is in it when the middle of any of its cells is. A
-  cone leaves out the spot it comes from.
+  cone leaves out the spot it comes from, a line who it starts on. An element picked with the damage
+  plays only if the damage goes through, and what it would give away is asked before the hit takes the
+  dead off the map.
 
 ### Drawings
 
@@ -499,6 +503,6 @@ Asked for or built once, and not to be built again without a new reason.
 - **Darkvision and vision ranges.** Too much complexity for what it adds.
 - **Condition rounds.** Typing rounds is more work than the table tracking "for a minute" itself,
   and Pathfinder's Frightened, the one that counts down by itself, did not pay for it.
-- **Line and cube areas.** Line, Circle and Cone are enough.
+- **Cube areas.** Line, Circle and Cone are enough.
 - **Lights.** Did not feel right, see [TODO.md](TODO.md).
 - **Peek.** The GM view's dimmed fog replaced it.

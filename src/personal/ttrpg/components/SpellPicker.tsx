@@ -1,28 +1,21 @@
-import { faBolt, faFire, faFlask, faSnowflake, faSun, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { CSSProperties } from 'react';
 
 import type { Mark, SpellElement } from '../types';
 
-const elements: { element: SpellElement; name: string; icon: IconDefinition }[] = [
-    { element: 'fire', name: 'Fire', icon: faFire },
-    { element: 'frost', name: 'Frost', icon: faSnowflake },
-    { element: 'lightning', name: 'Lightning', icon: faBolt },
-    { element: 'acid', name: 'Acid', icon: faFlask },
-    { element: 'radiant', name: 'Radiant', icon: faSun },
-];
+import { elements } from '../content/elements';
 
 interface SpellPickerProps
 {
-    /** The ruler or area just drawn, which the picker sits at the end of. */
+    /** The area just drawn, which the picker sits at the end of. */
     mark: Mark;
     onCast: (element: SpellElement) => void;
-    /** Picks everyone in a circle or a cone to hit, see HitSheet.tsx. Not for a line. */
+    /** Picks everyone in it to hit, see HitSheet.tsx. */
     onHit?: () => void;
 }
 
 /**
- * The elements a ruler or area just drawn can play as a spell effect on every screen, see
+ * The elements an area just drawn can play as a spell effect on every screen, see
  * map/spells.ts, and Hit for who stands in it. On the map at the shape's far end, moving with it,
  * like a note pin.
  */
