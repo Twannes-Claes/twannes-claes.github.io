@@ -15,6 +15,7 @@ import { AuraPicker } from './AuraPicker';
 import { PieceForm } from './CharacterList';
 import { ConditionPicker } from './ConditionPicker';
 import { Fold } from './Fold';
+import { Swap } from './Swap';
 import { TokenFace } from './TokenPicture';
 
 /** On the map, waiting off it, or fallen at 0 HP, which also waits off it. */
@@ -91,94 +92,105 @@ export function SummonList({ sessionId, system, color }: SummonListProps)
         <>
             <h3 className="ttrpg-subhead">Companions</h3>
             <div className="ttrpg-summon-list">
-                {summons.length > 0 && (
-                    <ul className="ttrpg-summons">
-                        {summons.map((summon) =>
-                            editing === summon.id ? (
-                                <li key={summon.id} className="ttrpg-summon">
-                                    <PieceForm
-                                        title={`Change ${summon.name}`}
-                                        start={summon}
-                                        character={false}
-                                        ring={color}
-                                        onSave={({ name, size, maxHp, ac }) =>
-                                            editSummon({ tokenId: summon.id as Id<'tokens'>, name, size, maxHp, ac }).then(() => ({ session: sessionId, token: summon.id }))}
-                                        onDone={() => setEditing(null)}
-                                    />
-                                </li>
-                            ) : (
-                                <li key={summon.id} className="ttrpg-summon">
-                                    <div className="ttrpg-summon__head">
-                                        <TokenFace {...summon} />
-                                        <span className="ttrpg-row__text">
-                                            <span className="ttrpg-summon__name">
-                                                <span className="ttrpg-row__name">{summon.name}</span>
-                                                <span className={`ttrpg-summon__state ttrpg-summon__state--${stateOf(summon)}`}>{stateNames[stateOf(summon)]}</span>
+                <ul className="ttrpg-summons">
+                    {summons.map((summon) => (
+                        <li key={summon.id} className="ttrpg-summon ttrpg-glides">
+                            <Swap
+                                open={editing === summon.id}
+                                instead={(
+                                    <>
+                                        <div className="ttrpg-summon__head">
+                                            <TokenFace {...summon} />
+                                            <span className="ttrpg-row__text">
+                                                <span className="ttrpg-summon__name">
+                                                    <span className="ttrpg-row__name">{summon.name}</span>
+                                                    <span className={`ttrpg-summon__state ttrpg-summon__state--${stateOf(summon)}`}>{stateNames[stateOf(summon)]}</span>
+                                                </span>
+                                                <span className="ttrpg-row__detail">
+                                                    HP {summon.hp}/{summon.maxHp} · AC {summon.ac}
+                                                    {(summon.conditions ?? []).map((condition) => ` · ${conditionKind(condition.id)?.name ?? condition.id}${condition.value ? ` ${condition.value}` : ''}`).join('')}
+                                                </span>
                                             </span>
-                                            <span className="ttrpg-row__detail">
-                                                HP {summon.hp}/{summon.maxHp} · AC {summon.ac}
-                                                {(summon.conditions ?? []).map((condition) => ` · ${conditionKind(condition.id)?.name ?? condition.id}${condition.value ? ` ${condition.value}` : ''}`).join('')}
-                                            </span>
-                                        </span>
-                                        <button
-                                            type="button"
-                                            className="ttrpg-icon-button ttrpg-icon-button--small"
-                                            aria-label={`Change ${summon.name}`}
-                                            title="Change"
-                                            onClick={() => setEditing(summon.id)}
-                                        >
-                                            <FontAwesomeIcon icon={faPen} />
-                                        </button>
-                                        <button type="button" className="ttrpg-icon-button ttrpg-icon-button--small" aria-label={`Delete ${summon.name}`} title="Delete" onClick={() => remove(summon.id, summon.name)}>
-                                            <FontAwesomeIcon icon={faTrashCan} />
-                                        </button>
-                                    </div>
-                                    {stateOf(summon) === 'fallen' ? (
-                                        <button type="button" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" onClick={() => again(summon.id, summon.name)}>
-                                            <FontAwesomeIcon icon={faRotateRight} />
-                                            Summon again
-                                        </button>
-                                    ) : (
-                                        <div className="ttrpg-summon__actions">
                                             <button
                                                 type="button"
-                                                className="ttrpg-segment"
-                                                onClick={() => void setOn({ tokenId: summon.id as Id<'tokens'>, on: summon.tray === true }).catch(fail())}
+                                                className="ttrpg-icon-button ttrpg-icon-button--small"
+                                                aria-label={`Change ${summon.name}`}
+                                                title="Change"
+                                                onClick={() => setEditing(summon.id)}
                                             >
-                                                <FontAwesomeIcon icon={summon.tray ? faArrowRightToBracket : faArrowRightFromBracket} />
-                                                {summon.tray ? 'Call' : 'Send off'}
+                                                <FontAwesomeIcon icon={faPen} />
                                             </button>
-                                            <button type="button" className="ttrpg-segment" title="Summon again" onClick={() => again(summon.id, summon.name)}>
-                                                <FontAwesomeIcon icon={faRotateRight} />
-                                                Summon
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className="ttrpg-segment"
-                                                aria-expanded={isOpen(summon.id, 'conditions')}
-                                                onClick={() => toggle(summon.id, 'conditions')}
-                                            >
-                                                <FontAwesomeIcon icon={faBandage} />
-                                                Conditions
-                                            </button>
-                                            <button type="button" className="ttrpg-segment" aria-expanded={isOpen(summon.id, 'aura')} onClick={() => toggle(summon.id, 'aura')}>
-                                                <FontAwesomeIcon icon={faBullseye} />
-                                                Aura
+                                            <button type="button" className="ttrpg-icon-button ttrpg-icon-button--small" aria-label={`Delete ${summon.name}`} title="Delete" onClick={() => remove(summon.id, summon.name)}>
+                                                <FontAwesomeIcon icon={faTrashCan} />
                                             </button>
                                         </div>
-                                    )}
-                                    {isOpen(summon.id, 'conditions') && stateOf(summon) !== 'fallen' && (
-                                        <ConditionPicker system={system} conditions={summon.conditions ?? []} onChange={(conditions) => changeConditions(summon.id, conditions)} />
-                                    )}
-                                    <Fold open={isOpen(summon.id, 'aura') && stateOf(summon) !== 'fallen'}>
-                                        <AuraPicker aura={summon.aura} onChange={(feet) => saveAura({ tokenId: summon.id as Id<'tokens'>, feet })} />
-                                    </Fold>
-                                </li>
-                            ),
-                        )}
-                    </ul>
-                )}
-                {adding ? (
+                                        {stateOf(summon) === 'fallen' ? (
+                                            <button type="button" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" onClick={() => again(summon.id, summon.name)}>
+                                                <FontAwesomeIcon icon={faRotateRight} />
+                                                Summon again
+                                            </button>
+                                        ) : (
+                                            <div className="ttrpg-summon__actions">
+                                                <button
+                                                    type="button"
+                                                    className="ttrpg-segment"
+                                                    onClick={() => void setOn({ tokenId: summon.id as Id<'tokens'>, on: summon.tray === true }).catch(fail())}
+                                                >
+                                                    <FontAwesomeIcon icon={summon.tray ? faArrowRightToBracket : faArrowRightFromBracket} />
+                                                    {summon.tray ? 'Call' : 'Send off'}
+                                                </button>
+                                                <button type="button" className="ttrpg-segment" title="Summon again" onClick={() => again(summon.id, summon.name)}>
+                                                    <FontAwesomeIcon icon={faRotateRight} />
+                                                    Summon
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="ttrpg-segment"
+                                                    aria-expanded={isOpen(summon.id, 'conditions')}
+                                                    onClick={() => toggle(summon.id, 'conditions')}
+                                                >
+                                                    <FontAwesomeIcon icon={faBandage} />
+                                                    Conditions
+                                                </button>
+                                                <button type="button" className="ttrpg-segment" aria-expanded={isOpen(summon.id, 'aura')} onClick={() => toggle(summon.id, 'aura')}>
+                                                    <FontAwesomeIcon icon={faBullseye} />
+                                                    Aura
+                                                </button>
+                                            </div>
+                                        )}
+                                        <Fold open={isOpen(summon.id, 'conditions') && stateOf(summon) !== 'fallen'}>
+                                            <ConditionPicker system={system} conditions={summon.conditions ?? []} onChange={(conditions) => changeConditions(summon.id, conditions)} />
+                                        </Fold>
+                                        <Fold open={isOpen(summon.id, 'aura') && stateOf(summon) !== 'fallen'}>
+                                            <AuraPicker aura={summon.aura} onChange={(feet) => saveAura({ tokenId: summon.id as Id<'tokens'>, feet })} />
+                                        </Fold>
+                                    </>
+                                )}
+                            >
+                                <PieceForm
+                                    title={`Change ${summon.name}`}
+                                    start={summon}
+                                    character={false}
+                                    ring={color}
+                                    onSave={({ name, size, maxHp, ac }) =>
+                                        editSummon({ tokenId: summon.id as Id<'tokens'>, name, size, maxHp, ac }).then(() => ({ session: sessionId, token: summon.id }))}
+                                    onDone={() => setEditing(null)}
+                                />
+                            </Swap>
+                        </li>
+                    ))}
+                </ul>
+                <Swap
+                    open={adding}
+                    instead={
+                        summons.length < 4 && (
+                            <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={() => setAdding(true)}>
+                                <FontAwesomeIcon icon={faPlus} />
+                                New companion
+                            </button>
+                        )
+                    }
+                >
                     <div className="ttrpg-summon">
                         <PieceForm
                             title="New companion"
@@ -189,14 +201,7 @@ export function SummonList({ sessionId, system, color }: SummonListProps)
                             onDone={() => setAdding(false)}
                         />
                     </div>
-                ) : (
-                    summons.length < 4 && (
-                        <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={() => setAdding(true)}>
-                            <FontAwesomeIcon icon={faPlus} />
-                            New companion
-                        </button>
-                    )
-                )}
+                </Swap>
             </div>
         </>
     );

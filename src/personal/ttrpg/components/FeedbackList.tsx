@@ -8,6 +8,8 @@ import { confirmAction } from '../services/confirm';
 import { convexUrl } from '../services/config';
 import { fail } from '../services/notify';
 
+import { Fold } from './Fold';
+
 type Note = FunctionReturnType<typeof api.feedback.list>[number];
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -60,7 +62,7 @@ function NoteRow({ note }: { note: Note })
     };
 
     return (
-        <li className={`ttrpg-row ttrpg-report${note.done ? ' ttrpg-report--done' : ''}`}>
+        <li className={`ttrpg-row ttrpg-glides ttrpg-report${note.done ? ' ttrpg-report--done' : ''}`}>
             <div className="ttrpg-row__main">
                 <p className="ttrpg-report__text">{note.text}</p>
                 <span className="ttrpg-row__detail">{`${as ? `${as}, a player` : note.who} · ${dateFormat.format(note._creationTime)}`}</span>
@@ -98,7 +100,9 @@ function NoteSection({ title, notes }: { title: string; notes: Note[] })
     return (
         <>
             <h3 className="ttrpg-group__title">{title}</h3>
-            {notes.length === 0 && <p className="ttrpg-dashboard__note">None yet.</p>}
+            <Fold open={notes.length === 0}>
+                <p className="ttrpg-dashboard__note">None yet.</p>
+            </Fold>
             <ul className="ttrpg-rows">
                 {notes.map((note) => <NoteRow key={note._id} note={note} />)}
             </ul>

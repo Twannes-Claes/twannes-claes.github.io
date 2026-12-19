@@ -14,6 +14,7 @@ import { Card } from './Card';
 import { CharacterList } from './CharacterList';
 import { Loading, Spinner } from './Feedback';
 import { FeedbackList } from './FeedbackList';
+import { Fold } from './Fold';
 import { HostList } from './HostList';
 import { ReportForm } from './Report';
 import { RowLabel } from './SettingGroup';
@@ -50,6 +51,20 @@ const menus = [
     { role: 'guest', label: 'Not a host' },
 ] as const;
 
+interface PartProps
+{
+    open: boolean;
+    /** Stays on the page while shut, so it has something to fold away. Only the owner may load every card. */
+    kept?: boolean;
+    children: ReactNode;
+}
+
+/** Cards for some roles only, which glide in and out as the owner switches menus. */
+function Part({ open, kept = false, children }: PartProps)
+{
+    return <Fold open={open}>{(open || kept) && children}</Fold>;
+}
+
 function Home({ demo, look }: Slots)
 {
     const { isLoading, isAuthenticated } = useConvexAuth();
@@ -82,6 +97,7 @@ function Home({ demo, look }: Slots)
 
     const role = me.role === 'owner' ? seenAs : me.role;
     const hosting = role === 'host' || role === 'owner';
+    const kept = me.role === 'owner';
 
     return (
         <>
@@ -103,19 +119,30 @@ function Home({ demo, look }: Slots)
                 )}
             </section>
 
-            {hosting && <SessionList />}
+            <Part open={hosting} kept={kept}>
+                <SessionList />
+            </Part>
             <CharacterList />
-            {role === 'guest' && <AskToHost />}
-            {role === 'asked' && (
+            <Part open={role === 'guest'} kept={kept}>
+                <AskToHost />
+            </Part>
+            <Part open={role === 'asked'}>
                 <section className="ttrpg-panel ttrpg-card" aria-label="Waiting to host">
                     <h2>Request sent</h2>
                     <p className="ttrpg-dashboard__note">
                         <FontAwesomeIcon icon={faHourglassHalf} /> Your sessions show here once approved.
                     </p>
                 </section>
-            )}
-            {!hosting && demo}
-            {role === 'owner' ? <Admin /> : hosting && <Storage />}
+            </Part>
+            <Part open={!hosting} kept={kept}>
+                {demo}
+            </Part>
+            <Part open={role === 'owner'} kept={kept}>
+                <Admin />
+            </Part>
+            <Part open={role === 'host'} kept={kept}>
+                <Storage />
+            </Part>
             <Card title="Feedback" folded>
                 <div className="ttrpg-group__card">
                     <ReportForm onSend={sendFeedback} />

@@ -70,6 +70,8 @@ into the shared piece, not beside it.
   `ttrpg-stat-boxes`, for a character's and a token's numbers.
 - **Tabs and folding parts:** `Fold` in `components/Fold.tsx`, one per tab or per part that comes
   and goes. Tabs that must keep one height crossfade in `ttrpg-panes`, as `RowEditor` does.
+- **A form in place of a row or button:** `Swap` in `components/Swap.tsx`.
+- **Rows that come and go:** `ttrpg-glides` on each `li`, in a list that stays on the page when empty.
 - **Leaving:** `useLeaving` and its `popsIn` list in `components/Shell.tsx`.
 - **Asking first:** `confirmAction` in `services/confirm.ts`, shown by `ConfirmHost` in
   `components/Confirm.tsx`.

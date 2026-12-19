@@ -13,6 +13,7 @@ import { fail } from '../services/notify';
 
 import { Card } from './Card';
 import { Loading } from './Feedback';
+import { Fold } from './Fold';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
@@ -47,7 +48,7 @@ function SessionRows({ sessions }: { sessions: Session[] })
     return (
         <ul className="ttrpg-rows">
             {sessions.map((session) => (
-                <li key={session.id} className="ttrpg-row">
+                <li key={session.id} className="ttrpg-row ttrpg-glides">
                     {renaming === session.id ? (
                         <input
                             className="ttrpg-row__input"
@@ -154,8 +155,10 @@ export function SessionList()
         <>
             <Card title="Sessions">
                 {!sessions && <Loading>Loading your sessions</Loading>}
-                {prepared.length > 0 && <SessionRows sessions={prepared} />}
-                {sessions && prepared.length === 0 && <p className="ttrpg-dashboard__note">No sessions yet.</p>}
+                <SessionRows sessions={prepared} />
+                <Fold open={sessions !== undefined && prepared.length === 0}>
+                    <p className="ttrpg-dashboard__note">No sessions yet.</p>
+                </Fold>
 
                 <form action={create} className="ttrpg-card__form">
                     <input name="name" placeholder="Session name" aria-label="Session name" maxLength={60} required />

@@ -3099,6 +3099,10 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
 }
 
 .ttrpg-summons {
+    --ttrpg-list-gap: 8px;
+
+    display: flex;
+    flex-direction: column;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -3206,8 +3210,11 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
 
 /* A saved character's summons, under its card on the account page, see CharacterList.tsx. */
 .ttrpg-kept-summons {
-    display: grid;
-    gap: 6px;
+    --ttrpg-gap: 6px;
+
+    display: flex;
+    flex-direction: column;
+    gap: var(--ttrpg-gap);
 }
 
 /* Something new to add, dashed so it reads as a free spot rather than a thing already there. */
@@ -3309,9 +3316,6 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
 /* A player's own character in the Me tab, see YourCharacter.tsx: how it looks, its aura and its
    companions, the rows as wide as the rest. */
 .ttrpg-your-character {
-    /* The form and the name fold in each other's place, with no gap to close. */
-    --ttrpg-gap: 0px;
-
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
@@ -3841,6 +3845,65 @@ details[open]::details-content {
         visibility var(--ttrpg-swift);
 }
 
+/* A form in the place of what it changes, see Swap.tsx. Its two folds have no gap to close, and what
+   is in them stands as it would without them. */
+.ttrpg-swap {
+    gap: inherit;
+}
+
+.ttrpg-swap > .ttrpg-fold {
+    margin-top: 0;
+}
+
+.ttrpg-swap > .ttrpg-fold > .ttrpg-fold__inner {
+    display: flex;
+    flex-direction: column;
+}
+
+/* A row of a list growing in when added and away when deleted, see useLeaving in Shell.tsx, and a
+   card of the home page closing up. Cut off only while it glides, or it would clip its focus ring. */
+.ttrpg-glides,
+.ttrpg-card.ttrpg-leaving {
+    animation: ttrpg-glide var(--ttrpg-swift) var(--ttrpg-ease-both);
+    interpolate-size: allow-keywords;
+}
+
+/* The first row takes the space above the next one along, and the last one the list's own padding
+   and the gap after it. A column, as a grid never shrinks a row below nothing. */
+.ttrpg-rows:has(> .ttrpg-glides) {
+    --ttrpg-list-gap: 0px;
+
+    display: flex;
+    flex-direction: column;
+}
+
+.ttrpg-rows:has(> li > a.ttrpg-row__main) > .ttrpg-leaving:first-child {
+    --ttrpg-list-gap: 9px;
+}
+
+.ttrpg-rows:has(> .ttrpg-glides.ttrpg-leaving:only-child) {
+    --ttrpg-list-gap: var(--ttrpg-gap);
+
+    animation: ttrpg-glide var(--ttrpg-swift) var(--ttrpg-ease-back) reverse forwards;
+    interpolate-size: allow-keywords;
+}
+
+@keyframes ttrpg-glide {
+    from {
+        height: 0;
+        min-height: 0;
+        margin-block: 0 calc(-1 * var(--ttrpg-list-gap, 0px));
+        padding-block: 0;
+        border-block-width: 0;
+        opacity: 0;
+        overflow: clip;
+    }
+
+    to {
+        overflow: clip;
+    }
+}
+
 /* With reduced motion what comes in only fades, without rising or growing, and the dice land at
    once. The spinner turns slowly, since it still has to say that something is on its way. */
 @media (prefers-reduced-motion: reduce) {
@@ -3862,6 +3925,12 @@ details[open]::details-content {
     .ttrpg-fold,
     .ttrpg-fold--shut {
         transition: none;
+    }
+
+    .ttrpg-glides,
+    .ttrpg-card.ttrpg-leaving,
+    .ttrpg-rows:has(> .ttrpg-glides.ttrpg-leaving:only-child) {
+        animation: none;
     }
 
     .ttrpg-spinner {
@@ -4305,12 +4374,27 @@ details[open]::details-content {
 /* The dashboard: one column of cards, centred, like a page rather than a map. Isolated, so the
    grid behind it sits over the page's background and under the cards. */
 .ttrpg-dashboard {
+    --ttrpg-gap: 1rem;
+    --ttrpg-list-gap: 1rem;
+
     isolation: isolate;
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: 1rem;
     width: min(36rem, 100%);
     margin-inline: auto;
     padding: 96px 16px 48px;
+}
+
+/* Cut off only while it glides, or it would clip the shadows of the cards in it. */
+.ttrpg-dashboard > .ttrpg-fold > .ttrpg-fold__inner {
+    overflow: visible;
+    transition: overflow var(--ttrpg-swift) step-end allow-discrete;
+}
+
+.ttrpg-dashboard > .ttrpg-fold--shut > .ttrpg-fold__inner {
+    overflow: clip;
+    transition: none;
 }
 
 /* A faint battle map grid with a glow of the accent across the top, fading out by the cards. */
@@ -4357,7 +4441,8 @@ details[open]::details-content {
 
 /* A column, where the shut fold's negative margin takes back the gap above it, which a grid's
    gap would keep. */
-.ttrpg-card--folds {
+.ttrpg-card--folds,
+.ttrpg-card--folds > .ttrpg-fold > .ttrpg-fold__inner {
     display: flex;
     flex-direction: column;
 }
@@ -5655,6 +5740,17 @@ button.ttrpg-row__main {
 .ttrpg-row__input {
     flex: 1;
     border-color: var(--ttrpg-accent);
+    animation: ttrpg-fade var(--ttrpg-swift) var(--ttrpg-ease);
+}
+
+/* Renaming a session: the field is as tall as the name and date it takes the place of. */
+.ttrpg-dashboard .ttrpg-row__input {
+    min-height: 43px;
+    margin-block: 0.5rem;
+}
+
+.ttrpg-dashboard a.ttrpg-row__main {
+    animation: ttrpg-fade var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
 /* The app's own confirm, in place of the browser's. A native dialog, so Esc and focus work. */

@@ -4,6 +4,8 @@ import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
 import { confirmAction } from '../services/confirm';
 
+import { Fold } from './Fold';
+
 interface Person
 {
     userId: Id<'users'>;
@@ -41,10 +43,12 @@ export function HostList()
     return (
         <>
             <h3 className="ttrpg-group__title">Asking to host</h3>
-            {overview.requests.length === 0 && <p className="ttrpg-dashboard__note">Nobody right now.</p>}
+            <Fold open={overview.requests.length === 0}>
+                <p className="ttrpg-dashboard__note">Nobody right now.</p>
+            </Fold>
             <ul className="ttrpg-rows">
                 {overview.requests.map((person) => (
-                    <li key={person.userId} className="ttrpg-row">
+                    <li key={person.userId} className="ttrpg-row ttrpg-glides">
                         <Who person={person} />
                         <button
                             type="button"
@@ -65,10 +69,12 @@ export function HostList()
             </ul>
 
             <h3 className="ttrpg-group__title">Hosts</h3>
-            {overview.hosts.length === 0 && <p className="ttrpg-dashboard__note">Only you so far.</p>}
+            <Fold open={overview.hosts.length === 0}>
+                <p className="ttrpg-dashboard__note">Only you so far.</p>
+            </Fold>
             <ul className="ttrpg-rows">
                 {overview.hosts.map((person) => (
-                    <li key={person.userId} className="ttrpg-row">
+                    <li key={person.userId} className="ttrpg-row ttrpg-glides">
                         <Who person={person} />
                         <button
                             type="button"

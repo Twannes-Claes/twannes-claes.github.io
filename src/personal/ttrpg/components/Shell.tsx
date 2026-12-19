@@ -54,6 +54,8 @@ const popsIn = [
     '.ttrpg-scenarios',
     '.ttrpg-weather',
     '.ttrpg-moment',
+    '.ttrpg-glides',
+    '.ttrpg-card',
 ].join(', ');
 
 /**

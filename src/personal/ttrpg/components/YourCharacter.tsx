@@ -10,9 +10,9 @@ import type { Id } from '../convex/_generated/dataModel';
 
 import { AuraPicker } from './AuraPicker';
 import { PieceForm } from './CharacterList';
-import { Fold } from './Fold';
 import { SettingGroup } from './SettingGroup';
 import { SummonList } from './SummonList';
+import { Swap } from './Swap';
 import { TokenFace } from './TokenPicture';
 
 interface YourCharacterProps
@@ -31,42 +31,33 @@ export function YourCharacter({ sessionId, token, system }: YourCharacterProps)
     const saveLook = useMutation(api.play.setLook);
     const saveAura = useMutation(api.play.setAura);
     const [changing, setChanging] = useState(false);
-    // Keys the form, so it starts from the token each time it opens, and folds shut as it was.
-    const [opened, setOpened] = useState(0);
-
-    const change = () =>
-    {
-        setOpened(opened + 1);
-        setChanging(true);
-    };
 
     return (
         <SettingGroup title="Your character" folds="open">
             <div className="ttrpg-your-character">
-                <div>
-                    <Fold open={!changing}>
+                <Swap
+                    open={changing}
+                    instead={(
                         <div className="ttrpg-summon__head">
                             <TokenFace {...token} />
                             <span className="ttrpg-row__text">
                                 <span className="ttrpg-row__name">{token.name}</span>
                             </span>
-                            <button type="button" className="ttrpg-icon-button ttrpg-icon-button--small" aria-label={`Change ${token.name}`} title="Change" onClick={change}>
+                            <button type="button" className="ttrpg-icon-button ttrpg-icon-button--small" aria-label={`Change ${token.name}`} title="Change" onClick={() => setChanging(true)}>
                                 <FontAwesomeIcon icon={faPen} />
                             </button>
                         </div>
-                    </Fold>
-                    <Fold open={changing}>
-                        <PieceForm
-                            key={opened}
-                            title={`Change ${token.name}`}
-                            start={token}
-                            character
-                            numberless
-                            onSave={({ name, color, size }) => saveLook({ sessionId, name, color, size }).then(() => ({ session: sessionId }))}
-                            onDone={() => setChanging(false)}
-                        />
-                    </Fold>
-                </div>
+                    )}
+                >
+                    <PieceForm
+                        title={`Change ${token.name}`}
+                        start={token}
+                        character
+                        numberless
+                        onSave={({ name, color, size }) => saveLook({ sessionId, name, color, size }).then(() => ({ session: sessionId }))}
+                        onDone={() => setChanging(false)}
+                    />
+                </Swap>
                 <AuraPicker aura={token.aura} onChange={(feet) => saveAura({ tokenId: token.id as Id<'tokens'>, feet })} />
                 <SummonList sessionId={sessionId} system={system} color={token.color} />
             </div>

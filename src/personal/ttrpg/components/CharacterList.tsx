@@ -16,10 +16,12 @@ import { fail, notify } from '../services/notify';
 
 import { Card } from './Card';
 import { Loading, Spinner } from './Feedback';
+import { Fold } from './Fold';
 import { RingPicker } from './RingPicker';
 import { SettingRow } from './SettingGroup';
 import { SizePicker } from './SizePicker';
 import { StatBox } from './StatBox';
+import { Swap } from './Swap';
 import { PicturePicker, StickOutRow, TokenFace } from './TokenPicture';
 import { usePicture } from './usePicture';
 
@@ -209,7 +211,7 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
             {companions.length > 0 && (
                 <ul className="ttrpg-piece-form__drafts">
                     {companions.map((companion, index) => (
-                        <li key={index}>
+                        <li key={index} className="ttrpg-glides">
                             <span className="ttrpg-row__text">
                                 <span className="ttrpg-row__name">{companion.name}</span>
                                 <span className="ttrpg-row__detail">
@@ -223,7 +225,17 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
                     ))}
                 </ul>
             )}
-            {drafting ? (
+            <Swap
+                open={drafting}
+                instead={
+                    companions.length < maxSummons && (
+                        <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={() => setDrafting(true)}>
+                            <FontAwesomeIcon icon={faPlus} />
+                            {companions.length > 0 ? 'Add another' : 'Add companion'}
+                        </button>
+                    )
+                }
+            >
                 <div
                     className="ttrpg-piece-form__draft"
                     onKeyDown={(event) =>
@@ -261,14 +273,7 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
                         </button>
                     </div>
                 </div>
-            ) : (
-                companions.length < maxSummons && (
-                    <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={() => setDrafting(true)}>
-                        <FontAwesomeIcon icon={faPlus} />
-                        {companions.length > 0 ? 'Add another' : 'Add companion'}
-                    </button>
-                )
-            )}
+            </Swap>
         </div>
     );
     const pane = (index: number) => `ttrpg-pane ttrpg-piece-form__step${step === index ? '' : ' ttrpg-pane--away'}`;
@@ -371,11 +376,57 @@ export function CharacterList({ onJoin }: { onJoin?: (character: Character) => P
 
     return (
         <Card title="Your characters">
-            {characters.length === 0 && editing !== 'new' && <p className="ttrpg-dashboard__note">{onJoin ? 'Make a character to join with.' : 'Make one here, or join a table.'}</p>}
+            <Fold open={characters.length === 0 && editing !== 'new'}>
+                <p className="ttrpg-dashboard__note">{onJoin ? 'Make a character to join with.' : 'Make one here, or join a table.'}</p>
+            </Fold>
             <ul className="ttrpg-summons">
                 {characters.map((character) => (
-                    <li key={character.id} className="ttrpg-summon">
-                        {editing === character.id ? (
+                    <li key={character.id} className="ttrpg-summon ttrpg-glides">
+                        <Swap
+                            open={editing === character.id}
+                            instead={(
+                                <>
+                                    <div className="ttrpg-summon__head">
+                                        <TokenFace {...character} />
+                                        <span className="ttrpg-row__text">
+                                            <span className="ttrpg-row__name">{character.name}</span>
+                                            <span className="ttrpg-row__detail">
+                                                HP {character.maxHp} · AC {character.ac} · PP {character.perception}
+                                            </span>
+                                        </span>
+                                        <button
+                                            type="button"
+                                            className="ttrpg-icon-button ttrpg-icon-button--small"
+                                            aria-label={`Change ${character.name}`}
+                                            title="Change"
+                                            onClick={() => setEditing(character.id)}
+                                        >
+                                            <FontAwesomeIcon icon={faPen} />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="ttrpg-icon-button ttrpg-icon-button--small"
+                                            aria-label={`Delete ${character.name}`}
+                                            title="Delete"
+                                            onClick={() => remove(character.name, () => removeCharacter({ characterId: character.id }))}
+                                        >
+                                            <FontAwesomeIcon icon={faTrashCan} />
+                                        </button>
+                                    </div>
+                                    {onJoin && (
+                                        <button
+                                            type="button"
+                                            className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm"
+                                            disabled={joiningAs !== null}
+                                            onClick={() => join(character)}
+                                        >
+                                            {joiningAs === character.id ? <Spinner /> : <FontAwesomeIcon icon={faArrowRightToBracket} />}
+                                            {joiningAs === character.id ? 'Joining' : `Join as ${character.name}`}
+                                        </button>
+                                    )}
+                                </>
+                            )}
+                        >
                             <PieceForm
                                 title={`Change ${character.name}`}
                                 start={character}
@@ -383,101 +434,71 @@ export function CharacterList({ onJoin }: { onJoin?: (character: Character) => P
                                 onSave={(fields) => saveCharacter({ characterId: character.id, ...fields }).then((id) => ({ character: id }))}
                                 onDone={done}
                             />
-                        ) : (
-                            <>
-                                <div className="ttrpg-summon__head">
-                                    <TokenFace {...character} />
-                                    <span className="ttrpg-row__text">
-                                        <span className="ttrpg-row__name">{character.name}</span>
-                                        <span className="ttrpg-row__detail">
-                                            HP {character.maxHp} · AC {character.ac} · PP {character.perception}
-                                        </span>
-                                    </span>
-                                    <button
-                                        type="button"
-                                        className="ttrpg-icon-button ttrpg-icon-button--small"
-                                        aria-label={`Change ${character.name}`}
-                                        title="Change"
-                                        onClick={() => setEditing(character.id)}
-                                    >
-                                        <FontAwesomeIcon icon={faPen} />
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="ttrpg-icon-button ttrpg-icon-button--small"
-                                        aria-label={`Delete ${character.name}`}
-                                        title="Delete"
-                                        onClick={() => remove(character.name, () => removeCharacter({ characterId: character.id }))}
-                                    >
-                                        <FontAwesomeIcon icon={faTrashCan} />
-                                    </button>
-                                </div>
-                                {onJoin && (
-                                    <button
-                                        type="button"
-                                        className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm"
-                                        disabled={joiningAs !== null}
-                                        onClick={() => join(character)}
-                                    >
-                                        {joiningAs === character.id ? <Spinner /> : <FontAwesomeIcon icon={faArrowRightToBracket} />}
-                                        {joiningAs === character.id ? 'Joining' : `Join as ${character.name}`}
-                                    </button>
-                                )}
-                            </>
-                        )}
+                        </Swap>
                         <div className="ttrpg-kept-summons">
                             <h3 className="ttrpg-subhead">Companions</h3>
-                            {character.companions.length > 0 && (
-                                <ul className="ttrpg-rows">
-                                    {character.companions.map((companion) =>
-                                        editing === companion.id ? (
-                                            <li key={companion.id}>
-                                                <PieceForm
-                                                    title={`Change ${companion.name}`}
-                                                    start={companion}
-                                                    character={false}
-                                                    ring={character.color}
-                                                    onSave={({ name, size, maxHp, ac }) =>
-                                                        saveCompanion({ characterId: character.id, companionId: companion.id, name, size, maxHp, ac }).then((id) => ({ companion: id }))
-                                                    }
-                                                    onDone={done}
-                                                />
-                                            </li>
-                                        ) : (
-                                            <li key={companion.id} className="ttrpg-row">
-                                                <span className="ttrpg-row__main ttrpg-row__main--swatch">
-                                                    <TokenFace {...companion} color={character.color} small />
-                                                    <span className="ttrpg-row__text">
-                                                        <span className="ttrpg-row__name">{companion.name}</span>
-                                                        <span className="ttrpg-row__detail">
-                                                            HP {companion.maxHp} · AC {companion.ac}
+                            <ul className="ttrpg-rows">
+                                {character.companions.map((companion) => (
+                                    <li key={companion.id} className="ttrpg-glides">
+                                        <Swap
+                                            open={editing === companion.id}
+                                            instead={(
+                                                <div className="ttrpg-row">
+                                                    <span className="ttrpg-row__main ttrpg-row__main--swatch">
+                                                        <TokenFace {...companion} color={character.color} small />
+                                                        <span className="ttrpg-row__text">
+                                                            <span className="ttrpg-row__name">{companion.name}</span>
+                                                            <span className="ttrpg-row__detail">
+                                                                HP {companion.maxHp} · AC {companion.ac}
+                                                            </span>
                                                         </span>
                                                     </span>
-                                                </span>
-                                                <button
-                                                    type="button"
-                                                    className="ttrpg-icon-button ttrpg-icon-button--small"
-                                                    aria-label={`Change ${companion.name}`}
-                                                    title="Change"
-                                                    onClick={() => setEditing(companion.id)}
-                                                >
-                                                    <FontAwesomeIcon icon={faPen} />
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    className="ttrpg-icon-button ttrpg-icon-button--small"
-                                                    aria-label={`Delete ${companion.name}`}
-                                                    title="Delete"
-                                                    onClick={() => remove(companion.name, () => removeCompanion({ companionId: companion.id }))}
-                                                >
-                                                    <FontAwesomeIcon icon={faTrashCan} />
-                                                </button>
-                                            </li>
-                                        ),
-                                    )}
-                                </ul>
-                            )}
-                            {editing === `summon${character.id}` ? (
+                                                    <button
+                                                        type="button"
+                                                        className="ttrpg-icon-button ttrpg-icon-button--small"
+                                                        aria-label={`Change ${companion.name}`}
+                                                        title="Change"
+                                                        onClick={() => setEditing(companion.id)}
+                                                    >
+                                                        <FontAwesomeIcon icon={faPen} />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="ttrpg-icon-button ttrpg-icon-button--small"
+                                                        aria-label={`Delete ${companion.name}`}
+                                                        title="Delete"
+                                                        onClick={() => remove(companion.name, () => removeCompanion({ companionId: companion.id }))}
+                                                    >
+                                                        <FontAwesomeIcon icon={faTrashCan} />
+                                                    </button>
+                                                </div>
+                                            )}
+                                        >
+                                            <PieceForm
+                                                title={`Change ${companion.name}`}
+                                                start={companion}
+                                                character={false}
+                                                ring={character.color}
+                                                onSave={({ name, size, maxHp, ac }) =>
+                                                    saveCompanion({ characterId: character.id, companionId: companion.id, name, size, maxHp, ac }).then((id) => ({ companion: id }))
+                                                }
+                                                onDone={done}
+                                            />
+                                        </Swap>
+                                    </li>
+                                ))}
+                            </ul>
+                            <Swap
+                                open={editing === `summon${character.id}`}
+                                instead={
+                                    character.companions.length < maxSummons && (
+                                        <button type="button" className="ttrpg-segment ttrpg-add" onClick={() => setEditing(`summon${character.id}`)}>
+                                            <FontAwesomeIcon icon={faPlus} />
+                                            New companion
+                                        </button>
+                                    )
+                                }
+                            >
                                 <PieceForm
                                     title={`New companion for ${character.name}`}
                                     start={{}}
@@ -486,42 +507,39 @@ export function CharacterList({ onJoin }: { onJoin?: (character: Character) => P
                                     onSave={({ name, size, maxHp, ac }) => saveCompanion({ characterId: character.id, name, size, maxHp, ac }).then((id) => ({ companion: id }))}
                                     onDone={done}
                                 />
-                            ) : (
-                                character.companions.length < maxSummons && (
-                                    <button type="button" className="ttrpg-segment ttrpg-add" onClick={() => setEditing(`summon${character.id}`)}>
-                                        <FontAwesomeIcon icon={faPlus} />
-                                        New companion
-                                    </button>
-                                )
-                            )}
+                            </Swap>
                         </div>
                     </li>
                 ))}
-                {editing === 'new' && (
-                    <li className="ttrpg-summon">
-                        <PieceForm
-                            title="New character"
-                            start={{}}
-                            character
-                            onSave={(fields, drafts) =>
-                                saveCharacter(fields).then(async (id) =>
-                                {
-                                    for (const companion of drafts)
-                                        await saveCompanion({ characterId: id, ...companion });
-
-                                    return { character: id };
-                                })}
-                            onDone={done}
-                        />
-                    </li>
-                )}
             </ul>
-            {editing !== 'new' && characters.length < maxCharacters && (
-                <button type="button" className="ttrpg-segment ttrpg-add" onClick={() => setEditing('new')}>
-                    <FontAwesomeIcon icon={faPlus} />
-                    New character
-                </button>
-            )}
+            <Swap
+                open={editing === 'new'}
+                instead={
+                    characters.length < maxCharacters && (
+                        <button type="button" className="ttrpg-segment ttrpg-add" onClick={() => setEditing('new')}>
+                            <FontAwesomeIcon icon={faPlus} />
+                            New character
+                        </button>
+                    )
+                }
+            >
+                <div className="ttrpg-summon">
+                    <PieceForm
+                        title="New character"
+                        start={{}}
+                        character
+                        onSave={(fields, drafts) =>
+                            saveCharacter(fields).then(async (id) =>
+                            {
+                                for (const companion of drafts)
+                                    await saveCompanion({ characterId: id, ...companion });
+
+                                return { character: id };
+                            })}
+                        onDone={done}
+                    />
+                </div>
+            </Swap>
         </Card>
     );
 }
