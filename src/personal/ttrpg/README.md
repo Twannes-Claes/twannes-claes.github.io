@@ -1,8 +1,8 @@
 # Tavrn
 
-Battle maps for tabletop sessions. Tavrn is the app, `ttrpg` its folder and address. A game master
-builds scenarios in the editor and runs them from a laptop, with the players' view on a screen on
-the table; players join from their phone with a QR code and a password. Not linked from the
+Battle maps for tabletop sessions. Tavrn is the app, `ttrpg` its folder and `/tavrn` its address. A game
+master builds scenarios in the editor and runs them from a laptop, with the players' view on a screen
+on the table; players join from their phone with a QR code and a password. Not linked from the
 portfolio and marked `noindex`.
 
 How it works and why is in [PLAN.md](PLAN.md), and what is left to build in [TODO.md](TODO.md).
@@ -14,10 +14,10 @@ shows on screen.
 
 | Route                | Page              | Who                                 |
 | -------------------- | ----------------- | ----------------------------------- |
-| `/ttrpg`             | `pages/Dashboard` | Game masters: sign in, sessions     |
-| `/ttrpg/edit?s=<id>` | `pages/Editor`    | The game master: edit and play mode |
-| `/ttrpg/edit?demo`   | `pages/Editor`    | Anyone: the editor without saving   |
-| `/ttrpg/join?s=<id>` | `pages/Join`      | Players, from the QR code           |
+| `/tavrn`             | `pages/Dashboard` | Game masters: sign in, sessions     |
+| `/tavrn/edit?s=<id>` | `pages/Editor`    | The game master: edit and play mode |
+| `/tavrn/edit?demo`   | `pages/Editor`    | Anyone: the editor without saving   |
+| `/tavrn/join?s=<id>` | `pages/Join`      | Players, from the QR code           |
 
 ## Backend
 
@@ -58,7 +58,7 @@ terminal or the Convex dashboard, never into the repo or a chat.
 
 ### 3. You as the owner
 
-1. `npm run dev`, open http://localhost:5173/ttrpg and sign in.
+1. `npm run dev`, open http://localhost:5173/tavrn and sign in.
 2. Convex dashboard, **Data**, `users`: copy the `_id` of your row.
 3. `npx convex env set OWNER_ID <that id>`. Reload, and the dashboard shows your sessions and the
    hosts list.

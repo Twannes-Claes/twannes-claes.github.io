@@ -57,7 +57,7 @@ export const routes: RouteRecord[] = [
             // src/personal/ttrpg/PLAN.md. Three lazy routes rather than one, so phones opening
             // the join page never download the editor.
             {
-                path: 'ttrpg',
+                path: 'tavrn',
                 lazy: () =>
                     import('./personal/ttrpg/pages/Dashboard').then((page) => ({
                         Component: page.default,
@@ -65,7 +65,7 @@ export const routes: RouteRecord[] = [
                 entry: 'src/personal/ttrpg/pages/Dashboard.tsx',
             },
             {
-                path: 'ttrpg/edit',
+                path: 'tavrn/edit',
                 lazy: () =>
                 {
                     preloadSession(() => import('./personal/ttrpg/components/SessionEditor'));
@@ -77,7 +77,7 @@ export const routes: RouteRecord[] = [
                 entry: 'src/personal/ttrpg/pages/Editor.tsx',
             },
             {
-                path: 'ttrpg/join',
+                path: 'tavrn/join',
                 lazy: () =>
                 {
                     preloadSession(() => import('./personal/ttrpg/components/PlayerView'));

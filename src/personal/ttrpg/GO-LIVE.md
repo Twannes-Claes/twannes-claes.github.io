@@ -126,7 +126,7 @@ These are empty: `authVerificationCodes`, `authRateLimits`, `hosts`, `hostReques
 
 ## 4. Yourself as the owner
 
-- [ ] **Blocker.** Open `https://twannes-claes.github.io/ttrpg` and sign in with Discord. Then copy the
+- [ ] **Blocker.** Open `https://twannes-claes.github.io/tavrn` and sign in with Discord. Then copy the
       `_id` of your row in the dashboard, Production, Data, `users`, and add it as `OWNER_ID` in the
       Production environment variables. Your id on dev does not work here.
 - [ ] **You.** Reload. The page now shows your sessions and the Admin card.
@@ -148,7 +148,7 @@ These are empty: `authVerificationCodes`, `authRateLimits`, `hosts`, `hostReques
 None of this was tried on a real phone or in a real session yet. Do it before a game night.
 
 - [ ] **You.** Open the home page, one project and `/skylanders` on the live site.
-- [ ] **You.** Open `/ttrpg`, `/ttrpg/edit?demo` and a join link straight from the address bar.
+- [ ] **You.** Open `/tavrn`, `/tavrn/edit?demo` and a join link straight from the address bar.
 - [ ] **You.** Start a game and join from two phones with the QR code, one without an account and one
       with Discord. Use mobile data on one of them.
 - [ ] **You.** On the phones: move, roll, chat, send a picture and change a token's picture.

@@ -36,10 +36,10 @@ function sessionLink(page: string): string | null
 /** Which screen it came from, by the page's address. */
 function screenOf(page: string): string
 {
-    if (page.startsWith('/ttrpg/join'))
+    if (page.startsWith('/tavrn/join'))
         return 'Player';
 
-    if (page.startsWith('/ttrpg/edit'))
+    if (page.startsWith('/tavrn/edit'))
         return 'GM';
 
     return page;

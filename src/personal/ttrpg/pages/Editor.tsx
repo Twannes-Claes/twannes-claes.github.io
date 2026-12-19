@@ -56,7 +56,7 @@ export default function Editor()
                 {session ? <Loading>Opening the session</Loading> : <p>No session picked.</p>}
                 {!session && (
                     <p>
-                        <Link to="/ttrpg" className="ttrpg-link">
+                        <Link to="/tavrn" className="ttrpg-link">
                             Your sessions
                         </Link>
                     </p>

@@ -16,7 +16,7 @@ and ask whether to start it.
 3. **Build** the least code that does it, from the shared pieces. Nothing the item does not ask.
 4. **Check** once, after the last edit: `npm run format`, then `lint`, `typecheck`, `build` and
    `npm test`. Test new logic. Look at a visible change once in the browser with
-   `/ttrpg/edit?demo`, at 375px too, without a round of screenshots. Never stop the user's dev server.
+   `/tavrn/edit?demo`, at 375px too, without a round of screenshots. Never stop the user's dev server.
 5. **Review** the diff against the two style files: shared pieces, copy, motion, centring, no em
    dashes, nothing left over.
 6. **Take** the item off `TODO.md`. Put in `PLAN.md` only the rules and reasons it adds that the

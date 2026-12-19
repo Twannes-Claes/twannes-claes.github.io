@@ -802,7 +802,7 @@ describe('chat and dice', () =>
     {
         const { aliceAs, gmAs, gm } = await table();
 
-        await aliceAs.mutation(api.feedback.send, { kind: 'bug', text: 'The map is upside down.', context: { page: '/ttrpg', width: 375, height: 812, style: 'modern', theme: 'dark' } });
+        await aliceAs.mutation(api.feedback.send, { kind: 'bug', text: 'The map is upside down.', context: { page: '/tavrn', width: 375, height: 812, style: 'modern', theme: 'dark' } });
 
         await expect(aliceAs.query(api.feedback.list, {})).rejects.toThrow(/Only the owner/);
         await expect(gmAs.query(api.feedback.list, {})).rejects.toThrow(/Only the owner/);
@@ -882,7 +882,7 @@ describe('rates', () =>
     test('a new anonymous sign-in does not start the feedback count over', async () =>
     {
         const { t, gmAs, aliceAs } = await table();
-        const note = { kind: 'bug' as const, text: 'Spam', context: { page: '/ttrpg', width: 400, height: 800, style: 'modern' as const, theme: 'dark' as const } };
+        const note = { kind: 'bug' as const, text: 'Spam', context: { page: '/tavrn', width: 400, height: 800, style: 'modern' as const, theme: 'dark' as const } };
         const fresh = async () => t.withIdentity({ subject: `${await t.run((ctx) => ctx.db.insert('users', { isAnonymous: true }))}|test` });
 
         for (let sent = 0; sent < 20; sent++)

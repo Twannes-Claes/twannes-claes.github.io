@@ -240,12 +240,12 @@ function Session({ sessionId, debug }: SessionEditorProps)
             password: status.password ?? '',
             activeScenarioId: status.activeScenarioId,
             tokens: tokens ?? noTokens,
-            joinPath: `/ttrpg/join?s=${sessionId}`,
+            joinPath: `/tavrn/join?s=${sessionId}`,
             // The table plays in the copy, so the editor goes on there.
             start: (password, scenarioId) =>
                 friendly(
                     startSession({ sessionId: id, password, scenarioId, date: dateFormat.format(new Date()) })
-                        .then((gameId) => navigate(`/ttrpg/edit?s=${gameId}`)),
+                        .then((gameId) => navigate(`/tavrn/edit?s=${gameId}`)),
                 ),
             resume: (scenarioId) => friendly(resumeSession({ sessionId: id, scenarioId })),
             end: (discard) =>
@@ -253,7 +253,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
                     endSession({ sessionId: id, discard }).then((result) =>
                     {
                         if (result === 'deleted')
-                            navigate('/ttrpg');
+                            navigate('/tavrn');
 
                         return result;
                     }),
@@ -401,7 +401,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
             <h1>{notHost ? 'Signed out' : 'Could not open it'}</h1>
             <p>{notHost ? 'This browser is not signed in as the host. Sign in with Discord to open this session.' : error}</p>
             <p>
-                <Link to="/ttrpg" className="ttrpg-link">
+                <Link to="/tavrn" className="ttrpg-link">
                     Back to your sessions
                 </Link>
             </p>

@@ -214,7 +214,7 @@ function SignIn()
     const signInWithDiscord = () =>
     {
         setLeaving(true);
-        signIn('discord', { redirectTo: `${window.location.origin}/ttrpg` }).catch(() => setLeaving(false));
+        signIn('discord', { redirectTo: `${window.location.origin}/tavrn` }).catch(() => setLeaving(false));
     };
 
     return (

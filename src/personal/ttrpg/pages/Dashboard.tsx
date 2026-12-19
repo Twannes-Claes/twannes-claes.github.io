@@ -25,7 +25,7 @@ export default function Dashboard()
     const demo = (
         <Card title="Try it first">
             <div className="ttrpg-group__card">
-                <Link to="/ttrpg/edit?demo" className="ttrpg-group__row ttrpg-group__row--action">
+                <Link to="/tavrn/edit?demo" className="ttrpg-group__row ttrpg-group__row--action">
                     <RowLabel label="Open the demo map" icon={faMap} hint="Walls, fog of war and two test players. No account needed." />
                 </Link>
             </div>

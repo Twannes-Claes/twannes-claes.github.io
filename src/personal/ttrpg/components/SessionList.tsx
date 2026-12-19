@@ -71,7 +71,7 @@ function SessionRows({ sessions }: { sessions: Session[] })
                             }}
                         />
                     ) : (
-                        <Link to={`/ttrpg/edit?s=${session.id}`} className="ttrpg-row__main">
+                        <Link to={`/tavrn/edit?s=${session.id}`} className="ttrpg-row__main">
                             <span className="ttrpg-row__name">
                                 {session.name}
                                 {session.live && <span className="ttrpg-tag ttrpg-tag--live">Live</span>}
@@ -135,7 +135,7 @@ export function SessionList()
             createSession({ name: String(form.get('name')) })
                 .then((id) =>
                 {
-                    navigate(`/ttrpg/edit?s=${id}`);
+                    navigate(`/tavrn/edit?s=${id}`);
                 })
                 .catch(fail('The session was not made. Try again.')),
         undefined,

@@ -1,6 +1,6 @@
 # Tavrn: the spec
 
-Tavrn is the app, `ttrpg` its folder and address.
+Tavrn is the app, `ttrpg` its folder and `/tavrn` its address.
 
 How the app works now, for what the code does not show itself: the rules, the reasons and what was
 tried and dropped. Where this and the code disagree, the code is right. [TODO.md](TODO.md) is what
@@ -27,7 +27,7 @@ Roll20's.
 ## Routes and bundle
 
 - GitHub Pages only serves files that exist, and every route is prerendered, so the session id goes
-  in the query string: `/ttrpg/edit?s=`, `/ttrpg/join?s=`. A path with an id would be a 404.
+  in the query string: `/tavrn/edit?s=`, `/tavrn/join?s=`. A path with an id would be a 404.
 - Three lazy routes. The join page is the one phones load, so no editor code gets into its chunk.
 - Everything that touches Convex is reached through a dynamic `import()`. The demo and the prerender
   never load it.

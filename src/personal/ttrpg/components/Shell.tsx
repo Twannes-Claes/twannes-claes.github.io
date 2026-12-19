@@ -113,7 +113,7 @@ function useLeaving(root: RefObject<HTMLDivElement | null>)
 /** What the wait for a page says, in the words that page goes on with. */
 function openingText({ pathname, search }: Location)
 {
-    if (pathname !== '/ttrpg/edit')
+    if (pathname !== '/tavrn/edit')
         return 'Loading';
 
     return new URLSearchParams(search).has('demo') ? 'Opening the demo map' : 'Opening the session';
@@ -135,7 +135,7 @@ interface ShellProps
  * cover over this one says so. The app is not linked from the portfolio and is private, so search
  * engines are kept out.
  */
-export function Shell({ title, home = '/ttrpg', children }: ShellProps)
+export function Shell({ title, home = '/tavrn', children }: ShellProps)
 {
     const root = useRef<HTMLDivElement>(null);
 
