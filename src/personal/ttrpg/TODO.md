@@ -17,6 +17,13 @@ be round here, cut ones may fit better, but everything stays padded and spaced a
 Whoever had Medieval chosen gets Tavern. The paper tokens Medieval has now, which the user loves, go
 to Tavern as they are.
 
+- **The fight banner, "Roll initiative!".** It is in the Tavern look already, so it stays with Tavern,
+  with the new lettering and improved where it can be. Modern gets one of its own, in its own look.
+- **Spacing.** Check every panel, pop-out, form and list in both styles: padding and margins as good as
+  they are now.
+- **The same everywhere.** Panels that are alike look alike, from the shared pieces, in both styles.
+- The user does a full test of the app afterwards.
+
 **51. A clean database.** Before the first prod deploy, go through every table and file on dev
 and decide what moves over: no test sessions, test players, demo uploads, old feedback, expired
 sign-ins or files nothing points at. Prod starts with only what a real table needs.
