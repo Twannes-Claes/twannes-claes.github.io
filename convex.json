@@ -1,1 +1,7 @@
-{ "functions": "src/personal/ttrpg/convex/" }
+{
+    "$schema": "node_modules/convex/schemas/convex.schema.json",
+    "functions": "src/personal/ttrpg/convex/",
+    "aiFiles": {
+        "enabled": false
+    }
+}
