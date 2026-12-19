@@ -5,7 +5,7 @@ import { cleanConditions } from '../content/conditions.ts';
 import { tokenName } from '../content/limits.ts';
 import { momentFor } from '../content/moments.ts';
 import { pickForFight, trackToPlay } from '../content/music.ts';
-import { cleanIntensity } from '../content/weather.ts';
+import { cleanIntensity, cleanSky } from '../content/weather.ts';
 import {
     blocksOf,
     demoOgreStatBlock,
@@ -1414,7 +1414,7 @@ assert.deepEqual(
 {
     const layer = { cell: [20, 200] as [number, number], across: 0, along: 900 };
 
-    for (const kind of ['rain', 'snow', 'ash', 'sand', 'fireflies'] as const)
+    for (const kind of ['rain', 'snow', 'ash', 'sand', 'breeze', 'gale', 'fireflies'] as const)
     {
         const [x, y] = shiftOf(kind, layer, 500_000, { x: -9000, y: 90_000 });
 
@@ -1426,6 +1426,8 @@ assert.deepEqual(
     assert.deepEqual([x, y], [30, -40]);
     assert.equal(cleanIntensity(undefined), 0.5);
     assert.equal(cleanIntensity(3), 1);
+    assert.equal(cleanSky(undefined), 0);
+    assert.equal(cleanSky(-3), -1);
 }
 
 // The big titles: one for another map and one for a fight starting, none for a screen just opened.

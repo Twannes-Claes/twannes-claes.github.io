@@ -1184,6 +1184,22 @@ describe('a map\'s weather', () =>
         expect(await weatherOf()).toBeUndefined();
     });
 
+    test('its sky is saved with the map, weather or none, kept in range', async () =>
+    {
+        const { aliceAs, gmAs, sessionId } = await table();
+        const saved = async (sky?: number) =>
+        {
+            await gmAs.mutation(api.sessions.save, { sessionId, order: [cave.id], changed: [{ ...cave, sky }], held: [] });
+
+            return (await aliceAs.query(api.play.scenario, { sessionId }))?.sky;
+        };
+
+        expect(await saved(-0.4)).toBe(-0.4);
+        expect(await saved(9000)).toBe(1);
+        expect(await saved(NaN)).toBe(0);
+        expect(await saved()).toBeUndefined();
+    });
+
     test('its intensity is saved with the map, kept in range', async () =>
     {
         const { aliceAs, gmAs, sessionId } = await table();

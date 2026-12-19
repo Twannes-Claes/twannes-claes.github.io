@@ -37,6 +37,10 @@ interface SliderProps extends RowLabelProps
 /** One slider in a card of settings, its track and value under its name, see SettingGroup.tsx. */
 export function Slider({ label, icon, hint, shown, value, min, max, step, onChange }: SliderProps)
 {
+    const along = (at: number) => `${((at - min) / (max - min)) * 100}%`;
+    // The track fills from nothing, which is in the middle for one that goes both ways, like the sky.
+    const from = Math.max(min, 0);
+
     return (
         <label className="ttrpg-group__row ttrpg-group__row--stacked">
             <RowLabel label={label} icon={icon} hint={hint} />
@@ -47,7 +51,7 @@ export function Slider({ label, icon, hint, shown, value, min, max, step, onChan
                     max={max}
                     step={step}
                     value={value}
-                    style={{ '--fill': `${((value - min) / (max - min)) * 100}%` } as CSSProperties}
+                    style={{ '--from': along(Math.min(from, value)), '--fill': along(Math.max(from, value)) } as CSSProperties}
                     onChange={(event) => onChange(event.target.valueAsNumber)}
                 />
                 <span className="ttrpg-settings__value">{shown}</span>

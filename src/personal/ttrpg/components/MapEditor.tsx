@@ -1361,6 +1361,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         onOutside={(colour) => updateScenario(active.id, (scenario) => ({ ...scenario, outside: colour }))}
                         onFogOff={(off) => updateScenario(active.id, (scenario) => ({ ...scenario, fogOff: off || undefined }))}
                         onWeather={(weather) => updateScenario(active.id, (scenario) => ({ ...scenario, weather }))}
+                        onSky={(sky, merge) => updateScenario(active.id, (scenario) => ({ ...scenario, sky: sky || undefined }), merge)}
                         onIntensity={(weatherIntensity, merge) => updateScenario(active.id, (scenario) => ({ ...scenario, weatherIntensity }), merge)}
                         tracks={session.tracks}
                         onMusic={(music) => updateScenario(active.id, (scenario) => ({ ...scenario, music }))}

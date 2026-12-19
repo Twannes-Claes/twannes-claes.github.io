@@ -9,7 +9,7 @@ import { programOf } from './shader.ts';
  * over the map's, so the map never redraws for it, see components/MapCanvas.tsx. It knows nothing of
  * walls or fog and falls the same everywhere, so it never hints at what is unexplored. Each weather
  * is a few layers of cells, far to near, with at most one drop or flake in a cell, over a drifting
- * veil. So it costs the same whatever the intensity, but for a snowstorm, and a screen without WebGL2 goes without.
+ * veil, with the sky's light under them all. So it costs the same whatever the intensity, but for a snowstorm, and a screen without WebGL2 goes without.
  */
 
 /** At most this many frames a second. At 30 a flake close by jumps pixels at a time and stutters. */
@@ -42,7 +42,10 @@ interface Look
     breeze: number;
 }
 
-const looks: Record<Weather, Look> = {
+/** No weather at all, for a map with only a sky. */
+type Kind = Weather | 'none';
+
+const looks: Record<Kind, Look> = {
     rain: {
         cell: [11, 125],
         layers: [0.5, 0.65, 0.85, 1.1, 1.5].map((scale) => ({ scale, across: 0, along: 600 + scale * 900 })),
@@ -67,33 +70,56 @@ const looks: Record<Weather, Look> = {
         veil: { cell: [120, 520], across: 14, along: 520 },
         breeze: 24,
     },
+    breeze: {
+        cell: [105, 105],
+        layers: [0.6, 0.85, 1.2, 1.7].map((scale) => ({ scale, across: 0, along: 18 + scale * 28 })),
+        veil: { cell: [150, 560], across: 8, along: 120 },
+        breeze: 40,
+    },
+    gale: {
+        cell: [38, 190],
+        layers: [0.45, 0.65, 0.95, 1.4].map((scale) => ({ scale, across: 0, along: 500 + scale * 500 })),
+        veil: { cell: [150, 640], across: 10, along: 750 },
+        breeze: 30,
+    },
     fireflies: {
         cell: [96, 96],
         layers: [0.7, 1.15].map((scale) => ({ scale, across: 0, along: 0 })),
         veil: { cell: [320, 320], across: 5, along: 4 },
         breeze: 0,
     },
+    none: {
+        cell: [1, 1],
+        layers: [{ scale: 1, across: 0, along: 0 }],
+        veil: { cell: [1, 1], across: 0, along: 0 },
+        breeze: 0,
+    },
 };
 
-/** Which way a snowstorm blows, and how hard: pixels a second for all of it, and more for what is close. */
+/** Which way a snowstorm and the winds blow, and how hard: pixels a second for all of it, and more for what is close. */
 const gale = { x: 0.93, y: 0.37, all: 340, close: 600 };
 
-const kinds = Object.keys(looks) as Weather[];
+const kinds = Object.keys(looks) as Kind[];
+
+const downwind = ({ x, y }: Point) => ({ x: y * gale.x - x * gale.y, y: x * gale.x + y * gale.y });
 
 /** A little aslant, as the wind takes it. Sand flies sideways, so its way down is to the right. */
-const lean: Record<Weather, (point: Point) => Point> = {
+const lean: Record<Kind, (point: Point) => Point> = {
     rain: ({ x, y }) => ({ x: x + y * 0.17, y }),
     snow: (point) => point,
     ash: (point) => point,
     sand: ({ x, y }) => ({ x: y - x * 0.1, y: x }),
+    breeze: downwind,
+    gale: downwind,
     fireflies: (point) => point,
+    none: (point) => point,
 };
 
 /**
  * How far something has moved, seconds in, with the map panned by drift, starting over each time its
  * cells repeat. Worked out here, as the shader's numbers are too coarse for rain after a while.
  */
-export function shiftOf(kind: Weather, { cell, across, along }: { cell: [number, number]; across: number; along: number }, seconds: number, drift: Point): [number, number]
+export function shiftOf(kind: Kind, { cell, across, along }: { cell: [number, number]; across: number; along: number }, seconds: number, drift: Point): [number, number]
 {
     const ground = lean[kind](drift);
     const breeze = Math.sin(seconds * 0.21) * looks[kind].breeze;
@@ -117,6 +143,7 @@ precision highp int;
 out vec4 colour;
 
 uniform int u_kind;
+uniform float u_sky;
 uniform vec2 u_size;
 uniform float u_scale;
 uniform float u_time;
@@ -265,10 +292,68 @@ vec2 eddy(vec2 p)
     return vec2(sin(q.y / 130.0 + u_time * 0.5) + 0.5 * sin(q.y / 57.0 - u_time * 0.8), 0.7 * sin(q.x / 160.0 - u_time * 0.4)) * 11.0;
 }
 
+/** Turned so that down is the way the wind blows, as lean does. */
+vec2 downwind(vec2 p)
+{
+    return vec2(p.y * ${gale.x} - p.x * ${gale.y}, p.x * ${gale.x} + p.y * ${gale.y});
+}
+
+/** The dust in a wind, combed out along it. */
+float combed(vec2 q)
+{
+    vec2 fine = (q - u_veil.xy) / u_veil.zw;
+
+    return noise(fine * vec2(7.0, 6.0), 7) * 0.65 + noise(fine * vec2(20.0, 13.0), 8) * 0.35;
+}
+
+/** A leaf, bent and a little ragged, narrower as it turns over. How much of it is here, and which half. */
+vec2 leaf(vec2 p, float size, float flat_, float own)
+{
+    float along = p.y / size;
+    float side = p.x - size * 0.22 * (own - 0.5) * (1.0 - along * along);
+    float ragged = 1.0 + 0.12 * sin(along * 7.0 + own * 40.0) * sign(side);
+    float half_ = size * 0.44 * flat_ * (1.0 - along * along) * (1.0 - 0.35 * along) * ragged;
+
+    return vec2((1.0 - smoothstep(-0.9, 0.8, abs(side) - half_)) * (1.0 - smoothstep(0.85, 1.0, abs(along))), smoothstep(-1.2, 1.2, side));
+}
+
+/** Sunny: warm light over it all, faint beams from the corner, and the shadows of a few clouds crossing the ground. */
+vec4 sunny(vec2 p)
+{
+    vec2 ground = (p - u_ground) / 520.0 - u_time * vec2(0.045, 0.02);
+    float cloud = smoothstep(0.58, 0.84, noise(ground, 60) * 0.65 + noise(ground * 2.3, 61) * 0.25 + noise(ground * 5.0, 62) * 0.1);
+
+    // They fan out from a sun beyond the corner, and shimmer slowly.
+    vec2 sun = p + vec2(0.18, 0.3) * u_size.y;
+    float angle = atan(sun.y, sun.x);
+    float beams = smoothstep(0.35, 0.85, noise(vec2(angle * 9.0, u_time * 0.12), 63) * 0.6 + noise(vec2(angle * 23.0, u_time * 0.17), 64) * 0.4);
+    float near = exp(-length(sun) / (0.75 * length(u_size)));
+    float lit = 1.0 - cloud * 0.65;
+
+    vec4 c = over(vec4(0.0), vec3(1.0, 0.72, 0.38), 0.12 * lit);
+
+    c = over(c, vec3(0.16, 0.12, 0.2), cloud * 0.2);
+
+    // Added as light rather than laid over, so the map's colours come up with it.
+    return c + vec4(1.0, 0.72, 0.38, 0.25) * (0.08 + near * 0.26 + beams * near * 0.24) * lit;
+}
+
+/** Grey: the colour drained and the light low, under slow murk. */
+vec4 grey(vec2 p)
+{
+    vec2 ground = (p - u_ground) / 460.0 - u_time * vec2(0.03, 0.012);
+    float murk = noise(ground + noise(ground * 1.7 + u_time * 0.02, 65) * 0.8, 66) * 0.65 + noise(ground * 2.9, 67) * 0.35;
+    vec4 c = over(vec4(0.0), vec3(0.34, 0.37, 0.41), 0.36);
+
+    c = over(c, vec3(0.07, 0.09, 0.12), 0.12 + 0.2 * (1.0 - smoothstep(0.2, 0.6, murk)));
+
+    return over(c, vec3(0.6, 0.63, 0.66), smoothstep(0.45, 0.85, murk) * 0.24);
+}
+
 void main()
 {
     vec2 p = vec2(gl_FragCoord.x, u_size.y * u_scale - gl_FragCoord.y) / u_scale;
-    vec4 c = vec4(0.0);
+    vec4 c = u_sky > 0.0 ? sunny(p) * u_sky : u_sky < 0.0 ? grey(p) * -u_sky : vec4(0.0);
     float strong = u_amount * u_amount;
     float thin = min(1.0, u_amount * 2.0);
     vec2 from;
@@ -428,7 +513,90 @@ void main()
             c = over(c, vec3(0.97, 0.86, 0.65), line.x * 0.5);
         }
     }
-    else
+    else if (u_kind == 4)
+    {
+        // A breeze through a wood: soft gusts of air with calm between, and leaves turning over in them.
+        vec2 q = downwind(p) + eddy(p);
+
+        // The gusts wind their way through, the leaves keep their shape.
+        vec2 air = q + vec2((noise(vec2(q.y / 380.0 - u_time * 0.35, q.x / 300.0), 6) - 0.5) * 110.0, 0.0);
+        float gust = smoothstep(0.38, 0.75, billows(air));
+        float strands = combed(air);
+        // Some even at the least, or the leaves would drift by on nothing.
+        float much = 0.07 + 0.15 * thin + 0.12 * strong;
+
+        // Its shade on the ground and its light above, so one of them shows on any map.
+        c = over(c, vec3(0.1, 0.14, 0.08), gust * (1.0 - smoothstep(0.1, 0.6, strands)) * much * 0.8);
+        c = over(c, vec3(0.93, 0.94, 0.84), gust * (0.2 + smoothstep(0.3, 0.85, strands)) * much);
+
+        for (int layer = 0; layer < u_count; layer++)
+        {
+            float scale = u_layers[layer].z;
+            float seen = flake(q, layer, 0.08 + u_amount * 0.62, from, r, s);
+
+            if (seen <= 0.0)
+                continue;
+
+            if (r.z < 0.4)
+            {
+                float away = length(from) / max(0.8 * scale, 0.8);
+
+                c = over(c, vec3(0.12, 0.12, 0.06), exp(-away * away * 0.3) * seen * 0.2);
+                c = over(c, vec3(0.97, 0.95, 0.82), exp(-away * away) * seen * 0.8);
+                continue;
+            }
+
+            float angle = r.y * 40.0 + u_time * (s.z - 0.5) * 2.4;
+            // Seen from the side as it turns over.
+            float flat_ = 0.25 + 0.75 * abs(cos(u_time * (0.7 + r.y * 1.2) + s.y * 30.0));
+            float size = (4.2 + 3.0 * s.z) * scale;
+            // From dull green through straw to brown, as bright ones look painted on.
+            vec3 tone = mix(mix(vec3(0.33, 0.37, 0.2), vec3(0.6, 0.49, 0.3), smoothstep(0.1, 0.55, s.x)), vec3(0.42, 0.29, 0.2), smoothstep(0.6, 0.95, s.x));
+            vec2 blade = leaf(turned(from, angle), size, flat_, s.y);
+
+            // Its shade lies a little off, so it flies over the ground rather than lying on it.
+            c = over(c, vec3(0.06, 0.07, 0.04), leaf(turned(from - 4.0 * scale, angle), size * 1.1, flat_, s.y).x * seen * 0.16);
+            c = over(c, tone * (0.72 + 0.28 * flat_ + 0.2 * blade.y), blade.x * seen * 0.88);
+        }
+    }
+    else if (u_kind == 5)
+    {
+        // A gale on a bare mountain: dust torn off the rock and racing over the ground, and grit in it.
+        // Grey and dull, or it looks like a snowstorm.
+        vec2 q = downwind(p);
+
+        q.x += (noise(vec2(q.y / 420.0 - u_time * 1.4, q.x / 260.0), 6) - 0.5) * 60.0;
+
+        float gust = smoothstep(0.33, 0.7, billows(q));
+        float strands = combed(q);
+        float much = 0.36 * thin + 0.24 * strong;
+
+        // Its shade on the ground and its light above, so one of them shows on any map.
+        c = over(c, vec3(0.36, 0.32, 0.27), gust * (1.0 - smoothstep(0.15, 0.5, strands)) * much * 0.4);
+        c = over(c, vec3(0.86, 0.84, 0.79), gust * (0.08 + smoothstep(0.35, 0.8, strands)) * much);
+
+        for (int layer = 0; layer < u_count; layer++)
+        {
+            float scale = u_layers[layer].z;
+            float seen = flake(q, layer, u_amount * (0.08 + 0.32 * gust), from, r, s);
+
+            if (seen <= 0.0)
+                continue;
+
+            // Drawn out by its speed.
+            from.y /= 8.0 + 6.0 * u_amount;
+
+            float radius = (0.6 + 0.5 * s.z) * scale;
+            // A speck under a pixel is drawn bigger but fainter, or it would flicker as it moves.
+            float wide = max(radius, 0.8);
+            float away = length(from) / wide;
+
+            seen *= radius / wide;
+            c = over(c, vec3(0.36, 0.32, 0.27), exp(-away * away * 0.3) * seen * 0.25);
+            c = over(c, mix(vec3(0.58, 0.53, 0.45), vec3(0.8, 0.77, 0.7), s.x), exp(-away * away) * seen * 0.65);
+        }
+    }
+    else if (u_kind == 6)
     {
         // Fireflies, each lighting up at once and dying down slowly as it wanders.
         // Most are dark at any moment, so a few are there even at the least.
@@ -472,23 +640,23 @@ void main()
     colour = min(c + (random(ivec2(gl_FragCoord.xy), 50).x - 0.5) / 255.0 * c.a, 1.0);
 }`;
 
-const uniformNames = ['u_kind', 'u_size', 'u_scale', 'u_time', 'u_amount', 'u_storm', 'u_cell', 'u_count', 'u_layers', 'u_veil', 'u_ground'] as const;
+const uniformNames = ['u_kind', 'u_sky', 'u_size', 'u_scale', 'u_time', 'u_amount', 'u_storm', 'u_cell', 'u_count', 'u_layers', 'u_veil', 'u_ground'] as const;
 
 export interface WeatherView
 {
     /** Keeps the weather over the same ground as the map is panned. */
     follow: (camera: Camera) => void;
-    /** How much of it there is, see cleanIntensity in content/weather.ts. */
-    setIntensity: (intensity: number) => void;
+    /** How much of it there is, and the sky over it, see content/weather.ts. */
+    setAmounts: (intensity: number, sky: number) => void;
     destroy: () => void;
 }
 
 /**
- * Plays the weather on a canvas that fills the screen, until destroyed. The browser gives a hidden
+ * Plays the weather and its sky on a canvas that fills the screen, until destroyed. The browser gives a hidden
  * tab no frames, so it stops there by itself, and everything follows from the clock, so nothing has
  * to catch up after. Null where the browser has no WebGL2.
  */
-export function createWeather(canvas: HTMLCanvasElement, kind: Weather): WeatherView | null
+export function createWeather(canvas: HTMLCanvasElement, weather?: Weather): WeatherView | null
 {
     // Its last frame is kept, to fade out once it is taken off, see useLeaving in Shell.tsx.
     const gl = canvas.getContext('webgl2', { antialias: false, depth: false, preserveDrawingBuffer: true });
@@ -496,12 +664,14 @@ export function createWeather(canvas: HTMLCanvasElement, kind: Weather): Weather
     if (!gl)
         return null;
 
+    const kind = weather ?? 'none';
     const { cell, layers, veil } = looks[kind];
     const started = performance.now();
     const drift = { x: 0, y: 0 };
     let program: WebGLProgram | null = null;
     let uniforms: Record<(typeof uniformNames)[number], WebGLUniformLocation | null> | null = null;
     let intensity = defaultIntensity;
+    let sky = 0;
     let last: Camera | null = null;
     let width = 0;
     let height = 0;
@@ -527,8 +697,9 @@ export function createWeather(canvas: HTMLCanvasElement, kind: Weather): Weather
 
         // From ten minutes in, so it starts in full flow.
         const seconds = 600 + (time - started) / 1000;
-        // Snow from half on turns into a storm.
-        const storm = kind === 'snow' ? Math.max(0, intensity * 2 - 1) : 0;
+        // Snow from half on turns into a storm, and a wind only blows harder, a breeze a little.
+        const storms: Partial<Record<Kind, number>> = { snow: Math.max(0, intensity * 2 - 1), breeze: intensity * 0.15, gale: intensity };
+        const storm = storms[kind] ?? 0;
 
         // Added up, as the wind comes in gusts and the slider changes it, and nothing may jump.
         blown += storm * (0.8 + 0.2 * Math.sin(seconds * 0.9)) * (time - drawnAt) / 1000;
@@ -547,6 +718,7 @@ export function createWeather(canvas: HTMLCanvasElement, kind: Weather): Weather
         gl.useProgram(program);
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.uniform1i(uniforms.u_kind, kinds.indexOf(kind));
+        gl.uniform1f(uniforms.u_sky, sky);
         gl.uniform2f(uniforms.u_size, width, height);
         gl.uniform1f(uniforms.u_scale, canvas.height / height);
         gl.uniform1f(uniforms.u_time, seconds);
@@ -591,9 +763,10 @@ export function createWeather(canvas: HTMLCanvasElement, kind: Weather): Weather
             drift.y += moved.y - middle.y;
             last = camera;
         },
-        setIntensity: (next) =>
+        setAmounts: (nextIntensity, nextSky) =>
         {
-            intensity = next;
+            intensity = nextIntensity;
+            sky = nextSky;
         },
         destroy: () =>
         {

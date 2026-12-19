@@ -4,7 +4,7 @@ import type { BloodSettings, Decal, Draft, Drawing, FogSettings, GameSystem, Mar
 
 import { useMediaQuery } from '../../../shared/hooks/useMediaQuery';
 import { demoCredit, demoScenario } from '../content/scenarios';
-import { cleanIntensity } from '../content/weather';
+import { cleanIntensity, cleanSky } from '../content/weather';
 import { penWidths } from '../map/drawings';
 import { defaultFogSettings, type MistLook } from '../map/fog';
 import { defaultBlood } from '../map/health';
@@ -231,11 +231,13 @@ export function MapCanvas({
     const canvas = useRef<HTMLCanvasElement>(null);
     const view = useRef<MapView | null>(null);
     const layer = useRef<HTMLDivElement>(null);
-    const sky = useRef<HTMLCanvasElement>(null);
+    const weatherCanvas = useRef<HTMLCanvasElement>(null);
     const weatherView = useRef<WeatherView | null>(null);
     // Nothing but motion, so with reduced motion it is left out.
     const calm = useMediaQuery('(prefers-reduced-motion: reduce)');
     const weather = calm ? undefined : scenario.weather;
+    const sky = calm ? 0 : cleanSky(scenario.sky);
+    const hasWeather = weather !== undefined || sky !== 0;
     const intensity = cleanIntensity(scenario.weatherIntensity);
     // The view is made once, so it calls the latest handlers through these rather than the first.
     const tokenMoved = useEffectEvent((id: string, to: Point) => onTokenMove?.(id, to));
@@ -343,10 +345,10 @@ export function MapCanvas({
 
     useEffect(() =>
     {
-        if (!sky.current || !weather)
+        if (!weatherCanvas.current || !hasWeather)
             return;
 
-        const created = createWeather(sky.current, weather);
+        const created = createWeather(weatherCanvas.current, weather);
 
         weatherView.current = created;
 
@@ -355,13 +357,13 @@ export function MapCanvas({
             created?.destroy();
             weatherView.current = null;
         };
-    }, [scenario.id, weather]);
+    }, [scenario.id, weather, hasWeather]);
 
-    // Apart from the effect above, so moving the slider never restarts it.
+    // Apart from the effect above, so moving a slider never restarts it.
     useEffect(() =>
     {
-        weatherView.current?.setIntensity(intensity);
-    }, [scenario.id, weather, intensity]);
+        weatherView.current?.setAmounts(intensity, sky);
+    }, [scenario.id, weather, hasWeather, sky, intensity]);
 
     // Another map: the server keeps only the last ping and hit, and sends them while their map is
     // played, so coming back would bring an old one back as if new. What is there then is old
@@ -601,7 +603,7 @@ export function MapCanvas({
             />
             {/* Keyed on the map too, so each map's weather fades out and in with it, see useLeaving in
                 Shell.tsx. */}
-            {weather && <canvas key={scenario.id + weather} ref={sky} className="ttrpg-weather" aria-hidden="true" />}
+            {hasWeather && <canvas key={`${scenario.id} ${weather}`} ref={weatherCanvas} className="ttrpg-weather" aria-hidden="true" />}
             <div ref={layer} className="ttrpg-pins">
                 {overlay}
                 {onCast && drawn && drawn.kind !== 'ruler' && (

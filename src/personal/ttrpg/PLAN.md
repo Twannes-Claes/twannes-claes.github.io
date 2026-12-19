@@ -173,6 +173,8 @@ gives a scenario to anyone but its host, takes them off.
 - **Weather** is per map and falls the same everywhere, so it gives nothing away about the fog. It
   has a canvas of its own, so the map never redraws for it. It draws at 60 frames a second: at 30, a
   snowflake close by jumped 4 to 5 pixels a frame and stuttered. Reduced motion leaves it out.
+- **Sky** is the light over a map, one slider from grey to sunny, drawn under the weather in the same canvas, so any
+  two combine at no extra cost. It is only a look, not light and dark to see by, see Lights in TODO.md.
 
 ## Fog of war
 

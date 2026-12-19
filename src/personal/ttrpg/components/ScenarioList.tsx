@@ -1,6 +1,7 @@
 import {
     faChevronDown,
     faCloudRain,
+    faCloudSun,
     faCopy,
     faFile,
     faFileImport,
@@ -21,7 +22,7 @@ import { useRef, useState, useSyncExternalStore, type ChangeEvent } from 'react'
 
 import type { Scenario, Track, Weather } from '../types';
 
-import { cleanIntensity, leastIntensity } from '../content/weather';
+import { cleanIntensity, cleanSky, leastIntensity } from '../content/weather';
 import { defaultOutside, outsideColours } from '../map/colours';
 import { confirmAction } from '../services/confirm';
 import { fileSize } from '../services/images';
@@ -60,6 +61,8 @@ interface ScenarioListProps
     onOutside: (colour: string) => void;
     /** Switches the open map's fog of war off, or back on. */
     onFogOff: (off: boolean) => void;
+    /** Sets the light over the open map, see Scenario in types.ts. merge as onIntensity. */
+    onSky: (sky: number, merge: boolean) => void;
     /** Sets the open map's weather, or none. */
     onWeather: (weather: Weather | undefined) => void;
     /** Sets how intense it is. merge is true after the first step of a drag, so it undoes as one. */
@@ -78,6 +81,8 @@ const weathers: { value: Weather | ''; label: string }[] = [
     { value: 'snow', label: 'Snow' },
     { value: 'ash', label: 'Ash' },
     { value: 'sand', label: 'Sand' },
+    { value: 'breeze', label: 'Breeze' },
+    { value: 'gale', label: 'Gale' },
     { value: 'fireflies', label: 'Fireflies' },
 ];
 
@@ -119,7 +124,7 @@ const noChange = () => () => undefined;
  * The scenarios of the session in the top right corner, one battle map each: a list to open one,
  * dragged or moved with Alt+Up and Alt+Down to reorder, rename, duplicate and delete for the open
  * one under it. While the session is live, a button on each map moves the players there, whichever
- * map is open here. Then its background, its colour around, its fog of war switch, its weather and its
+ * map is open here. Then its background, its colour around, its fog of war switch, its sky, its weather and its
  * music. Rename swaps the dropdown for the name, saved on Enter or a click away, and Esc keeps the old one. The last
  * map cannot be deleted. New map below folds open to its ways: blank, imported from Dungeondraft or
  * Dungeon Alchemist, from a picture, or copied from another session. The title folds it to the open
@@ -144,6 +149,7 @@ export function ScenarioList({
     onRemoveBackground,
     onOutside,
     onFogOff,
+    onSky,
     onWeather,
     onIntensity,
     tracks,
@@ -157,9 +163,10 @@ export function ScenarioList({
     // The map being dragged and the row it hovers, which shows where it lands.
     const [dragged, setDragged] = useState<string | null>(null);
     const [over, setOver] = useState<string | null>(null);
-    // Whether the intensity slider already moved since it was last let go.
+    // Whether the sky or intensity slider already moved since it was last let go.
     const sliding = useRef(false);
     const intensity = cleanIntensity(active.weatherIntensity);
+    const sky = cleanSky(active.sky);
     const folded = useSyncExternalStore(noChange, readFolded, () => false);
 
     const letGo = () =>
@@ -388,7 +395,7 @@ export function ScenarioList({
                                 </button>
                             </span>
                         </div>
-                        <div className="ttrpg-group__card">
+                        <div className="ttrpg-group__card" onPointerUp={letGo} onKeyUp={letGo}>
                             <SettingRow label="Background" icon={faImage}>
                                 <span className="ttrpg-scenarios__background">
                                     <label
@@ -420,26 +427,39 @@ export function ScenarioList({
                                 <RingPicker value={active.outside ?? defaultOutside} onChange={onOutside} label="Around the map" colours={outsideColours} />
                             </SettingRow>
                             <SwitchRow label="Fog of war" icon={faSmog} hint="Players see what their tokens see" on={active.fogOff !== true} onChange={(on) => onFogOff(!on)} />
+                            <Slider
+                                label="Sky"
+                                icon={faCloudSun}
+                                hint="Grey to the left, sunny to the right"
+                                shown={`${Math.round(sky * 100)}%`}
+                                value={sky}
+                                min={-1}
+                                max={1}
+                                step={0.05}
+                                onChange={(next) =>
+                                {
+                                    onSky(next, sliding.current);
+                                    sliding.current = true;
+                                }}
+                            />
                             <SettingRow label="Weather" icon={faCloudRain} stacked>
                                 <Dropdown label="Weather" value={active.weather ?? ''} options={weathers} onChange={(value) => onWeather(weathers.find((weather) => weather.value === value)?.value || undefined)} />
                             </SettingRow>
                             <Fold open={active.weather !== undefined}>
-                                <div onPointerUp={letGo} onKeyUp={letGo}>
-                                    <Slider
-                                        label="Intensity"
-                                        icon={faGauge}
-                                        shown={`${Math.round(intensity * 100)}%`}
-                                        value={intensity}
-                                        min={leastIntensity}
-                                        max={1}
-                                        step={0.05}
-                                        onChange={(next) =>
-                                        {
-                                            onIntensity(next, sliding.current);
-                                            sliding.current = true;
-                                        }}
-                                    />
-                                </div>
+                                <Slider
+                                    label="Intensity"
+                                    icon={faGauge}
+                                    shown={`${Math.round(intensity * 100)}%`}
+                                    value={intensity}
+                                    min={leastIntensity}
+                                    max={1}
+                                    step={0.05}
+                                    onChange={(next) =>
+                                    {
+                                        onIntensity(next, sliding.current);
+                                        sliding.current = true;
+                                    }}
+                                />
                             </Fold>
                             <SettingRow label="Music" icon={faMusic} hint={tracks.length > 0 ? 'Plays while this map is played' : 'Add links in the GM view, under Music'} stacked>
                                 <Dropdown

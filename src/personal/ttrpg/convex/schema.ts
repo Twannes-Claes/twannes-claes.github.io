@@ -194,9 +194,10 @@ export const scenarioValidator = v.object({
             }),
         ),
     ),
-    weather: v.optional(v.union(v.literal('rain'), v.literal('snow'), v.literal('ash'), v.literal('sand'), v.literal('fireflies'))),
-    /** Kept in range by save in sessions.ts. */
+    weather: v.optional(v.union(v.literal('rain'), v.literal('snow'), v.literal('ash'), v.literal('sand'), v.literal('breeze'), v.literal('gale'), v.literal('fireflies'))),
+    /** Both kept in range by save in sessions.ts. */
     weatherIntensity: v.optional(v.number()),
+    sky: v.optional(v.number()),
     /** Only ever for the host: play.scenario takes them off before a player gets the map. */
     notes: v.optional(v.array(v.object({ id: v.string(), x: v.number(), y: v.number(), title: v.string(), text: v.string() }))),
     /** One of the host's music, checked by save in sessions.ts. Only ever for the host, like the notes. */

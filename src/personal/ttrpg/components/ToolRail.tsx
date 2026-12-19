@@ -6,6 +6,7 @@ import {
     faEraser,
     faLocationDot,
     faNoteSticky,
+    faPlus,
     faRotateLeft,
     faRotateRight,
     faSmog,
@@ -36,10 +37,10 @@ const tools: { id: ToolId; label: string; key: string; icon: IconDefinition }[] 
 ];
 
 /** The rail's drawers, by when a map needs them: moving about, building the room, filling it. */
-const groups: { name: string; tools: ToolId[] }[] = [
+const groups: { name: string; tools: ToolId[]; icon?: IconDefinition }[] = [
     { name: 'Pick', tools: ['select', 'pick'] },
     { name: 'Build', tools: ['walls', 'erase', 'props', 'mist'] },
-    { name: 'Place', tools: ['monsters', 'notes', 'spawn'] },
+    { name: 'Place', tools: ['monsters', 'notes', 'spawn'], icon: faPlus },
 ];
 
 const grid = tools[tools.length - 1];
@@ -56,7 +57,8 @@ interface ToolRailProps
 
 /**
  * The slim column of edit tools on the left: three drawers of tools and Grid, with undo and redo as
- * one stacked control below. A drawer shows the tool picked in it, or else its first.
+ * one stacked control below. A drawer shows the tool picked in it, or else its own icon or
+ * its first tool's.
  */
 export function ToolRail({ tool, onTool, canUndo, canRedo, onUndo, onRedo }: ToolRailProps)
 {
@@ -96,17 +98,17 @@ export function ToolRail({ tool, onTool, canUndo, canRedo, onUndo, onRedo }: Too
             {groups.map((group) =>
             {
                 const inGroup = tools.filter((entry) => group.tools.includes(entry.id));
-                const shown = inGroup.find((entry) => entry.id === tool) ?? inGroup[0];
+                const picked = inGroup.find((entry) => entry.id === tool);
 
                 return (
                     <Drawer
                         key={group.name}
-                        icon={shown.icon}
+                        icon={(picked ?? group).icon ?? inGroup[0].icon}
                         label={group.name}
                         side
                         open={open === group.name}
                         onOpen={(next) => setOpen(next ? group.name : null)}
-                        pressed={shown.id === tool}
+                        pressed={Boolean(picked)}
                     >
                         {inGroup.map((entry) => (
                             <button

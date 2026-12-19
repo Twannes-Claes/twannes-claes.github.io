@@ -4,7 +4,7 @@ import type { Scenario } from '../types';
 import { capitalised, listName } from '../content/limits';
 import { demoOgre, demoScenario } from '../content/scenarios';
 import { demoOgreStatBlock } from '../content/statBlocks';
-import { cleanIntensity } from '../content/weather';
+import { cleanIntensity, cleanSky } from '../content/weather';
 import { sameCells } from '../map/grid';
 
 import type { Id } from './_generated/dataModel';
@@ -355,6 +355,7 @@ export const save = mutation({
                 ...sent,
                 music: await ownTrack(ctx, session.ownerId, sent.music),
                 weatherIntensity: sent.weatherIntensity === undefined ? undefined : cleanIntensity(sent.weatherIntensity),
+                sky: sent.sky === undefined ? undefined : cleanSky(sent.sky),
             };
             const doc = byId.get(scenario.id);
 

@@ -27,7 +27,7 @@ import { Spinner } from './Feedback';
 import { DetailsForm } from './Monsters';
 import { Popover } from './Popover';
 import { RowEditor } from './RowEditor';
-import { SettingRow } from './SettingGroup';
+import { RowLabel, SettingRow } from './SettingGroup';
 import { useOpenRow } from './useOpenRow';
 import { StatChips, StatsForm } from './StatsForm';
 import { useKeydown } from './useKeys';
@@ -367,24 +367,26 @@ interface QrCodeProps
 /**
  * The join link as a QR code over the whole screen, big enough to scan from across the table,
  * with the password written under it for everyone at the table. The password is not in the code
- * itself, so a photo of the code shared further does not let anyone in. Any click or Esc closes it.
+ * itself, so a photo of the code shared further does not let anyone in. A press beside it or Esc
+ * closes it.
  */
 function QrCode({ path, password, onClose }: QrCodeProps)
 {
-    const [code, setCode] = useState<{ url: string; modules: boolean[][] } | null>(null);
+    const [modules, setModules] = useState<boolean[][] | null>(null);
+    // Testing with phones, the game master stays on localhost and the phones need the
+    // laptop's address on the network instead, see README.md.
+    const url = `${__JOIN_ORIGIN__ ?? window.location.origin}${path}`;
 
     useEffect(() =>
     {
-        // Testing with phones, the game master stays on localhost and the phones need the
-        // laptop's address on the network instead, see README.md.
-        const url = `${__JOIN_ORIGIN__ ?? window.location.origin}${path}`;
         let cancelled = false;
 
         loadQr()
             .then(({ encode }) =>
             {
+                // Scanners need four modules of quiet edge.
                 if (!cancelled)
-                    setCode({ url, modules: encode(url, { border: 2 }).data });
+                    setModules(encode(url, { border: 4 }).data);
 
             })
             .catch(fail('The QR code did not load. Reload the page.'));
@@ -393,7 +395,7 @@ function QrCode({ path, password, onClose }: QrCodeProps)
         {
             cancelled = true;
         };
-    }, [path]);
+    }, [url]);
 
     useKeydown((event) =>
     {
@@ -403,65 +405,57 @@ function QrCode({ path, password, onClose }: QrCodeProps)
     });
 
     // One square per dark module, all in one path.
-    const squares = code
-        ? code.modules.flatMap((row, y) => row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : ''))).join('')
-        : '';
-    const side = code ? code.modules.length : 0;
+    const squares = modules?.flatMap((row, y) => row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : ''))).join('');
 
     // In the app's own root rather than the top bar: the bar's blur makes it the box that fixed
     // things fill, which squeezed the overlay to the size of the bar.
     return createPortal(
-        <div className="ttrpg-qr" role="dialog" aria-label="Join with this QR code" onClick={onClose}>
+        <div
+            className="ttrpg-qr"
+            role="dialog"
+            aria-label="Join the table"
+            onClick={(event) => event.target === event.currentTarget && onClose()}
+        >
             <div className="ttrpg-panel ttrpg-qr__card">
-                <button
-                    type="button"
-                    className="ttrpg-icon-button ttrpg-icon-button--small ttrpg-qr__close"
-                    aria-label="Close"
-                    onClick={onClose}
-                >
-                    <FontAwesomeIcon icon={faXmark} />
-                </button>
-                <p className="ttrpg-subhead">Join the table</p>
-                <h2>
-                    <span className="ttrpg-count">1</span>
-                    Scan with your phone camera
-                </h2>
+                <header className="ttrpg-popover__header">
+                    <h2>Join the table</h2>
+                    <button
+                        type="button"
+                        className="ttrpg-icon-button ttrpg-icon-button--small"
+                        aria-label="Close"
+                        title="Close (Esc)"
+                        onClick={onClose}
+                    >
+                        <FontAwesomeIcon icon={faXmark} />
+                    </button>
+                </header>
                 {/* The tile is there from the start, so the panel does not jump when the code arrives. */}
                 <div className="ttrpg-qr__code">
-                    {code ? (
-                        <svg viewBox={`0 0 ${side} ${side}`} shapeRendering="crispEdges" aria-hidden="true">
+                    {modules ? (
+                        <svg viewBox={`0 0 ${modules.length} ${modules.length}`} shapeRendering="crispEdges" aria-hidden="true">
                             <path d={squares} fill="#1e1d1f" />
                         </svg>
                     ) : (
                         <Spinner />
                     )}
                 </div>
-                <div className="ttrpg-qr__password">
-                    <h2>
-                        <span className="ttrpg-count">2</span>
-                        Type the password
-                    </h2>
-                    {/* A tile a letter, to read across a table. */}
-                    <strong>
-                        {[...password].map((letter, index) => (
-                            <span key={index}>{letter}</span>
-                        ))}
-                    </strong>
-                </div>
-                {/* Opens the join page here too, to try it, without closing the code behind it. */}
-                {code && (
-                    <a
-                        className="ttrpg-qr__url"
-                        href={code.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(event) => event.stopPropagation()}
-                    >
-                        {code.url.replace(/^https?:\/\//, '')}
-                        <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+                <div className="ttrpg-group__card">
+                    <div className="ttrpg-group__row">
+                        <RowLabel label="Scan the code" icon={faQrcode} hint="With your phone camera" />
+                    </div>
+                    <SettingRow label="Type the password" icon={faKey} stacked>
+                        {/* A tile a letter, to read across a table. */}
+                        <strong className="ttrpg-qr__password">
+                            {[...password].map((letter, index) => (
+                                <span key={index}>{letter}</span>
+                            ))}
+                        </strong>
+                    </SettingRow>
+                    {/* Opens the join page here too, to try it, without closing the code behind it. */}
+                    <a className="ttrpg-group__row ttrpg-group__row--action" href={url} target="_blank" rel="noreferrer">
+                        <RowLabel label="Open the join page" icon={faArrowUpRightFromSquare} hint={url.replace(/^https?:\/\//, '')} />
                     </a>
-                )}
-                <p className="ttrpg-qr__hint">Click or <kbd>Esc</kbd> to close</p>
+                </div>
             </div>
         </div>,
         document.querySelector('.ttrpg') ?? document.body,

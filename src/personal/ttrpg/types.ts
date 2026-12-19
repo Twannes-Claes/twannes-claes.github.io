@@ -788,7 +788,7 @@ export interface Mist
 }
 
 /** What drifts over a map on every screen, only a look, see map/weather.ts. */
-export type Weather = 'rain' | 'snow' | 'ash' | 'sand' | 'fireflies';
+export type Weather = 'rain' | 'snow' | 'ash' | 'sand' | 'breeze' | 'gale' | 'fireflies';
 
 /** One battle map of a session. */
 export interface Scenario
@@ -814,6 +814,8 @@ export interface Scenario
     weather?: Weather;
     /** How much of it, up to 1, see cleanIntensity in content/weather.ts. The default when missing. */
     weatherIntensity?: number;
+    /** The light over it, with any weather or none: from -1 for grey to 1 for sunny. Plain when missing. */
+    sky?: number;
     notes?: Note[];
     /**
      * The GM's track that plays while the table plays this map, a Track's id, see trackToPlay in
