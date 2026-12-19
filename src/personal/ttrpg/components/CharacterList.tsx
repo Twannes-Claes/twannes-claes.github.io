@@ -1,4 +1,4 @@
-import { faArrowRightToBracket, faBolt, faCamera, faCheck, faEye, faHeart, faPalette, faPen, faPlus, faShieldHalved, faSignature, faTrashCan, faUpRightAndDownLeftFromCenter, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faArrowRightToBracket, faBolt, faCheck, faEye, faHeart, faPalette, faPen, faPlus, faShieldHalved, faSignature, faTrashCan, faUpRightAndDownLeftFromCenter, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useAuthToken } from '@convex-dev/auth/react';
 import { useMutation, useQuery } from 'convex/react';
@@ -11,9 +11,7 @@ import { maxCharacters, maxSummons } from '../content/limits';
 import { api } from '../convex/_generated/api';
 import { ringColours } from '../map/colours';
 import { uploadAvatar } from '../services/backend';
-import { pictureSrc } from '../services/config';
 import { confirmAction } from '../services/confirm';
-import { toAvatar } from '../services/images';
 import { fail, notify } from '../services/notify';
 
 import { Card } from './Card';
@@ -22,38 +20,8 @@ import { RingPicker } from './RingPicker';
 import { SettingRow } from './SettingGroup';
 import { SizePicker } from './SizePicker';
 import { StatBox } from './StatBox';
-
-interface PictureRingProps
-{
-    name: string;
-    color: string;
-    avatar?: string;
-}
-
-/** The picture in its ring, which is also the file field named picture, showing what was picked. */
-export function PictureRing({ name, color, avatar }: PictureRingProps)
-{
-    const [preview, setPreview] = useState<string | null>(null);
-    const shown = preview ?? avatar;
-
-    const pick = (file: File | undefined) =>
-    {
-        if (preview)
-            URL.revokeObjectURL(preview);
-
-        setPreview(file ? URL.createObjectURL(file) : null);
-    };
-
-    return (
-        <label className="ttrpg-piece-form__picture" style={{ borderColor: color }} title="Choose a picture">
-            {shown ? <img src={pictureSrc(shown)} alt="" /> : <span aria-hidden="true">{name.charAt(0)}</span>}
-            <span className="ttrpg-piece-form__camera" aria-hidden="true">
-                <FontAwesomeIcon icon={faCamera} />
-            </span>
-            <input name="picture" type="file" accept="image/*" className="ttrpg-hidden-input" aria-label="Picture" onChange={(event) => pick(event.target.files?.[0])} />
-        </label>
-    );
-}
+import { PicturePicker, StickOutRow, TokenFace } from './TokenPicture';
+import { usePicture } from './usePicture';
 
 /** What the form starts from. A character has a ring colour and Perception, a summon neither. */
 interface Piece
@@ -116,6 +84,7 @@ const steps = ['Look', 'Numbers', 'Companions'];
 export function PieceForm({ title, start, character, ring, onSave, onDone, joining }: PieceFormProps)
 {
     const authToken = useAuthToken();
+    const picture = usePicture();
     const [size, setSize] = useState<CreatureSize>(start.size ?? 'medium');
     const [color, setColor] = useState(start.color ?? ringColours[0]);
     // Kept as typed, so the picture ring of the next step shows its first letter.
@@ -161,11 +130,9 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
 
     };
 
-    // The picture is shrunk first, and goes up once the character or summon exists.
+    // The picture goes up once the character or summon exists.
     const [, save, saving] = useActionState((_: void, form: FormData) =>
     {
-        const picture = form.get('picture');
-        const avatar = picture instanceof File && picture.size > 0 ? toAvatar(picture) : Promise.resolve(null);
         const initiative = String(form.get('initiative') ?? '').trim();
         const fields = {
             name: String(form.get('name')),
@@ -177,7 +144,7 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
             ...(initiative === '' ? {} : { initiative: Number(initiative) }),
         };
 
-        return avatar.then(
+        return picture.blob().then(
             (blob) =>
                 // One filled in but not added yet goes along too, as Join was meant for it as well.
                 onSave(fields, drafting && drafted ? [...companions, asCompanion()] : companions)
@@ -189,13 +156,12 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
                         onDone();
                     })
                     .catch(fail('That did not save. Check the connection and try again.')),
-            () => notify('That picture could not be read. Pick another one, or go on without one.'),
         );
     }, undefined);
 
-    const picture = (
+    const portrait = (
         <div className="ttrpg-piece-form__portrait">
-            <PictureRing name={name} color={character ? color : (ring ?? ringColours[0])} avatar={start.avatar} />
+            <PicturePicker name={name} color={character ? color : (ring ?? ringColours[0])} avatar={start.avatar} picture={picture} />
         </div>
     );
     const look = (
@@ -211,6 +177,7 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
             <SettingRow label="Size" icon={faUpRightAndDownLeftFromCenter}>
                 <SizePicker size={size} onChange={setSize} />
             </SettingRow>
+            <StickOutRow picture={picture} />
         </div>
     );
     const numbers = (
@@ -318,7 +285,7 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
                     </ol>
                     <div ref={panes} className="ttrpg-panes">
                         <div className={pane(0)} inert={step !== 0}>
-                            {picture}
+                            {portrait}
                             {look}
                         </div>
                         <div className={pane(1)} inert={step !== 1}>
@@ -331,7 +298,7 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
                 </>
             ) : (
                 <>
-                    {picture}
+                    {portrait}
                     {look}
                     {numbers}
                 </>
@@ -353,24 +320,6 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
                 </button>
             </div>
         </form>
-    );
-}
-
-interface AvatarProps
-{
-    name: string;
-    color: string;
-    avatar?: string;
-    small?: boolean;
-}
-
-/** A round picture in its ring, or the initial without one. */
-export function Avatar({ name, color, avatar, small }: AvatarProps)
-{
-    return (
-        <span className={`ttrpg-sheet__avatar${small ? ' ttrpg-sheet__avatar--small' : ''}`} style={{ borderColor: color }} aria-hidden="true">
-            {avatar ? <img src={pictureSrc(avatar)} alt="" /> : name.charAt(0)}
-        </span>
     );
 }
 
@@ -435,7 +384,7 @@ export function CharacterList({ onJoin }: { onJoin?: (character: Character) => P
                         ) : (
                             <>
                                 <div className="ttrpg-summon__head">
-                                    <Avatar {...character} />
+                                    <TokenFace {...character} />
                                     <span className="ttrpg-row__text">
                                         <span className="ttrpg-row__name">{character.name}</span>
                                         <span className="ttrpg-row__detail">
@@ -495,7 +444,7 @@ export function CharacterList({ onJoin }: { onJoin?: (character: Character) => P
                                         ) : (
                                             <li key={companion.id} className="ttrpg-row">
                                                 <span className="ttrpg-row__main ttrpg-row__main--swatch">
-                                                    <Avatar {...companion} color={character.color} small />
+                                                    <TokenFace {...companion} color={character.color} small />
                                                     <span className="ttrpg-row__text">
                                                         <span className="ttrpg-row__name">{companion.name}</span>
                                                         <span className="ttrpg-row__detail">

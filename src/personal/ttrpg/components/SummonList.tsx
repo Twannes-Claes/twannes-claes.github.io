@@ -1,4 +1,4 @@
-import { faArrowRightFromBracket, faBandage, faArrowRightToBracket, faBullseye, faHeart, faImage, faPen, faPlus, faRotateRight, faShieldHalved, faTrashCan } from '@fortawesome/free-solid-svg-icons';
+import { faArrowRightFromBracket, faBandage, faArrowRightToBracket, faBullseye, faHeart, faPen, faPlus, faRotateRight, faShieldHalved, faTrashCan } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useAuthToken } from '@convex-dev/auth/react';
 import { useMutation, useQuery } from 'convex/react';
@@ -9,11 +9,9 @@ import type { Condition, CreatureSize, GameSystem, Token } from '../types';
 import { conditionKind } from '../content/conditions';
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
-import { pictureSrc } from '../services/config';
 import { confirmAction } from '../services/confirm';
 import { uploadAvatar } from '../services/backend';
-import { toAvatar } from '../services/images';
-import { explain, fail, notify } from '../services/notify';
+import { explain, fail } from '../services/notify';
 
 import { AuraPicker } from './AuraPicker';
 import { ConditionPicker } from './ConditionPicker';
@@ -21,6 +19,8 @@ import { Fold } from './Fold';
 import { SettingGroup } from './SettingGroup';
 import { SizePicker } from './SizePicker';
 import { StatBox } from './StatBox';
+import { PicturePicker, StickOutRow, TokenFace } from './TokenPicture';
+import { usePicture } from './usePicture';
 
 /** On the map, waiting off it, or fallen at 0 HP, which also waits off it. */
 function stateOf(summon: Token): 'on' | 'off' | 'fallen'
@@ -37,6 +37,8 @@ interface SummonListProps
 {
     sessionId: Id<'sessions'>;
     system: GameSystem;
+    /** The player's ring, which a companion shares. */
+    color: string;
 }
 
 /**
@@ -44,7 +46,7 @@ interface SummonListProps
  * send it off, summon it again at full HP, change it as they level up, make a new one, or delete
  * one, see convex/summons.ts.
  */
-export function SummonList({ sessionId, system }: SummonListProps)
+export function SummonList({ sessionId, system, color }: SummonListProps)
 {
     const summons = useQuery(api.summons.mine, { sessionId });
     const add = useMutation(api.summons.add);
@@ -61,7 +63,7 @@ export function SummonList({ sessionId, system }: SummonListProps)
     // The companion whose conditions or aura are open under its card.
     const [opened, setOpened] = useState<{ id: string; part: 'conditions' | 'aura' } | null>(null);
     const [size, setSize] = useState<CreatureSize>('medium');
-    const [pictureName, setPictureName] = useState('');
+    const picture = usePicture();
 
     const isOpen = (id: string, part: 'conditions' | 'aura') => opened?.id === id && opened.part === part;
     const toggle = (id: string, part: 'conditions' | 'aura') => setOpened(isOpen(id, part) ? null : { id, part });
@@ -90,15 +92,10 @@ export function SummonList({ sessionId, system }: SummonListProps)
         );
     };
 
-    // The picture is shrunk first, and goes up once the summon exists, like a player's on joining.
+    // The picture goes up once the summon exists, like a player's on joining.
     const [, create, creating] = useActionState((_: void, form: FormData) =>
     {
-        const picture = form.get('picture');
-        const avatar = picture instanceof File && picture.size > 0 ? toAvatar(picture) : Promise.resolve(null);
-
-        setPictureName('');
-
-        return avatar.then(
+        return picture.blob().then(
             (blob) =>
                 add({ sessionId, name: String(form.get('name')), size, maxHp: Number(form.get('maxHp')), ac: Number(form.get('ac')) })
                     .then(async (tokenId) =>
@@ -106,11 +103,11 @@ export function SummonList({ sessionId, system }: SummonListProps)
                         if (blob)
                             await uploadAvatar({ session: sessionId, token: tokenId }, blob, authToken);
 
+                        picture.clear();
                         setAdding(false);
                         setSize('medium');
                     })
                     .catch(fail('That did not go through. Check the connection and try again.')),
-            () => notify('That picture could not be read. Pick another one, or add it without one.'),
         );
     }, undefined);
 
@@ -175,9 +172,7 @@ export function SummonList({ sessionId, system }: SummonListProps)
                             ) : (
                                 <li key={summon.id} className="ttrpg-summon">
                                     <div className="ttrpg-summon__head">
-                                        <span className="ttrpg-sheet__avatar" style={{ borderColor: summon.color }} aria-hidden="true">
-                                            {summon.avatar ? <img src={pictureSrc(summon.avatar)} alt="" /> : summon.name.charAt(0)}
-                                        </span>
+                                        <TokenFace {...summon} />
                                         <span className="ttrpg-row__text">
                                             <span className="ttrpg-summon__name">
                                                 <span className="ttrpg-row__name">{summon.name}</span>
@@ -268,13 +263,20 @@ export function SummonList({ sessionId, system }: SummonListProps)
                                 <input name="ac" type="number" inputMode="numeric" min={0} max={50} required placeholder="0" />
                             </StatBox>
                         </div>
-                        <label className="ttrpg-segment">
-                            <FontAwesomeIcon icon={faImage} />
-                            <span>{pictureName || 'Choose a picture'}</span>
-                            <input name="picture" type="file" accept="image/*" className="ttrpg-hidden-input" onChange={(event) => setPictureName(event.target.files?.[0]?.name ?? '')} />
-                        </label>
+                        <div className="ttrpg-piece-form__portrait">
+                            <PicturePicker name="" color={color} picture={picture} />
+                        </div>
+                        <StickOutRow picture={picture} />
                         <div className="ttrpg-popover__foot">
-                            <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={() => setAdding(false)}>
+                            <button
+                                type="button"
+                                className="ttrpg-segment ttrpg-segment--block"
+                                onClick={() =>
+                                {
+                                    picture.clear();
+                                    setAdding(false);
+                                }}
+                            >
                                 Cancel
                             </button>
                             <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={creating}>

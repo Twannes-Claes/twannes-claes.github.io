@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-import { colourPattern, defaultAccent, paintAccent } from '../map/colours';
+import { colourPattern, defaultAccent, paintAccent, paintTokens } from '../map/colours';
 
 /*
  * How the app looks on this screen, dark or light, the style and the accent colour, picked by
@@ -64,6 +64,9 @@ function write(key: string, value: string)
     if (key === accentKey)
         paintAccent(readAccent());
 
+    if (key === styleKey || key === themeKey)
+        paintTokens(readStyle() === 'medieval', readTheme() === 'light');
+
     listeners.forEach((listener) => listener());
 }
 
@@ -87,9 +90,12 @@ function readColour(key: string, fallback: string): string
 
 const readAccent = () => readColour(accentKey, defaultAccent);
 
-// The map draws with the picked accent from its first frame, before any component renders.
+// The map draws with the picked look from its first frame, before any component renders.
 if (typeof window !== 'undefined')
+{
     paintAccent(readAccent());
+    paintTokens(readStyle() === 'medieval', readTheme() === 'light');
+}
 
 /** This screen's theme, style and accent. The prerender has no storage, so it shows the default look. */
 export function useLook()

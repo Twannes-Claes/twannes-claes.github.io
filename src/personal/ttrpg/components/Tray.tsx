@@ -6,7 +6,7 @@ import type { Point, Token } from '../types';
 
 import { carry, readyCarry } from './carry';
 import { presetDragType, trayDragType } from './MapCanvas';
-import { PresetFace } from './PresetDialog';
+import { TokenFace } from './TokenPicture';
 
 interface TrayProps
 {
@@ -213,7 +213,7 @@ export function Tray({ monsters, onPresetDrop, onMenu, carrying = false }: TrayP
                                             open(monster.id, event.currentTarget);
                                         }}
                                     >
-                                        <PresetFace preset={monster} />
+                                        <TokenFace {...monster} />
                                         <span className="ttrpg-preset-tile__name">{monster.name}</span>
                                     </button>
                                 </li>

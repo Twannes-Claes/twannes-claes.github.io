@@ -15,7 +15,7 @@ import { cleanStats, conditionsAt, defaultBlood, downedPool, hitOn, restedOn, un
 import { monsterFrom } from '../map/presets';
 import { cleanAura } from '../map/size';
 import { regridSpots, resizedSpot, spawnSpots } from '../map/spawn';
-import { baseName, toAvatar } from '../services/images';
+import { baseName } from '../services/images';
 import { checkSound } from '../services/sounds';
 
 /*
@@ -421,7 +421,7 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
         presets,
         savePreset: async (preset, picture, id) =>
         {
-            const avatar = picture ? URL.createObjectURL(await toAvatar(picture)) : undefined;
+            const avatar = picture ? URL.createObjectURL(picture) : undefined;
             const saved = id ?? crypto.randomUUID();
 
             setPresets((current) =>

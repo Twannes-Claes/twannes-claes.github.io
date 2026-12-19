@@ -473,11 +473,19 @@ Only the owner reads it.
 
 ## Look
 
-- **Each screen's own:** theme, accent and style, kept in the browser and never sent. The map, the
-  fog and the art stay as they are. The colour around a map is the map's, and every screen draws it.
+- **Each screen's own:** theme, accent and style, kept in the browser and never sent. The
+  tokens follow the style; the map, the fog and the art stay as they are. The colour around a map is
+  the map's, and every screen draws it.
 - **The icon** is a hand-cut tankard in the red, cream and ink of the fight banner. The PNGs in `icon/`
   are made from its SVG, `discord.png` for the Discord application. Every page names its own icon in
   its `Head`, never `index.html`, as a browser shows the portfolio's when it finds both.
+- **Tokens** are cut paper in Medieval, which Tavern takes over, and clean and round in Modern. An
+  edge, then the colour, then the picture: the edge is cream paper, or in Modern white in the light
+  theme and dark grey in the dark one.
+  `TokenFace` is the same token in panels and lists.
+- **A picture that sticks out** of its token does so at the top, and at the sides to the middle of the colour. It is stored cut to
+  that shape and not square, and that alone says so: no field to keep in step. Only a see-through picture offers it, when it is picked. Pressing a token
+  still goes by its circle, so a head never takes a press meant for what is behind it.
 - **Styles** are Modern and Medieval. Fantasy and Forest wait until Medieval has been tried at the
   table.
 - `ttrpg.css` copies the portfolio's colours rather than importing them, so its stylesheet stays out

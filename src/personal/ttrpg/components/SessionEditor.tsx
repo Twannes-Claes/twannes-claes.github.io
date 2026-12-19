@@ -10,7 +10,7 @@ import type { ChatMessage, ChatSend, Decal, DiceRoll, Draft, Drawing, Live, Logg
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
 import { sessionStore, upload } from '../services/backend';
-import { baseName, toAvatar, toWebp } from '../services/images';
+import { baseName, toWebp } from '../services/images';
 import { explain, notify } from '../services/notify';
 import { checkSound } from '../services/sounds';
 
@@ -53,18 +53,6 @@ function friendly(call: Promise<unknown>): Promise<void>
 
 /** The day in a game's name, as the list of sessions writes it. */
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
-
-/** A preset's picture, shrunk like a player's and uploaded, or nothing without one. */
-function presetPicture(picture: Blob | null): Promise<Id<'_storage'> | undefined>
-{
-    if (!picture)
-        return Promise.resolve(undefined);
-
-    return toAvatar(picture).then(upload, () =>
-    {
-        throw new ConvexError('That picture could not be read. Pick another one.');
-    });
-}
 
 /** A handout's picture, shrunk to stay sharp full screen on a phone, and uploaded. */
 function handoutPicture(picture: File | undefined): Promise<Id<'_storage'> | undefined>
@@ -334,7 +322,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
             setUpNext: (on) => friendly(setUpNext({ sessionId: id, upNext: on })),
             presets: presets ?? noPresets,
             savePreset: (preset, picture, presetId) =>
-                presetPicture(picture)
+                (picture ? upload(picture) : Promise.resolve(undefined))
                     .then((storageId) => savePreset({ ...preset, storageId, presetId: presetId as Id<'presets'> | undefined }))
                     .then((saved) =>
                     {

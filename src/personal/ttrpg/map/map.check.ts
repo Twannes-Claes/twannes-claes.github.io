@@ -14,6 +14,7 @@ import {
     statBlockTemplates,
     statsOf,
 } from '../content/statBlocks.ts';
+import { cutOutBox } from '../services/images.ts';
 
 import { toScreen, toWorld, zoomAt } from './camera.ts';
 import { createExplored, fogIsOff, markSeen, packedFlag, packSeen, wasSeen } from './fog.ts';
@@ -1489,4 +1490,16 @@ assert.deepEqual(
     // Stopped during the fight, it stays off. Another the GM picked by hand plays on after it.
     assert.equal(pickForFight(null, battle, null), null);
     assert.equal(pickForFight(tavern, battle, null), tavern);
+}
+
+// A see-through picture is cut to what it shows, and one without see-through parts is not offered.
+{
+    const pixels = new Uint8ClampedArray(5 * 4 * 4);
+
+    for (const [x, y] of [[1, 1], [3, 2]])
+        pixels[(y * 5 + x) * 4 + 3] = 255;
+
+    assert.deepEqual(cutOutBox(pixels, 5), { left: 1, top: 1, width: 3, height: 2 });
+    assert.equal(cutOutBox(new Uint8ClampedArray(5 * 4 * 4).fill(255), 5), null);
+    assert.equal(cutOutBox(new Uint8ClampedArray(5 * 4 * 4), 5), null);
 }

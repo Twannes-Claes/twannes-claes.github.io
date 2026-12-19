@@ -1278,7 +1278,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
                 if (!from || !to || to === from || (!targets.includes(to.id) && to.id !== hovered))
                     continue;
 
-                // Centred above the ring, clear of its height plate.
+                // Centred above the ring.
                 const above = { x: token.x, y: token.y - shownRadius(scenario.grid, token) - (24 * pillScale()) / camera.zoom };
 
                 drawPill(context, `${tokenFeet(scenario, from, to)} ft`, above, camera.zoom, ground, pillScale(), true);

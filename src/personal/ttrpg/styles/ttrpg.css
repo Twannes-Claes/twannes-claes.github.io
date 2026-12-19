@@ -64,6 +64,7 @@ html:has(.ttrpg) {
 /* The light theme swaps the base colours, and every shade mixed from them follows. */
 .ttrpg[data-theme='light'],
 html:has(.ttrpg[data-theme='light']) {
+    --ttrpg-token-edge: #fcf8ec;
     --ttrpg-bg: #fcf8ec;
     --ttrpg-ink: #1e1d1f;
     --ttrpg-success: #1e7a43;
@@ -1586,7 +1587,8 @@ html:has(.ttrpg[data-theme='light']) {
     justify-items: center;
     gap: 0.35rem;
     aspect-ratio: auto;
-    padding: 0.6rem 0.4rem 0.45rem;
+    /* Room above the face for a picture that sticks out. */
+    padding: 0.9rem 0.4rem 0.45rem;
     cursor: grab;
 }
 
@@ -1594,7 +1596,7 @@ html:has(.ttrpg[data-theme='light']) {
     cursor: grabbing;
 }
 
-.ttrpg-preset-tile .ttrpg-preset-face {
+.ttrpg-preset-tile .ttrpg-face {
     width: 70%;
 }
 
@@ -1608,24 +1610,50 @@ html:has(.ttrpg[data-theme='light']) {
     white-space: nowrap;
 }
 
-/* A preset as its monsters look on the map: the picture in a ring of its colour, or the initial. */
-.ttrpg-preset-face {
+/* A token as it looks on the map, see TokenFace: its edge, its colour, then its picture or the
+   initial. */
+.ttrpg-face {
+    position: relative;
     display: grid;
+    flex: none;
     place-items: center;
     aspect-ratio: 1;
-    overflow: hidden;
-    border: 3px solid;
+    width: 44px;
+    margin: 3px;
+    border: 4px solid;
     border-radius: 50%;
-    color: #fff;
-    font-weight: 700;
+    box-shadow:
+        0 0 0 var(--ttrpg-token-edge-width, 2.5px) var(--ttrpg-token-edge, #2b292d),
+        0 2px 3px var(--ttrpg-token-edge-width, 2.5px) rgb(0 0 0 / 0.45);
+    color: #fcf8ec;
+    font-size: 1.1rem;
+    font-weight: 800;
+    text-transform: uppercase;
 }
 
-.ttrpg-preset-face img {
+.ttrpg-face--small {
+    width: 34px;
+    border-width: 3px;
+    font-size: 0.9rem;
+}
+
+.ttrpg-face img {
+    position: absolute;
+    bottom: 0;
+    left: 0;
     width: 100%;
-    height: 100%;
-    object-fit: cover;
+    max-width: none;
+    height: auto;
+    border-radius: 50%;
     /* A drag carries the tile, not the picture on its own. */
     pointer-events: none;
+}
+
+/* Already cut to the round, see toAvatar in services/images.ts. */
+.ttrpg-face--out img {
+    left: -7%;
+    width: 114%;
+    border-radius: 0;
 }
 
 /* The open map's tray of monsters made ready, bottom left on the editing side, see Tray.tsx. Its
@@ -1698,7 +1726,7 @@ html:has(.ttrpg[data-theme='light']) {
     height: 100%;
 }
 
-.ttrpg-tray .ttrpg-preset-face {
+.ttrpg-tray .ttrpg-face {
     width: auto;
     height: 100%;
 }
@@ -3062,28 +3090,6 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     white-space: nowrap;
 }
 
-.ttrpg-sheet__avatar {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    overflow: hidden;
-    border: 3px solid;
-    border-radius: 50%;
-    background: var(--ttrpg-well);
-    font-size: 1.1rem;
-    font-weight: 600;
-    /* The initial, capital like on the map's token. */
-    text-transform: uppercase;
-}
-
-.ttrpg-sheet__avatar img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-
 /* A player's summons in the phone's settings, see SummonList.tsx: a card each, with where it is
    beside its name and what to do with it underneath. */
 .ttrpg-summon-list,
@@ -3204,13 +3210,6 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     gap: 6px;
 }
 
-.ttrpg-sheet__avatar--small {
-    width: 34px;
-    height: 34px;
-    border-width: 2px;
-    font-size: 0.9rem;
-}
-
 /* Something new to add, dashed so it reads as a free spot rather than a thing already there. */
 .ttrpg-add {
     justify-content: center;
@@ -3282,12 +3281,23 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
 .ttrpg-piece-form__portrait {
     display: grid;
     place-items: center;
+    /* Room for a picture that sticks out. */
+    padding-top: 1rem;
 }
 
-.ttrpg-piece-form__portrait .ttrpg-piece-form__picture {
+.ttrpg-piece-form__portrait .ttrpg-face {
     width: 96px;
-    height: 96px;
+    border-width: 8px;
     font-size: 2rem;
+}
+
+/* Folded open under Change picture, see PlayerView.tsx. */
+.ttrpg-new-picture {
+    padding-block: 1.75rem 0.5rem;
+}
+
+.ttrpg-group__card > .ttrpg-fold .ttrpg-popover__foot {
+    padding-bottom: 0.75rem;
 }
 
 /* The numbers as boxes, like on a sheet, see StatBox in CharacterList.tsx: the icon and name small
@@ -3424,13 +3434,6 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     text-transform: uppercase;
     cursor: pointer;
     transition: border-color var(--ttrpg-quick) var(--ttrpg-ease);
-}
-
-.ttrpg-piece-form__picture img {
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    object-fit: cover;
 }
 
 .ttrpg-piece-form__camera {
@@ -5705,6 +5708,7 @@ button.ttrpg-row__main {
 /* The picture and ring every monster from it gets, above the stat block. */
 /* In a card like the settings' rows. The rings get room for full size, or wrap under. */
 .ttrpg-preset__look {
+    --ttrpg-gap: 0.75rem;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -5719,7 +5723,11 @@ button.ttrpg-row__main {
     justify-content: flex-end;
 }
 
-.ttrpg-preset__look .ttrpg-preset-face {
+.ttrpg-preset__look .ttrpg-fold {
+    flex-basis: 100%;
+}
+
+.ttrpg-preset__look .ttrpg-face {
     flex: none;
     width: 48px;
 }
@@ -6362,6 +6370,8 @@ button.ttrpg-row__main {
 
 .ttrpg[data-style='medieval'],
 html:has(.ttrpg[data-style='medieval']) {
+    --ttrpg-token-edge: #ecdfc0;
+    --ttrpg-token-edge-width: 2px;
     --ttrpg-bg: #1c1813;
     --ttrpg-ink: #ecdfc0;
     --ttrpg-danger: #d6604a;

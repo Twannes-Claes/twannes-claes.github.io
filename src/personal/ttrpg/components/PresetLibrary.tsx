@@ -9,7 +9,8 @@ import { statBlockTemplates, statsOf } from '../content/statBlocks';
 
 import { carry, readyCarry } from './carry';
 import { presetDragType } from './MapCanvas';
-import { PresetDialog, PresetFace } from './PresetDialog';
+import { PresetDialog } from './PresetDialog';
+import { TokenFace } from './TokenPicture';
 import { fail, notify } from '../services/notify';
 
 /** The ring a new preset starts with, the monsters' red. */
@@ -105,7 +106,7 @@ export function PresetLibrary({ presets, system, monsters, onSave, onRemove, chi
                                     onDragEnd={() => carry(null, null)}
                                     onClick={() => setWriting(preset)}
                                 >
-                                    <PresetFace preset={preset} />
+                                    <TokenFace {...preset} />
                                     <span className="ttrpg-preset-tile__name">{preset.name}</span>
                                 </button>
                             </li>

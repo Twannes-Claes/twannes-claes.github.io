@@ -39,19 +39,102 @@ export async function toWebp(picture: Blob, maxSide: number): Promise<Converted>
 /** A token picture's side in pixels: sharp on the 4K screen, about 20 KB as WebP. */
 const avatarSide = 256;
 
-/** A player's photo cut to the square in its middle and shrunk, for a round token. */
-export async function toAvatar(picture: Blob): Promise<Blob>
+/** How much taller than its token's hole a picture that sticks out at the top is. */
+export const headroom = 1.35;
+/** And how much wider, to the middle of the coloured band, see .ttrpg-face--out in styles/ttrpg.css. */
+const sideroom = 1.14;
+
+/**
+ * The outline of a picture that sticks out of a hole: round along the hole's bottom, then eased out
+ * to both sides and up past the top.
+ */
+export function traceOut(path: CanvasPath, x: number, y: number, radius: number)
+{
+    // Where it leaves the hole's edge, in radians under the middle, and where the line along the edge
+    // there meets the side: bent around that, it eases out over the band without a corner.
+    const leaves = 0.6;
+    const corner = y + (radius * (1 - sideroom * Math.cos(leaves))) / Math.sin(leaves);
+    const side = radius * sideroom;
+    const top = y - radius * headroom * 2;
+
+    path.moveTo(x + side, top);
+    path.lineTo(x + side, y - radius * 0.4);
+    path.quadraticCurveTo(x + side, corner, x + radius * Math.cos(leaves), y + radius * Math.sin(leaves));
+    path.arc(x, y, radius, leaves, Math.PI - leaves);
+    path.quadraticCurveTo(x - side, corner, x - side, y - radius * 0.4);
+    path.lineTo(x - side, top);
+    path.closePath();
+}
+
+/** The part of a picture that is not see-through, or null when hardly any of it is see-through. */
+export function cutOutBox(pixels: Uint8ClampedArray, width: number): { left: number; top: number; width: number; height: number } | null
+{
+    const height = pixels.length / 4 / width;
+    let [left, top, right, bottom, clear] = [width, height, -1, -1, 0];
+
+    for (let index = 0; index < width * height; index++)
+    {
+        if (pixels[index * 4 + 3] < 32)
+        {
+            clear++;
+            continue;
+        }
+
+        const x = index % width;
+        const y = Math.floor(index / width);
+
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+    }
+
+    return clear < width * height * 0.05 || right < 0 ? null : { left, top, width: right - left + 1, height: bottom - top + 1 };
+}
+
+/**
+ * A picture shrunk for a round token, cut to the square in its middle. With out, one with a
+ * see-through background sticks out of the token at the top instead: it is cut to the bottom of the
+ * hole, and above that bends out to the middle of the coloured band. Such a picture is not
+ * square, which is how drawToken in map/render.ts and TokenFace know it, so nothing else is stored. cutOut says whether a picture can.
+ */
+export async function toAvatar(picture: Blob, out = false): Promise<{ blob: Blob; cutOut: boolean }>
 {
     const bitmap = await createImageBitmap(picture);
-    const side = Math.min(bitmap.width, bitmap.height);
-    const canvas = new OffscreenCanvas(avatarSide, avatarSide);
-    const left = (bitmap.width - side) / 2;
-    const top = (bitmap.height - side) / 2;
+    const small = Math.min(1, avatarSide / Math.max(bitmap.width, bitmap.height));
+    const look = new OffscreenCanvas(Math.ceil(bitmap.width * small), Math.ceil(bitmap.height * small));
+    const lookContext = look.getContext('2d') as OffscreenCanvasRenderingContext2D;
 
-    canvas.getContext('2d')?.drawImage(bitmap, left, top, side, side, 0, 0, avatarSide, avatarSide);
+    lookContext.drawImage(bitmap, 0, 0, look.width, look.height);
+
+    const box = cutOutBox(lookContext.getImageData(0, 0, look.width, look.height).data, look.width);
+    const canvas = out && box ? new OffscreenCanvas(Math.round(avatarSide * sideroom), Math.round(avatarSide * headroom)) : new OffscreenCanvas(avatarSide, avatarSide);
+    const context = canvas.getContext('2d');
+
+    if (out && box)
+    {
+        // As large as fits, standing on the bottom.
+        const scale = Math.min(canvas.height / box.height, canvas.width / box.width);
+        const left = (canvas.width - box.width * scale) / 2 - box.left * scale;
+        const top = canvas.height - (box.top + box.height) * scale;
+
+        // A touch wide, as the map cuts the exact line again, sharp at any zoom.
+        if (context)
+            traceOut(context, canvas.width / 2, canvas.height - avatarSide / 2, (avatarSide / 2) * 1.02);
+
+        context?.clip();
+        context?.drawImage(bitmap, left, top, look.width * scale, look.height * scale);
+    }
+    else
+    {
+        const side = Math.min(bitmap.width, bitmap.height);
+
+        context?.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, avatarSide, avatarSide);
+    }
+
     bitmap.close();
 
-    return canvas.convertToBlob({ type: 'image/webp', quality });
+    return { blob: await canvas.convertToBlob({ type: 'image/webp', quality }), cutOut: box !== null };
 }
 
 /** A file size in the largest unit that keeps it above 1, like 240 kB or 12.4 MB, kB at the least. */

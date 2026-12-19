@@ -4,11 +4,12 @@ import type { Cell, CreatureSize, Decal, Grid, HealthState, Point, Scenario, Tok
 import { conditionKind, type ConditionKind } from '../content/conditions.ts';
 
 import { toWorld, type Camera } from './camera.ts';
-import { accent, blood, bloodDark, brighten, danger, door as doorColour, faded, ground, heal, highlight, ink, defaultOutside, lift, tempHp } from './colours.ts';
+import { accent, blood, bloodDark, brighten, danger, door as doorColour, faded, ground, heal, highlight, ink, defaultOutside, lift, paper, paperTokens, tempHp, tokenEdge } from './colours.ts';
 import { drawFog, drawMists, type FogLayers, type FogLook } from './fog.ts';
 import { distance, lerp, type Area } from './geometry.ts';
 import { cellAt, cellCenter, cellCorners, hexRadius } from './grid.ts';
 import { healthState, stateOf } from './health.ts';
+import { headroom, traceOut } from '../services/images.ts';
 import { auraReach, cellsAcross, ridesOn } from './size.ts';
 
 /** The floor of a map without a picture, like the demo. */
@@ -46,7 +47,7 @@ export interface Scene
     /** The background picture once it has loaded, null before that or without one. */
     background: CanvasImageSource | null;
     /** A prop's picture once it has loaded, null before that. */
-    picture: (src: string) => CanvasImageSource | null;
+    picture: (src: string) => HTMLImageElement | null;
     /** alpha is how far a token has faded in, 0 to 1, see fadeTokens in map/view.ts. */
     tokens: (Lifted & { alpha?: number })[];
     /** Edit mode: walls and the spawn point show. */
@@ -809,7 +810,7 @@ const dripTime = 3600;
 /**
  * Small drops running down a bloodied token's picture, two, or three when critical, fading in and
  * out on the way. Each sets off at its own moment, from the token's id, so a row of hurt tokens
- * does not drip in step. Still, halfway down, when motion is reduced. Inside the clip of the picture.
+ * does not drip in step. Still, halfway down, when motion is reduced.
  */
 function drawDrips(ctx: CanvasRenderingContext2D, token: Lifted, inner: number, critical: boolean, time: number, motion: boolean)
 {
@@ -832,45 +833,35 @@ function drawDrips(ctx: CanvasRenderingContext2D, token: Lifted, inner: number, 
 }
 
 /**
- * How hurt a token looks, over its picture: red closing in from the rim as it gets hurt,
- * drops running down it once it is bloodied, and a downed one darkened with a skull. Everyone sees this,
- * numbers or not, see map/health.ts. Without wounds, as the GM can set, only the skull.
+ * Fills the current path, or what is drawn so far with source-atop, with how hurt a token looks:
+ * red closing in from the rim, or darkened once it is down, and dimmed while it is hidden. Everyone
+ * sees the hurt, numbers or not, see map/health.ts. Without wounds, as the GM can set, only down.
  */
-function drawWound(ctx: CanvasRenderingContext2D, token: Lifted, inner: number, time: number, motion: boolean, wounds: boolean)
+function paintState(ctx: CanvasRenderingContext2D, token: Lifted, at: Point, reach: number, wounds: boolean)
 {
     const state = stateOf(token);
-
-    if (!state || state === 'unhurt' || (!wounds && state !== 'down'))
-        return;
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(token.x, token.y, inner, 0, Math.PI * 2);
-    ctx.clip();
 
     if (state === 'down')
     {
         ctx.fillStyle = 'rgb(18 17 19 / 0.7)';
         ctx.fill();
-        ctx.fillStyle = faded(ink, 0.85);
-        drawIcon(ctx, faSkull, token, inner * 1.1);
-        ctx.restore();
+    }
+    else if (state && state !== 'unhurt' && wounds)
+    {
+        const { rim, alpha } = woundLook[state];
+        const wound = ctx.createRadialGradient(at.x, at.y, reach * (1 - rim), at.x, at.y, reach);
 
-        return;
+        wound.addColorStop(0, faded(blood, 0));
+        wound.addColorStop(1, faded(blood, alpha));
+        ctx.fillStyle = wound;
+        ctx.fill();
     }
 
-    const { rim, alpha } = woundLook[state];
-    const wound = ctx.createRadialGradient(token.x, token.y, inner * (1 - rim), token.x, token.y, inner);
-
-    wound.addColorStop(0, faded(blood, 0));
-    wound.addColorStop(1, faded(blood, alpha));
-    ctx.fillStyle = wound;
-    ctx.fill();
-
-    if (state !== 'hurt')
-        drawDrips(ctx, token, inner, state === 'critical', time, motion);
-
-    ctx.restore();
+    if (token.hiding)
+    {
+        ctx.fillStyle = `rgb(18 17 19 / ${0.5 * token.hiding})`;
+        ctx.fill();
+    }
 }
 
 function drawSquareGrid(ctx: CanvasRenderingContext2D, grid: Grid, area: Area)
@@ -941,15 +932,83 @@ function drawHexGrid(ctx: CanvasRenderingContext2D, grid: Grid, area: Area)
     ctx.stroke();
 }
 
+/** Over a token's picture: drops running down it once it is bloodied, or a skull when it is down. */
+function drawMarks(ctx: CanvasRenderingContext2D, token: Lifted, inner: number, time: number, motion: boolean, wounds: boolean)
+{
+    const state = stateOf(token);
+
+    if (state === 'down')
+    {
+        ctx.fillStyle = faded(ink, 0.85);
+        drawIcon(ctx, faSkull, token, inner * 1.1);
+    }
+    else if (wounds && (state === 'bloodied' || state === 'critical'))
+        drawDrips(ctx, token, inner, state === 'critical', time, motion);
+
+}
+
+/** A hand-cut round sheet: its corners, as a share of a turn and of its radius. */
+const sheetCorners = [[0, 1], [0.07, 0.97], [0.16, 1], [0.23, 0.98], [0.32, 1], [0.38, 0.97], [0.47, 0.99], [0.56, 1], [0.62, 0.97], [0.71, 1], [0.79, 0.98], [0.87, 1], [0.94, 0.97]];
+
 /**
- * A round token with a ring in its colour, showing its picture, or its initial while it has none
- * or it is still loading. The shadow lifts it off the map.
+ * Such a sheet around a point, turned so no two layers or tokens are cut alike. Simply round in a
+ * style without paper tokens.
+ */
+function sheet({ x, y }: Point, radius: number, turn: number): Path2D
+{
+    const path = new Path2D();
+
+    if (!paperTokens)
+    {
+        path.arc(x, y, radius, 0, Math.PI * 2);
+
+        return path;
+    }
+
+    for (const [along, reach] of sheetCorners)
+    {
+        const angle = (along + turn) * Math.PI * 2;
+
+        path.lineTo(x + Math.cos(angle) * radius * reach, y + Math.sin(angle) * radius * reach);
+    }
+
+    path.closePath();
+
+    return path;
+}
+
+/** Where a picture that sticks out is stained before it goes on the map, made when first needed. */
+let figure: CanvasRenderingContext2D | null = null;
+
+/** A picture that sticks out with its token's wounds only where it is drawn, not around it. */
+function stained(token: Lifted, avatar: HTMLImageElement, wounds: boolean): CanvasImageSource
+{
+    const { naturalWidth: width, naturalHeight: height } = avatar;
+
+    figure ??= document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
+    // Setting its size clears it too.
+    figure.canvas.width = width;
+    figure.canvas.height = height;
+    figure.drawImage(avatar, 0, 0);
+    figure.globalCompositeOperation = 'source-atop';
+    figure.beginPath();
+    figure.rect(0, 0, width, height);
+    paintState(figure, token, { x: width / 2, y: height / 2 }, height / 2, wounds);
+
+    return figure.canvas;
+}
+
+/**
+ * A token: an edge, a band of its colour, and in that its picture, or its initial while it has
+ * none or it is still loading. Cut from paper, each layer drops a shadow on the one below; in Modern
+ * it is round and flat, with a dark line between the band and the picture. A picture that is not square
+ * sticks out over the edge at the top, see toAvatar in services/images.ts.
  */
 function drawToken(
     ctx: CanvasRenderingContext2D,
     token: Lifted,
     base: number,
-    avatar: CanvasImageSource | null,
+    avatar: HTMLImageElement | null,
     time: number,
     motion: boolean,
     wounds: boolean,
@@ -958,58 +1017,103 @@ function drawToken(
     // A walking token grows a touch and its shadow drops, as if picked up off the map.
     const lift = token.lift ?? 0;
     const radius = base * (1 + lift * 0.06);
+    const inner = radius * (paperTokens ? 0.77 : 0.74);
+    const band = radius * (paperTokens ? 0.94 : 0.925);
+    // Where the colour starts, past the dark line in Modern.
+    const rim = inner * (paperTokens ? 1 : 1.05);
+    const out = avatar !== null && avatar.naturalHeight !== avatar.naturalWidth;
+    const turn = seeded(token.id, 0);
+    const hole = sheet(token, inner, turn + 0.6);
+    // A canvas shadow is in screen pixels, whatever the zoom.
+    const scale = ctx.getTransform().a;
 
     ctx.save();
-    ctx.shadowColor = 'rgb(0 0 0 / 0.5)';
-    ctx.shadowBlur = radius * (0.4 + lift * 0.3);
-    ctx.shadowOffsetY = radius * (0.1 + lift * 0.15);
-    ctx.beginPath();
-    ctx.arc(token.x, token.y, radius, 0, Math.PI * 2);
-    ctx.fillStyle = token.color;
-    ctx.fill();
+    ctx.shadowColor = 'rgb(0 0 0 / 0.6)';
+    // Tighter in Modern, whose dark edge would run into it and look blurred.
+    ctx.shadowBlur = radius * ((paperTokens ? 0.14 : 0.07) + lift * 0.3) * scale;
+    ctx.shadowOffsetY = radius * ((paperTokens ? 0.09 : 0.05) + lift * 0.15) * scale;
+    ctx.fillStyle = tokenEdge;
+    ctx.fill(sheet(token, radius, turn));
     ctx.restore();
 
-    // The ring is a frame around the picture rather than a line over its edge, lit from above.
-    const inner = radius * 0.82;
-    const light = ctx.createLinearGradient(token.x, token.y - radius, token.x, token.y + radius);
-
-    light.addColorStop(0, 'rgb(255 255 255 / 0.35)');
-    light.addColorStop(0.5, 'rgb(255 255 255 / 0)');
-    light.addColorStop(1, 'rgb(0 0 0 / 0.3)');
-    ctx.fillStyle = light;
-    ctx.fill();
+    if (paperTokens)
+    {
+        ctx.fillStyle = 'rgb(0 0 0 / 0.4)';
+        ctx.fill(sheet({ x: token.x, y: token.y + radius * 0.03 }, band, turn + 0.3));
+    }
+    else
+    {
+        ctx.fillStyle = ground;
+        ctx.fill(sheet(token, radius * 0.85, turn));
+    }
 
     ctx.beginPath();
     ctx.arc(token.x, token.y, inner, 0, Math.PI * 2);
     ctx.fillStyle = ground;
     ctx.fill();
+    ctx.fillStyle = faded(token.color, 0.35);
+    ctx.fill();
 
-    if (avatar)
+    if (avatar && !out)
     {
         ctx.save();
         ctx.clip();
         ctx.drawImage(avatar, token.x - inner, token.y - inner, inner * 2, inner * 2);
         ctx.restore();
     }
-
-    // Hairlines inside and outside the ring, so it reads on a light map and the picture sits in it.
-    ctx.lineWidth = radius * 0.04;
-    ctx.strokeStyle = 'rgb(0 0 0 / 0.45)';
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(token.x, token.y, radius - ctx.lineWidth / 2, 0, Math.PI * 2);
-    ctx.stroke();
-
-    if (!avatar)
+    else if (!avatar)
     {
-        ctx.fillStyle = ink;
-        ctx.font = `600 ${inner * 0.9}px 'Onest Variable', system-ui, sans-serif`;
+        ctx.fillStyle = paperTokens ? paper : ink;
+        ctx.font = `800 ${inner}px 'Onest Variable', system-ui, sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(token.name.slice(0, 1).toUpperCase(), token.x, token.y + inner * 0.05);
+        ctx.fillText(token.name.slice(0, 1).toUpperCase(), token.x, token.y + inner * 0.06);
     }
 
-    drawWound(ctx, token, inner, time, motion, wounds);
+    paintState(ctx, token, token, inner, wounds);
+
+    // The shadow the coloured sheet drops on the picture, from its top edge.
+    if (paperTokens)
+    {
+        const shade = new Path2D();
+
+        shade.arc(token.x, token.y, inner, 0, Math.PI * 2);
+        shade.addPath(sheet({ x: token.x, y: token.y + radius * 0.05 }, inner, turn + 0.6));
+        ctx.fillStyle = 'rgb(0 0 0 / 0.4)';
+        ctx.fill(shade, 'evenodd');
+    }
+
+    const ring = sheet(token, band, turn + 0.3);
+    const mouth = paperTokens ? hole : sheet(token, rim, 0);
+
+    ring.addPath(mouth);
+    ctx.fillStyle = token.color;
+    ctx.fill(ring, 'evenodd');
+
+    if (out)
+    {
+        // Up to the colour, over the dark line, or that shows as a gap where the picture comes out.
+        const height = rim * 2 * headroom;
+        const width = (height * avatar.naturalWidth) / avatar.naturalHeight;
+        const opening = new Path2D();
+        const plain = !token.hiding && (stateOf(token) ?? 'unhurt') === 'unhurt';
+
+        // Open down to where it bends out of the hole, see traceOut, and cut by the hole below that.
+        opening.addPath(mouth);
+        opening.rect(token.x - width / 2, token.y - height, width, height + rim * 0.6);
+        ctx.save();
+        ctx.clip(opening);
+        ctx.beginPath();
+        traceOut(ctx, token.x, token.y, rim);
+        ctx.clip();
+        ctx.shadowColor = 'rgb(0 0 0 / 0.5)';
+        ctx.shadowBlur = radius * 0.08 * scale;
+        ctx.shadowOffsetY = radius * 0.04 * scale;
+        ctx.drawImage(plain ? avatar : stained(token, avatar, wounds), token.x - width / 2, token.y + rim - height, width, height);
+        ctx.restore();
+    }
+
+    drawMarks(ctx, token, inner, time, motion, wounds);
 
     if (token.hiding)
         drawHidden(ctx, token, inner, radius, token.hiding);
@@ -1031,8 +1135,8 @@ function drawToken(
 }
 
 /**
- * A token's elevation on a small plate set into the top of its ring, dark like the HP
- * under it, in the token's colour: the page's tooltip shadow, an edge like its ring on a wash of
+ * A token's elevation on a small plate set into the bottom of its ring, clear of a head that sticks
+ * out at the top and of the HP under it, and dark like that, in the token's colour: the page's tooltip shadow, an edge like its ring on a wash of
  * it, the arrow in that colour lifted, the feet in ink. Sized by the token like its condition badges, which are drawn over it where they meet. Drawn again over a
  * target's or a picked token's ring, see map/view.ts, without its shadow, which is there already.
  * Nothing on the ground.
@@ -1055,7 +1159,7 @@ export function drawElevation(ctx: CanvasRenderingContext2D, { x, y, elevation, 
     const feetWidth = ctx.measureText(feet).width;
     const width = pad + iconSize + gap + feetWidth + ctx.measureText(unit).width + pad;
     const left = x - width / 2;
-    const middle = y - radius;
+    const middle = y + radius * 0.86;
     const top = middle - height / 2;
     const plate = new Path2D();
 
@@ -1106,17 +1210,13 @@ function drawStuck(ctx: CanvasRenderingContext2D, token: Lifted, radius: number,
 
 /**
  * A token kept from the other players, see isConcealed in content/conditions.ts, as only the GM's
- * screens and its own player's get it: dimmed, an eye struck through over it, unless the skull of
- * a downed one is there already, and a dashed line around it.
+ * screens and its own player's get it: an eye struck through over it, unless the skull of
+ * a downed one is there already, and a dashed line around it. paintState dims it.
  */
 function drawHidden(ctx: CanvasRenderingContext2D, token: Lifted, inner: number, radius: number, amount: number)
 {
     ctx.save();
     ctx.globalAlpha *= amount;
-    ctx.beginPath();
-    ctx.arc(token.x, token.y, inner, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgb(18 17 19 / 0.5)';
-    ctx.fill();
 
     if (stateOf(token) !== 'down')
     {

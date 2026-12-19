@@ -26,11 +26,9 @@ import { defaultBlood, downPlayer, mayHurt } from '../map/health';
 import { initiativeBonus } from '../map/presets';
 import { stuckAt } from '../map/spawn';
 import type { FrameStats, PendingMove } from '../map/view';
-import { pictureSrc } from '../services/config';
 import { confirmAction } from '../services/confirm';
 import { buzz } from '../services/haptics';
 import { uploadAvatar, uploadChatPicture } from '../services/backend';
-import { toAvatar } from '../services/images';
 import { sendDoor } from '../services/tableChannel';
 import { dismiss, explain, fail, notify } from '../services/notify';
 
@@ -42,6 +40,7 @@ import { ConditionPicker } from './ConditionPicker';
 import { DicePanel } from './DicePanel';
 import { DrawPicker, type Sketch } from './DrawPicker';
 import { Loading, Spinner, Toast, Toasts } from './Feedback';
+import { Fold } from './Fold';
 import { FullscreenCorner } from './FullscreenCorner';
 import { LootList } from './LootList';
 import { MapCanvas } from './MapCanvas';
@@ -57,6 +56,8 @@ import { StatsForm } from './StatsForm';
 import { SummonList } from './SummonList';
 import { TabBar, type PlayTab } from './TabBar';
 import { TitleMoment } from './TitleMoment';
+import { StickOutRow, TokenFace } from './TokenPicture';
+import { usePicture } from './usePicture';
 import { useMoment } from './useMoment';
 import { useNotes } from './useNotes';
 import { useUnread } from './useUnread';
@@ -342,9 +343,7 @@ function JoinForm({ sessionId, name }: JoinFormProps)
                                 disabled={taking !== null}
                                 onClick={() => takeBack(character.id)}
                             >
-                                <span className="ttrpg-sheet__avatar" style={{ borderColor: character.color }} aria-hidden="true">
-                                    {character.avatar ? <img src={pictureSrc(character.avatar)} alt="" /> : character.name.charAt(0)}
-                                </span>
+                                <TokenFace {...character} />
                                 <span className="ttrpg-character__name">{character.name}</span>
                                 {taking === character.id && <Spinner />}
                             </button>
@@ -457,6 +456,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
     const [screen, setScreen] = useScreenSettings();
     const [stats, setStats] = useState<FrameStats | null>(null);
     const [uploading, setUploading] = useState(false);
+    const picture = usePicture();
     const idle = useIdle(screen.hideAfter, onTable && screen.hideAfter > 0);
 
     useWakeLock(onTable);
@@ -638,30 +638,32 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
 
     // A new picture for the token, or a first one for a player who joined without. The old one is
     // deleted by the server, see keepAvatar in convex/play.ts.
-    const changePicture = (picture: File | undefined) =>
+    const savePicture = () =>
     {
-        if (!picture)
-            return;
-
         dismiss();
         setUploading(true);
-        toAvatar(picture)
-            .then(
-                async (blob) =>
-                {
-                    const kept = await uploadAvatar({ session: sessionId }, blob, authToken);
+        picture.blob()
+            .then(async (blob) =>
+            {
+                if (!blob)
+                    return;
 
-                    if (kept)
-                        notify('Your token has its new picture.', 'done');
-                    else
-                        notify('That picture was refused. Pick another one.');
+                const kept = await uploadAvatar({ session: sessionId }, blob, authToken);
 
-                },
-                () => notify('That picture could not be read. Pick another one.'),
-            )
+                picture.clear();
+
+                if (kept)
+                    notify('Your token has its new picture.', 'done');
+                else
+                    notify('That picture was refused. Pick another one.');
+
+            })
             .catch(fail('The picture did not upload. Check the connection and try again.'))
             .finally(() => setUploading(false));
     };
+
+    // One that can stick out waits for that choice, any other goes up right away.
+    const changePicture = (file: File | undefined) => void picture.pick(file).then((cutOut) => cutOut === false && savePicture());
 
     return (
         <main className="ttrpg-player">
@@ -740,7 +742,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
                         </SettingGroup>
                     )}
                     {notes && <NotesGroup notes={notes} />}
-                    {mine && <SummonList sessionId={sessionId} system={system} />}
+                    {mine && <SummonList sessionId={sessionId} system={system} color={ownColour ?? highlight} />}
                     {token && mine && (
                         <SettingGroup title="Your conditions" folds="open">
                             <ConditionPicker
@@ -788,6 +790,20 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
                                 }}
                             />
                         </label>
+                        <Fold open={picture.picked?.cutOut === true}>
+                            <div className="ttrpg-piece-form__portrait ttrpg-new-picture">
+                                <TokenFace name={ownToken?.name ?? ''} color={ownColour ?? highlight} avatar={picture.picked?.src} />
+                            </div>
+                            <StickOutRow picture={picture} />
+                            <div className="ttrpg-popover__foot">
+                                <button type="button" className="ttrpg-segment ttrpg-segment--block" disabled={uploading} onClick={picture.clear}>
+                                    Cancel
+                                </button>
+                                <button type="button" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={uploading} onClick={savePicture}>
+                                    Save
+                                </button>
+                            </div>
+                        </Fold>
                         <button type="button" className="ttrpg-group__row ttrpg-group__row--action ttrpg-group__row--danger" onClick={leave}>
                             <span className="ttrpg-group__label">
                                 <FontAwesomeIcon icon={faRightFromBracket} />

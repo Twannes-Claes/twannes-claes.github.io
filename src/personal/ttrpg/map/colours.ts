@@ -5,6 +5,8 @@
 
 /** Text and walls: the warm white of the app's ink. */
 export const ink = '#fcf8ec';
+/** The cream of the tankard icon's paper, see icon/tavrn.svg. */
+export const paper = '#ecdfc0';
 /** The app's background, behind a token's picture and under labels. */
 export const ground = '#1e1d1f';
 /** The app's accent before anyone picks their own, see components/useLook.ts. */
@@ -64,6 +66,19 @@ export function paintAccent(colour: string)
 {
     accent = colour;
     highlight = lift(colour);
+    window.dispatchEvent(new Event('ttrpg-paint'));
+}
+
+/** Whether tokens are cut from paper, in Medieval, or clean and round, in Modern, see drawToken. */
+export let paperTokens = false;
+/** A token's outer edge: cream paper, or in Modern dark grey, and white in the light theme. */
+export let tokenEdge = '#2b292d';
+
+/** Draws the tokens for the style and theme picked on this screen, redrawing the map, see map/view.ts. */
+export function paintTokens(paperCut: boolean, light: boolean)
+{
+    paperTokens = paperCut;
+    tokenEdge = paperCut ? paper : light ? ink : '#2b292d';
     window.dispatchEvent(new Event('ttrpg-paint'));
 }
 

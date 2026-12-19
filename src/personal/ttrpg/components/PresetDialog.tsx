@@ -6,32 +6,23 @@ import { createPortal } from 'react-dom';
 import type { Preset } from '../types';
 
 import { statsOf } from '../content/statBlocks';
-import { pictureSrc } from '../services/config';
 import { confirmAction } from '../services/confirm';
 import { explain, notify } from '../services/notify';
 
 import { RingPicker } from './RingPicker';
 import { StatBlock } from './StatBlock';
+import { StickOutRow, TokenFace } from './TokenPicture';
+import { usePicture } from './usePicture';
 
 interface PresetDialogProps
 {
     /** The preset being changed, or what a new one starts from, without an id. */
     preset: Preset | Omit<Preset, 'id'>;
     /** With a new picture, or null to keep the one it has. */
-    onSave: (preset: Omit<Preset, 'id' | 'avatar'>, picture: File | null) => Promise<void>;
+    onSave: (preset: Omit<Preset, 'id' | 'avatar'>, picture: Blob | null) => Promise<void>;
     /** Only for a saved preset. */
     onRemove?: () => Promise<void>;
     onClose: () => void;
-}
-
-/** A preset's picture in its ring, or its initial on the ring's colour without one. */
-export function PresetFace({ preset }: { preset: Pick<Preset, 'name' | 'color' | 'avatar'> })
-{
-    return (
-        <span className="ttrpg-preset-face" style={{ borderColor: preset.color, background: preset.avatar ? undefined : preset.color }}>
-            {preset.avatar ? <img src={pictureSrc(preset.avatar)} alt="" /> : preset.name.slice(0, 1).toUpperCase()}
-        </span>
-    );
 }
 
 /**
@@ -45,28 +36,13 @@ export function PresetDialog({ preset, onSave, onRemove, onClose }: PresetDialog
     const [markdown, setMarkdown] = useState(preset.markdown);
     const [downs, setDowns] = useState(preset.downs);
     const [color, setColor] = useState(preset.color);
-    const [picture, setPicture] = useState<File | null>(null);
-    // The picked picture as an address to show before it is saved, let go once it is replaced.
-    const [preview, setPreview] = useState<string | null>(null);
+    const picture = usePicture();
     const [busy, setBusy] = useState(false);
     const saved = 'id' in preset;
-    const edited = markdown !== preset.markdown || downs !== preset.downs || color !== preset.color || picture !== null;
+    const edited = markdown !== preset.markdown || downs !== preset.downs || color !== preset.color || picture.picked !== null;
     const name = statsOf(markdown).name;
 
     useEffect(() => dialog.current?.showModal(), []);
-
-    useEffect(() => () =>
-    {
-        if (preview)
-            URL.revokeObjectURL(preview);
-
-    }, [preview]);
-
-    const pickPicture = (file: File | undefined) =>
-    {
-        setPicture(file ?? null);
-        setPreview(file ? URL.createObjectURL(file) : null);
-    };
 
     const leave = () =>
     {
@@ -136,13 +112,14 @@ export function PresetDialog({ preset, onSave, onRemove, onClose }: PresetDialog
                 </span>
             </header>
             <div className="ttrpg-preset__look">
-                <PresetFace preset={{ name: name || '?', color, avatar: preview ?? preset.avatar }} />
+                <TokenFace name={name || '?'} color={color} avatar={picture.picked?.src ?? preset.avatar} />
                 <label className="ttrpg-segment">
                     <FontAwesomeIcon icon={faImage} />
-                    <span>{picture?.name ?? (preset.avatar ? 'Replace the picture' : 'Choose a picture')}</span>
-                    <input type="file" accept="image/*" className="ttrpg-hidden-input" onChange={(event) => pickPicture(event.target.files?.[0])} />
+                    <span>{picture.picked?.file.name ?? (preset.avatar ? 'Replace the picture' : 'Choose a picture')}</span>
+                    <input type="file" accept="image/*" className="ttrpg-hidden-input" onChange={(event) => void picture.pick(event.target.files?.[0])} />
                 </label>
                 <RingPicker value={color} onChange={setColor} />
+                <StickOutRow picture={picture} />
             </div>
             <div className="ttrpg-preset__panes">
                 <textarea
@@ -180,7 +157,7 @@ export function PresetDialog({ preset, onSave, onRemove, onClose }: PresetDialog
                     className="ttrpg-segment ttrpg-segment--confirm"
                     // A new one saves as it is too, so the template can be kept to fill in later.
                     disabled={busy || (saved && !edited)}
-                    onClick={() => run(onSave({ name, markdown, downs, color }, picture))}
+                    onClick={() => run(picture.blob().then((blob) => onSave({ name, markdown, downs, color }, blob)))}
                 >
                     <FontAwesomeIcon icon={faFloppyDisk} />
                     {busy ? 'Saving' : 'Save'}
