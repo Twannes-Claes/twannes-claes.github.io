@@ -107,7 +107,7 @@ export const undo = mutation({
                 // Its own picture went with it, see dropToken in play.ts. ponytail: it comes back
                 // without one; keep the file while the hit can be undone if that matters.
                 const { avatarId, ...rest } = target.killed;
-                const tokenId = await ctx.db.insert('tokens', avatarId ? { ...rest, avatar: undefined } : rest);
+                const tokenId = await ctx.db.insert('tokens', avatarId ? { ...rest, avatar: undefined, cutOut: undefined } : rest);
                 const was = target.tokenId as string;
 
                 fight = fight && {

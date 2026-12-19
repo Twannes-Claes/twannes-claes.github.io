@@ -67,6 +67,9 @@ export const lootChangeValidator = v.union(
     v.object({ kind: v.literal('gold'), by: v.number() }),
 );
 
+/** The figure in a token's picture, see CutOut in types.ts. */
+export const cutOutValidator = v.object({ out: v.number(), width: v.number(), height: v.number(), below: v.number(), aside: v.number() });
+
 /** A token as stored, see the tokens table. */
 export const tokenValidator = v.object({
     sessionId: v.id('sessions'),
@@ -78,6 +81,7 @@ export const tokenValidator = v.object({
     speed: v.number(),
     /** A 256 px picture in Convex storage. */
     avatar: v.optional(v.string()),
+    cutOut: v.optional(cutOutValidator),
     /** The stored file behind avatar, deleted when the picture is replaced. */
     avatarId: v.optional(v.id('_storage')),
     scenarioId: v.string(),
@@ -573,6 +577,7 @@ export default defineSchema({
         color: v.string(),
         /** A 256 px picture in Convex storage, which monsters placed from it show too. */
         avatar: v.optional(v.string()),
+        cutOut: v.optional(cutOutValidator),
         avatarId: v.optional(v.id('_storage')),
     })
         .index('by_ownerId', ['ownerId'])
@@ -592,6 +597,7 @@ export default defineSchema({
         initiative: v.optional(v.number()),
         /** A 256 px picture in Convex storage, which every token joined as it shows. */
         avatar: v.optional(v.string()),
+        cutOut: v.optional(cutOutValidator),
         avatarId: v.optional(v.id('_storage')),
     })
         .index('by_userId', ['userId'])
@@ -611,6 +617,7 @@ export default defineSchema({
         maxHp: v.number(),
         ac: v.number(),
         avatar: v.optional(v.string()),
+        cutOut: v.optional(cutOutValidator),
         avatarId: v.optional(v.id('_storage')),
     })
         .index('by_characterId', ['characterId'])

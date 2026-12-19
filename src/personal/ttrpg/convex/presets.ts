@@ -1,14 +1,16 @@
 import { ConvexError, v } from 'convex/values';
 
-import type { Preset } from '../types';
+import type { CutOut, Preset } from '../types';
 import { byName, capitalised, listName, maxMarkdown } from '../content/limits';
 import { colourPattern } from '../map/colours';
+import { cleanCutOut } from '../map/cutOut';
 
 import type { Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx } from './_generated/server';
 import { requireHost } from './access';
 import { maxAvatarBytes } from './play';
 import { storedPicture } from './pictures';
+import { cutOutValidator } from './schema';
 import { dropFile } from './usage';
 
 /*
@@ -33,7 +35,7 @@ export const list = query({
             .take(maxPresets);
 
         return presets
-            .map(({ _id, name, markdown, downs, color, avatar }) => ({ id: _id, name: capitalised(name), markdown, downs, color, avatar }))
+            .map(({ _id, name, markdown, downs, color, avatar, cutOut }) => ({ id: _id, name: capitalised(name), markdown, downs, color, avatar, cutOut }))
             .sort(byName);
     },
 });
@@ -50,8 +52,10 @@ export const save = mutation({
         downs: v.boolean(),
         color: v.string(),
         storageId: v.optional(v.id('_storage')),
+        /** For the new picture, or without one when changed for the picture it has. */
+        cutOut: v.optional(cutOutValidator),
     },
-    handler: async (ctx, { presetId, name, markdown, downs, color, storageId }) =>
+    handler: async (ctx, { presetId, name, markdown, downs, color, storageId, cutOut }) =>
     {
         const ownerId = await requireHost(ctx);
         const preset = { name: listName(name) || 'Monster', markdown, downs, color };
@@ -84,18 +88,16 @@ export const save = mutation({
         if (storageId && !avatar)
             return null;
 
-        const picture = avatar ? { avatar, avatarId: storageId } : {};
+        const picture = avatar ? { avatar, avatarId: storageId, cutOut: cleanCutOut(cutOut).cutOut } : cleanCutOut(cutOut);
 
         if (!was)
             return await ctx.db.insert('presets', { ownerId, ...preset, ...picture });
 
-        if (avatar)
-        {
-            if (was.avatarId)
-                await dropFile(ctx, was.avatarId);
+        if (avatar && was.avatarId)
+            await dropFile(ctx, was.avatarId);
 
-            await repaint(ctx, was._id, avatar);
-        }
+        if (avatar || picture.cutOut)
+            await repaint(ctx, was._id, { avatar: avatar ?? was.avatar, cutOut: picture.cutOut });
 
         await ctx.db.patch('presets', was._id, { ...preset, ...picture });
 
@@ -107,7 +109,7 @@ export const save = mutation({
  * Gives the monsters placed from a preset its new picture, or none. One that came with its own
  * picture, from before presets, keeps it.
  */
-async function repaint(ctx: MutationCtx, presetId: Id<'presets'>, avatar: string | undefined)
+async function repaint(ctx: MutationCtx, presetId: Id<'presets'>, picture: { avatar: string | undefined; cutOut: CutOut | undefined })
 {
     // ponytail: every game played keeps a copy of its monsters, so this is many games' worth, still
     // under what one mutation may write. Page through them past that.
@@ -119,7 +121,7 @@ async function repaint(ctx: MutationCtx, presetId: Id<'presets'>, avatar: string
     for (const token of placed)
     {
         if (!token.avatarId)
-            await ctx.db.patch('tokens', token._id, { avatar });
+            await ctx.db.patch('tokens', token._id, picture);
 
     }
 
@@ -141,7 +143,7 @@ export const remove = mutation({
         if (!preset || preset.ownerId !== ownerId)
             return null;
 
-        for (const token of await repaint(ctx, presetId, undefined))
+        for (const token of await repaint(ctx, presetId, { avatar: undefined, cutOut: undefined }))
             await ctx.db.patch('tokens', token._id, { presetId: undefined });
 
         if (preset.avatarId)

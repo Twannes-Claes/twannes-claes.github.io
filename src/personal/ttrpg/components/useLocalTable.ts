@@ -427,13 +427,13 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
             setPresets((current) =>
             {
                 const was = current.find((other) => other.id === saved);
-                const next = { ...preset, id: saved, avatar: avatar ?? was?.avatar };
+                const next = { ...preset, id: saved, avatar: avatar ?? was?.avatar, cutOut: avatar ? preset.cutOut : (preset.cutOut ?? was?.cutOut) };
 
                 return (was ? current.map((other) => (other.id === saved ? next : other)) : [...current, next]).sort(byName);
             });
 
-            if (avatar)
-                setTokens((current) => current.map((token) => (token.presetId === saved ? { ...token, avatar } : token)));
+            if (avatar || preset.cutOut)
+                setTokens((current) => current.map((token) => (token.presetId === saved ? { ...token, avatar: avatar ?? token.avatar, cutOut: preset.cutOut } : token)));
 
             return saved;
         },

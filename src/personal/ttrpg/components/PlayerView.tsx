@@ -14,7 +14,7 @@ import type { FunctionArgs } from 'convex/server';
 import { ConvexError } from 'convex/values';
 import { useActionState, useEffect, useState, type ReactNode } from 'react';
 
-import type { BloodSettings, ChatSend, DiceAsk, FogSettings, GameSystem, HitKind, LootChange, Mark, Pen, PlayerCheck, PlayerFight, Scenario, SpellElement } from '../types';
+import type { BloodSettings, ChatSend, CutOut, DiceAsk, FogSettings, GameSystem, HitKind, LootChange, Mark, Pen, PlayerCheck, PlayerFight, Scenario, SpellElement } from '../types';
 
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
@@ -172,6 +172,7 @@ interface Character
     name: string;
     color: string;
     avatar?: string;
+    cutOut?: CutOut;
 }
 
 /**

@@ -1,15 +1,15 @@
 import { faArrowUp, faEyeSlash, faShield, faSkull, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
 
-import type { Cell, CreatureSize, Decal, Grid, HealthState, Point, Scenario, Token, Wall } from '../types';
+import type { Cell, CreatureSize, CutOut, Decal, Grid, HealthState, Point, Scenario, Token, Wall } from '../types';
 import { conditionKind, type ConditionKind } from '../content/conditions.ts';
 
 import { toWorld, type Camera } from './camera.ts';
 import { accent, blood, bloodDark, brighten, danger, door as doorColour, faded, ground, heal, highlight, ink, defaultOutside, lift, paper, paperTokens, tempHp, tokenEdge } from './colours.ts';
+import { bakedCutOut, headroom, outline, placed, sideroom } from './cutOut.ts';
 import { drawFog, drawMists, type FogLayers, type FogLook } from './fog.ts';
 import { distance, lerp, type Area } from './geometry.ts';
 import { cellAt, cellCenter, cellCorners, hexRadius } from './grid.ts';
 import { healthState, stateOf } from './health.ts';
-import { headroom, traceOut } from '../services/images.ts';
 import { auraReach, cellsAcross, ridesOn } from './size.ts';
 
 /** The floor of a map without a picture, like the demo. */
@@ -981,9 +981,11 @@ function sheet({ x, y }: Point, radius: number, turn: number): Path2D
 let figure: CanvasRenderingContext2D | null = null;
 
 /** A picture that sticks out with its token's wounds only where it is drawn, not around it. */
-function stained(token: Lifted, avatar: HTMLImageElement, wounds: boolean): CanvasImageSource
+function stained(token: Lifted, avatar: HTMLImageElement, cutOut: CutOut, wounds: boolean): CanvasImageSource
 {
     const { naturalWidth: width, naturalHeight: height } = avatar;
+    const { middle, top, height: tall } = placed(cutOut);
+    const unit = height / tall;
 
     figure ??= document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
     // Setting its size clears it too.
@@ -993,7 +995,8 @@ function stained(token: Lifted, avatar: HTMLImageElement, wounds: boolean): Canv
     figure.globalCompositeOperation = 'source-atop';
     figure.beginPath();
     figure.rect(0, 0, width, height);
-    paintState(figure, token, { x: width / 2, y: height / 2 }, height / 2, wounds);
+    // Around where a figure stands to begin with, so the red stays put however far it sticks out.
+    paintState(figure, token, { x: width / 2 - middle * unit, y: (1 - headroom - top) * unit }, headroom * unit, wounds);
 
     return figure.canvas;
 }
@@ -1001,8 +1004,8 @@ function stained(token: Lifted, avatar: HTMLImageElement, wounds: boolean): Canv
 /**
  * A token: an edge, a band of its colour, and in that its picture, or its initial while it has
  * none or it is still loading. Cut from paper, each layer drops a shadow on the one below; in Modern
- * it is round and flat, with a dark line between the band and the picture. A picture that is not square
- * sticks out over the edge at the top, see toAvatar in services/images.ts.
+ * it is round and flat, with a dark line between the band and the picture. A picture can stick out
+ * over the edge at the top, see map/cutOut.ts.
  */
 function drawToken(
     ctx: CanvasRenderingContext2D,
@@ -1021,7 +1024,8 @@ function drawToken(
     const band = radius * (paperTokens ? 0.94 : 0.925);
     // Where the colour starts, past the dark line in Modern.
     const rim = inner * (paperTokens ? 1 : 1.05);
-    const out = avatar !== null && avatar.naturalHeight !== avatar.naturalWidth;
+    const cutOut = token.cutOut ?? (avatar && avatar.naturalHeight !== avatar.naturalWidth ? bakedCutOut : null);
+    const out = avatar && cutOut && cutOut.out > 0 ? cutOut : null;
     const turn = seeded(token.id, 0);
     const hole = sheet(token, inner, turn + 0.6);
     // A canvas shadow is in screen pixels, whatever the zoom.
@@ -1056,9 +1060,11 @@ function drawToken(
 
     if (avatar && !out)
     {
+        const side = Math.min(avatar.naturalWidth, avatar.naturalHeight);
+
         ctx.save();
         ctx.clip();
-        ctx.drawImage(avatar, token.x - inner, token.y - inner, inner * 2, inner * 2);
+        ctx.drawImage(avatar, (avatar.naturalWidth - side) / 2, (avatar.naturalHeight - side) / 2, side, side, token.x - inner, token.y - inner, inner * 2, inner * 2);
         ctx.restore();
     }
     else if (!avatar)
@@ -1090,26 +1096,26 @@ function drawToken(
     ctx.fillStyle = token.color;
     ctx.fill(ring, 'evenodd');
 
-    if (out)
+    if (avatar && out)
     {
         // Up to the colour, over the dark line, or that shows as a gap where the picture comes out.
-        const height = rim * 2 * headroom;
+        const { middle, top, height } = placed(out);
         const width = (height * avatar.naturalWidth) / avatar.naturalHeight;
         const opening = new Path2D();
         const plain = !token.hiding && (stateOf(token) ?? 'unhurt') === 'unhurt';
 
-        // Open down to where it bends out of the hole, see traceOut, and cut by the hole below that.
+        // Open down to where it bends out of the hole, see outline, and cut by the hole below that.
         opening.addPath(mouth);
-        opening.rect(token.x - width / 2, token.y - height, width, height + rim * 0.6);
+        opening.rect(token.x - rim * sideroom, token.y - rim * 3, rim * sideroom * 2, rim * 3.6);
         ctx.save();
         ctx.clip(opening);
-        ctx.beginPath();
-        traceOut(ctx, token.x, token.y, rim);
-        ctx.clip();
+        ctx.translate(token.x, token.y);
+        ctx.scale(rim, rim);
+        ctx.clip(new Path2D(outline));
         ctx.shadowColor = 'rgb(0 0 0 / 0.5)';
         ctx.shadowBlur = radius * 0.08 * scale;
         ctx.shadowOffsetY = radius * 0.04 * scale;
-        ctx.drawImage(plain ? avatar : stained(token, avatar, wounds), token.x - width / 2, token.y + rim - height, width, height);
+        ctx.drawImage(plain ? avatar : stained(token, avatar, out, wounds), middle - width / 2, top, width, height);
         ctx.restore();
     }
 

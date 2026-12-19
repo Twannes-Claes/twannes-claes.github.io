@@ -468,7 +468,8 @@ and shows the rest as written. Deleting a preset leaves its monsters.
   fight stays after it, and a pick from before it does not come back (`pickForFight`). It plays in
   the tab that started the fight, so a reload drops it.
 - **Quick sounds** are the GM's own files, up to 10 seconds and 24 in all. Only the browser checks
-  the length, as the server cannot play a file. Built-in sounds were tried and left out.
+  the length, as the server cannot play a file. Built-in sounds were tried and left out,
+  and so were sounds for spells, as every table wants its own.
 - The panel has its own `Failsafe`, as a broken player once took the session down with it.
 
 ### Feedback
@@ -488,8 +489,12 @@ Only the owner reads it.
   edge, then the colour, then the picture: the edge is cream paper, or in Modern white in the light
   theme and dark grey in the dark one.
   `TokenFace` is the same token in panels and lists.
-- **A picture that sticks out** of its token does so at the top, and at the sides to the middle of the colour. It is stored cut to
-  that shape and not square, and that alone says so: no field to keep in step. Only a see-through picture offers it, when it is picked. Pressing a token
+- **A picture that sticks out** of its token does so at the top, and at the sides to the middle of the colour. A see-through
+  picture is stored whole with its `cutOut`: where its figure is, measured once in the browser, and how far
+  it stands out, so the switch and slider change it at any time without a new file. A new picture always
+  sends its own, as an old one would not fit it. A picture without a `cutOut` is one without a
+  see-through background or from before this: not square, it was cut to stick out, and the form can still
+  change it, but what was cut off at the bottom only comes back with the file. Pressing a token
   still goes by its circle, so a head never takes a press meant for what is behind it.
 - **Styles** are Modern and Medieval. Fantasy and Forest wait until Medieval has been tried at the
   table.

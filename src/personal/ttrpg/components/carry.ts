@@ -6,7 +6,7 @@ import type { PropPicture, Token } from '../types';
  * What a monster dragged toward the map looks like there, see setGhost in map/view.ts, or the
  * picture of a prop dragged from the library, see setPropGhost.
  */
-export type Carried = Pick<Token, 'name' | 'color' | 'avatar' | 'size'> | PropPicture;
+export type Carried = Pick<Token, 'name' | 'color' | 'avatar' | 'cutOut' | 'size'> | PropPicture;
 
 let carried: Carried | null = null;
 let blank: HTMLImageElement | null = null;

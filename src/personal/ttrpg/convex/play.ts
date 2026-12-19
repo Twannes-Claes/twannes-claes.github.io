@@ -5,6 +5,7 @@ import type { Decal, Draft, Drawing, Grid, Initiative, PlayerFight, Point, Scena
 import { cleanConditions, isSave } from '../content/conditions';
 import { capitalised, listName, maxPlayers, tokenName } from '../content/limits';
 import { colourPattern, defaultAccent } from '../map/colours';
+import { cleanCutOut } from '../map/cutOut';
 import { maxDrawingPoints, maxDrawings, penWidths } from '../map/drawings';
 import { distance } from '../map/geometry';
 import { cleanStats, conditionsAt, downedPool, hitOn, mayHurt, restedOn, withoutNumbers, withoutSaves } from '../map/health';
@@ -25,7 +26,7 @@ import { clearRolls } from './dice';
 import { clearHitLog, logHit, standing } from './hitLog';
 import { limit, spend } from './limits';
 import { claimLoot, releaseLoot } from './loot';
-import { bloodSettingsValidator, conditionValidator, fogSettingsValidator, initiativeValidator, markKindValidator, sizeValidator } from './schema';
+import { bloodSettingsValidator, conditionValidator, cutOutValidator, fogSettingsValidator, initiativeValidator, markKindValidator, sizeValidator } from './schema';
 import { dropSession } from './sessions';
 import { refreshSight, shownTo, tokensOf, tokensOn } from './sight';
 import { bringCompanions, controllerOf, dropSummonsOf, summonsOf } from './summons';
@@ -409,7 +410,7 @@ export const tokens = query({
 /** A token as the host's screen gets it, everything but its storage and bookkeeping. */
 export function tokenOf(doc: Doc<'tokens'>): Token
 {
-    const { kind, name, color, size, speed, avatar, x, y, path, movedAt, hidden, tray, conditions, elevation, aura } = doc;
+    const { kind, name, color, size, speed, avatar, cutOut, x, y, path, movedAt, hidden, tray, conditions, elevation, aura } = doc;
     const { hp, maxHp, tempHp, ac, perception, initiative, downs, presetId } = doc;
 
     return {
@@ -421,6 +422,7 @@ export function tokenOf(doc: Doc<'tokens'>): Token
         size,
         speed,
         avatar,
+        cutOut,
         x,
         y,
         path,
@@ -550,16 +552,16 @@ export function mapped(doc: Doc<'tokens'>)
 }
 
 /**
- * A token's name, ring and size. A new size moves it to the nearest room for its new footprint, or
+ * A token's name, ring and size, and how its picture sticks out when that changed. A new size moves it to the nearest room for its new footprint, or
  * grows it where it stands, see resizedSpot in map/spawn.ts. Its companions share its ring, and the
  * loot says its name.
  */
-export async function showLook(ctx: MutationCtx, token: Doc<'tokens'>, { name, color, size }: Pick<Token, 'name' | 'color' | 'size'>)
+export async function showLook(ctx: MutationCtx, token: Doc<'tokens'>, { name, color, size, cutOut }: Pick<Token, 'name' | 'color' | 'size' | 'cutOut'>)
 {
     const scenario = size !== token.size ? await scenarioOf(ctx, token.sessionId, token.scenarioId) : null;
     const at = scenario ? resizedSpot(scenario, mapped(token), size, (await tokensOn(ctx, token.sessionId, token.scenarioId)).map(mapped)) : null;
 
-    await ctx.db.patch('tokens', token._id, { name, color, size, ...at });
+    await ctx.db.patch('tokens', token._id, { name, color, size, ...(cutOut && { cutOut }), ...at });
 
     if (scenario)
         await refreshSight(ctx, token.sessionId, scenario);
@@ -578,12 +580,12 @@ export async function showLook(ctx: MutationCtx, token: Doc<'tokens'>, { name, c
  * other tables, see changeCharacter in characters.ts.
  */
 export const setLook = mutation({
-    args: { sessionId: v.id('sessions'), name: v.string(), color: v.string(), size: sizeValidator },
-    handler: async (ctx, { sessionId, name, color, size }) =>
+    args: { sessionId: v.id('sessions'), name: v.string(), color: v.string(), size: sizeValidator, cutOut: v.optional(cutOutValidator) },
+    handler: async (ctx, { sessionId, name, color, size, cutOut }) =>
     {
         const userId = await requireUser(ctx);
         const own = await ownToken(ctx, sessionId, userId);
-        const look = { name: tokenName(name), color, size };
+        const look = { name: tokenName(name), color, size, ...cleanCutOut(cutOut) };
 
         if (!own)
             throw new ConvexError('Join the table first.');
@@ -677,7 +679,7 @@ export const check = mutation({
         for (const player of players)
         {
             if (await takeable(ctx, player))
-                open.push({ id: player._id, name: capitalised(player.name), color: player.color, avatar: player.avatar });
+                open.push({ id: player._id, name: capitalised(player.name), color: player.color, avatar: player.avatar, cutOut: player.cutOut });
 
         }
 
@@ -778,7 +780,7 @@ export const join = mutation({
 
         // Signed in with Discord, the character is kept for next time, picture and all.
         const saved = await saveCharacter(ctx, userId, characterId, { name: character, color, size, maxHp: stats.maxHp, ac: stats.ac, perception: stats.perception, initiative: stats.initiative });
-        const kept = saved ? { characterId: saved._id, ...(saved.avatar ? { avatar: saved.avatar } : {}) } : {};
+        const kept = saved ? { characterId: saved._id, ...(saved.avatar ? { avatar: saved.avatar, cutOut: saved.cutOut } : {}) } : {};
         const existing = await ownToken(ctx, sessionId, userId);
 
         if (existing)
@@ -843,8 +845,8 @@ export const join = mutation({
  * pictures.ts.
  */
 export const keepAvatar = internalMutation({
-    args: { sessionId: v.id('sessions'), userId: v.id('users'), storageId: v.id('_storage'), tokenId: v.optional(v.string()) },
-    handler: async (ctx, { sessionId, userId, storageId, tokenId }) =>
+    args: { sessionId: v.id('sessions'), userId: v.id('users'), storageId: v.id('_storage'), tokenId: v.optional(v.string()), cutOut: v.optional(cutOutValidator) },
+    handler: async (ctx, { sessionId, userId, storageId, tokenId, cutOut }) =>
     {
         const own = await ownToken(ctx, sessionId, userId);
         const summonId = tokenId ? ctx.db.normalizeId('tokens', tokenId) : null;
@@ -871,10 +873,12 @@ export const keepAvatar = internalMutation({
         const characterId = companion?.characterId ?? token.characterId;
         const character = characterId ? await ctx.db.get('characters', characterId) : null;
 
-        if (character)
-            await changePicture(ctx, character, companion, storageId, avatar);
+        const picture = { avatar, cutOut: cleanCutOut(cutOut).cutOut };
 
-        await ctx.db.patch('tokens', token._id, { avatar, avatarId: character ? undefined : storageId });
+        if (character)
+            await changePicture(ctx, character, companion, storageId, picture);
+
+        await ctx.db.patch('tokens', token._id, { ...picture, avatarId: character ? undefined : storageId });
 
         return 'kept';
     },

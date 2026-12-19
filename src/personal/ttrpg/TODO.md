@@ -4,7 +4,7 @@ Tavrn is the app, `ttrpg` its folder and `/tavrn` its address.
 
 What is still to build, in order. A built item leaves this list, and the rules it adds go in
 [PLAN.md](PLAN.md). Start one with `/feature` and its number. A new item takes the next free
-number: 101.
+number: 102.
 
 ## Before prod
 
@@ -20,16 +20,6 @@ to Tavern as they are.
 **51. A clean database.** Before the first prod deploy, go through every table and file on dev
 and decide what moves over: no test sessions, test players, demo uploads, old feedback, expired
 sign-ins or files nothing points at. Prod starts with only what a real table needs.
-
-## After prod
-
-**98. Spell sounds.** Each element gets its own short sound when its effect plays, the ones made for
-the trailer, which the user liked: a low roar for fire, quick glassy bells going up for frost, crackles
-for lightning, rising bubbles for acid and a bright chord for radiant. They are made in code, filtered
-noise and sine tones, so there is no file to download or license. The recipes are in the trailer's
-`music.mjs`, in the user's Videos folder, outside the repo. Built-in quick sounds were left out
-before, see Music in PLAN.md, but these belong to the effect. Still to decide: which screens play them,
-and where to turn them off.
 
 ## Maybe later, very optional
 

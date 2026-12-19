@@ -172,8 +172,8 @@ export function SummonList({ sessionId, system, color }: SummonListProps)
                                     start={summon}
                                     character={false}
                                     ring={color}
-                                    onSave={({ name, size, maxHp, ac }) =>
-                                        editSummon({ tokenId: summon.id as Id<'tokens'>, name, size, maxHp, ac }).then(() => ({ session: sessionId, token: summon.id }))}
+                                    onSave={({ name, size, maxHp, ac, cutOut }) =>
+                                        editSummon({ tokenId: summon.id as Id<'tokens'>, name, size, maxHp, ac, cutOut }).then(() => ({ session: sessionId, token: summon.id }))}
                                     onDone={() => setEditing(null)}
                                 />
                             </Swap>

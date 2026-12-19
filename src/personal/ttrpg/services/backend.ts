@@ -1,7 +1,7 @@
 import { ConvexReactClient } from 'convex/react';
 import { ConvexError } from 'convex/values';
 
-import type { Store } from '../types';
+import type { CutOut, Store } from '../types';
 
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
@@ -103,14 +103,14 @@ async function post(address: string, blob: Blob): Promise<Id<'_storage'>>
  */
 export async function uploadAvatar(
     to: { session: string; token?: string } | { character: string } | { companion: string },
-    picture: Blob,
+    { blob, cutOut }: { blob: Blob; cutOut: CutOut | null },
     authToken: string | null,
 ): Promise<boolean>
 {
-    const response = await fetch(`${siteUrl}/avatar?${new URLSearchParams(to).toString()}`, {
+    const response = await fetch(`${siteUrl}/avatar?${new URLSearchParams({ ...to, ...(cutOut && { cutOut: JSON.stringify(cutOut) }) }).toString()}`, {
         method: 'POST',
-        headers: { 'Authorization': `Bearer ${authToken ?? ''}`, 'Content-Type': picture.type },
-        body: picture,
+        headers: { 'Authorization': `Bearer ${authToken ?? ''}`, 'Content-Type': blob.type },
+        body: blob,
     });
 
     if (response.status === 413 || response.status === 415 || response.status === 422)

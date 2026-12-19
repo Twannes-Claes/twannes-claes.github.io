@@ -54,7 +54,7 @@ export function YourCharacter({ sessionId, token, system }: YourCharacterProps)
                         start={token}
                         character
                         numberless
-                        onSave={({ name, color, size }) => saveLook({ sessionId, name, color, size }).then(() => ({ session: sessionId }))}
+                        onSave={({ name, color, size, cutOut }) => saveLook({ sessionId, name, color, size, cutOut }).then(() => ({ session: sessionId }))}
                         onDone={() => setChanging(false)}
                     />
                 </Swap>

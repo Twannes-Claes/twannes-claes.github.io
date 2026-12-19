@@ -15,6 +15,7 @@ import {
     statsOf,
 } from '../content/statBlocks.ts';
 import { cutOutBox } from '../services/images.ts';
+import { bakedCutOut, cleanCutOut, fitOut, placed, tallest } from './cutOut.ts';
 
 import { toScreen, toWorld, zoomAt } from './camera.ts';
 import { createExplored, fogIsOff, markSeen, packedFlag, packSeen, wasSeen } from './fog.ts';
@@ -1502,4 +1503,17 @@ assert.deepEqual(
     assert.deepEqual(cutOutBox(pixels, 5), { left: 1, top: 1, width: 3, height: 2 });
     assert.equal(cutOutBox(new Uint8ClampedArray(5 * 4 * 4).fill(255), 5), null);
     assert.equal(cutOutBox(new Uint8ClampedArray(5 * 4 * 4), 5), null);
+
+    // A figure stands on the hole's bottom, its middle over the hole's, whatever is empty around it.
+    const figure = { out: 1.5, width: 0.4, height: 0.5, below: 0.25, aside: 0.1 };
+    const at = placed(figure);
+
+    assert.ok(Math.abs(at.top + at.height * 0.75 - 1) < 1e-9);
+    assert.ok(Math.abs(at.middle + at.height * 0.1) < 1e-9);
+    assert.ok(Math.abs(at.height * 0.5 - 3) < 1e-9);
+    assert.equal(fitOut(bakedCutOut), 1.14);
+    assert.equal(fitOut({ ...figure, width: 0.1 }), 1.35);
+    assert.deepEqual(cleanCutOut(undefined), {});
+    assert.deepEqual(cleanCutOut(figure), { cutOut: figure });
+    assert.deepEqual(cleanCutOut({ out: 99, width: NaN, height: -1, below: Infinity, aside: -99 }), { cutOut: { out: tallest, width: 0.001, height: 0.001, below: 1, aside: -10 } });
 }

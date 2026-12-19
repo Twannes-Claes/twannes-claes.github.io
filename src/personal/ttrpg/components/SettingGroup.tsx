@@ -95,13 +95,14 @@ interface SwitchRowProps extends RowLabelProps
 {
     on: boolean;
     onChange: (on: boolean) => void;
+    disabled?: boolean;
 }
 
 /** A setting that is on or off: the whole row is the switch, with its knob on the right. */
-export function SwitchRow({ label, icon, hint, on, onChange }: SwitchRowProps)
+export function SwitchRow({ label, icon, hint, on, onChange, disabled }: SwitchRowProps)
 {
     return (
-        <button type="button" role="switch" aria-checked={on} className="ttrpg-group__row ttrpg-group__row--switch" onClick={() => onChange(!on)}>
+        <button type="button" role="switch" aria-checked={on} className="ttrpg-group__row ttrpg-group__row--switch" disabled={disabled} onClick={() => onChange(!on)}>
             <RowLabel label={label} icon={icon} hint={hint} />
             <span className="ttrpg-switch" aria-hidden="true" />
         </button>

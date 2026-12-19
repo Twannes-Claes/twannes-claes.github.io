@@ -36,10 +36,10 @@ export function PresetDialog({ preset, onSave, onRemove, onClose }: PresetDialog
     const [markdown, setMarkdown] = useState(preset.markdown);
     const [downs, setDowns] = useState(preset.downs);
     const [color, setColor] = useState(preset.color);
-    const picture = usePicture();
+    const picture = usePicture(preset);
     const [busy, setBusy] = useState(false);
     const saved = 'id' in preset;
-    const edited = markdown !== preset.markdown || downs !== preset.downs || color !== preset.color || picture.picked !== null;
+    const edited = markdown !== preset.markdown || downs !== preset.downs || color !== preset.color || picture.picked !== null || picture.changed !== undefined;
     const name = statsOf(markdown).name;
 
     useEffect(() => dialog.current?.showModal(), []);
@@ -112,7 +112,7 @@ export function PresetDialog({ preset, onSave, onRemove, onClose }: PresetDialog
                 </span>
             </header>
             <div className="ttrpg-preset__look">
-                <TokenFace name={name || '?'} color={color} avatar={picture.picked?.src ?? preset.avatar} />
+                <TokenFace name={name || '?'} color={color} avatar={picture.src} cutOut={picture.cutOut ?? undefined} />
                 <label className="ttrpg-segment">
                     <FontAwesomeIcon icon={faImage} />
                     <span>{picture.picked?.file.name ?? (preset.avatar ? 'Replace the picture' : 'Choose a picture')}</span>
@@ -157,7 +157,7 @@ export function PresetDialog({ preset, onSave, onRemove, onClose }: PresetDialog
                     className="ttrpg-segment ttrpg-segment--confirm"
                     // A new one saves as it is too, so the template can be kept to fill in later.
                     disabled={busy || (saved && !edited)}
-                    onClick={() => run(picture.blob().then((blob) => onSave({ name, markdown, downs, color }, blob)))}
+                    onClick={() => run(picture.ready().then((made) => onSave({ name, markdown, downs, color, cutOut: made ? (made.cutOut ?? undefined) : picture.changed }, made?.blob ?? null)))}
                 >
                     <FontAwesomeIcon icon={faFloppyDisk} />
                     {busy ? 'Saving' : 'Save'}

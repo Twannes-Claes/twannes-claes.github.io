@@ -1,6 +1,8 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { httpRouter } from 'convex/server';
 
+import type { CutOut } from '../types';
+
 import { internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { httpAction } from './_generated/server';
@@ -43,6 +45,9 @@ http.route({
         const characterId = searchParams.get('character') ?? undefined;
         const companionId = searchParams.get('companion') ?? undefined;
 
+        // How it can stick out, see CutOut in types.ts. Its shape is checked by the mutation below.
+        const cutOut = await new Response(searchParams.get('cutOut') ?? 'null').json().catch(() => null) as CutOut | null ?? undefined;
+
         if (!userId)
             return answer(401);
 
@@ -66,8 +71,8 @@ http.route({
 
         const storageId = await ctx.storage.store(picture);
         const keep = sessionId
-            ? ctx.runMutation(internal.play.keepAvatar, { sessionId: sessionId as Id<'sessions'>, userId, storageId, tokenId })
-            : ctx.runMutation(internal.characters.keepPicture, { userId, storageId, characterId, companionId });
+            ? ctx.runMutation(internal.play.keepAvatar, { sessionId: sessionId as Id<'sessions'>, userId, storageId, tokenId, cutOut })
+            : ctx.runMutation(internal.characters.keepPicture, { userId, storageId, characterId, companionId, cutOut });
         const result = await keep
             .catch(async () =>
             {

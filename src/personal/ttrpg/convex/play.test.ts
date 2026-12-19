@@ -1457,6 +1457,46 @@ describe('a character at the table', () =>
         expect(seen.size).toBe(4);
     });
 
+    test('how far a picture sticks out follows it both ways, without a new file, until one is picked', async () =>
+    {
+        const at = await table();
+        const { carolAs, characterId, carolToken, wolf, join } = await hurtVex(at);
+        const companionId = (await at.tokenAt(wolf))?.companionId;
+        const cutOut = { out: 0, width: 0.5, height: 1, below: 0, aside: 0 };
+        const sent = encodeURIComponent(JSON.stringify(cutOut));
+        const saved = async () => (await carolAs.query(api.characters.mine, {}))?.[0];
+        const wolfStats = { name: 'Wolf', size: 'medium' as const, maxHp: 11, ac: 13 };
+
+        expect((await post(carolAs, `character=${characterId}&cutOut=${sent}`)).status).toBe(204);
+        expect((await post(carolAs, `session=${at.sessionId}&token=${wolf}&cutOut=${sent}`)).status).toBe(204);
+        expect(await at.tokenAt(carolToken)).toMatchObject({ cutOut });
+        expect((await saved())?.companions[0]).toMatchObject({ cutOut });
+
+        const kept = await files(at.t);
+
+        // From the main menu to the table, then back, past what the slider goes to.
+        await carolAs.mutation(api.characters.save, { ...vex, characterId, cutOut: { ...cutOut, out: 1.2 } });
+        expect((await at.tokenAt(carolToken))?.cutOut?.out).toBe(1.2);
+        await carolAs.mutation(api.play.setLook, { sessionId: at.sessionId, name: 'Vex', color: vex.color, size: 'medium', cutOut: { ...cutOut, out: 50 } });
+        expect((await saved())?.cutOut?.out).toBe(1.5);
+
+        await carolAs.mutation(api.characters.saveCompanion, { ...wolfStats, characterId, companionId, cutOut: { ...cutOut, out: 1.1 } });
+        expect((await at.tokenAt(wolf))?.cutOut?.out).toBe(1.1);
+        await carolAs.mutation(api.summons.edit, { ...wolfStats, tokenId: wolf, cutOut: { ...cutOut, out: 1.3 } });
+        expect((await saved())?.companions[0].cutOut?.out).toBe(1.3);
+
+        // A save that does not name it leaves it be, as does joining again.
+        await carolAs.mutation(api.characters.save, { ...vex, characterId });
+        await join();
+        expect((await at.tokenAt(carolToken))?.cutOut?.out).toBe(1.5);
+        expect(await files(at.t)).toEqual(kept);
+
+        // A new picture without a see-through background has none.
+        expect((await post(carolAs, `session=${at.sessionId}`)).status).toBe(204);
+        expect((await at.tokenAt(carolToken))?.cutOut).toBeUndefined();
+        expect((await saved())?.cutOut).toBeUndefined();
+    });
+
     test('a companion deleted in the main menu, or with its character, stays at the table without its picture', async () =>
     {
         for (const whole of [false, true])

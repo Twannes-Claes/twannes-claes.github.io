@@ -1,9 +1,10 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 
-import type { CreatureSize } from '../types';
+import type { CreatureSize, CutOut } from '../types';
 import { byName, capitalised, maxCharacters, maxSummons, tokenName } from '../content/limits';
 import { colourPattern } from '../map/colours';
+import { cleanCutOut } from '../map/cutOut';
 import { cleanStats } from '../map/health';
 
 import type { Doc, Id } from './_generated/dataModel';
@@ -13,7 +14,7 @@ import { limit } from './limits';
 import { clearNotes } from './notes';
 import { storedPicture } from './pictures';
 import { maxAvatarBytes, showLook } from './play';
-import { sizeValidator } from './schema';
+import { cutOutValidator, sizeValidator } from './schema';
 import { summonsOf } from './summons';
 import { dropFile } from './usage';
 
@@ -34,6 +35,8 @@ interface CharacterFields
     ac: number;
     perception: number;
     initiative?: number;
+    /** Only when changed, for the picture it already has. */
+    cutOut?: CutOut;
 }
 
 /** The signed-in player's characters, by name. Null for an anonymous player, who keeps none. */
@@ -52,14 +55,14 @@ export const mine = query({
             .take(maxCharacters);
 
         const withCompanions = await Promise.all(
-            characters.map(async ({ _id, name, color, size, maxHp, ac, perception, initiative, avatar }) =>
+            characters.map(async ({ _id, name, color, size, maxHp, ac, perception, initiative, avatar, cutOut }) =>
             {
                 const companions = await ctx.db
                     .query('companions')
                     .withIndex('by_characterId', (q) => q.eq('characterId', _id))
                     .take(10);
 
-                return { id: _id, name: capitalised(name), color, size, maxHp, ac, perception, initiative, avatar, companions: companions.map((c) => ({ id: c._id, name: capitalised(c.name), size: c.size, maxHp: c.maxHp, ac: c.ac, avatar: c.avatar })) };
+                return { id: _id, name: capitalised(name), color, size, maxHp, ac, perception, initiative, avatar, cutOut, companions: companions.map((c) => ({ id: c._id, name: capitalised(c.name), size: c.size, maxHp: c.maxHp, ac: c.ac, avatar: c.avatar, cutOut: c.cutOut })) };
             }),
         );
 
@@ -91,12 +94,12 @@ export async function changeCharacter(ctx: MutationCtx, character: Doc<'characte
     await ctx.db.patch('characters', character._id, fields);
 
     for (const token of await tokensAs(ctx, character._id))
-        await showLook(ctx, token, { name, color, size });
+        await showLook(ctx, token, { name, color, size, cutOut: fields.cutOut });
 
 }
 
 /** A stored picture becomes a character's, or its companion's, on every token of it. The old file goes. */
-export async function changePicture(ctx: MutationCtx, character: Doc<'characters'>, companion: Doc<'companions'> | null, storageId: Id<'_storage'>, avatar: string)
+export async function changePicture(ctx: MutationCtx, character: Doc<'characters'>, companion: Doc<'companions'> | null, storageId: Id<'_storage'>, picture: { avatar: string; cutOut: CutOut | undefined })
 {
     const old = (companion ?? character).avatarId;
 
@@ -104,12 +107,12 @@ export async function changePicture(ctx: MutationCtx, character: Doc<'characters
         await dropFile(ctx, old);
 
     if (companion)
-        await ctx.db.patch('companions', companion._id, { avatar, avatarId: storageId });
+        await ctx.db.patch('companions', companion._id, { ...picture, avatarId: storageId });
     else
-        await ctx.db.patch('characters', character._id, { avatar, avatarId: storageId });
+        await ctx.db.patch('characters', character._id, { ...picture, avatarId: storageId });
 
     for (const token of await tokensAs(ctx, character._id, companion?._id))
-        await ctx.db.patch('tokens', token._id, { avatar });
+        await ctx.db.patch('tokens', token._id, picture);
 
 }
 
@@ -120,7 +123,7 @@ export async function dropCompanion(ctx: MutationCtx, companion: Doc<'companions
         await dropFile(ctx, companion.avatarId);
 
     for (const token of await tokensAs(ctx, companion.characterId, companion._id))
-        await ctx.db.patch('tokens', token._id, { companionId: undefined, avatar: undefined });
+        await ctx.db.patch('tokens', token._id, { companionId: undefined, avatar: undefined, cutOut: undefined });
 
     await ctx.db.delete('companions', companion._id);
 }
@@ -186,7 +189,7 @@ export const remove = mutation({
             await dropCompanion(ctx, companion);
 
         for (const token of await tokensAs(ctx, characterId))
-            await ctx.db.patch('tokens', token._id, { characterId: undefined, avatar: token.avatarId ? token.avatar : undefined });
+            await ctx.db.patch('tokens', token._id, { characterId: undefined, ...(token.avatarId ? {} : { avatar: undefined, cutOut: undefined }) });
 
         return null;
     },
@@ -225,8 +228,9 @@ export const save = mutation({
         ac: v.number(),
         perception: v.number(),
         initiative: v.optional(v.number()),
+        cutOut: v.optional(cutOutValidator),
     },
-    handler: async (ctx, { characterId, name, color, size, maxHp, ac, perception, initiative }) =>
+    handler: async (ctx, { characterId, name, color, size, maxHp, ac, perception, initiative, cutOut }) =>
     {
         const userId = await requireAccount(ctx);
         const stats = cleanStats({ hp: maxHp, maxHp, tempHp: 0, ac, perception, initiative });
@@ -239,7 +243,7 @@ export const save = mutation({
         if (characterId)
             await ownCharacter(ctx, userId, characterId);
 
-        const saved = await saveCharacter(ctx, userId, characterId, { name: cleanName(name), color, size, maxHp: stats.maxHp, ac: stats.ac, perception: stats.perception, initiative: stats.initiative });
+        const saved = await saveCharacter(ctx, userId, characterId, { name: cleanName(name), color, size, maxHp: stats.maxHp, ac: stats.ac, perception: stats.perception, initiative: stats.initiative, ...cleanCutOut(cutOut) });
 
         if (!saved)
             throw new ConvexError(`You can keep ${maxCharacters} characters at most.`);
@@ -257,8 +261,9 @@ export const saveCompanion = mutation({
         size: sizeValidator,
         maxHp: v.number(),
         ac: v.number(),
+        cutOut: v.optional(cutOutValidator),
     },
-    handler: async (ctx, { characterId, companionId, name, size, maxHp, ac }) =>
+    handler: async (ctx, { characterId, companionId, name, size, maxHp, ac, cutOut }) =>
     {
         const userId = await requireAccount(ctx);
 
@@ -266,7 +271,7 @@ export const saveCompanion = mutation({
         await limit(ctx, userId, 'make');
 
         const stats = cleanStats({ hp: maxHp, maxHp, tempHp: 0, ac, perception: 10 });
-        const fields = { name: cleanName(name), size, maxHp: stats.maxHp, ac: stats.ac };
+        const fields = { name: cleanName(name), size, maxHp: stats.maxHp, ac: stats.ac, ...cleanCutOut(cutOut) };
 
         if (companionId)
         {
@@ -278,7 +283,7 @@ export const saveCompanion = mutation({
             await ctx.db.patch('companions', companionId, fields);
 
             for (const token of await tokensAs(ctx, characterId, companionId))
-                await showLook(ctx, token, { name: fields.name, color: token.color, size });
+                await showLook(ctx, token, { ...fields, color: token.color });
 
             return companionId;
         }
@@ -319,8 +324,8 @@ export const removeCompanion = mutation({
  * Deletes the file when it cannot be kept, and the old picture when it can.
  */
 export const keepPicture = internalMutation({
-    args: { userId: v.id('users'), storageId: v.id('_storage'), characterId: v.optional(v.string()), companionId: v.optional(v.string()) },
-    handler: async (ctx, { userId, storageId, characterId, companionId }) =>
+    args: { userId: v.id('users'), storageId: v.id('_storage'), characterId: v.optional(v.string()), companionId: v.optional(v.string()), cutOut: v.optional(cutOutValidator) },
+    handler: async (ctx, { userId, storageId, characterId, companionId, cutOut }) =>
     {
         const companionKey = companionId ? ctx.db.normalizeId('companions', companionId) : null;
         const companion = companionKey ? await ctx.db.get('companions', companionKey) : null;
@@ -340,7 +345,7 @@ export const keepPicture = internalMutation({
         if (!avatar)
             return 'refused';
 
-        await changePicture(ctx, character, companion, storageId, avatar);
+        await changePicture(ctx, character, companion, storageId, { avatar, cutOut: cleanCutOut(cutOut).cutOut });
 
         return 'kept';
     },

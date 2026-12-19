@@ -1155,6 +1155,12 @@ html:has(.ttrpg[data-theme='light']) {
 .ttrpg-group__row--switch {
     width: 100%;
     cursor: pointer;
+    transition: opacity var(--ttrpg-quick) var(--ttrpg-ease);
+}
+
+.ttrpg-group__row--switch:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 /* An on or off knob, lit in the accent when on. */
@@ -1588,7 +1594,7 @@ html:has(.ttrpg[data-theme='light']) {
     gap: 0.35rem;
     aspect-ratio: auto;
     /* Room above the face for a picture that sticks out. */
-    padding: 0.9rem 0.4rem 0.45rem;
+    padding: 1.5rem 0.4rem 0.45rem;
     cursor: grab;
 }
 
@@ -1643,17 +1649,29 @@ html:has(.ttrpg[data-theme='light']) {
     left: 0;
     width: 100%;
     max-width: none;
-    height: auto;
+    height: 100%;
+    object-fit: cover;
     border-radius: 50%;
     /* A drag carries the tile, not the picture on its own. */
     pointer-events: none;
 }
 
-/* Already cut to the round, see toAvatar in services/images.ts. */
+/* Already cut to the round, see bakedCutOut in map/cutOut.ts. */
 .ttrpg-face--out img {
     left: -7%;
     width: 114%;
+    height: auto;
     border-radius: 0;
+}
+
+/* Around the hole, which a picture that sticks out runs over, see map/cutOut.ts. */
+.ttrpg-face svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
 }
 
 /* The open map's tray of monsters made ready, bottom left on the editing side, see Tray.tsx. Its
@@ -3249,6 +3267,17 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     padding-block: 0.65rem;
 }
 
+/* A companion changed in its list looks like the character's own form: as far from the edge, and its
+   rows in their well again. */
+.ttrpg-rows .ttrpg-piece-form {
+    padding: 8px;
+}
+
+.ttrpg-rows .ttrpg-piece-form > .ttrpg-group__card {
+    padding-inline: 0.75rem;
+    background: var(--ttrpg-well);
+}
+
 /* Right after the rows, the buttons' line closes the last one, so that sits midway between two lines:
    the form's gap and the card's own padding go. */
 .ttrpg-piece-form > .ttrpg-group__card + .ttrpg-popover__foot {
@@ -3304,7 +3333,7 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     display: grid;
     place-items: center;
     /* Room for a picture that sticks out. */
-    padding-top: 1rem;
+    padding-top: 2rem;
 }
 
 .ttrpg-piece-form__portrait .ttrpg-face {
@@ -3829,7 +3858,8 @@ details[open]::details-content {
     gap: inherit;
     min-height: 0;
     overflow: clip;
-    overflow-clip-margin: 6px;
+    /* Room for a focus ring, and for a picture that sticks out of its token in a top row. */
+    overflow-clip-margin: 12px;
 }
 
 /* Hidden only once folded, and shown at once, so a field in it can take focus. */

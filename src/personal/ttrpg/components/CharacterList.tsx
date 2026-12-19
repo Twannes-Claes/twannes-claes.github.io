@@ -5,7 +5,7 @@ import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useActionState, useRef, useState, type FormEvent } from 'react';
 
-import type { CreatureSize } from '../types';
+import type { CreatureSize, CutOut } from '../types';
 
 import { maxCharacters, maxSummons } from '../content/limits';
 import { api } from '../convex/_generated/api';
@@ -36,6 +36,7 @@ interface Piece
     perception?: number;
     initiative?: number;
     avatar?: string;
+    cutOut?: CutOut;
 }
 
 interface Fields
@@ -48,6 +49,8 @@ interface Fields
     perception: number;
     /** Only a character's, left out when not filled in. */
     initiative?: number;
+    /** Only when changed without a new picture, which takes its own along. */
+    cutOut?: CutOut;
 }
 
 /** A companion made with a new character, saved once the character exists. */
@@ -88,7 +91,7 @@ const steps = ['Look', 'Numbers', 'Companions'];
 export function PieceForm({ title, start, character, ring, onSave, onDone, joining, numberless }: PieceFormProps)
 {
     const authToken = useAuthToken();
-    const picture = usePicture();
+    const picture = usePicture(start);
     const [size, setSize] = useState<CreatureSize>(start.size ?? 'medium');
     const [color, setColor] = useState(start.color ?? ringColours[0]);
     // Kept as typed, so the picture ring of the next step shows its first letter.
@@ -146,15 +149,16 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
             ac: Number(form.get('ac')),
             perception: Number(form.get('perception') ?? 10),
             ...(initiative === '' ? {} : { initiative: Number(initiative) }),
+            ...(picture.changed && { cutOut: picture.changed }),
         };
 
-        return picture.blob().then(
-            (blob) =>
+        return picture.ready().then(
+            (made) =>
                 // One filled in but not added yet goes along too, as Join was meant for it as well.
                 onSave(fields, drafting && drafted ? [...companions, asCompanion()] : companions)
                     .then(async (to) =>
                     {
-                        if (blob && !(await uploadAvatar(to, blob, authToken)))
+                        if (made && !(await uploadAvatar(to, made, authToken)))
                             return notify('That picture was refused. Pick another one.');
 
                         onDone();
@@ -165,7 +169,7 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
 
     const portrait = (
         <div className="ttrpg-piece-form__portrait">
-            <PicturePicker name={name} color={character ? color : (ring ?? ringColours[0])} avatar={start.avatar} picture={picture} />
+            <PicturePicker name={name} color={character ? color : (ring ?? ringColours[0])} picture={picture} />
         </div>
     );
     const look = (
@@ -479,8 +483,8 @@ export function CharacterList({ onJoin }: { onJoin?: (character: Character) => P
                                                 start={companion}
                                                 character={false}
                                                 ring={character.color}
-                                                onSave={({ name, size, maxHp, ac }) =>
-                                                    saveCompanion({ characterId: character.id, companionId: companion.id, name, size, maxHp, ac }).then((id) => ({ companion: id }))
+                                                onSave={({ name, size, maxHp, ac, cutOut }) =>
+                                                    saveCompanion({ characterId: character.id, companionId: companion.id, name, size, maxHp, ac, cutOut }).then((id) => ({ companion: id }))
                                                 }
                                                 onDone={done}
                                             />

@@ -3,6 +3,7 @@ import { ConvexError, v } from 'convex/values';
 
 import type { Token } from '../types';
 import { maxSummons, tokenName } from '../content/limits';
+import { cleanCutOut } from '../map/cutOut';
 import { cleanStats } from '../map/health';
 import { spawnSpots } from '../map/spawn';
 
@@ -12,7 +13,7 @@ import { requireUser } from './access';
 import { dropCompanion } from './characters';
 import { limit } from './limits';
 import { dropDraftOf, dropToken, ownToken, requireTurn, scenarioOf, sessionOf, showLook, tokenOf } from './play';
-import { sizeValidator } from './schema';
+import { cutOutValidator, sizeValidator } from './schema';
 import { refreshSight, tokensOn } from './sight';
 
 /*
@@ -71,6 +72,7 @@ export async function bringCompanions(ctx: MutationCtx, owner: Doc<'tokens'>, ch
             size: companion.size,
             speed: 30,
             avatar: companion.avatar,
+            cutOut: companion.cutOut,
             scenarioId: owner.scenarioId,
             x: owner.x,
             y: owner.y,
@@ -230,12 +232,12 @@ export const resummon = mutation({
 });
 
 /**
- * A player changes a summon as they level up: its name, max HP and AC, on their saved character
+ * A player changes a summon as they level up: its look, max HP and AC, on their saved character
  * too. Its HP stays, never past the new max.
  */
 export const edit = mutation({
-    args: { tokenId: v.id('tokens'), name: v.string(), size: sizeValidator, maxHp: v.number(), ac: v.number() },
-    handler: async (ctx, { tokenId, name, size, maxHp, ac }) =>
+    args: { tokenId: v.id('tokens'), name: v.string(), size: sizeValidator, maxHp: v.number(), ac: v.number(), cutOut: v.optional(cutOutValidator) },
+    handler: async (ctx, { tokenId, name, size, maxHp, ac, cutOut }) =>
     {
         const userId = await requireUser(ctx);
         const summon = await ctx.db.get('tokens', tokenId);
@@ -250,11 +252,13 @@ export const edit = mutation({
 
         const stats = cleanStats({ hp: summon.hp ?? maxHp, maxHp, tempHp: summon.tempHp ?? 0, ac, perception: summon.perception ?? 10 });
 
-        await showLook(ctx, summon, { name: renamed, color: summon.color, size });
+        const out = cleanCutOut(cutOut);
+
+        await showLook(ctx, summon, { name: renamed, color: summon.color, size, ...out });
         await ctx.db.patch('tokens', tokenId, stats);
 
         if (summon.companionId && (await ctx.db.get('companions', summon.companionId)))
-            await ctx.db.patch('companions', summon.companionId, { name: renamed, size, maxHp: stats.maxHp, ac: stats.ac });
+            await ctx.db.patch('companions', summon.companionId, { name: renamed, size, maxHp: stats.maxHp, ac: stats.ac, ...out });
 
         return null;
     },

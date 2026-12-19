@@ -250,7 +250,7 @@ export interface MapView
      * like it will be, over the cells it will take, on someone only with stack. Null once it leaves
      * the map or lands.
      */
-    setGhost: (ghost: { monster: Pick<Token, 'name' | 'color' | 'avatar' | 'size'>; at: Point; stack: boolean } | null) => void;
+    setGhost: (ghost: { monster: Pick<Token, 'name' | 'color' | 'avatar' | 'cutOut' | 'size'>; at: Point; stack: boolean } | null) => void;
     /** A prop dragged from the library, drawn where it would land. Null once it leaves or lands. */
     setPropGhost: (prop: Prop | null) => void;
     /** What killed monsters left on the map, see Decal. */
@@ -359,7 +359,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     /** The tokens picked with the Select tool in Edit, or null without it, see setSelection. */
     let selection: string[] | null = null;
     /** A monster dragged from the presets or the tray over the map, see setGhost. */
-    let ghost: { monster: Pick<Token, 'name' | 'color' | 'avatar' | 'size'>; at: Point; stack: boolean } | null = null;
+    let ghost: { monster: Pick<Token, 'name' | 'color' | 'avatar' | 'cutOut' | 'size'>; at: Point; stack: boolean } | null = null;
     /** A prop dragged from the library over the map, see setPropGhost. */
     let propGhost: Prop | null = null;
     /** A box being dragged on empty ground with the Select tool, in world pixels. */

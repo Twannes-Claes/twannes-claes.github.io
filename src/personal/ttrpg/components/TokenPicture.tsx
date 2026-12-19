@@ -1,41 +1,94 @@
-import { faCamera, faUpLong } from '@fortawesome/free-solid-svg-icons';
+import { faCamera, faTextHeight, faUpLong } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
+import type { CutOut } from '../types';
+
+import { fitOut, outline, placed, tallest } from '../map/cutOut';
 import { pictureSrc } from '../services/config';
 
+import { Slider } from './FogPanel';
 import { Fold } from './Fold';
 import { SwitchRow } from './SettingGroup';
 import type { TokenPicture } from './usePicture';
+
+/** A picture sticking out of its token, around the hole, see map/cutOut.ts. */
+function StandingPicture({ src, cutOut }: { src: string; cutOut: CutOut })
+{
+    const id = useId();
+    const { middle, top, height } = placed(cutOut);
+    // Wider than any picture that is this tall, so the height alone sizes it.
+    const width = height * 40;
+
+    return (
+        <svg viewBox="-1 -1 2 2">
+            <clipPath id={id}>
+                <path d={outline} />
+            </clipPath>
+            <g clipPath={`url(#${id})`}>
+                <image href={src} x={middle - width / 2} y={top} width={width} height={height} />
+            </g>
+        </svg>
+    );
+}
 
 interface TokenFaceProps
 {
     name: string;
     color: string;
     avatar?: string;
+    cutOut?: CutOut;
     small?: boolean;
 }
 
 /** A token as it looks on the map, see drawToken in map/render.ts: its picture, or its initial. */
-export function TokenFace({ name, color, avatar, small }: TokenFaceProps)
+export function TokenFace({ name, color, avatar, cutOut, small }: TokenFaceProps)
 {
-    // Only the loaded picture says whether it sticks out, see toAvatar in services/images.ts.
-    const [out, setOut] = useState(false);
+    // Without a saved figure only the loaded picture says whether it sticks out, see bakedCutOut in
+    // map/cutOut.ts.
+    const [baked, setBaked] = useState(false);
+    const src = avatar && pictureSrc(avatar);
 
     return (
-        <span className={`ttrpg-face${small ? ' ttrpg-face--small' : ''}${out ? ' ttrpg-face--out' : ''}`} style={{ borderColor: color, backgroundColor: `color-mix(in srgb, ${color} 35%, #1e1d1f)` }} aria-hidden="true">
-            {avatar ? <img src={pictureSrc(avatar)} alt="" onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => setOut(naturalHeight !== naturalWidth)} /> : name.charAt(0)}
+        <span className={`ttrpg-face${small ? ' ttrpg-face--small' : ''}${baked && !cutOut ? ' ttrpg-face--out' : ''}`} style={{ borderColor: color, backgroundColor: `color-mix(in srgb, ${color} 35%, #1e1d1f)` }} aria-hidden="true">
+            {!src && name.charAt(0)}
+            {src && cutOut && cutOut.out > 0 && <StandingPicture src={src} cutOut={cutOut} />}
+            {src && !(cutOut && cutOut.out > 0) && <img src={src} alt="" onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => setBaked(naturalHeight !== naturalWidth)} />}
         </span>
     );
 }
 
-/** Whether a picked picture sticks out of the token, only there for one that can. */
-export function StickOutRow({ picture }: { picture: TokenPicture })
+/** Whether a token's picture sticks out of it and how far, greyed out for one that cannot. */
+export function StickOutRow({ picture: { cutOut, stickOut } }: { picture: TokenPicture })
 {
+    const fit = cutOut ? fitOut(cutOut) : 1;
+    // A wide figure starts lower, as all of it shows then.
+    const lowest = Math.min(1, fit);
+    const out = cutOut?.out || fit;
+
     return (
-        <Fold open={picture.picked?.cutOut === true}>
-            <SwitchRow label="Stick out at the top" icon={faUpLong} on={picture.picked?.out === true} onChange={picture.stickOut} />
-        </Fold>
+        <>
+            <SwitchRow
+                label="Stick out at the top"
+                icon={faUpLong}
+                hint="For a picture with a see-through background"
+                on={cutOut !== null && cutOut.out > 0}
+                disabled={!cutOut}
+                onChange={(on) => stickOut(on ? fit : 0)}
+            />
+            <Fold open={cutOut !== null && cutOut.out > 0}>
+                <Slider
+                    label="How far"
+                    icon={faTextHeight}
+                    shown={`${Math.round(((out - lowest) / (tallest - lowest)) * 100)}%`}
+                    value={out}
+                    min={lowest}
+                    max={tallest}
+                    step={0.01}
+                    onChange={stickOut}
+                />
+            </Fold>
+        </>
     );
 }
 
@@ -43,20 +96,19 @@ interface PicturePickerProps
 {
     name: string;
     color: string;
-    avatar?: string;
     picture: TokenPicture;
 }
 
 /** The token itself as the button that picks its picture, showing what was picked. */
-export function PicturePicker({ name, color, avatar, picture }: PicturePickerProps)
+export function PicturePicker({ name, color, picture }: PicturePickerProps)
 {
     return (
         <label className="ttrpg-piece-form__picture" title="Choose a picture">
-            <TokenFace name={name} color={color} avatar={picture.picked?.src ?? avatar} />
+            <TokenFace name={name} color={color} avatar={picture.src} cutOut={picture.cutOut ?? undefined} />
             <span className="ttrpg-piece-form__camera" aria-hidden="true">
                 <FontAwesomeIcon icon={faCamera} />
             </span>
-            <input type="file" accept="image/*" className="ttrpg-hidden-input" aria-label="Picture" onChange={(event) => void picture.pick(event.target.files?.[0])} />
+            <input type="file" accept="image/*" className="ttrpg-hidden-input" aria-label="Picture" onChange={(event) => picture.pick(event.target.files?.[0])} />
         </label>
     );
 }

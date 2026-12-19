@@ -96,6 +96,22 @@ export interface PropPicture
     bytes: number;
 }
 
+/**
+ * The figure in a picture with a see-through background, in shares of the picture's height, see
+ * map/cutOut.ts. Measured in the browser when it is picked, so no screen has to read its pixels.
+ */
+export interface CutOut
+{
+    /** How tall it stands out of its token, in hole heights. 0 keeps the picture inside. */
+    out: number;
+    width: number;
+    height: number;
+    /** The empty space under it. */
+    below: number;
+    /** How far its middle is right of the picture's. */
+    aside: number;
+}
+
 export type CreatureSize = 'tiny' | 'small' | 'medium' | 'large' | 'huge' | 'gargantuan';
 
 /** A player or monster on the map. */
@@ -109,6 +125,8 @@ export interface Token
     color: string;
     /** A round picture, see pictureSrc in services/config.ts. Without one, the initial shows. */
     avatar?: string;
+    /** Only for a picture with a see-through background. */
+    cutOut?: CutOut;
     size: CreatureSize;
     /** Feet per move. Past it the feet counter turns red, but the move is still allowed. */
     speed: number;
@@ -190,6 +208,7 @@ export interface Preset
     color: string;
     /** Its picture, which the monsters placed from it show too. */
     avatar?: string;
+    cutOut?: CutOut;
 }
 
 /**

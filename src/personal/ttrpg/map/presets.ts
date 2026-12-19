@@ -10,7 +10,7 @@ import { landingAt } from './size.ts';
  * hidden until the GM shows it, clear of the others on the map. A second of the same name on the
  * map gets a number, from the names already there.
  */
-export function monsterFrom(preset: Pick<Preset, 'name' | 'markdown' | 'color' | 'downs' | 'avatar'>, map: Pick<Scenario, 'grid' | 'width' | 'height'>, at: Point, names: Set<string>, others: Pick<Token, 'x' | 'y' | 'size'>[]): Omit<Token, 'id' | 'presetId' | 'summonOf'>
+export function monsterFrom(preset: Pick<Preset, 'name' | 'markdown' | 'color' | 'downs' | 'avatar' | 'cutOut'>, map: Pick<Scenario, 'grid' | 'width' | 'height'>, at: Point, names: Set<string>, others: Pick<Token, 'x' | 'y' | 'size'>[]): Omit<Token, 'id' | 'presetId' | 'summonOf'>
 {
     const stats = statsOf(preset.markdown);
     const size = stats.size ?? 'medium';
@@ -30,6 +30,7 @@ export function monsterFrom(preset: Pick<Preset, 'name' | 'markdown' | 'color' |
         speed: stats.speed === undefined ? 30 : Math.min(999, Math.max(0, stats.speed)),
         // The preset's picture, which stays the preset's: the monster dying leaves it be.
         avatar: preset.avatar,
+        cutOut: preset.cutOut,
         hidden: true,
         downs: preset.downs ? true : undefined,
         x: spot.x,
