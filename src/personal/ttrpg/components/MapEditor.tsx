@@ -377,8 +377,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
 
     // Undo can take away the open scenario, then the first one shows.
     const active = scenarios.find((scenario) => scenario.id === activeId) ?? scenarios[0];
-    // The map being played shows the players' tokens, live. Any other map, or a session not
-    // started, previews play mode with the test players.
+    // The map being played shows the players' tokens, live. Any other map has only its monsters
+    // then, and a session that is not live previews play mode with the test players.
     const liveMap = live && live.live && live.activeScenarioId === active.id ? live : null;
     // A saved session's monsters stand on their map whether it is played or not, beside the test
     // players, see placeMonster in convex/play.ts. The demo's are in this tab with the players.
@@ -609,8 +609,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const chatUnread = useUnread(chat, panel === 'chat');
     const sendChat = (message: ChatSend) => chatting.sendChat(message);
     const deleteChat = (id: string) => report(chatting.deleteChat(id));
-    // While a game's table is closed the tokens shown are this tab's test players, not its own.
-    const lootPlayers = live?.played && !live.live ? [] : shown.filter((token) => token.kind === 'player' && !token.summonOf);
+    // So are the players for them, never this tab's test players while its table is closed.
+    const chatPlayers = (live?.live ? live.tokens : live?.played ? [] : shown).filter((token) => token.kind === 'player' && !token.summonOf);
     const upNext = session.upNext;
     const setUpNext = (on: boolean) => report(session.setUpNext(on));
     const clearDecals = () => report(table.clearDecals());
@@ -1471,8 +1471,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     onSend={sendChat}
                     host={mode === 'gm'}
                     onDelete={mode === 'gm' ? deleteChat : undefined}
-                    players={mode === 'gm' ? shown.filter((token) => token.kind === 'player' && !token.summonOf) : []}
-                    loot={<LootList loot={chatting.loot} host={mode === 'gm'} players={lootPlayers} onChange={(change) => chatting.changeLoot(change)} />}
+                    players={mode === 'gm' ? chatPlayers : []}
+                    loot={<LootList loot={chatting.loot} host={mode === 'gm'} players={chatPlayers} onChange={(change) => chatting.changeLoot(change)} />}
                     onClose={() => setPanel(null)}
                 />
             )}

@@ -31,7 +31,8 @@ Roll20's.
   never load it.
 - `?demo` runs the same editor on `services/demo.ts` and `components/useLocalTable.ts`, a table in
   the tab that answers with the server's own rules from `map/` and `content/`. A rule goes there,
-  once, not in `convex/` alone. The test players off a live map use it too.
+  once, not in `convex/` alone. The test players use it too, only while the
+  session is not live.
 - `map/` is plain TypeScript without React, so `map.check.ts` can test it, and it never runs during
   the prerender.
 - Opening a session was slow because each step waited for the last: signed in, then the session,

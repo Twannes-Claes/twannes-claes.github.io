@@ -19,7 +19,7 @@ import { baseName, toAvatar } from '../services/images';
 import { checkSound } from '../services/sounds';
 
 /*
- * The table kept in this tab: the demo's, and a saved session's off its live map, where the GM
+ * The table kept in this tab: the demo's, and a saved session's while it is not live, where the GM
  * tries the test players. It answers as Live does, so MapEditor.tsx calls the one interface either
  * way, and keeps the server's rules through the same map/*.ts and content/*.ts code that
  * convex/play.ts runs. Nothing here reaches another screen.
@@ -35,7 +35,7 @@ interface LocalHit extends LoggedHit
 /** What only the tab's own table does, on top of Live. */
 export interface LocalTable extends Live
 {
-    /** Who stands on the open map: the test players, and the demo's monsters or the session's. */
+    /** Who stands on the open map: its monsters, and the test players unless the session is live. */
     standing: Token[];
     /** Opens a map: the players start over at its spawn, and the fight and the blood go. */
     reset: (scenario: Scenario) => void;
@@ -71,7 +71,8 @@ const done = () => Promise.resolve();
 
 /**
  * The table in this tab, see LocalTable. session is the saved session, whose monsters stand on the
- * open map with the test players as others, and whose GM colour and game system count here too.
+ * open map as others, and whose GM colour and game system count here too. The test players stand
+ * with them until it is live.
  */
 export function useLocalTable(active: Scenario, others: Token[], session?: Live): LocalTable
 {
@@ -105,8 +106,9 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
 
     const gm = session ? session.gmColor : gmColor;
     const rules = session ? session.system : system;
-    const standing = session ? [...tokens.filter((token) => token.kind === 'player'), ...others] : tokens.filter((token) => token.tray !== true);
     const players = tokens.filter((token) => token.kind === 'player');
+    // While the session is live its players are real, so the test players stay off every map.
+    const standing = session ? [...(session.live ? [] : players), ...others] : tokens.filter((token) => token.tray !== true);
 
     const change = (id: string, update: (token: Token) => Token) =>
     {
