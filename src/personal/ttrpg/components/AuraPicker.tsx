@@ -84,7 +84,7 @@ interface SizeAndAuraProps
     onAura: (feet: number) => Promise<unknown>;
 }
 
-/** A token's Space, its size and its aura, as rows for a card: in its menu, the Players list and the phone's Me tab. */
+/** A token's Space, its size and its aura, as rows for a card: in its menu and the Players list. */
 export function SizeAndAura({ token, grid, onSize, onAura }: SizeAndAuraProps)
 {
     return (

@@ -8,14 +8,6 @@ number: 101.
 
 ## Before prod
 
-**100. Change your character at the table.** A bug first: a new token colour picked in the main menu does
-not reach a session the player is already in. The token there is a copy made on joining, and saving the
-character (`save` in `convex/characters.ts`) never touches it. A change to the character's look, its
-colour, name, picture or size, goes to its tokens in running sessions, and one made at the table goes
-back to the character. HP at the table is never reset by it. Then the Me tab: **Your numbers** stays first, as it is used most.
-**Your space** becomes **Your character**, where a player changes their colour, name, picture, size and
-aura, with the companions in it too. A guest without an account can change theirs at the table as well.
-
 **96. The Tavern style.** Replaces Medieval, which goes away completely, and becomes the default.
 Modern stays as the second style, a plain modern app. Tavern is for the whole app, in the look of the
 tankard icon, the "Roll initiative!" banner and the trailer: sheets of paper cut by hand and lying on

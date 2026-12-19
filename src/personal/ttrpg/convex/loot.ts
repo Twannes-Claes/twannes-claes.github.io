@@ -101,13 +101,17 @@ export async function releaseLoot(ctx: MutationCtx, token: Doc<'tokens'>)
 
 }
 
-/** A saved character joined: the things it had here are its new token's. */
-export async function claimLoot(ctx: MutationCtx, sessionId: Id<'sessions'>, characterId: Id<'characters'>, tokenId: Id<'tokens'>, name: string)
+/**
+ * A saved character joined: the things it had here are its new token's. Also for a new name, which
+ * a player without an account keeps by their token.
+ */
+export async function claimLoot(ctx: MutationCtx, sessionId: Id<'sessions'>, characterId: Id<'characters'> | undefined, tokenId: Id<'tokens'>, name: string)
 {
     const doc = await lootOf(ctx, sessionId);
+    const claims = (owner: Doc<'loot'>['things'][number]['owner']) => (characterId ? owner?.characterId === characterId : owner?.tokenId === tokenId);
 
-    if (doc?.things.some(({ owner }) => owner?.characterId === characterId))
-        await ctx.db.patch('loot', doc._id, { things: doc.things.map((thing) => (thing.owner?.characterId === characterId ? { ...thing, owner: { tokenId, characterId, name } } : thing)) });
+    if (doc?.things.some(({ owner }) => claims(owner)))
+        await ctx.db.patch('loot', doc._id, { things: doc.things.map((thing) => (claims(thing.owner) ? { ...thing, owner: { tokenId, characterId, name } } : thing)) });
 
 }
 

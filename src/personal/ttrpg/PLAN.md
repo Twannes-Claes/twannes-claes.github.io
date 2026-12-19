@@ -100,6 +100,10 @@ any phone. The password is still asked.
 
 - Offered on the password step, so Discord sending the browser back loses nothing typed.
 - Joining saves the character. It owns its picture, so deleting a session never takes it.
+- Its name, ring colour, picture and size are the same everywhere: changed in the main menu they
+  reach its token at every table, and changed in the Me tab they reach the character. The numbers do
+  not cross over, so nothing resets the HP at a table. A size the GM gives is for that table only.
+- A player without an account changes their token in the same form, for that table.
 - A phone that forgot an anonymous player lists the characters at the table after the password, to
   take one back instead of making a second. A signed-in player's is never on that list and cannot be
   taken.
@@ -420,8 +424,9 @@ and shows the rest as written. Deleting a preset leaves its monsters.
   checks, and does not count towards the table's players.
 - Off, or at 0 HP, it waits off the map until its player calls it again. One may share its owner's
   space, like a mount and its rider.
+- It wears its owner's ring colour, also when that changes.
 - With Discord each is kept with the character as a companion, and comes along, off, to the next
-  table. The GM removing one only takes it off the table.
+  table. Its name, size and picture follow a change in the main menu, as the character's do. The GM removing one only takes it off the table.
 
 ### Dice
 

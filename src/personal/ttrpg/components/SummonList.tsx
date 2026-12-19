@@ -1,26 +1,21 @@
-import { faArrowRightFromBracket, faBandage, faArrowRightToBracket, faBullseye, faHeart, faPen, faPlus, faRotateRight, faShieldHalved, faTrashCan } from '@fortawesome/free-solid-svg-icons';
+import { faArrowRightFromBracket, faBandage, faArrowRightToBracket, faBullseye, faPen, faPlus, faRotateRight, faTrashCan } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useAuthToken } from '@convex-dev/auth/react';
 import { useMutation, useQuery } from 'convex/react';
-import { useActionState, useState } from 'react';
+import { useState } from 'react';
 
-import type { Condition, CreatureSize, GameSystem, Token } from '../types';
+import type { Condition, GameSystem, Token } from '../types';
 
 import { conditionKind } from '../content/conditions';
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
 import { confirmAction } from '../services/confirm';
-import { uploadAvatar } from '../services/backend';
 import { explain, fail } from '../services/notify';
 
 import { AuraPicker } from './AuraPicker';
+import { PieceForm } from './CharacterList';
 import { ConditionPicker } from './ConditionPicker';
 import { Fold } from './Fold';
-import { SettingGroup } from './SettingGroup';
-import { SizePicker } from './SizePicker';
-import { StatBox } from './StatBox';
-import { PicturePicker, StickOutRow, TokenFace } from './TokenPicture';
-import { usePicture } from './usePicture';
+import { TokenFace } from './TokenPicture';
 
 /** On the map, waiting off it, or fallen at 0 HP, which also waits off it. */
 function stateOf(summon: Token): 'on' | 'off' | 'fallen'
@@ -42,7 +37,7 @@ interface SummonListProps
 }
 
 /**
- * A player's summons and companions, in the phone's settings: call one onto the map beside them or
+ * A player's summons and companions, under their character in the Me tab: call one onto the map beside them or
  * send it off, summon it again at full HP, change it as they level up, make a new one, or delete
  * one, see convex/summons.ts.
  */
@@ -56,14 +51,11 @@ export function SummonList({ sessionId, system, color }: SummonListProps)
     const editSummon = useMutation(api.summons.edit);
     const saveConditions = useMutation(api.play.setConditions);
     const saveAura = useMutation(api.play.setAura);
-    const authToken = useAuthToken();
     const [adding, setAdding] = useState(false);
-    // The summon whose name and numbers are being changed, as the player levels up.
+    // The summon being changed, as the player levels up.
     const [editing, setEditing] = useState<string | null>(null);
     // The companion whose conditions or aura are open under its card.
     const [opened, setOpened] = useState<{ id: string; part: 'conditions' | 'aura' } | null>(null);
-    const [size, setSize] = useState<CreatureSize>('medium');
-    const picture = usePicture();
 
     const isOpen = (id: string, part: 'conditions' | 'aura') => opened?.id === id && opened.part === part;
     const toggle = (id: string, part: 'conditions' | 'aura') => setOpened(isOpen(id, part) ? null : { id, part });
@@ -92,82 +84,27 @@ export function SummonList({ sessionId, system, color }: SummonListProps)
         );
     };
 
-    // The picture goes up once the summon exists, like a player's on joining.
-    const [, create, creating] = useActionState((_: void, form: FormData) =>
-    {
-        return picture.blob().then(
-            (blob) =>
-                add({ sessionId, name: String(form.get('name')), size, maxHp: Number(form.get('maxHp')), ac: Number(form.get('ac')) })
-                    .then(async (tokenId) =>
-                    {
-                        if (blob)
-                            await uploadAvatar({ session: sessionId, token: tokenId }, blob, authToken);
-
-                        picture.clear();
-                        setAdding(false);
-                        setSize('medium');
-                    })
-                    .catch(fail('That did not go through. Check the connection and try again.')),
-        );
-    }, undefined);
-
-    const [, save, saving] = useActionState(
-        (_: void, form: FormData) =>
-            editSummon({ tokenId: editing as Id<'tokens'>, name: String(form.get('name')), size, maxHp: Number(form.get('maxHp')), ac: Number(form.get('ac')) })
-                .then(() =>
-                {
-                    setEditing(null);
-                    setSize('medium');
-                })
-                .catch(fail('That did not save. Check the connection and try again.')),
-        undefined,
-    );
-
     if (!summons)
         return null;
 
     return (
-        <SettingGroup title="Companions" folds="open">
+        <>
+            <h3 className="ttrpg-subhead">Companions</h3>
             <div className="ttrpg-summon-list">
                 {summons.length > 0 && (
                     <ul className="ttrpg-summons">
                         {summons.map((summon) =>
                             editing === summon.id ? (
-                                <li key={summon.id}>
-                                    <form action={save} className="ttrpg-check-form">
-                                        <label className="ttrpg-field">
-                                            Name
-                                            <input name="name" maxLength={30} autoComplete="off" required autoFocus defaultValue={summon.name} />
-                                        </label>
-                                        <div className="ttrpg-field">
-                                            Size
-                                            <SizePicker size={size} onChange={setSize} />
-                                        </div>
-                                        <div className="ttrpg-stat-boxes ttrpg-stat-boxes--small">
-                                            <StatBox icon={faHeart} label="Max HP">
-                                                <input name="maxHp" type="number" inputMode="numeric" min={1} max={9999} required placeholder="0" defaultValue={summon.maxHp} />
-                                            </StatBox>
-                                            <StatBox icon={faShieldHalved} label="AC" title="Armour class">
-                                                <input name="ac" type="number" inputMode="numeric" min={0} max={50} required placeholder="0" defaultValue={summon.ac} />
-                                            </StatBox>
-                                        </div>
-                                        <div className="ttrpg-popover__foot">
-                                            <button
-                                                type="button"
-                                                className="ttrpg-segment ttrpg-segment--block"
-                                                onClick={() =>
-                                                {
-                                                    setEditing(null);
-                                                    setSize('medium');
-                                                }}
-                                            >
-                                                Cancel
-                                            </button>
-                                            <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={saving}>
-                                                {saving ? 'Saving' : 'Save'}
-                                            </button>
-                                        </div>
-                                    </form>
+                                <li key={summon.id} className="ttrpg-summon">
+                                    <PieceForm
+                                        title={`Change ${summon.name}`}
+                                        start={summon}
+                                        character={false}
+                                        ring={color}
+                                        onSave={({ name, size, maxHp, ac }) =>
+                                            editSummon({ tokenId: summon.id as Id<'tokens'>, name, size, maxHp, ac }).then(() => ({ session: sessionId, token: summon.id }))}
+                                        onDone={() => setEditing(null)}
+                                    />
                                 </li>
                             ) : (
                                 <li key={summon.id} className="ttrpg-summon">
@@ -188,11 +125,7 @@ export function SummonList({ sessionId, system, color }: SummonListProps)
                                             className="ttrpg-icon-button ttrpg-icon-button--small"
                                             aria-label={`Change ${summon.name}`}
                                             title="Change"
-                                            onClick={() =>
-                                            {
-                                                setSize(summon.size);
-                                                setEditing(summon.id);
-                                            }}
+                                            onClick={() => setEditing(summon.id)}
                                         >
                                             <FontAwesomeIcon icon={faPen} />
                                         </button>
@@ -246,44 +179,16 @@ export function SummonList({ sessionId, system, color }: SummonListProps)
                     </ul>
                 )}
                 {adding ? (
-                    <form action={create} className="ttrpg-check-form">
-                        <label className="ttrpg-field">
-                            Name
-                            <input name="name" maxLength={30} autoComplete="off" required autoFocus />
-                        </label>
-                        <div className="ttrpg-field">
-                            Size
-                            <SizePicker size={size} onChange={setSize} />
-                        </div>
-                        <div className="ttrpg-stat-boxes ttrpg-stat-boxes--small">
-                            <StatBox icon={faHeart} label="Max HP">
-                                <input name="maxHp" type="number" inputMode="numeric" min={1} max={9999} required placeholder="0" />
-                            </StatBox>
-                            <StatBox icon={faShieldHalved} label="AC" title="Armour class">
-                                <input name="ac" type="number" inputMode="numeric" min={0} max={50} required placeholder="0" />
-                            </StatBox>
-                        </div>
-                        <div className="ttrpg-piece-form__portrait">
-                            <PicturePicker name="" color={color} picture={picture} />
-                        </div>
-                        <StickOutRow picture={picture} />
-                        <div className="ttrpg-popover__foot">
-                            <button
-                                type="button"
-                                className="ttrpg-segment ttrpg-segment--block"
-                                onClick={() =>
-                                {
-                                    picture.clear();
-                                    setAdding(false);
-                                }}
-                            >
-                                Cancel
-                            </button>
-                            <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={creating}>
-                                {creating ? 'Adding' : 'Add beside you'}
-                            </button>
-                        </div>
-                    </form>
+                    <div className="ttrpg-summon">
+                        <PieceForm
+                            title="New companion"
+                            start={{}}
+                            character={false}
+                            ring={color}
+                            onSave={({ name, size, maxHp, ac }) => add({ sessionId, name, size, maxHp, ac }).then((token) => ({ session: sessionId, token }))}
+                            onDone={() => setAdding(false)}
+                        />
+                    </div>
                 ) : (
                     summons.length < 4 && (
                         <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={() => setAdding(true)}>
@@ -293,6 +198,6 @@ export function SummonList({ sessionId, system, color }: SummonListProps)
                     )
                 )}
             </div>
-        </SettingGroup>
+        </>
     );
 }

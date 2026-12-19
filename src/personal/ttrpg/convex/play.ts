@@ -19,7 +19,7 @@ import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { changeSession, requireHost, requireSession, requireUser, touch } from './access';
-import { saveCharacter } from './characters';
+import { changeCharacter, changePicture, saveCharacter } from './characters';
 import { copyMaps } from './copies';
 import { clearRolls } from './dice';
 import { clearHitLog, logHit, standing } from './hitLog';
@@ -28,7 +28,7 @@ import { claimLoot, releaseLoot } from './loot';
 import { bloodSettingsValidator, conditionValidator, fogSettingsValidator, initiativeValidator, markKindValidator, sizeValidator } from './schema';
 import { dropSession } from './sessions';
 import { refreshSight, shownTo, tokensOf, tokensOn } from './sight';
-import { bringCompanions, controllerOf, dropSummonsOf } from './summons';
+import { bringCompanions, controllerOf, dropSummonsOf, summonsOf } from './summons';
 import { dropFile, dropShared } from './usage';
 import { storedPicture } from './pictures';
 
@@ -550,21 +550,74 @@ export function mapped(doc: Doc<'tokens'>)
 }
 
 /**
- * The game master sets any token's size, a player only their own and their summons'. It moves to the
- * nearest room for its new footprint, or grows where it stands, see resizedSpot in map/spawn.ts.
+ * A token's name, ring and size. A new size moves it to the nearest room for its new footprint, or
+ * grows it where it stands, see resizedSpot in map/spawn.ts. Its companions share its ring, and the
+ * loot says its name.
+ */
+export async function showLook(ctx: MutationCtx, token: Doc<'tokens'>, { name, color, size }: Pick<Token, 'name' | 'color' | 'size'>)
+{
+    const scenario = size !== token.size ? await scenarioOf(ctx, token.sessionId, token.scenarioId) : null;
+    const at = scenario ? resizedSpot(scenario, mapped(token), size, (await tokensOn(ctx, token.sessionId, token.scenarioId)).map(mapped)) : null;
+
+    await ctx.db.patch('tokens', token._id, { name, color, size, ...at });
+
+    if (scenario)
+        await refreshSight(ctx, token.sessionId, scenario);
+
+    if (token.kind !== 'player' || token.summonOf)
+        return;
+
+    for (const summon of await summonsOf(ctx, token._id))
+        await ctx.db.patch('tokens', summon._id, { color });
+
+    await claimLoot(ctx, token.sessionId, token.characterId, token._id, name);
+}
+
+/**
+ * A player changes how they look at the table. A saved character changes with it, and its tokens at
+ * other tables, see changeCharacter in characters.ts.
+ */
+export const setLook = mutation({
+    args: { sessionId: v.id('sessions'), name: v.string(), color: v.string(), size: sizeValidator },
+    handler: async (ctx, { sessionId, name, color, size }) =>
+    {
+        const userId = await requireUser(ctx);
+        const own = await ownToken(ctx, sessionId, userId);
+        const look = { name: tokenName(name), color, size };
+
+        if (!own)
+            throw new ConvexError('Join the table first.');
+
+        if (!look.name)
+            throw new ConvexError('Your character needs a name.');
+
+        if (!colourPattern.test(color))
+            throw new ConvexError('Pick a ring colour.');
+
+        await limit(ctx, userId, 'make');
+
+        const character = own.characterId ? await ctx.db.get('characters', own.characterId) : null;
+
+        if (character?.userId === userId)
+            await changeCharacter(ctx, character, look);
+        else
+            await showLook(ctx, own, look);
+
+        return null;
+    },
+});
+
+/**
+ * The game master sets any token's size, a player only their own and their summons'. Only for
+ * this table, as a spell may have done it: the saved character stays as it was, see setLook.
  */
 export const setSize = mutation({
     args: { tokenId: v.id('tokens'), size: sizeValidator },
     handler: async (ctx, { tokenId, size }) =>
     {
         const { token } = await requireControl(ctx, tokenId);
-        const scenario = await scenarioOf(ctx, token.sessionId, token.scenarioId);
-        const at = scenario ? resizedSpot(scenario, mapped(token), size, (await tokensOn(ctx, token.sessionId, token.scenarioId)).map(mapped)) : null;
 
-        await ctx.db.patch('tokens', tokenId, { size, ...at });
-
-        if (scenario)
-            await refreshSight(ctx, token.sessionId, scenario);
+        await showLook(ctx, token, { name: token.name, color: token.color, size });
 
         return null;
     },
@@ -730,13 +783,8 @@ export const join = mutation({
 
         if (existing)
         {
-            const stood = await scenarioOf(ctx, sessionId, existing.scenarioId);
-            const at = stood ? resizedSpot(stood, mapped(existing), size, (await tokensOn(ctx, sessionId, existing.scenarioId)).map(mapped)) : null;
-
-            await ctx.db.patch('tokens', existing._id, { name: character, color, size, ...at, ...stats, initiative: stats.initiative, ...kept });
-
-            if (saved)
-                await claimLoot(ctx, sessionId, saved._id, existing._id, character);
+            await ctx.db.patch('tokens', existing._id, { ...stats, initiative: stats.initiative, ...kept });
+            await showLook(ctx, { ...existing, ...kept }, { name: character, color, size });
 
             return existing._id;
         }
@@ -819,26 +867,14 @@ export const keepAvatar = internalMutation({
             await dropFile(ctx, token.avatarId);
 
         // A saved character or companion keeps the file for next time; the token only shows it.
-        const character = token.characterId ? await ctx.db.get('characters', token.characterId) : null;
         const companion = token.companionId ? await ctx.db.get('companions', token.companionId) : null;
-        const keeper = character ?? companion;
+        const characterId = companion?.characterId ?? token.characterId;
+        const character = characterId ? await ctx.db.get('characters', characterId) : null;
 
-        if (keeper)
-        {
-            if (keeper.avatarId && keeper.avatarId !== storageId)
-                await dropFile(ctx, keeper.avatarId);
+        if (character)
+            await changePicture(ctx, character, companion, storageId, avatar);
 
-            if (character)
-                await ctx.db.patch('characters', character._id, { avatar, avatarId: storageId });
-            else if (companion)
-                await ctx.db.patch('companions', companion._id, { avatar, avatarId: storageId });
-
-            await ctx.db.patch('tokens', token._id, { avatar, avatarId: undefined });
-
-            return 'kept';
-        }
-
-        await ctx.db.patch('tokens', token._id, { avatar, avatarId: storageId });
+        await ctx.db.patch('tokens', token._id, { avatar, avatarId: character ? undefined : storageId });
 
         return 'kept';
     },

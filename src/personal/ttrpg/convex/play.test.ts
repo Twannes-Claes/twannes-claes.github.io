@@ -1329,6 +1329,175 @@ async function carolJoins({ t, sessionId }: Table)
     return { carolAs, characterId, join, carolToken: await join() };
 }
 
+describe('a character at the table', () =>
+{
+    const vex = { name: 'Vex', color: '#3366ff', size: 'medium' as const, maxHp: 20, ac: 14, perception: 12 };
+    const red = { name: 'Vexa', color: '#cc2233', size: 'large' as const };
+
+    /** Carol's Vex at the table, hurt and with a condition, and a wolf beside them. */
+    async function hurtVex(at: Table)
+    {
+        const carol = await carolJoins(at);
+        const { carolAs, carolToken } = carol;
+
+        if (!carolToken)
+            throw new Error('Carol could not join.');
+
+        const wolf = await carolAs.mutation(api.summons.add, { sessionId: at.sessionId, name: 'Wolf', size: 'medium', maxHp: 11, ac: 13 });
+
+        await carolAs.mutation(api.play.setStats, { tokenId: carolToken, hp: 7, maxHp: 20, tempHp: 3, ac: 14, perception: 12 });
+        await carolAs.mutation(api.play.setConditions, { tokenId: carolToken, conditions: [{ id: 'prone' }] });
+        await carolAs.mutation(api.loot.change, { sessionId: at.sessionId, change: { kind: 'add', text: 'Sword', to: carolToken } });
+
+        return { ...carol, carolToken, wolf };
+    }
+
+    const post = (as: { fetch: (path: string, init?: RequestInit) => Promise<Response> }, to: string) =>
+        as.fetch(`/avatar?${to}`, { method: 'POST', headers: { 'Content-Type': 'image/webp', 'Content-Length': '100' }, body: new Uint8Array(100) });
+    const files = (t: Table['t']) => t.run(async (ctx) => (await ctx.db.system.query('_storage').collect()).map((file) => file._id as string));
+
+    test('a change in the main menu reaches the token, its companions\' ring and its things, not its numbers', async () =>
+    {
+        const at = await table();
+        const { carolAs, characterId, carolToken, wolf } = await hurtVex(at);
+        const before = await at.tokenAt(carolToken);
+
+        await carolAs.mutation(api.characters.save, { ...vex, characterId, name: red.name, color: red.color, maxHp: 30 });
+
+        expect(await at.tokenAt(carolToken)).toEqual({ ...before, name: red.name, color: red.color });
+        expect(before).toMatchObject({ hp: 7, tempHp: 3, maxHp: 20, conditions: [{ id: 'prone' }] });
+        expect(await at.tokenAt(wolf)).toMatchObject({ name: 'Wolf', color: red.color, hp: 11 });
+        expect((await at.gmAs.query(api.loot.list, { sessionId: at.sessionId }))?.things[0].owner?.name).toBe(red.name);
+
+        await carolAs.mutation(api.characters.save, { ...vex, ...red, characterId });
+        expect(await at.tokenAt(carolToken)).toMatchObject({ size: 'large', hp: 7, tempHp: 3 });
+    });
+
+    test('a change at the table reaches the saved character, not its numbers', async () =>
+    {
+        const at = await table();
+        const { carolAs, carolToken, wolf } = await hurtVex(at);
+
+        await carolAs.mutation(api.play.setLook, { sessionId: at.sessionId, ...red });
+
+        expect(await at.tokenAt(carolToken)).toMatchObject({ ...red, hp: 7, tempHp: 3, conditions: [{ id: 'prone' }] });
+        expect(await at.tokenAt(wolf)).toMatchObject({ color: red.color });
+        expect(await carolAs.query(api.characters.mine, {})).toMatchObject([{ ...vex, ...red }]);
+    });
+
+    test('a size the GM gives is for this table only', async () =>
+    {
+        const at = await table();
+        const { carolAs, carolToken } = await hurtVex(at);
+
+        await at.gmAs.mutation(api.play.setSize, { tokenId: carolToken, size: 'huge' });
+
+        expect(await at.tokenAt(carolToken)).toMatchObject({ size: 'huge' });
+        expect(await carolAs.query(api.characters.mine, {})).toMatchObject([{ size: 'medium' }]);
+    });
+
+    test('a guest changes their own token and nobody else\'s', async () =>
+    {
+        const { aliceAs, strangerAs, gmAs, sessionId, aliceToken, bobToken, tokenAt } = await table();
+        const bob = await tokenAt(bobToken);
+
+        await aliceAs.mutation(api.loot.change, { sessionId, change: { kind: 'add', text: 'Shield', to: aliceToken } });
+        await aliceAs.mutation(api.play.setLook, { sessionId, ...red });
+
+        expect(await tokenAt(aliceToken)).toMatchObject({ ...red, hp: 20 });
+        expect(await tokenAt(bobToken)).toEqual(bob);
+        expect((await gmAs.query(api.loot.list, { sessionId }))?.things[0].owner).toEqual({ tokenId: aliceToken, name: red.name });
+        await expect(strangerAs.mutation(api.play.setLook, { sessionId, ...red })).rejects.toThrow(/Join the table/);
+        await expect(aliceAs.mutation(api.play.setLook, { sessionId, ...red, name: ' ' })).rejects.toThrow(/name/);
+        await expect(aliceAs.mutation(api.play.setLook, { sessionId, ...red, color: 'red' })).rejects.toThrow(/colour/);
+    });
+
+    test('someone else cannot change a character or its picture, at the table or away', async () =>
+    {
+        const at = await table();
+        const { characterId, carolToken, wolf } = await hurtVex(at);
+        const dave = await at.t.run((ctx) => ctx.db.insert('users', { name: 'Dave' }));
+        const daveAs = at.t.withIdentity({ subject: `${dave}|test` });
+        const before = await at.tokenAt(carolToken);
+
+        await expect(daveAs.mutation(api.characters.save, { ...vex, ...red, characterId })).rejects.toThrow();
+        expect((await post(daveAs, `character=${characterId}`)).status).toBe(403);
+        expect((await post(at.aliceAs, `session=${at.sessionId}&token=${wolf}`)).status).toBe(403);
+        expect(await at.tokenAt(carolToken)).toEqual(before);
+        expect(await files(at.t)).toEqual([]);
+    });
+
+    test('a new picture shows on both, from either side, and only the old file goes', async () =>
+    {
+        const at = await table();
+        const { carolAs, characterId, carolToken, wolf } = await hurtVex(at);
+        const companionId = (await at.tokenAt(wolf))?.companionId;
+        const shown = async () =>
+        {
+            const [character] = (await carolAs.query(api.characters.mine, {})) ?? [];
+            const tokens = [await at.tokenAt(carolToken), await at.tokenAt(wolf)];
+
+            expect(tokens.map((token) => token?.avatar)).toEqual([character.avatar, character.companions[0].avatar]);
+
+            return tokens.flatMap((token) => token?.avatar ?? []).sort();
+        };
+
+        const seen = new Set<string>();
+
+        for (const to of [`session=${at.sessionId}`, `character=${characterId}`, `session=${at.sessionId}&token=${wolf}`, `companion=${companionId}`])
+        {
+            expect((await post(carolAs, to)).status).toBe(204);
+
+            const now = await shown();
+
+            expect((await files(at.t)).sort()).toEqual(now);
+            now.forEach((file) => seen.add(file));
+        }
+
+        expect(seen.size).toBe(4);
+    });
+
+    test('a companion deleted in the main menu, or with its character, stays at the table without its picture', async () =>
+    {
+        for (const whole of [false, true])
+        {
+            const at = await table();
+            const { carolAs, characterId, wolf } = await hurtVex(at);
+            const companionId = (await at.tokenAt(wolf))?.companionId;
+
+            if (!companionId)
+                throw new Error('The wolf was not kept.');
+
+            await post(carolAs, `companion=${companionId}`);
+            expect((await at.tokenAt(wolf))?.avatar).toBeDefined();
+
+            if (whole)
+                await carolAs.mutation(api.characters.remove, { characterId });
+            else
+                await carolAs.mutation(api.characters.removeCompanion, { companionId });
+
+            const token = await at.tokenAt(wolf);
+
+            expect(token).toMatchObject({ name: 'Wolf', hp: 11 });
+            expect(token?.avatar).toBeUndefined();
+            expect(await files(at.t)).toEqual([]);
+        }
+    });
+
+    test('a companion changed in the main menu changes at the table, at the HP it had', async () =>
+    {
+        const at = await table();
+        const { carolAs, characterId, wolf } = await hurtVex(at);
+
+        await at.gmAs.mutation(api.play.setStats, { tokenId: wolf, hp: 4, maxHp: 11, tempHp: 0, ac: 13, perception: 10 });
+
+        const companionId = (await at.tokenAt(wolf))?.companionId;
+
+        await carolAs.mutation(api.characters.saveCompanion, { characterId, companionId, name: 'Dire wolf', size: 'large', maxHp: 37, ac: 14 });
+        expect(await at.tokenAt(wolf)).toMatchObject({ name: 'Dire wolf', size: 'large', color: vex.color, hp: 4, maxHp: 11 });
+    });
+});
+
 describe('player notes', () =>
 {
     const secret = 'The mayor is a vampire';

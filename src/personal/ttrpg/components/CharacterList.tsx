@@ -71,6 +71,8 @@ interface PieceFormProps
     onDone: () => void;
     /** Joining a table as an anonymous player, which saves nothing and has no way back. */
     joining?: boolean;
+    /** A character at the table, whose numbers are under Your numbers already. */
+    numberless?: boolean;
 }
 
 /** The steps of a new character, so someone new sees a few fields at a time. */
@@ -78,10 +80,10 @@ const steps = ['Look', 'Numbers', 'Companions'];
 
 /**
  * A character's or a companion's picture, name, ring, size and numbers, new or changed, on the
- * account page and the join form. A new character is made in steps, each a pane of the one form,
+ * account page, the join form and the Me tab. A new character is made in steps, each a pane of the one form,
  * so every field is sent together at the end, its companions saved once it exists.
  */
-export function PieceForm({ title, start, character, ring, onSave, onDone, joining }: PieceFormProps)
+export function PieceForm({ title, start, character, ring, onSave, onDone, joining, numberless }: PieceFormProps)
 {
     const authToken = useAuthToken();
     const picture = usePicture();
@@ -167,7 +169,7 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
     const look = (
         <div className="ttrpg-group__card">
             <SettingRow label="Name" icon={faSignature} field>
-                <input name="name" maxLength={30} autoComplete="off" required autoFocus defaultValue={start.name} onChange={(event) => setName(event.target.value)} />
+                <input name="name" maxLength={30} autoComplete="off" required autoFocus={!numberless} defaultValue={start.name} onChange={(event) => setName(event.target.value)} />
             </SettingRow>
             {character && (
                 <SettingRow label="Ring colour" icon={faPalette} stacked>
@@ -300,7 +302,7 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
                 <>
                     {portrait}
                     {look}
-                    {numbers}
+                    {!numberless && numbers}
                 </>
             )}
             <div className="ttrpg-popover__foot">

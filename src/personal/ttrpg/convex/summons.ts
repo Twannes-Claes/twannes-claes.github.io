@@ -4,16 +4,16 @@ import { ConvexError, v } from 'convex/values';
 import type { Token } from '../types';
 import { maxSummons, tokenName } from '../content/limits';
 import { cleanStats } from '../map/health';
-import { resizedSpot, spawnSpots } from '../map/spawn';
+import { spawnSpots } from '../map/spawn';
 
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { requireUser } from './access';
+import { dropCompanion } from './characters';
 import { limit } from './limits';
-import { dropDraftOf, dropToken, mapped, ownToken, requireTurn, scenarioOf, sessionOf, tokenOf } from './play';
+import { dropDraftOf, dropToken, ownToken, requireTurn, scenarioOf, sessionOf, showLook, tokenOf } from './play';
 import { sizeValidator } from './schema';
 import { refreshSight, tokensOn } from './sight';
-import { dropFile } from './usage';
 
 /*
  * A player's summons and companions, see "Summons and companions" in PLAN.md: tokens of kind player
@@ -31,7 +31,7 @@ export async function controllerOf(ctx: QueryCtx, token: Doc<'tokens'>, userId: 
     return own && (own._id === token._id || own._id === token.summonOf) ? own : null;
 }
 
-function summonsOf(ctx: QueryCtx, ownerId: Id<'tokens'>)
+export function summonsOf(ctx: QueryCtx, ownerId: Id<'tokens'>)
 {
     return ctx.db
         .query('tokens')
@@ -250,14 +250,8 @@ export const edit = mutation({
 
         const stats = cleanStats({ hp: summon.hp ?? maxHp, maxHp, tempHp: summon.tempHp ?? 0, ac, perception: summon.perception ?? 10 });
 
-        // A new size moves it to the nearest room for its footprint, as setSize in play.ts does.
-        const scenario = size !== summon.size ? await scenarioOf(ctx, summon.sessionId, summon.scenarioId) : null;
-        const at = scenario ? resizedSpot(scenario, mapped(summon), size, (await tokensOn(ctx, summon.sessionId, summon.scenarioId)).map(mapped)) : null;
-
-        await ctx.db.patch('tokens', tokenId, { name: renamed, size, ...stats, ...at });
-
-        if (scenario)
-            await refreshSight(ctx, summon.sessionId, scenario);
+        await showLook(ctx, summon, { name: renamed, color: summon.color, size });
+        await ctx.db.patch('tokens', tokenId, stats);
 
         if (summon.companionId && (await ctx.db.get('companions', summon.companionId)))
             await ctx.db.patch('companions', summon.companionId, { name: renamed, size, maxHp: stats.maxHp, ac: stats.ac });
@@ -284,12 +278,7 @@ export const remove = mutation({
         const companion = summon.companionId ? await ctx.db.get('companions', summon.companionId) : null;
 
         if (companion)
-        {
-            if (companion.avatarId)
-                await dropFile(ctx, companion.avatarId);
-
-            await ctx.db.delete('companions', companion._id);
-        }
+            await dropCompanion(ctx, companion);
 
         await dropToken(ctx, summon);
 

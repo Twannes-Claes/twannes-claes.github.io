@@ -1045,8 +1045,8 @@ html:has(.ttrpg[data-theme='light']) {
     }
 }
 
-/* In an opened row, itself a card in a list's well, the rows go flat, so cards do not stack. */
-:is(.ttrpg-row-edit, .ttrpg-rows) .ttrpg-group__card {
+/* In an opened row or a form in a card, itself in a well, the rows go flat, so cards do not stack. */
+:is(.ttrpg-row-edit, .ttrpg-rows, .ttrpg-group__card) .ttrpg-group__card {
     padding-inline: 0;
     background: none;
 }
@@ -3090,7 +3090,7 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     white-space: nowrap;
 }
 
-/* A player's summons in the phone's settings, see SummonList.tsx: a card each, with where it is
+/* A player's summons in the Me tab, see SummonList.tsx: a card each, with where it is
    beside its name and what to do with it underneath. */
 .ttrpg-summon-list,
 .ttrpg-summons {
@@ -3224,13 +3224,28 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
 /* Making or changing a character or summon, see PieceForm in CharacterList.tsx. */
 .ttrpg-piece-form {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
 }
 
-/* The form's title tops its card, so it needs no line above it like a subhead lower down. */
+/* The form's title tops its card, so it needs no line above it like a subhead lower down. A long
+   name in it wraps. */
 .ttrpg-piece-form > .ttrpg-subhead {
+    overflow-wrap: anywhere;
+    white-space: normal;
     padding-top: 0;
     border-top: none;
+}
+
+/* Roomier than in the settings, as every row holds a field. */
+.ttrpg-piece-form .ttrpg-group__row {
+    padding-block: 0.65rem;
+}
+
+/* Right after the rows, the buttons' line closes the last one, so that sits midway between two lines:
+   the form's gap and the card's own padding go. */
+.ttrpg-piece-form > .ttrpg-group__card + .ttrpg-popover__foot {
+    margin-top: -1.25rem;
 }
 
 /* A new character's steps, see PieceForm in CharacterList.tsx: a dot and a word each, the one
@@ -3291,13 +3306,20 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     font-size: 2rem;
 }
 
-/* Folded open under Change picture, see PlayerView.tsx. */
-.ttrpg-new-picture {
-    padding-block: 1.75rem 0.5rem;
+/* A player's own character in the Me tab, see YourCharacter.tsx: how it looks, its aura and its
+   companions, the rows as wide as the rest. */
+.ttrpg-your-character {
+    /* The form and the name fold in each other's place, with no gap to close. */
+    --ttrpg-gap: 0px;
+
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding-block: 12px;
 }
 
-.ttrpg-group__card > .ttrpg-fold .ttrpg-popover__foot {
-    padding-bottom: 0.75rem;
+.ttrpg-your-character > .ttrpg-group__row {
+    padding-inline: 0;
 }
 
 /* The numbers as boxes, like on a sheet, see StatBox in CharacterList.tsx: the icon and name small
@@ -3422,24 +3444,14 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     position: relative;
     display: grid;
     flex: none;
-    place-items: center;
-    width: 76px;
-    height: 76px;
-    border: 4px solid var(--ttrpg-edge);
     border-radius: 50%;
-    background: var(--ttrpg-well);
-    color: var(--ttrpg-muted);
-    font-size: 1.6rem;
-    font-weight: 600;
-    text-transform: uppercase;
     cursor: pointer;
-    transition: border-color var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
 .ttrpg-piece-form__camera {
     position: absolute;
-    right: -6px;
-    bottom: -6px;
+    right: 0;
+    bottom: 0;
     display: grid;
     place-items: center;
     width: 28px;

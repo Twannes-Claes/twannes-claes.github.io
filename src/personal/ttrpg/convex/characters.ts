@@ -12,8 +12,9 @@ import { requireAccount } from './access';
 import { limit } from './limits';
 import { clearNotes } from './notes';
 import { storedPicture } from './pictures';
-import { maxAvatarBytes } from './play';
+import { maxAvatarBytes, showLook } from './play';
 import { sizeValidator } from './schema';
+import { summonsOf } from './summons';
 import { dropFile } from './usage';
 
 /*
@@ -66,6 +67,64 @@ export const mine = query({
     },
 });
 
+/** The tokens joined as a character, at every table, or with a companion that one's beside them. */
+async function tokensAs(ctx: QueryCtx, characterId: Id<'characters'>, companionId?: Id<'companions'>): Promise<Doc<'tokens'>[]>
+{
+    const tokens = await ctx.db
+        .query('tokens')
+        .withIndex('by_characterId', (q) => q.eq('characterId', characterId))
+        .take(100);
+
+    if (!companionId)
+        return tokens;
+
+    const summons = await Promise.all(tokens.map((token) => summonsOf(ctx, token._id)));
+
+    return summons.flat().filter((summon) => summon.companionId === companionId);
+}
+
+/** Changes a character, and how its tokens look. The numbers at a table are its own, so they stay. */
+export async function changeCharacter(ctx: MutationCtx, character: Doc<'characters'>, fields: Partial<CharacterFields>)
+{
+    const { name, color, size } = { ...character, ...fields };
+
+    await ctx.db.patch('characters', character._id, fields);
+
+    for (const token of await tokensAs(ctx, character._id))
+        await showLook(ctx, token, { name, color, size });
+
+}
+
+/** A stored picture becomes a character's, or its companion's, on every token of it. The old file goes. */
+export async function changePicture(ctx: MutationCtx, character: Doc<'characters'>, companion: Doc<'companions'> | null, storageId: Id<'_storage'>, avatar: string)
+{
+    const old = (companion ?? character).avatarId;
+
+    if (old && old !== storageId)
+        await dropFile(ctx, old);
+
+    if (companion)
+        await ctx.db.patch('companions', companion._id, { avatar, avatarId: storageId });
+    else
+        await ctx.db.patch('characters', character._id, { avatar, avatarId: storageId });
+
+    for (const token of await tokensAs(ctx, character._id, companion?._id))
+        await ctx.db.patch('tokens', token._id, { avatar });
+
+}
+
+/** Deletes a saved companion and its picture. One at a table stays, with its initial in place of it. */
+export async function dropCompanion(ctx: MutationCtx, companion: Doc<'companions'>)
+{
+    if (companion.avatarId)
+        await dropFile(ctx, companion.avatarId);
+
+    for (const token of await tokensAs(ctx, companion.characterId, companion._id))
+        await ctx.db.patch('tokens', token._id, { companionId: undefined, avatar: undefined });
+
+    await ctx.db.delete('companions', companion._id);
+}
+
 /**
  * Keeps what a player joined as: the character they picked, changed to what they sent, or a new
  * one. Null for an anonymous player, and once they have as many as they may keep.
@@ -79,7 +138,7 @@ export async function saveCharacter(ctx: MutationCtx, userId: Id<'users'>, chara
 
     if (picked && picked.userId === userId)
     {
-        await ctx.db.patch('characters', picked._id, fields);
+        await changeCharacter(ctx, picked, fields);
 
         return { ...picked, ...fields };
     }
@@ -124,22 +183,10 @@ export const remove = mutation({
             .take(10);
 
         for (const companion of companions)
-        {
-            if (companion.avatarId)
-                await dropFile(ctx, companion.avatarId);
+            await dropCompanion(ctx, companion);
 
-            await ctx.db.delete('companions', companion._id);
-        }
-
-
-        const tokens = await ctx.db
-            .query('tokens')
-            .withIndex('by_characterId', (q) => q.eq('characterId', characterId))
-            .take(100);
-
-        for (const token of tokens)
+        for (const token of await tokensAs(ctx, characterId))
             await ctx.db.patch('tokens', token._id, { characterId: undefined, avatar: token.avatarId ? token.avatar : undefined });
-
 
         return null;
     },
@@ -167,7 +214,7 @@ export async function ownCharacter(ctx: QueryCtx, userId: Id<'users'>, character
     return character;
 }
 
-/** A player makes a character from their account, or changes one, for the next table they join. */
+/** A player makes a character from their account, or changes one, at the tables it plays at too. */
 export const save = mutation({
     args: {
         characterId: v.optional(v.id('characters')),
@@ -201,7 +248,7 @@ export const save = mutation({
     },
 });
 
-/** A player makes a saved summon for a character, or changes one, for the next table they join. */
+/** A player makes a saved summon for a character, or changes one, at the tables it plays at too. */
 export const saveCompanion = mutation({
     args: {
         characterId: v.id('characters'),
@@ -229,6 +276,9 @@ export const saveCompanion = mutation({
                 throw new ConvexError('That companion is gone.');
 
             await ctx.db.patch('companions', companionId, fields);
+
+            for (const token of await tokensAs(ctx, characterId, companionId))
+                await showLook(ctx, token, { name: fields.name, color: token.color, size });
 
             return companionId;
         }
@@ -258,10 +308,7 @@ export const removeCompanion = mutation({
 
         await ownCharacter(ctx, userId, companion.characterId);
 
-        if (companion.avatarId)
-            await dropFile(ctx, companion.avatarId);
-
-        await ctx.db.delete('companions', companionId);
+        await dropCompanion(ctx, companion);
 
         return null;
     },
@@ -293,28 +340,7 @@ export const keepPicture = internalMutation({
         if (!avatar)
             return 'refused';
 
-        if (keeper.avatarId && keeper.avatarId !== storageId)
-            await dropFile(ctx, keeper.avatarId);
-
-        if (companion)
-        {
-            // ponytail: a summon already at a table keeps showing the old picture until the next
-            // join; tokens have no index on companionId to find it by.
-            await ctx.db.patch('companions', companion._id, { avatar, avatarId: storageId });
-
-            return 'kept';
-        }
-
-        await ctx.db.patch('characters', character._id, { avatar, avatarId: storageId });
-
-        // Tokens at a table joined as it only show its id, which just changed.
-        const tokens = await ctx.db
-            .query('tokens')
-            .withIndex('by_characterId', (q) => q.eq('characterId', character._id))
-            .take(100);
-
-        for (const token of tokens)
-            await ctx.db.patch('tokens', token._id, { avatar });
+        await changePicture(ctx, character, companion, storageId, avatar);
 
         return 'kept';
     },
