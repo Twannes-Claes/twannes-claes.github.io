@@ -1,6 +1,6 @@
 import type { Drawing, GameSystem, Grid, Mark, Mist, Point, Prop, PropPicture, Scenario, Token, Wall } from '../types';
 
-import { danger, door as doorColour, erasing, faded, ground, highlight, ink } from './colours.ts';
+import { danger, door as doorColour, faded, ground, highlight, ink } from './colours.ts';
 import { drawingsAt, drawLine, extendLine, maxDrawingPoints, penWidths } from './drawings.ts';
 import { boxOf, closestOnSegment, distance, distanceToSegment, onMap, segmentsTouch, type Area } from './geometry.ts';
 import type { MistLook } from './fog.ts';
@@ -1027,7 +1027,7 @@ function drawTool({ share, look, drawings }: Sketching): MapTool
 
 /**
  * The draw tool's eraser: drag over lines and let go to erase them, only those this screen may.
- * They show in red first, under a resting mouse too, so a finger sees what it takes before it does.
+ * They get a red outline first, under a resting mouse too, so a finger sees what it takes before it does.
  */
 function rubOutTool({ erase, drawings }: Sketching): MapTool
 {
@@ -1087,9 +1087,14 @@ function rubOutTool({ erase, drawings }: Sketching): MapTool
         {
             for (const line of drawings())
             {
-                // Still red once let go, until the server takes it away, so it never flashes back.
-                if (marked.has(line.id) || gone.has(line.id))
-                    drawLine(ctx, line.points, zoom, faded(erasing, 0.6), line.width + 8);
+                // Still outlined once let go, until the server takes it away, so it never flashes back.
+                if (!marked.has(line.id) && !gone.has(line.id))
+                    continue;
+
+                drawLine(ctx, line.points, zoom, danger, line.width + 6);
+                // A dark hairline between the two, so the outline reads around a red line too.
+                drawLine(ctx, line.points, zoom, ground, line.width + 2);
+                drawLine(ctx, line.points, zoom, line.color ?? highlight, line.width);
             }
         },
     };
