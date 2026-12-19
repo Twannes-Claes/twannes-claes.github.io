@@ -4328,8 +4328,8 @@ details[open]::details-content {
 }
 
 .ttrpg-dashboard__mark {
-    color: color-mix(in srgb, var(--ttrpg-accent) 55%, var(--ttrpg-ink));
-    font-size: 0.8em;
+    width: 1.25em;
+    height: 1.25em;
 }
 
 .ttrpg-card {

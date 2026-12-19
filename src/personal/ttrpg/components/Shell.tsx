@@ -4,6 +4,8 @@ import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject }
 import { Link, useNavigation, type Location } from 'react-router-dom';
 import { Head } from 'vite-react-ssg';
 
+import homeScreenIcon from '../icon/home-screen.png';
+import tabIcon from '../icon/tavrn.svg?no-inline';
 import { ConfirmHost } from './Confirm';
 import { Loading, ToastHost } from './Feedback';
 import { TooltipHost } from './Tooltip';
@@ -177,6 +179,8 @@ export function Shell({ title, home = '/ttrpg', children }: ShellProps)
                 <title>{`${title} | Tavrn`}</title>
                 <meta name="robots" content="noindex, nofollow" />
                 <meta name="theme-color" content={theme === 'light' ? '#fcf8ec' : '#1e1d1f'} />
+                <link rel="icon" type="image/svg+xml" href={tabIcon} sizes="any" />
+                <link rel="apple-touch-icon" href={homeScreenIcon} />
             </Head>
 
             {opening && (

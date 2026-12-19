@@ -475,6 +475,9 @@ Only the owner reads it.
 
 - **Each screen's own:** theme, accent and style, kept in the browser and never sent. The map, the
   fog and the art stay as they are. The colour around a map is the map's, and every screen draws it.
+- **The icon** is a hand-cut tankard in the red, cream and ink of the fight banner. The PNGs in `icon/`
+  are made from its SVG, `discord.png` for the Discord application. Every page names its own icon in
+  its `Head`, never `index.html`, as a browser shows the portfolio's when it finds both.
 - **Styles** are Modern and Medieval. Fantasy and Forest wait until Medieval has been tried at the
   table.
 - `ttrpg.css` copies the portfolio's colours rather than importing them, so its stylesheet stays out

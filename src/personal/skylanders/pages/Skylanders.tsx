@@ -91,6 +91,7 @@ export default function Skylanders()
                 <title>Our Skylanders</title>
                 <meta name="robots" content="noindex, nofollow" />
                 <meta name="theme-color" content="#060d2e" />
+                <link rel="icon" href="/favicon.ico" sizes="any" />
             </Head>
             <SkyBackdrop />
 

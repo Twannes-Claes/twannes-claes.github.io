@@ -1,9 +1,9 @@
 import '../styles/ttrpg.css';
 
-import { faDiceD20, faMap } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faMap } from '@fortawesome/free-solid-svg-icons';
 import { Link } from 'react-router-dom';
 
+import mark from '../icon/tavrn.svg?no-inline';
 import { Card } from '../components/Card';
 import { Loading } from '../components/Feedback';
 import { LookSettings } from '../components/LookSettings';
@@ -44,7 +44,7 @@ export default function Dashboard()
             <main className="ttrpg-dashboard">
                 <header className="ttrpg-dashboard__header">
                     <h1>
-                        <FontAwesomeIcon icon={faDiceD20} className="ttrpg-dashboard__mark" />
+                        <img src={mark} alt="" className="ttrpg-dashboard__mark" />
                         Tavrn
                     </h1>
                     <p>Battle maps for the table.</p>
