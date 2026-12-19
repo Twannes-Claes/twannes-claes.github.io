@@ -45,7 +45,7 @@ export default function Dashboard()
                 <header className="ttrpg-dashboard__header">
                     <h1>
                         <FontAwesomeIcon icon={faDiceD20} className="ttrpg-dashboard__mark" />
-                        TTRPG
+                        Tavrn
                     </h1>
                     <p>Battle maps for the table.</p>
                 </header>

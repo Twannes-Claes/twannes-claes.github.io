@@ -1,8 +1,10 @@
-# TTRPG: to do
+# Tavrn: to do
+
+Tavrn is the app, `ttrpg` its folder and address.
 
 What is still to build, in order. A built item leaves this list, and the rules it adds go in
 [PLAN.md](PLAN.md). Start one with `/feature` and its number. A new item takes the next free
-number: 94.
+number: 95.
 
 ## Before prod
 

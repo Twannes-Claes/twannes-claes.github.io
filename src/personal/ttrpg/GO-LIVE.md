@@ -73,6 +73,8 @@ These are empty: `authVerificationCodes`, `authRateLimits`, `hosts`, `hostReques
 
 ## 2. Discord
 
+- [ ] **You.** In the Discord developer portal, open the existing application and rename it to `Tavrn`
+      under General Information. People see that name when they sign in.
 - [ ] **Blocker.** In the Discord developer portal, OAuth2, Redirects, add this next to the dev one:
 
     ```text
@@ -158,5 +160,5 @@ None of this was tried on a real phone or in a real session yet. Do it before a 
 
 - **The site:** undo the merge on `release` with a new commit, raise the version again and push. An old
   version does not publish twice.
-- **Only the TTRPG:** the rest of the site does not use Convex and keeps working.
+- **Only Tavrn:** the rest of the site does not use Convex and keeps working.
 - **Sign-in fails:** check the Discord redirect first, then `SITE_URL`, then the two Discord values.

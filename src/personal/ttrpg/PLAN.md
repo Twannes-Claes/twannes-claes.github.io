@@ -1,4 +1,6 @@
-# TTRPG: the spec
+# Tavrn: the spec
+
+Tavrn is the app, `ttrpg` its folder and address.
 
 How the app works now, for what the code does not show itself: the rules, the reasons and what was
 tried and dropped. Where this and the code disagree, the code is right. [TODO.md](TODO.md) is what

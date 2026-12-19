@@ -1,8 +1,9 @@
-# TTRPG
+# Tavrn
 
-Battle maps for tabletop sessions, at `/ttrpg`. A game master builds scenarios in the editor and
-runs them from a laptop, with the players' view on a screen on the table; players join from their
-phone with a QR code and a password. Not linked from the portfolio and marked `noindex`.
+Battle maps for tabletop sessions. Tavrn is the app, `ttrpg` its folder and address. A game master
+builds scenarios in the editor and runs them from a laptop, with the players' view on a screen on
+the table; players join from their phone with a QR code and a password. Not linked from the
+portfolio and marked `noindex`.
 
 How it works and why is in [PLAN.md](PLAN.md), and what is left to build in [TODO.md](TODO.md).
 
@@ -49,7 +50,7 @@ terminal or the Convex dashboard, never into the repo or a chat.
 
 ### 2. Discord
 
-1. https://discord.com/developers/applications, **New Application**, name it `TTRPG`.
+1. https://discord.com/developers/applications, **New Application**, name it `Tavrn`.
 2. **OAuth2**, Redirects, add `https://<dev deployment>.convex.site/api/auth/callback/discord`.
 3. In your terminal, with the Client ID and a fresh secret from **Reset Secret**:
    `npx convex env set AUTH_DISCORD_ID <client id>` and

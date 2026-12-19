@@ -1,8 +1,8 @@
-# TTRPG
+# Tavrn
 
-A battle map app at `/ttrpg`. `TODO.md` is what is left to build, `PLAN.md` the rules and reasons the
-code does not show: read the part you are changing first. The `feature` skill is how an item gets
-built. Say GM, never DM or D&D.
+A battle map app. Tavrn is its name, wherever people see it, and `ttrpg` its folder and address.
+`TODO.md` is what is left to build, `PLAN.md` the rules and reasons the code does not show: read the
+part you are changing first. The `feature` skill is how an item gets built. Say GM, never DM or D&D.
 
 ## Look and feel
 

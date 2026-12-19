@@ -174,7 +174,7 @@ export function Shell({ title, home = '/ttrpg', children }: ShellProps)
             }}
         >
             <Head>
-                <title>{`${title} | TTRPG`}</title>
+                <title>{`${title} | Tavrn`}</title>
                 <meta name="robots" content="noindex, nofollow" />
                 <meta name="theme-color" content={theme === 'light' ? '#fcf8ec' : '#1e1d1f'} />
             </Head>
