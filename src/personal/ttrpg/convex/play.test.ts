@@ -1160,6 +1160,38 @@ describe('another map', () =>
 
         expect(await spot()).toEqual(crypt.spawn);
     });
+
+    test('a map without a spawn point gives phones no token but their own, and keeps everyone as they were', async () =>
+    {
+        const { aliceAs, aliceToken, gmAs, sessionId, tokenAt } = await table();
+        const world = { ...cave, id: 'world', noSpawn: true };
+        const open = (scenarioId: string) => gmAs.mutation(api.play.open, { sessionId, scenarioId });
+        const names = async (as: typeof gmAs, asPlayer?: boolean) => (await as.query(api.play.tokens, { sessionId, asPlayer }))?.map((token) => token.name).sort();
+        const save = (changed: Scenario) => gmAs.mutation(api.sessions.save, { sessionId, order: [cave.id, world.id], changed: [changed], held: [] });
+
+        await save(world);
+        await gmAs.mutation(api.play.move, { tokenId: aliceToken, x: 75, y: 425 });
+        await gmAs.mutation(api.play.setStats, { tokenId: aliceToken, hp: 7, maxHp: 20, tempHp: 0, ac: 14, perception: 12 });
+        await gmAs.mutation(api.play.setInitiative, { sessionId, initiative: { begun: true, round: 1, order: [{ tokenId: aliceToken, roll: 12 }], turn: aliceToken } });
+        await open(world.id);
+
+        expect(await names(aliceAs)).toEqual(['Alice']);
+        expect(await names(gmAs, true)).toEqual([]);
+        expect(await names(gmAs)).toEqual(['Alice', 'Bob']);
+        // A map switch ends the fight, so no phone waits for a turn here.
+        expect((await aliceAs.query(api.play.status, { sessionId: sessionId as string }))?.fight).toBeNull();
+
+        // Given a spawn point while it is open, everyone shows on it, and off again.
+        await save({ ...world, noSpawn: undefined });
+        expect(await names(aliceAs)).toEqual(['Alice', 'Bob']);
+        await save(world);
+        expect(await names(aliceAs)).toEqual(['Alice']);
+
+        await open(cave.id);
+
+        expect(await names(aliceAs)).toContain('Bob');
+        expect(await tokenAt(aliceToken)).toMatchObject({ x: 75, y: 425, hp: 7 });
+    });
 });
 
 describe('a map\'s weather', () =>

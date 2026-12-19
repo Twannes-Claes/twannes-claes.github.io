@@ -101,6 +101,12 @@ export interface Viewer
     polygon: Point[];
 }
 
+/** Whether a map shows whole: its fog of war is switched off, or it is just to look at, see noSpawn. */
+export function fogIsOff({ fogOff, noSpawn }: Pick<Scenario, 'fogOff' | 'noSpawn'>): boolean
+{
+    return fogOff === true || noSpawn === true;
+}
+
 export function createExplored(scenario: Scenario): Explored
 {
     const sample = scenario.grid.size / 2;

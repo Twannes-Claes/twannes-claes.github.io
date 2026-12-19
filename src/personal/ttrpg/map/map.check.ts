@@ -16,7 +16,7 @@ import {
 } from '../content/statBlocks.ts';
 
 import { toScreen, toWorld, zoomAt } from './camera.ts';
-import { createExplored, markSeen, packedFlag, packSeen, wasSeen } from './fog.ts';
+import { createExplored, fogIsOff, markSeen, packedFlag, packSeen, wasSeen } from './fog.ts';
 import { drawingsAt, extendLine, maxDrawingPoints } from './drawings.ts';
 import { distance } from './geometry.ts';
 import {
@@ -786,6 +786,11 @@ spawnTool.down(click(420, 260));
 assert.deepEqual(edited.spawn, { x: 450, y: 250 });
 spawnTool.down(click(420, 260, true));
 assert.deepEqual(edited.spawn, { x: 420, y: 260 });
+// On a map without one it brings the spawn point back.
+edited = { ...edited, noSpawn: true };
+spawnTool.down({ ...click(420, 260), scenario: edited });
+assert.equal(edited.noSpawn, undefined);
+assert.deepEqual([{}, { noSpawn: true }, { fogOff: true }].map(fogIsOff), [false, true, true]);
 
 // The grid panel and the select tool leave the map to panning.
 assert.equal(createTool('align', keep), null);

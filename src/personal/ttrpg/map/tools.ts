@@ -630,7 +630,7 @@ function spawnTool(change: Change): MapTool
         cursor: 'crosshair',
         down: (pointer) =>
         {
-            change({ ...pointer.scenario, spawn: cellPoint(pointer) });
+            change({ ...pointer.scenario, spawn: cellPoint(pointer), noSpawn: undefined });
 
             return true;
         },

@@ -82,7 +82,7 @@ async function givesAway(ctx: QueryCtx, sessionId: Id<'sessions'>, scenarioId: s
     // The map is big, and a ruler asks with every cell, so it is only read when it matters.
     const scenario = unseen.length > 0 ? await scenarioOf(ctx, sessionId, scenarioId) : null;
 
-    return scenario !== null && unseen.some((token) => points.some((point) => distance(point, token) <= (scenario.grid.size * cellsAcross(token.size)) / 2));
+    return scenario !== null && !scenario.noSpawn && unseen.some((token) => points.some((point) => distance(point, token) <= (scenario.grid.size * cellsAcross(token.size)) / 2));
 }
 
 /**
@@ -370,6 +370,7 @@ export const scenario = query({
  * nothing the table does not; the host gets them all, for the GM view. The same goes for the
  * numbers: a player gets their own token's, and of the rest only how hurt each looks. With asPlayer
  * the host gets what players get, for the Player view on the table screen, see PlayerView.tsx.
+ * On a map without a spawn point a phone gets only its own token, for its Me page.
  */
 export const tokens = query({
     args: { sessionId: v.id('sessions'), asPlayer: v.optional(v.boolean()) },
@@ -391,7 +392,7 @@ export const tokens = query({
         const hideSaves = !host && session.secretSaves === true;
 
         return here
-            .filter((token) => host || shownTo(token, mine?._id ?? null))
+            .filter((token) => host || (session.mapOnly === true ? token._id === mine?._id : shownTo(token, mine?._id ?? null)))
             .map((doc) =>
             {
                 // Only the host can open a stat block, so only the host hears which.

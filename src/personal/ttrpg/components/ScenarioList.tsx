@@ -8,6 +8,7 @@ import {
     faGauge,
     faImage,
     faLayerGroup,
+    faLocationDot,
     faMusic,
     faPalette,
     faPen,
@@ -61,6 +62,8 @@ interface ScenarioListProps
     onOutside: (colour: string) => void;
     /** Switches the open map's fog of war off, or back on. */
     onFogOff: (off: boolean) => void;
+    /** Takes the open map's spawn point away, or brings it back, see noSpawn in types.ts. */
+    onNoSpawn: (none: boolean) => void;
     /** Sets the light over the open map, see Scenario in types.ts. merge as onIntensity. */
     onSky: (sky: number, merge: boolean) => void;
     /** Sets the open map's weather, or none. */
@@ -149,6 +152,7 @@ export function ScenarioList({
     onRemoveBackground,
     onOutside,
     onFogOff,
+    onNoSpawn,
     onSky,
     onWeather,
     onIntensity,
@@ -426,7 +430,10 @@ export function ScenarioList({
                             <SettingRow label="Around the map" icon={faPalette} stacked>
                                 <RingPicker value={active.outside ?? defaultOutside} onChange={onOutside} label="Around the map" colours={outsideColours} />
                             </SettingRow>
-                            <SwitchRow label="Fog of war" icon={faSmog} hint="Players see what their tokens see" on={active.fogOff !== true} onChange={(on) => onFogOff(!on)} />
+                            <SwitchRow label="Spawn point" icon={faLocationDot} hint="Off shows just the map, without tokens" on={active.noSpawn !== true} onChange={(on) => onNoSpawn(!on)} />
+                            <Fold open={active.noSpawn !== true}>
+                                <SwitchRow label="Fog of war" icon={faSmog} hint="Players see what their tokens see" on={active.fogOff !== true} onChange={(on) => onFogOff(!on)} />
+                            </Fold>
                             <Slider
                                 label="Sky"
                                 icon={faCloudSun}

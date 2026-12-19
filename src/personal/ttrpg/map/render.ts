@@ -1456,7 +1456,7 @@ export function render(
 
     ctx.setLineDash([]);
 
-    if (editing)
+    if (editing && !scenario.noSpawn)
         drawSpawn(ctx, scenario.spawn, tokenRadius(grid));
 
     // Under every token and path, and lighter than the ruler's circle, as several may overlap.

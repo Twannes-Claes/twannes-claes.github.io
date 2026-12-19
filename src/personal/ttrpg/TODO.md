@@ -10,13 +10,6 @@ number: 93.
 and decide what moves over: no test sessions, test players, demo uploads, old feedback, expired
 sign-ins or files nothing points at. Prod starts with only what a real table needs.
 
-## After prod
-
-**92. A map just to look at.** A map can be set to have no spawn point. Opening it at the table shows
-the whole map without tokens or fog of war. Everything that needs no token still works for everyone,
-like looking around, drawing, pings, the ruler, dice and chat. Going back to another map puts the
-players where they stood there.
-
 ## Maybe later, very optional
 
 - **Decals from uploaded art.** Blood and loot from art the GM uploads, instead of drawn in code.

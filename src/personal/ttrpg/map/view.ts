@@ -11,6 +11,7 @@ import {
     createExplored,
     createFogLayers,
     defaultFogSettings,
+    fogIsOff,
     markSeen,
     packedFlag,
     packSeen,
@@ -759,7 +760,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             return;
 
         // With the fog of war off nothing is lit or remembered, the whole map just shows.
-        if (scenario.fogOff)
+        if (fogIsOff(scenario))
         {
             lit = [];
             redraw();
@@ -1141,7 +1142,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             }
         }
 
-        const fog = fogEnabled && !scenario.fogOff ? layers : null;
+        const fog = fogEnabled && !fogIsOff(scenario) ? layers : null;
         const background = scenario.background ? loaded(scenario.background) : null;
         const { grid } = scenario;
         const path = pathShown(scenario);
@@ -1521,7 +1522,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
      */
     const seenGround = (point: Point) =>
     {
-        if (!fogEnabled || scenario?.fogOff || !explored || lit.some((polygon) => insidePolygon(point, polygon)))
+        if (!fogEnabled || !scenario || fogIsOff(scenario) || !explored || lit.some((polygon) => insidePolygon(point, polygon)))
             return true;
 
         const known = explored;

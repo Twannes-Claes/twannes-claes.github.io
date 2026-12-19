@@ -205,6 +205,7 @@ export const scenarioValidator = v.object({
     musicVolume: v.optional(v.number()),
     musicMuted: v.optional(v.boolean()),
     spawn: v.object({ x: v.number(), y: v.number() }),
+    noSpawn: v.optional(v.boolean()),
 });
 
 /**
@@ -240,6 +241,8 @@ export default defineSchema({
         frozen: v.optional(v.boolean()),
         /** The scenario everyone plays on. */
         activeScenarioId: v.optional(v.string()),
+        /** That map has no spawn point, so phones get no tokens. Kept by refreshSight in sight.ts. */
+        mapOnly: v.optional(v.boolean()),
         /** Players the host removed, who cannot join again until the table opens again. */
         kicked: v.optional(v.array(v.id('users'))),
         /** How the fog looks on every screen. Missing is the look in map/fog.ts. */

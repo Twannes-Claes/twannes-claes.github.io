@@ -394,7 +394,9 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const monstersOf = live ? sessionMonsters : local.monsters;
     const tray = monstersOf.filter((monster) => monster.tray === true);
     const monstersHere = liveMap ? fromServer.filter((token) => token.kind === 'npc') : live ? fromServer : monstersOf.filter((monster) => monster.tray !== true);
-    const shown = liveMap ? fromServer : local.standing;
+    const standing = liveMap ? fromServer : local.standing;
+    // A map without a spawn point shows no one at the table. Edit still has its monsters to place.
+    const shown = !active.noSpawn ? standing : playing ? [] : monstersHere;
     // The grid this tab's tokens stand on. Whatever changes it, the Grid panel, undo or redo, puts
     // them back on its cells. A saved session's tokens are moved by its save, see regrid in
     // convex/play.ts.
@@ -610,7 +612,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const sendChat = (message: ChatSend) => chatting.sendChat(message);
     const deleteChat = (id: string) => report(chatting.deleteChat(id));
     // So are the players for them, never this tab's test players while its table is closed.
-    const chatPlayers = (live?.live ? live.tokens : live?.played ? [] : shown).filter((token) => token.kind === 'player' && !token.summonOf);
+    const chatPlayers = (live?.live ? live.tokens : live?.played ? [] : standing).filter((token) => token.kind === 'player' && !token.summonOf);
     const upNext = session.upNext;
     const setUpNext = (on: boolean) => report(session.setUpNext(on));
     const clearDecals = () => report(table.clearDecals());
@@ -1246,7 +1248,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         {`${stuck.map((token) => token.name).join(', ')} ${stuck.length === 1 ? 'stands' : 'stand'} across a wall. Alt-drag them out.`}
                     </Toast>
                 )}
-                {mode === 'edit' && tool === 'spawn' && !roomAt(active, active.spawn, 'large') && (
+                {mode === 'edit' && tool === 'spawn' && !active.noSpawn && !roomAt(active, active.spawn, 'large') && (
                     <Toast kind="info" icon={faTriangleExclamation}>
                         A Large token has no room around this spawn point.
                     </Toast>
@@ -1360,6 +1362,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         onRemoveBackground={removeBackground}
                         onOutside={(colour) => updateScenario(active.id, (scenario) => ({ ...scenario, outside: colour }))}
                         onFogOff={(off) => updateScenario(active.id, (scenario) => ({ ...scenario, fogOff: off || undefined }))}
+                        onNoSpawn={(none) => updateScenario(active.id, (scenario) => ({ ...scenario, noSpawn: none || undefined }))}
                         onWeather={(weather) => updateScenario(active.id, (scenario) => ({ ...scenario, weather }))}
                         onSky={(sky, merge) => updateScenario(active.id, (scenario) => ({ ...scenario, sky: sky || undefined }), merge)}
                         onIntensity={(weatherIntensity, merge) => updateScenario(active.id, (scenario) => ({ ...scenario, weatherIntensity }), merge)}
@@ -1478,7 +1481,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             )}
 
             {mode === 'gm' && !pending && !idle && panel === 'check' && (
-                <CheckPanel check={check} players={shown.filter((token) => token.kind === 'player' && !token.summonOf)} onSend={setCheck} onClose={() => setPanel(null)} />
+                <CheckPanel check={check} players={standing.filter((token) => token.kind === 'player' && !token.summonOf)} onSend={setCheck} onClose={() => setPanel(null)} />
             )}
 
             {musicOpened && (
@@ -1509,7 +1512,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 empty. In the GM view while it holds any, to drag one in mid-fight, still hidden, or
                 while a monster is dragged, to put it there. Not hidden when idle like the dock: a
                 drag from it moves no mouse, and would lose its tile. */}
-            {((mode === 'edit' && (tool === 'monsters' || tool === 'select' || tool === 'pick')) || (mode === 'gm' && (tray.length > 0 || carryingMonster))) && (
+            {((mode === 'edit' && (tool === 'monsters' || tool === 'select' || tool === 'pick')) || (mode === 'gm' && !active.noSpawn && (tray.length > 0 || carryingMonster))) && (
                 <Tray
                     monsters={tray}
                     onPresetDrop={tool === 'monsters' ? (presetId) => report(monsterControls.placeMonster(presetId, active.id, null)) : undefined}

@@ -470,7 +470,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
     const hitAt = touched && lastHit ? lastHit.at : null;
     const hitKind = lastHit?.kind;
     // Across a wall, see stuckAt in map/spawn.ts.
-    const stuck = scenario ? own.filter((token) => stuckAt(scenario, token)) : [];
+    const stuck = scenario && !scenario.noSpawn ? own.filter((token) => stuckAt(scenario, token)) : [];
 
     useEffect(() =>
     {
@@ -800,7 +800,8 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
 
             <MapCanvas
                 scenario={shown}
-                tokens={tokens}
+                // The own one still comes along, for the Me page, see tokens in convex/play.ts.
+                tokens={scenario.noSpawn ? [] : tokens}
                 mode="play"
                 tool={tool}
                 placing={null}
@@ -811,6 +812,8 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
                 peek={false}
                 // Null in the Player view's window, where every token answers the GM.
                 own={mine}
+                // The ruler's colour while the own token is not on the map.
+                gmColor={ownColour}
                 onTokenMove={onTable ? (id, to) => void move({ tokenId: id as Id<'tokens'>, ...to }).catch(failed) : undefined}
                 onScenarioChange={onTable ? doorChanged : undefined}
                 shared={fog ?? null}

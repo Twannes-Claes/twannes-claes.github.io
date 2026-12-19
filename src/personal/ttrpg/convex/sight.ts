@@ -50,9 +50,16 @@ export function shownTo(token: Doc<'tokens'>, viewer: Id<'tokens'> | null): bool
  * ponytail: it judges from where tokens end up. A monster glimpsed only halfway along a walk is
  * not sent; check points along the path if that ever matters at the table. One walking out of
  * sight stays seen until its walk ends, see leavingUntil.
+ *
+ * It also notes on the session whether the map being played has a spawn point, for the same reason.
  */
 export async function refreshSight(ctx: MutationCtx, sessionId: Id<'sessions'>, scenario: Scenario)
 {
+    const session = await ctx.db.get('sessions', sessionId);
+
+    if (session?.activeScenarioId === scenario.id && (session.mapOnly === true) !== (scenario.noSpawn === true))
+        await ctx.db.patch('sessions', sessionId, { mapOnly: scenario.noSpawn });
+
     const here = await tokensOn(ctx, sessionId, scenario.id);
     const eyes = here.filter((token) => token.kind === 'player');
 

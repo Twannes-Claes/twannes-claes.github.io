@@ -274,6 +274,10 @@ Playing never changes a prepared session, so it can be run again with other peop
 - Switching maps puts each player back where they stood on it, or at the spawn point the first time.
   A spot taken or walled in since counts as the first time. The server places everyone in one write,
   so two phones never race for a cell.
+- **Without a spawn point** a map is just to look at, like a world map: at the table it shows no
+  token and no fog of war. The players still go to it, unseen, around the spawn point it keeps, so
+  joining there and giving it a spawn point back need no rules of their own. A phone gets only its
+  own token, for the Me page.
 - **Moments:** another map fades in under its name, and a fight starts with "Roll initiative!" on
   every screen. Never on opening, a reload or joining late. The name is the one the GM gave the map.
 

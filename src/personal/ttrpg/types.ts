@@ -828,6 +828,11 @@ export interface Scenario
     musicMuted?: boolean;
     /** Where players appear when they join or the scenario changes. */
     spawn: Point;
+    /**
+     * A map just to look at: no token shows on it at the table, nor fog of war. The players still
+     * stand on it unseen, around spawn, so a join or switching this off needs nothing special.
+     */
+    noSpawn?: boolean;
 }
 
 /**
