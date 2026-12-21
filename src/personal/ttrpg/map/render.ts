@@ -802,7 +802,11 @@ export function drawHealth(ctx: CanvasRenderingContext2D, token: Lifted, radius:
     ctx.fillStyle = faded(ink, 0.6);
     drawIcon(ctx, faShield, { x: left + pad + iconSize / 2, y: middle }, iconSize);
     ctx.fillStyle = ink;
-    ctx.fillText(ac, left + pad + iconSize + 5 * unit, middle + 0.5 * unit);
+
+    // Centred on the digits' own box, as each font sits its digits differently on the line.
+    const glyph = ctx.measureText(ac);
+
+    ctx.fillText(ac, left + pad + iconSize + 5 * unit, middle + (glyph.actualBoundingBoxAscent - glyph.actualBoundingBoxDescent) / 2);
 
     // Nearly level with the AC, with the bar tucked under it, or the HP crowds the card's top.
     const line = middle - unit;

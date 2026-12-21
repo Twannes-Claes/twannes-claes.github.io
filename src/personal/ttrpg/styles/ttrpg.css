@@ -6853,6 +6853,35 @@ html:has(.ttrpg[data-style='tavrn'][data-theme='light']) {
     corner-shape: bevel;
 }
 
+/* The join panel cut like every other, with the code pinned on as a cream note and each letter of
+   the password a slip of its own. */
+.ttrpg[data-style='tavrn'] .ttrpg-qr__card {
+    border-radius: calc(16px * var(--ttrpg-round));
+}
+
+.ttrpg[data-style='tavrn'] .ttrpg-qr__code {
+    border-radius: 3px;
+    box-shadow:
+        5px 5px 0 var(--ttrpg-sheet-under),
+        0 6px 14px rgb(10 3 1 / 0.5);
+    rotate: -1deg;
+}
+
+.ttrpg[data-style='tavrn'] .ttrpg-qr__password span {
+    border: 0;
+    border-radius: 3px;
+    background: var(--ttrpg-card);
+    box-shadow: var(--ttrpg-pressed-shadow);
+}
+
+.ttrpg[data-style='tavrn'] .ttrpg-qr__password span:nth-child(odd) {
+    rotate: -2deg;
+}
+
+.ttrpg[data-style='tavrn'] .ttrpg-qr__password span:nth-child(even) {
+    rotate: 1.5deg;
+}
+
 /* A slot cut in the paper, with a slip to slide in it. */
 .ttrpg[data-style='tavrn'] input[type='range']::-webkit-slider-runnable-track {
     box-shadow: var(--ttrpg-sunk);
@@ -6918,8 +6947,8 @@ html:has(.ttrpg[data-style='tavrn'][data-theme='light']) {
 }
 
 /* A ribbon's ends, folded back under it and lower, cut in a swallowtail and darker toward the
-   fold. Each ends at the front's edge, so it runs on from it, and its middle stays under the
-   front. */
+   fold. Each runs a little way under the front, so no gap shows below its slanted edge, and
+   its middle stays under the front. */
 .ttrpg[data-style='tavrn'] .ttrpg-dashboard__header::before {
     inset: 1.25rem calc(-1 * var(--ttrpg-front) - var(--ttrpg-tail)) -1.25rem;
     background:
@@ -6937,10 +6966,10 @@ html:has(.ttrpg[data-style='tavrn'][data-theme='light']) {
         100% 0,
         calc(100% - 1.25rem) 50%,
         100% 100%,
-        calc(100% - var(--ttrpg-tail)) 100%,
-        calc(100% - var(--ttrpg-tail)) 30%,
-        var(--ttrpg-tail) 30%,
-        var(--ttrpg-tail) 100%,
+        calc(100% - var(--ttrpg-tail) - 1rem) 100%,
+        calc(100% - var(--ttrpg-tail) - 1rem) 30%,
+        calc(var(--ttrpg-tail) + 1rem) 30%,
+        calc(var(--ttrpg-tail) + 1rem) 100%,
         0 100%,
         1.25rem 50%
     );
