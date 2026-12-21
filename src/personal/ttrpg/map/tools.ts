@@ -571,7 +571,7 @@ function wallClickTool(
     return {
         get cursor()
         {
-            return hover ? 'pointer' : '';
+            return hover ? 'var(--ttrpg-pointer)' : '';
         },
         down: (pointer) =>
         {
@@ -1418,7 +1418,7 @@ function eraseTool(change: Change, eraseMonsters: EraseMonsters): MapTool
     return {
         get cursor()
         {
-            return hover.wall || hover.prop || hover.monster || hover.mist ? 'pointer' : 'crosshair';
+            return hover.wall || hover.prop || hover.monster || hover.mist ? 'var(--ttrpg-pointer)' : 'crosshair';
         },
         down: (pointer) =>
         {
@@ -1601,7 +1601,7 @@ function propTool(change: Change, placing: PropPicture | null): MapTool
                 return 'copy';
 
             if (drag)
-                return { move: 'move', scale: 'nwse-resize', turn: 'grabbing' }[drag.kind];
+                return { move: 'move', scale: 'nwse-resize', turn: 'var(--ttrpg-grabbing)' }[drag.kind];
 
             if (!at)
                 return '';
@@ -1611,7 +1611,7 @@ function propTool(change: Change, placing: PropPicture | null): MapTool
             const handles = current && propHandles(current, zoom);
 
             if (handles && distance(world, handles.turn) * zoom <= handleReach)
-                return 'grab';
+                return 'var(--ttrpg-grab)';
 
             if (handles && distance(world, handles.scale) * zoom <= handleReach)
                 return 'nwse-resize';
@@ -1802,7 +1802,7 @@ function movablePropTool(doors: MapTool, change: Change): MapTool
     return {
         get cursor()
         {
-            return drag ? 'grabbing' : doors.cursor || (hover ? 'grab' : '');
+            return drag ? 'var(--ttrpg-grabbing)' : doors.cursor || (hover ? 'var(--ttrpg-grab)' : '');
         },
         down: (pointer) =>
         {

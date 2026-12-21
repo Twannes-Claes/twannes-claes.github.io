@@ -526,6 +526,10 @@ Only the owner reads it.
   and card on the map, the ribbon and the fight banner. Until someone picks an accent it is the
   style's: red in Tavrn, purple in Modern.
 - **The fight start** is a torn banner in Tavrn and a plain band in Modern.
+- **The cursor** is an arrow in the accent in Modern, with the system's hands. Tavrn inks its own arrow,
+  and its hands as a cut-leather gauntlet: straight cuts, the outline and the cuff seam only, as more
+  lines blur at cursor size. Light on Dark and dark on Light, as images in the stylesheet, as cheap as
+  the system's. The map's tools name the hands by their variables, so they follow the style.
 - `ttrpg.css` copies the portfolio's colours rather than importing them, so its stylesheet stays out
   of the app.
 - The map comes first: it fills the screen, every panel floats over it, and the dark theme is the

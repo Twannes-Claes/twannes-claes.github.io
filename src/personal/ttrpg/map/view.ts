@@ -1695,7 +1695,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         {
             pointers.set(event.pointerId, local(event));
             middlePan = event.pointerId;
-            canvas.style.cursor = 'grabbing';
+            canvas.style.cursor = 'var(--ttrpg-grabbing)';
 
             return;
         }

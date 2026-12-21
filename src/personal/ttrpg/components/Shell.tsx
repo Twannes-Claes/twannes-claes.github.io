@@ -14,8 +14,9 @@ import { TooltipHost } from './Tooltip';
 import { useLook } from './useLook';
 
 /**
- * The mouse pointer: an arrow in the accent with a white edge, so it shows on any map and in
- * either theme. Built from the accent, so it follows the one picked, see styles/ttrpg.css.
+ * Modern's mouse pointer: an arrow in the accent with a white edge, so it shows on any map and in
+ * either theme. Built from the accent, so it follows the one picked. Tavrn inks its own, see
+ * styles/ttrpg.css.
  */
 function cursorOf(accent: string)
 {
@@ -153,7 +154,12 @@ export function Shell({ title, home = '/tavrn', children }: ShellProps)
             className="ttrpg"
             data-theme={theme}
             data-style={style}
-            style={{ '--ttrpg-accent': accent, '--ttrpg-cursor': cursorOf(accent) } as CSSProperties}
+            style={
+                {
+                    '--ttrpg-accent': accent,
+                    '--ttrpg-cursor': style === 'modern' ? cursorOf(accent) : undefined,
+                } as CSSProperties
+            }
             // One press is enough: another, also with Enter, would start the navigation over.
             onClickCapture={(event) =>
             {

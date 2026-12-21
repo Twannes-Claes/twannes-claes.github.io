@@ -8,10 +8,6 @@ number: 108.
 
 ## Before prod
 
-**106. A cursor of its own.** Tavrn gets a hand-made cursor, drawn in SVG, in light ink on Dark and
-dark ink on Light, with its pointer and grab hand to match. Modern keeps the system cursor, which
-already fits a clean look. Touch screens show none.
-
 **104. A full speed check.** Before going live, measure the whole app on a phone and a laptop:
 loading, the menus, panels and the map at a table. Tavrn feels heavier than Modern, so find what in
 its look costs most and make it cheaper without changing how it looks. The paper and its edges

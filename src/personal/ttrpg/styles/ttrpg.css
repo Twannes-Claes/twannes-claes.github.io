@@ -92,9 +92,10 @@ html:has(.ttrpg[data-theme='light']) {
     color-scheme: light;
 }
 
-/* Pale colours picked to read on the dark theme, darkened to read on the light one. */
+/* Pale colours picked to read on the dark theme, darkened to read on the light one. Only the words, as
+   Tavrn lays the chip on a paper slip that must stay light. */
 .ttrpg[data-theme='light'] [class*='ttrpg-chip--'] {
-    filter: brightness(0.55);
+    color: color-mix(in srgb, var(--ttrpg-chip-ink) 55%, black);
 }
 
 .ttrpg {
@@ -103,13 +104,22 @@ html:has(.ttrpg[data-theme='light']) {
     color: var(--ttrpg-ink);
     /* The text cursor in every field in the accent, lightened by the ink so it shows in both themes. */
     caret-color: color-mix(in srgb, var(--ttrpg-accent) 60%, var(--ttrpg-ink));
-    /* The arrow in the accent, see cursorOf in Shell.tsx. Inherited, so a button or a tool that
-       sets its own keeps it. */
+    /* The arrow, in the accent in Modern, see cursorOf in Shell.tsx, and inked in Tavrn. Inherited,
+       so a button or a tool that sets its own keeps it. The hands are the system's, Tavrn draws its own. */
+    --ttrpg-pointer: pointer;
+    --ttrpg-grab: grab;
+    --ttrpg-grabbing: grabbing;
     cursor: var(--ttrpg-cursor);
     font-family: var(--ttrpg-font);
     /* Its own, as the portfolio's body sets a thin 200 that every plain label would inherit. */
     font-weight: 400;
     line-height: 1.5;
+}
+
+/* Over the portfolio's crosshair on every link, button and field, see src/styles/index.css. No
+   weight of its own, so a control that sets its own cursor keeps it. */
+:where(.ttrpg) :where(a, button, label, summary, select, input) {
+    cursor: var(--ttrpg-pointer);
 }
 
 /* Text fields keep the system I-beam, so the caret stays easy to place. */
@@ -155,11 +165,11 @@ html:has(.ttrpg[data-theme='light']) {
     width: 100%;
     height: 100%;
     touch-action: none;
-    cursor: grab;
+    cursor: var(--ttrpg-grab);
 }
 
 .ttrpg-map:active {
-    cursor: grabbing;
+    cursor: var(--ttrpg-grabbing);
 }
 
 /* The map's weather, see map/weather.ts: over the map, under the pins and every panel. */
@@ -497,7 +507,7 @@ html:has(.ttrpg[data-theme='light']) {
     font-weight: 500;
     white-space: nowrap;
     text-decoration: none;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
     transition:
         background-color var(--ttrpg-quick) var(--ttrpg-ease),
         color var(--ttrpg-quick) var(--ttrpg-ease);
@@ -709,7 +719,7 @@ html:has(.ttrpg[data-theme='light']) {
     height: 40px;
     border-radius: calc(12px * var(--ttrpg-round));
     color: var(--ttrpg-muted);
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
     transition:
         background-color var(--ttrpg-quick) var(--ttrpg-ease),
         color var(--ttrpg-quick) var(--ttrpg-ease);
@@ -1057,7 +1067,7 @@ html:has(.ttrpg[data-theme='light']) {
     width: 100%;
     font: inherit;
     font-weight: 500;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
 }
 
 .ttrpg-group__row--action .ttrpg-group__label {
@@ -1103,7 +1113,7 @@ html:has(.ttrpg[data-theme='light']) {
 
 .ttrpg-group__row--switch {
     width: 100%;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
     transition: opacity var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
@@ -1381,7 +1391,7 @@ html:has(.ttrpg[data-theme='light']) {
 .ttrpg input[type='range'] {
     height: 20px;
     background: transparent;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
     appearance: none;
 }
 
@@ -1482,7 +1492,7 @@ html:has(.ttrpg[data-theme='light']) {
     border-radius: calc(10px * var(--ttrpg-round));
     background: var(--ttrpg-card);
     box-shadow: var(--ttrpg-card-shadow);
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
 }
 
 .ttrpg-library__item img {
@@ -1549,11 +1559,11 @@ html:has(.ttrpg[data-theme='light']) {
     aspect-ratio: auto;
     /* Room above the face for a picture that sticks out. */
     padding: 1.5rem 0.4rem 0.45rem;
-    cursor: grab;
+    cursor: var(--ttrpg-grab);
 }
 
 .ttrpg-preset-tile:active {
-    cursor: grabbing;
+    cursor: var(--ttrpg-grabbing);
 }
 
 .ttrpg-preset-tile .ttrpg-face {
@@ -1756,7 +1766,7 @@ html:has(.ttrpg[data-theme='light']) {
     color: var(--ttrpg-muted);
     font-size: 0.75rem;
     font-weight: 600;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
     transition:
         background-color var(--ttrpg-quick) var(--ttrpg-ease),
         color var(--ttrpg-quick) var(--ttrpg-ease);
@@ -1782,7 +1792,7 @@ html:has(.ttrpg[data-theme='light']) {
     border-radius: var(--ttrpg-pill);
     color: var(--ttrpg-muted);
     font-size: 0.875rem;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
     transition:
         background-color var(--ttrpg-quick) var(--ttrpg-ease),
         border-color var(--ttrpg-quick) var(--ttrpg-ease),
@@ -1825,7 +1835,7 @@ html:has(.ttrpg[data-theme='light']) {
     background: var(--ttrpg-card);
     box-shadow: var(--ttrpg-card-shadow);
     color: var(--ttrpg-muted);
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
     transition:
         background-color var(--ttrpg-quick) var(--ttrpg-ease),
         border-color var(--ttrpg-quick) var(--ttrpg-ease),
@@ -2093,7 +2103,7 @@ html:has(.ttrpg[data-theme='light']) {
     color: var(--ttrpg-muted);
     font-size: 0.8rem;
     font-weight: 600;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
     transition:
         background-color var(--ttrpg-quick) var(--ttrpg-ease),
         color var(--ttrpg-quick) var(--ttrpg-ease);
@@ -2265,7 +2275,7 @@ html:has(.ttrpg[data-theme='light']) {
     color: var(--ttrpg-muted);
     font-size: 0.8rem;
     text-align: center;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
 }
 
 .ttrpg-chat__drop:hover {
@@ -2730,7 +2740,7 @@ html:has(.ttrpg[data-theme='light']) {
     gap: 0.75rem;
     min-height: calc(1lh + 1rem);
     font-size: 0.875rem;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
     list-style: none;
 }
 
@@ -3470,7 +3480,7 @@ html:has(.ttrpg[data-theme='light']) {
     flex: none;
     border-radius: 50%;
     corner-shape: round;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
 }
 
 .ttrpg-piece-form__camera {
@@ -3515,7 +3525,7 @@ html:has(.ttrpg[data-theme='light']) {
     outline-offset: 2px;
     color: var(--ttrpg-muted);
     font-size: 0.75rem;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
     transition:
         outline-color var(--ttrpg-quick) var(--ttrpg-ease),
         border-color var(--ttrpg-quick) var(--ttrpg-ease);
@@ -3546,7 +3556,7 @@ html:has(.ttrpg[data-theme='light']) {
     padding: 0.5rem;
     color: var(--ttrpg-muted);
     font-size: 0.875rem;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
 }
 
 /* The players already at the table on the join form, to take one back, see JoinForm. */
@@ -3717,7 +3727,7 @@ html:has(.ttrpg[data-theme='light']) {
     border-radius: calc(12px * var(--ttrpg-round));
     color: var(--ttrpg-ink);
     font-weight: 600;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
     transition: filter var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
@@ -3814,7 +3824,7 @@ details[open]::details-content {
     letter-spacing: inherit;
     text-align: left;
     text-transform: inherit;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
 }
 
 .ttrpg-fold-title__aside {
@@ -4062,7 +4072,7 @@ details[open]::details-content {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
     transition:
         background-color var(--ttrpg-quick) var(--ttrpg-ease),
         color var(--ttrpg-quick) var(--ttrpg-ease);
@@ -4152,7 +4162,7 @@ details[open]::details-content {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
 }
 
 .ttrpg select option + option {
@@ -4190,7 +4200,7 @@ details[open]::details-content {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
     list-style: none;
 }
 
@@ -4678,7 +4688,7 @@ details[open]::details-content {
     border-radius: 50%;
     corner-shape: round;
     background: transparent;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
     transition:
         background-color var(--ttrpg-quick) var(--ttrpg-ease),
         border-color var(--ttrpg-quick) var(--ttrpg-ease),
@@ -4725,29 +4735,34 @@ details[open]::details-content {
 /* HP warms the more hurt it is, like the pill under a token, see healthText in map/render.ts. */
 /* The colours the map's plate under a token uses, see drawHealth in map/render.ts. */
 .ttrpg-chip--unhurt {
+    --ttrpg-chip-ink: #6fcf8e;
     background: color-mix(in srgb, #6fcf8e 14%, transparent);
-    color: #6fcf8e;
+    color: var(--ttrpg-chip-ink);
 }
 
 .ttrpg-chip--ac {
+    --ttrpg-chip-ink: #a9bdd6;
     background: color-mix(in srgb, #a9bdd6 16%, transparent);
-    color: #a9bdd6;
+    color: var(--ttrpg-chip-ink);
 }
 
 .ttrpg-chip--hurt {
-    color: #d8a657;
+    --ttrpg-chip-ink: #d8a657;
+    color: var(--ttrpg-chip-ink);
 }
 
 .ttrpg-chip--bloodied,
 .ttrpg-chip--critical {
+    --ttrpg-chip-ink: var(--ttrpg-danger);
     background: color-mix(in srgb, var(--ttrpg-danger) 18%, transparent);
-    color: var(--ttrpg-danger);
+    color: var(--ttrpg-chip-ink);
 }
 
 /* The blue the map writes temp HP in, see tempHp in map/colours.ts. */
 .ttrpg-chip--temp {
+    --ttrpg-chip-ink: #8db9f2;
     background: color-mix(in srgb, #8db9f2 16%, transparent);
-    color: #8db9f2;
+    color: var(--ttrpg-chip-ink);
 }
 
 /*
@@ -5226,7 +5241,7 @@ button.ttrpg-row__main[aria-expanded='true'] {
 button.ttrpg-row__main {
     color: inherit;
     text-align: left;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
 }
 
 /* A row that opens has its card's frame while closed too, unseen, so opening only colours it in
@@ -5346,7 +5361,7 @@ button.ttrpg-row__main {
     color: var(--ttrpg-muted);
     font-size: 0.8rem;
     font-weight: 500;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
 }
 
 .ttrpg-tabs__tab:hover,
@@ -5775,7 +5790,7 @@ button.ttrpg-row__main {
     color: var(--ttrpg-muted);
     font-size: 0.8rem;
     font-weight: 600;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
     transition:
         background-color var(--ttrpg-quick) var(--ttrpg-ease),
         color var(--ttrpg-quick) var(--ttrpg-ease);
@@ -6018,7 +6033,7 @@ button.ttrpg-row__main {
     background: transparent;
     color: color-mix(in srgb, var(--ttrpg-accent) 45%, var(--ttrpg-ink));
     font-weight: 600;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
 }
 
 .ttrpg-message-menu__item:hover,
@@ -6094,7 +6109,7 @@ button.ttrpg-row__main {
     width: 100%;
     min-width: 0;
     text-align: left;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
 }
 
 .ttrpg-dropdown__button {
@@ -6432,7 +6447,7 @@ button.ttrpg-row__main {
     box-shadow: 0 2px 8px rgb(0 0 0 / 0.45);
     translate: -50% -50%;
     pointer-events: auto;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
     touch-action: none;
     transition:
         opacity var(--ttrpg-slow) var(--ttrpg-ease),
@@ -6458,7 +6473,7 @@ button.ttrpg-row__main {
 .ttrpg-pins__notes--erasing .ttrpg-pin:hover {
     outline: 2px solid var(--ttrpg-danger);
     outline-offset: 2px;
-    cursor: pointer;
+    cursor: var(--ttrpg-pointer);
 }
 
 /* A pin's card, above it. The transparent strip under it carries the mouse from the pin to the
@@ -6557,6 +6572,23 @@ button.ttrpg-row__main {
 html:has(.ttrpg[data-style='tavrn']) {
     --ttrpg-token-edge: #3e261d;
     --ttrpg-token-edge-width: 2px;
+    /* Light ink on Dark, dark ink on Light, with a thin edge so it shows on any map. */
+    --ttrpg-cursor:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M3 2C3.4 7 2.8 13 3.2 19L7.6 14.9 10.4 21.4 13.9 19.9 11.1 13.5 17 13.3C12 9.5 7.5 5.6 3 2Z' fill='%23f3e7cb' stroke='%231f0b08' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E")
+            3 2,
+        auto;
+    --ttrpg-pointer:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' stroke='%231f0b08' stroke-linecap='round' stroke-linejoin='bevel'%3E%3Cpath d='M8.2 13.6L8.3 8.6L8.5 4.2L9.2 3.1L10.6 3L11.3 4L11.4 9.8L12.2 9.3L13.6 9.4L14.2 10.2L15.1 9.8L16.4 10.1L16.9 11L17.8 10.9L18.8 11.6L18.9 12.6L18.6 16.2L20.3 16.9L20 22L10 22.5L9.9 18.8L7.6 17.6L5.2 15.9L4.6 14.6L5.1 13.5L6.3 13.2Z' fill='%23f3e7cb' stroke-width='1.4'/%3E%3Cpath d='M9.9 18.8L18.6 16.2' fill='none' stroke-width='1.2'/%3E%3C/svg%3E")
+            10 3,
+        pointer;
+    --ttrpg-grab:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' stroke='%231f0b08' stroke-linecap='round' stroke-linejoin='bevel'%3E%3Cpath d='M6.6 14.4L6.4 7.4L7 6.3L8.4 6.3L9 7.3L9.1 10L9.2 4.6L9.9 3.5L11.2 3.5L11.8 4.6L11.9 10L12 5.2L12.7 4.2L14 4.3L14.6 5.4L14.7 10.3L14.9 7.6L15.5 6.6L16.8 6.7L17.4 7.7L17.5 15.6L19.1 16.4L18.8 21.6L9.4 22.1L9.3 18.6L7.2 17.4L4.4 15.3L3.9 13.9L4.5 12.9L5.6 12.8Z' fill='%23f3e7cb' stroke-width='1.4'/%3E%3Cpath d='M9.3 18.6L17.5 15.6' fill='none' stroke-width='1.2'/%3E%3C/svg%3E")
+            12 12,
+        grab;
+    --ttrpg-grabbing:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' stroke='%231f0b08' stroke-linecap='round' stroke-linejoin='bevel'%3E%3Cpath d='M6.1 10.2L6.8 8.4L8.4 8.1L9 8.7L9.5 7.4L11.2 7.1L11.8 7.9L12.4 7.2L14.1 7.3L14.7 8.2L15.4 7.8L17 8.1L17.6 9.3L17.6 15.8L19.2 16.6L18.9 21.7L9.5 22.2L9.4 18.7L7.4 17.6L5 15.4L4.6 13.6L5.1 11.8Z' fill='%23f3e7cb' stroke-width='1.4'/%3E%3Cpath d='M9.4 18.7L17.6 15.8' fill='none' stroke-width='1.2'/%3E%3C/svg%3E")
+            12 13,
+        grabbing;
     --ttrpg-bg: #271611;
     --ttrpg-ink: #f3e7cb;
     --ttrpg-muted: color-mix(in srgb, var(--ttrpg-ink) 70%, var(--ttrpg-bg));
@@ -6649,6 +6681,22 @@ html:has(.ttrpg[data-style='tavrn']) {
 .ttrpg[data-style='tavrn'][data-theme='light'],
 html:has(.ttrpg[data-style='tavrn'][data-theme='light']) {
     --ttrpg-token-edge: #ecdfc0;
+    --ttrpg-cursor:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M3 2C3.4 7 2.8 13 3.2 19L7.6 14.9 10.4 21.4 13.9 19.9 11.1 13.5 17 13.3C12 9.5 7.5 5.6 3 2Z' fill='%232a1510' stroke='%23fff7e6' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E")
+            3 2,
+        auto;
+    --ttrpg-pointer:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' stroke='%23fff7e6' stroke-linecap='round' stroke-linejoin='bevel'%3E%3Cpath d='M8.2 13.6L8.3 8.6L8.5 4.2L9.2 3.1L10.6 3L11.3 4L11.4 9.8L12.2 9.3L13.6 9.4L14.2 10.2L15.1 9.8L16.4 10.1L16.9 11L17.8 10.9L18.8 11.6L18.9 12.6L18.6 16.2L20.3 16.9L20 22L10 22.5L9.9 18.8L7.6 17.6L5.2 15.9L4.6 14.6L5.1 13.5L6.3 13.2Z' fill='%232a1510' stroke-width='1.4'/%3E%3Cpath d='M9.9 18.8L18.6 16.2' fill='none' stroke-width='1.2'/%3E%3C/svg%3E")
+            10 3,
+        pointer;
+    --ttrpg-grab:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' stroke='%23fff7e6' stroke-linecap='round' stroke-linejoin='bevel'%3E%3Cpath d='M6.6 14.4L6.4 7.4L7 6.3L8.4 6.3L9 7.3L9.1 10L9.2 4.6L9.9 3.5L11.2 3.5L11.8 4.6L11.9 10L12 5.2L12.7 4.2L14 4.3L14.6 5.4L14.7 10.3L14.9 7.6L15.5 6.6L16.8 6.7L17.4 7.7L17.5 15.6L19.1 16.4L18.8 21.6L9.4 22.1L9.3 18.6L7.2 17.4L4.4 15.3L3.9 13.9L4.5 12.9L5.6 12.8Z' fill='%232a1510' stroke-width='1.4'/%3E%3Cpath d='M9.3 18.6L17.5 15.6' fill='none' stroke-width='1.2'/%3E%3C/svg%3E")
+            12 12,
+        grab;
+    --ttrpg-grabbing:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' stroke='%23fff7e6' stroke-linecap='round' stroke-linejoin='bevel'%3E%3Cpath d='M6.1 10.2L6.8 8.4L8.4 8.1L9 8.7L9.5 7.4L11.2 7.1L11.8 7.9L12.4 7.2L14.1 7.3L14.7 8.2L15.4 7.8L17 8.1L17.6 9.3L17.6 15.8L19.2 16.6L18.9 21.7L9.5 22.2L9.4 18.7L7.4 17.6L5 15.4L4.6 13.6L5.1 11.8Z' fill='%232a1510' stroke-width='1.4'/%3E%3Cpath d='M9.4 18.7L17.6 15.8' fill='none' stroke-width='1.2'/%3E%3C/svg%3E")
+            12 13,
+        grabbing;
     --ttrpg-bg: #f0e3c4;
     --ttrpg-ink: #2a1510;
     --ttrpg-danger: #9b2418;
@@ -6873,6 +6921,11 @@ html:has(.ttrpg[data-style='tavrn'][data-theme='light']) {
     background: var(--ttrpg-panel);
     box-shadow: 0 1px 0 rgb(10 3 1 / 0.35);
     corner-shape: bevel;
+}
+
+/* Straight on the panel in a token's menu, where a slip in the panel's colour would vanish. */
+.ttrpg[data-style='tavrn'] .ttrpg-token-menu__head .ttrpg-chip {
+    background: var(--ttrpg-well);
 }
 
 /* Lettered like the headings and the numbers on a token's card, see drawHealth in map/render.ts. */
