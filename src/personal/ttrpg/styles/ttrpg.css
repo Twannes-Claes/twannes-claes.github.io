@@ -6723,10 +6723,10 @@ html:has(.ttrpg[data-style='tavrn'][data-theme='light']) {
     background: var(--ttrpg-accent);
     box-shadow: 0 2px 0 #1f0b08;
     corner-shape: bevel;
-    animation: ttrpg-tumble 1.2s var(--ttrpg-ease-both) infinite;
+    animation: ttrpg-paper-tumble 1.2s var(--ttrpg-ease-both) infinite;
 }
 
-@keyframes ttrpg-tumble {
+@keyframes ttrpg-paper-tumble {
     to {
         rotate: 0.5turn;
     }

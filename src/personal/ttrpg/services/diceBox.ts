@@ -1,4 +1,6 @@
 import type DiceBox from '@3d-dice/dice-box-threejs';
+import onest from '@fontsource-variable/onest/files/onest-latin-wght-normal.woff2?url';
+import skranji from '@fontsource/skranji/files/skranji-latin-700-normal.woff2?url';
 
 import type { DiceRoll } from '../types';
 
@@ -77,6 +79,23 @@ export function scaleOf({ sides, dice }: Pick<DiceRoll, 'sides' | 'dice'>): numb
     const count = dice.length * (sides === 100 ? 2 : 1);
 
     return Math.round(Math.max(24, Math.min(50, 50 * Math.sqrt(4 / count))));
+}
+
+/**
+ * Letters the numbers on the dice heavy, so they read at a glance: Tavrn's Skranji on paper and a
+ * heavy Onest on plastic. The library writes its own size before the family and takes no weight,
+ * so each is a family of its own with the weight built in.
+ */
+export async function letterDice(box: DiceBox, paper: boolean)
+{
+    const family = paper ? 'Tavrn Dice Paper' : 'Tavrn Dice Plain';
+    const face = new FontFace(family, `url(${paper ? skranji : onest})`, { weight: paper ? '700' : '800' });
+
+    document.fonts.add(await face.load());
+
+    for (const type of ['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'])
+        box.DiceFactory.get(type).font = `'${family}'`;
+
 }
 
 /** Where the library finds its textures, of which only paper is copied in, see colourSet. */

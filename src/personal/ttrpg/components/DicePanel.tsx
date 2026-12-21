@@ -8,7 +8,7 @@ import type { DiceAsk, DiceRoll, GameSystem } from '../types';
 import { diceIcons } from '../content/diceIcons';
 import { diceName, diceSides, maxDice } from '../map/dice';
 import { inColour, lift } from '../map/colours';
-import { colourSet, diceAssets, loadDiceBox, notationOf, scaleOf, spreadThrows } from '../services/diceBox';
+import { colourSet, diceAssets, letterDice, loadDiceBox, notationOf, scaleOf, spreadThrows } from '../services/diceBox';
 import { fail } from '../services/notify';
 import { useMediaQuery } from '../../../shared/hooks/useMediaQuery';
 
@@ -268,6 +268,7 @@ function Tray3D({ roll, color, scale, onLanded }: { roll: DiceRoll; color: strin
             return;
 
         queue.current = queue.current
+            .then(() => letterDice(box, paper))
             .then(() => box.updateConfig({ theme_customColorset: colourSet(color, paper) }))
             .catch(() => setFailed(true));
     }, [box, color, paper]);

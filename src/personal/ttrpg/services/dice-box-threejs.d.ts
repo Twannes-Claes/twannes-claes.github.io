@@ -12,6 +12,8 @@ declare module '@3d-dice/dice-box-threejs'
         renderer: { dispose(): void; forceContextLoss(): void; setPixelRatio(ratio: number): void };
         /** Half the scene's size, the walls the dice stay within. */
         display: { containerWidth: number; containerHeight: number };
+        /** Makes each kind of die, with the font its numbers are written in. */
+        DiceFactory: { get(type: string): { font: string } };
         /** Works out each die's throw, which roll then plays, see spreadThrows. */
         startClickThrow(notation: string): { vectors: DieThrow[] } | undefined;
     }
