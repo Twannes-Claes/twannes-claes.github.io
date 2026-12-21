@@ -5,7 +5,7 @@
     "description": "Portfolio of Twannes Claes",
     "scripts": {
         "dev": "vite",
-        "dev:ttrpg": "node scripts/dev-ttrpg.ts",
+        "dev:tavrn": "node scripts/dev-tavrn.ts",
         "build": "vite-react-ssg build",
         "preview": "vite preview",
         "typecheck": "tsc --noEmit",

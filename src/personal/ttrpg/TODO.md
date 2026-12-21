@@ -4,9 +4,15 @@ Tavrn is the app, `ttrpg` its folder and `/tavrn` its address.
 
 What is still to build, in order. A built item leaves this list, and the rules it adds go in
 [PLAN.md](PLAN.md). Start one with `/feature` and its number. A new item takes the next free
-number: 102.
+number: 103.
 
 ## Before prod
+
+**102. A changelog and a roadmap.** Two pages anyone can read, signed in or not, linked from the
+main menu. Each shows a Markdown file from this folder, `CHANGELOG.md` and `ROADMAP.md`, styled
+like the app in every style and theme. A changelog entry is a version and a date over headed lists
+of what changed, like a game's patch notes. A deploy adds an entry, and new plans go in the roadmap.
+Start both with what is true at the first prod release.
 
 **51. A clean database.** Before the first prod deploy, go through every table and file on dev
 and decide what moves over: no test sessions, test players, demo uploads, old feedback, expired
