@@ -40,8 +40,8 @@ interface Slots
 {
     /** Not for a host, who adds the demo map as a session of their own, see SessionList.tsx. */
     demo: ReactNode;
-    /** Last, under Feedback. */
-    look: ReactNode;
+    /** Last, under Feedback: the changelog, the roadmap and the look. */
+    last: ReactNode;
 }
 
 /** Whose main menu the owner can see, by the role it goes with. */
@@ -65,7 +65,7 @@ function Part({ open, kept = false, children }: PartProps)
     return <Fold open={open}>{(open || kept) && children}</Fold>;
 }
 
-function Home({ demo, look }: Slots)
+function Home({ demo, last }: Slots)
 {
     const { isLoading, isAuthenticated } = useConvexAuth();
     const { signOut } = useAuthActions();
@@ -79,7 +79,7 @@ function Home({ demo, look }: Slots)
         return (
             <>
                 <Loading>Checking your account</Loading>
-                {look}
+                {last}
             </>
         );
     }
@@ -90,7 +90,7 @@ function Home({ demo, look }: Slots)
             <>
                 <SignIn />
                 {demo}
-                {look}
+                {last}
             </>
         );
     }
@@ -148,7 +148,7 @@ function Home({ demo, look }: Slots)
                     <ReportForm onSend={sendFeedback} />
                 </div>
             </Card>
-            {look}
+            {last}
         </>
     );
 }

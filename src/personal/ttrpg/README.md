@@ -17,6 +17,8 @@ shows on screen.
 | `/tavrn`             | `pages/Dashboard` | Game masters: sign in, sessions     |
 | `/tavrn/edit?s=<id>` | `pages/Editor`    | The game master: edit and play mode |
 | `/tavrn/edit?demo`   | `pages/Editor`    | Anyone: the editor without saving   |
+| `/tavrn/changelog`   | `pages/Notes`     | Anyone: `CHANGELOG.md`              |
+| `/tavrn/roadmap`     | `pages/Notes`     | Anyone: `ROADMAP.md`                |
 | `/tavrn/join?s=<id>` | `pages/Join`      | Players, from the QR code           |
 
 ## Backend
@@ -30,6 +32,8 @@ change the functions.
   save to the dev deployment and rewrites `convex/_generated/`, which is committed.
   `npm run dev:tavrn` runs it together with `npm run dev -- --host` in one terminal.
 - To put the functions live: `npx convex deploy`.
+- Each deploy adds an entry on top of `CHANGELOG.md`: `# v1.0.1 | <date>`, then `##` parts of
+  `- **Label:** text` items. New plans go in `ROADMAP.md` the same way.
 
 ## One-time setup
 

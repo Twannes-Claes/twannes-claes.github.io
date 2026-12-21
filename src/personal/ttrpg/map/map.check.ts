@@ -15,6 +15,7 @@ import {
     statsOf,
 } from '../content/statBlocks.ts';
 import { cutOutBox } from '../services/images.ts';
+import { parseNotes } from '../services/notes.ts';
 import { bakedCutOut, cleanCutOut, fitOut, placed, tallest } from './cutOut.ts';
 
 import { toScreen, toWorld, zoomAt } from './camera.ts';
@@ -1516,4 +1517,14 @@ assert.deepEqual(
     assert.deepEqual(cleanCutOut(undefined), {});
     assert.deepEqual(cleanCutOut(figure), { cutOut: figure });
     assert.deepEqual(cleanCutOut({ out: 99, width: NaN, height: -1, below: Infinity, aside: -99 }), { cutOut: { out: tallest, width: 0.001, height: 0.001, below: 1, aside: -10 } });
+}
+
+// The changelog and roadmap: entries, parts, text and items going on over a line, an item with no part.
+{
+    const notes = parseNotes('Before\n# v1 | 2026\nIntro\ngoes on\n\nNew\n## Map\n- **Fog:** first\n  more\n- second\n# Later\n- loose\n');
+
+    assert.deepEqual(notes, [
+        { title: 'v1 | 2026', text: ['Intro goes on', 'New'], parts: [{ title: 'Map', items: ['**Fog:** first more', 'second'] }] },
+        { title: 'Later', text: [], parts: [{ title: '', items: ['loose'] }] },
+    ]);
 }

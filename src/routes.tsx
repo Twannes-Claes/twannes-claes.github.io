@@ -54,7 +54,7 @@ export const routes: RouteRecord[] = [
                 entry: 'src/personal/skylanders/pages/Skylanders.tsx',
             },
             // Battle maps for tabletop sessions, private like the Skylanders page, see
-            // src/personal/ttrpg/PLAN.md. Three lazy routes rather than one, so phones opening
+            // src/personal/ttrpg/PLAN.md. Lazy routes rather than one, so phones opening
             // the join page never download the editor.
             {
                 path: 'tavrn',
@@ -87,6 +87,23 @@ export const routes: RouteRecord[] = [
                     }));
                 },
                 entry: 'src/personal/ttrpg/pages/Join.tsx',
+            },
+            // Tavrn's changelog and roadmap, for anyone, signed in or not.
+            {
+                path: 'tavrn/changelog',
+                lazy: () =>
+                    import('./personal/ttrpg/pages/Notes').then((page) => ({
+                        Component: page.default,
+                    })),
+                entry: 'src/personal/ttrpg/pages/Notes.tsx',
+            },
+            {
+                path: 'tavrn/roadmap',
+                lazy: () =>
+                    import('./personal/ttrpg/pages/Notes').then((page) => ({
+                        Component: page.default,
+                    })),
+                entry: 'src/personal/ttrpg/pages/Notes.tsx',
             },
             // Prerendered so the build emits a real 404.html for GitHub Pages.
             {

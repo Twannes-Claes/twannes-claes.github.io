@@ -8,12 +8,6 @@ number: 106.
 
 ## Before prod
 
-**102. A changelog and a roadmap.** Two pages anyone can read, signed in or not, linked from the
-main menu. Each shows a Markdown file from this folder, `CHANGELOG.md` and `ROADMAP.md`, styled
-like the app in every style and theme. A changelog entry is a version and a date over headed lists
-of what changed, like a game's patch notes. A deploy adds an entry, and new plans go in the roadmap.
-Start both with what is true at the first prod release.
-
 **105. A better fog of war.** The fog was one of the first things built. Give it a fresh, richer
 look that fits both styles, and more for the GM to tune, like its colour, edge and how much of the
 map shows through.

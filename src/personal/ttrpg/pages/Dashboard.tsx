@@ -1,6 +1,6 @@
 import '../styles/ttrpg.css';
 
-import { faMap } from '@fortawesome/free-solid-svg-icons';
+import { faMap, faRoute, faScroll } from '@fortawesome/free-solid-svg-icons';
 import { Link } from 'react-router-dom';
 
 import mark from '../icon/tavrn.svg?no-inline';
@@ -31,12 +31,24 @@ export default function Dashboard()
             </div>
         </Card>
     );
-    const look = (
-        <Card title="Look">
-            <div className="ttrpg-group__card">
-                <LookSettings />
-            </div>
-        </Card>
+    const last = (
+        <>
+            <Card title="Updates">
+                <div className="ttrpg-group__card">
+                    <Link to="/tavrn/changelog" className="ttrpg-group__row ttrpg-group__row--action">
+                        <RowLabel label="Changelog" icon={faScroll} hint="What changed with each update." />
+                    </Link>
+                    <Link to="/tavrn/roadmap" className="ttrpg-group__row ttrpg-group__row--action">
+                        <RowLabel label="Roadmap" icon={faRoute} hint="What is planned next." />
+                    </Link>
+                </div>
+            </Card>
+            <Card title="Look">
+                <div className="ttrpg-group__card">
+                    <LookSettings />
+                </div>
+            </Card>
+        </>
     );
 
     return (
@@ -52,13 +64,13 @@ export default function Dashboard()
 
                 {/* The account places the two among its own cards. */}
                 {account ? (
-                    <account.Account demo={demo} look={look} />
+                    <account.Account demo={demo} last={last} />
                 ) : (
                     <>
                         {convexUrl ? <Loading>Loading</Loading> : <p className="ttrpg-dashboard__note">The backend is not set up yet, see README.md.</p>}
                         {/* With a backend it waits for the account, as a host never sees it. */}
                         {!convexUrl && demo}
-                        {look}
+                        {last}
                     </>
                 )}
             </main>
