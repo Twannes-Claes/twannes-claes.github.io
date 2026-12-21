@@ -74,7 +74,7 @@ import {
 } from './tools.ts';
 import { scenarioFromUvtt } from './uvtt.ts';
 import { inSight, insidePolygon, sightSegments, visibilityPolygon } from './visibility.ts';
-import { startWalk, walkAt } from './walk.ts';
+import { startWalk, stopsAt, walkAt } from './walk.ts';
 import { shiftOf } from './weather.ts';
 
 /*
@@ -968,6 +968,16 @@ assert.equal(walk.duration, 760);
 assert.deepEqual(walkAt(walk, 1000).point, { x: 0, y: 0 });
 assert.ok(Math.abs(walkAt(walk, 1380).point.x - 100) < 1e-9);
 assert.deepEqual([walkAt(walk, 1760).point, walkAt(walk, 1760).done], [{ x: 200, y: 0 }, true]);
+
+// What a walk marks seen comes from stops a quarter cell apart, none before it sets off, the
+// ones passed halfway, and every one once it is over.
+assert.equal(stopsAt(walk, 25, 1000).length, 0);
+assert.deepEqual(
+    stopsAt(walk, 25, 1380).map((stop) => stop.x),
+    [25, 50, 75, 100],
+);
+assert.equal(stopsAt(walk, 25, Infinity).length, 8);
+assert.deepEqual(stopsAt(walk, 25, Infinity).at(-1), { x: 200, y: 0 });
 
 // It sets off slower than it walks, and a corner is cut, never more than a quarter step.
 assert.ok(walkAt(walk, 1050).point.x < 50 / 2);

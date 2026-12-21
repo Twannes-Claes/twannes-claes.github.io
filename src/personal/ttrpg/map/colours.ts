@@ -40,17 +40,23 @@ export function lift(colour: string): string
     return `#${channel(0)}${channel(8)}${channel(4)}`;
 }
 
-/** A colour a fifth of the way to the ink, so a trail still looks like its token but reads on a dark floor. */
-export function brighten(colour: string): string
+/** A colour share of the way to another, both six-digit hex. */
+export function mix(colour: string, other: string, share: number): string
 {
     const channel = (at: number) =>
     {
-        const [from, to] = [colour, ink].map((hex) => parseInt(hex.slice(at, at + 2), 16));
+        const [from, to] = [colour, other].map((hex) => parseInt(hex.slice(at, at + 2), 16));
 
-        return Math.round(from + (to - from) * 0.2).toString(16).padStart(2, '0');
+        return Math.round(from + (to - from) * share).toString(16).padStart(2, '0');
     };
 
     return `#${channel(1)}${channel(3)}${channel(5)}`;
+}
+
+/** A colour a fifth of the way to the ink, so a trail still looks like its token but reads on a dark floor. */
+export function brighten(colour: string): string
+{
+    return mix(colour, ink, 0.2);
 }
 
 /** Around a map the GM gave no colour of its own, darker than any floor, so its edge reads. */

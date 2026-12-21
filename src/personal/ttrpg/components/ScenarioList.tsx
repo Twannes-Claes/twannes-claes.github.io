@@ -427,7 +427,7 @@ export function ScenarioList({
                                     )}
                                 </span>
                             </SettingRow>
-                            <SettingRow label="Around the map" icon={faPalette} stacked>
+                            <SettingRow label="Around the map" icon={faPalette} hint="Also the colour of the fog of war" stacked>
                                 <RingPicker value={active.outside ?? defaultOutside} onChange={onOutside} label="Around the map" colours={outsideColours} />
                             </SettingRow>
                             <SwitchRow label="Spawn point" icon={faLocationDot} hint="Off shows just the map, without tokens" on={active.noSpawn !== true} onChange={(on) => onNoSpawn(!on)} />

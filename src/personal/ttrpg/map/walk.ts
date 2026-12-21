@@ -88,6 +88,35 @@ function progress(elapsed: number, duration: number): number
 }
 
 /**
+ * The points every step along a walk that it has passed by a moment, all of them once it is
+ * over. Unlike where a frame happens to catch it, they are the same on every screen.
+ */
+export function stopsAt(walk: Walk, step: number, time: number): Point[]
+{
+    const { points } = walk;
+    let length = 0;
+
+    for (let index = 1; index < points.length; index++)
+        length += distance(points[index - 1], points[index]);
+
+    const covered = length * progress(time - walk.start, walk.duration);
+    const stops: Point[] = [];
+    let behind = 0;
+
+    for (let index = 1; index < points.length; index++)
+    {
+        const stretch = distance(points[index - 1], points[index]);
+
+        for (let at = (stops.length + 1) * step; at <= Math.min(covered, behind + stretch); at = (stops.length + 1) * step)
+            stops.push(lerp(points[index - 1], points[index], stretch === 0 ? 1 : (at - behind) / stretch));
+
+        behind += stretch;
+    }
+
+    return stops;
+}
+
+/**
  * Where a walking token is at a moment, how high it is lifted off the map, 0 to 1, and whether
  * the walk is over. It rises as it sets off, stays up as it walks and settles as it arrives, like a
  * piece picked up and put down, rather than hopping on every cell.

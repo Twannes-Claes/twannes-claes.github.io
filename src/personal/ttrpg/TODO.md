@@ -4,13 +4,13 @@ Tavrn is the app, `ttrpg` its folder and `/tavrn` its address.
 
 What is still to build, in order. A built item leaves this list, and the rules it adds go in
 [PLAN.md](PLAN.md). Start one with `/feature` and its number. A new item takes the next free
-number: 106.
+number: 107.
 
 ## Before prod
 
-**105. A better fog of war.** The fog was one of the first things built. Give it a fresh, richer
-look that fits both styles, and more for the GM to tune, like its colour, edge and how much of the
-map shows through.
+**106. A cursor of its own.** Tavrn gets a hand-made cursor, drawn in SVG, in light ink on Dark and
+dark ink on Light, with its pointer and grab hand to match. Modern keeps the system cursor, which
+already fits a clean look. Touch screens show none.
 
 **104. A full speed check.** Before going live, measure the whole app on a phone and a laptop:
 loading, the menus, panels and the map at a table. Tavrn feels heavier than Modern, so find what in

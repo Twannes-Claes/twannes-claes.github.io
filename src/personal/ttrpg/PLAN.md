@@ -188,7 +188,7 @@ gives a scenario to anyone but its host, takes them off.
 
 | State       | What players see                                             |
 | ----------- | ------------------------------------------------------------ |
-| Never seen  | A deep, smoky dark, never flat black                         |
+| Never seen  | The colour around the map, opaque, with smoke drifting in it |
 | Seen before | The map, dimmed. Monsters there are not shown                |
 | Seen now    | Everything but what the GM hides, hazy towards the far edges |
 
@@ -201,12 +201,22 @@ The UI always calls it **Fog of war**, so it is never mixed up with mist.
   sharply at a wall while a shadow past a corner fades.
 - **Seen before** is a small bitmap, saved by the host's screens, the GM view and the Player view's
   own window, and merged on the server. It is cut to what was lit, so it never shows through a wall.
+  A walk marks it from stops a quarter cell apart along the path, not where a frame catches the
+  token, so every screen marks the same and the shared fog adds nothing a moment later.
 - **Hiding or resetting** raises the fog's epoch, so every screen forgets and a late save is
   dropped. What a player sees right now stays seen.
 - **Monsters** reach a phone only while a player sees them. The server keeps `inSight` on each,
   redone by every write that changes sight, with a line test that agrees with the polygons.
 - The walls are sent to players, as the map picture shows the whole level anyway.
 - The GM view dims the fog, so the GM sees through it and still sees what the players see.
+- **Never seen** takes the map's "Around the map" colour, so the map's edge melts into it and the GM
+  sets the fog's colour there. Its smoke is a shade lighter, or darker on a light colour, and thins
+  out towards the border in an oval, so it draws no frame. Nothing of the map shows through it, on
+  purpose.
+- **Seen now** dims towards its own edge, at a wall too, without light crossing it. The fade is a
+  quarter of a cell at most, or a thin strip of light through a door blurs away.
+- The whole fog gets a pixel of blur, so a hard edge shows no steps once stretched, and a frame in the
+  colour around the map hides the stretched canvas's fading outer pixels.
 - **Off**, a switch per map, for a town in daylight: every monster not hidden counts as seen, and
   nothing is lit or remembered, so switching it back on shows what was explored before.
 - **Reveal** uncovers or hides a polygon or a circle. The circle is for a thrown torch or a light

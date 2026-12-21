@@ -58,7 +58,7 @@ import { drawSpell, prepareSpells, spellLife } from './spells.ts';
 import { drawLine, penWidths } from './drawings.ts';
 import { createTool, drawBox, drawMark, drawPropGhost, fingerGap, markCovers, tokenFeet, type MapTool, type ToolId, type ToolPointer } from './tools.ts';
 import { insidePolygon, sightSegments, visibilityPolygon, type Segment } from './visibility.ts';
-import { startWalk, walkAt, type Walk } from './walk.ts';
+import { startWalk, stopsAt, walkAt, type Walk } from './walk.ts';
 
 /** How far the map zooms out and in, relative to the zoom that just fits it on screen. */
 const zoomOutLimit = 0.5;
@@ -392,6 +392,11 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     let boarding = new Set<string>();
     /** Where the players stood, to a quarter cell, the last time a walk redrew the fog. */
     let walkFogKey = '';
+    /**
+     * Each walking player's walk, and how many of its stops are marked seen, see stopsAt. A walk
+     * that just ended stays until its last stops are marked.
+     */
+    const walkSeen = new Map<string, { walk: Walk; marked: number }>();
     let tool: MapTool | null = null;
     /** The pointer a tool took on press, which keeps going to the tool until it lifts. */
     let toolPointerId: number | null = null;
@@ -771,19 +776,47 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         explored ??= createExplored(scenario);
         layers ??= createFogLayers(scenario, explored, fogSettings);
 
-        const viewers = shown
-            .filter((token) => token.kind === 'player')
-            .map((token) =>
-            {
-                const origin = { x: token.x, y: token.y };
+        const players = shown.filter((token) => token.kind === 'player');
+        const viewers = players.map((token) =>
+        {
+            const origin = { x: token.x, y: token.y };
 
-                return { origin, polygon: visibilityPolygon(origin, segments), shown: shows(token) };
-            });
+            return { origin, polygon: visibilityPolygon(origin, segments), shown: shows(token) };
+        });
 
         let more = false;
 
-        for (const viewer of viewers)
-            more = markSeen(explored, viewer.polygon) || more;
+        // A walking token marks what it sees from stops a quarter cell apart along its path, not
+        // where each frame catches it, so every screen marks the same and the shared fog adds no
+        // line a moment later.
+        const now = performance.now();
+        const quarter = scenario.grid.size / 4;
+
+        players.forEach((token, index) =>
+        {
+            if (!explored)
+                return;
+
+            const walking = walks.get(token.id);
+            const seen = walkSeen.get(token.id);
+            const walk = walking ?? seen?.walk;
+
+            if (walk)
+            {
+                const stops = stopsAt(walk, quarter, walking ? now : Infinity);
+
+                for (const stop of stops.slice(seen?.walk === walk ? seen.marked : 0))
+                    more = markSeen(explored, visibilityPolygon(stop, segments)) || more;
+
+                walkSeen.set(token.id, { walk, marked: stops.length });
+            }
+
+            if (!walking)
+            {
+                walkSeen.delete(token.id);
+                more = markSeen(explored, viewers[index].polygon) || more;
+            }
+        });
 
         if (more)
             shareExplored();
@@ -1076,7 +1109,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         if (!scenario || viewport.width === 0)
             return;
 
-        const walking = walks.size > 0;
+        const walkers = walks.size;
 
         glideToCall(time);
 
@@ -1112,7 +1145,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             calling || fading.size > 0 || ringsMoving(time) || mounting.size > 0 || pings.length > 0 || hits.length > 0 || spells.length > 0 || decalsMoving || (layers !== null && time - layers.changedAt < fogSettings.fade);
 
         // Only the smoke is moving: skip frames until its own rate comes round.
-        if (!urgent && !walking && !settling && time - drawnAt < 1000 / smokeFps)
+        if (!urgent && walkers === 0 && !settling && time - drawnAt < 1000 / smokeFps)
         {
             frame = requestAnimationFrame(draw);
 
@@ -1126,8 +1159,10 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         const shown = tokensAt(time);
 
         // The fog follows a walking token on every screen. Redrawn each quarter cell walked
-        // rather than every frame: closer than that looks the same under the blur.
-        if (walking)
+        // rather than every frame: closer than that looks the same under the blur. And once more
+        // where a walk ends, or the fog stays up to an eighth of a cell short of it until the
+        // next save of the shared fog redraws it, a second or two later.
+        if (walkers > 0)
         {
             const quarter = scenario.grid.size / 4;
             const key = shown
@@ -1135,7 +1170,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
                 .map((token) => `${Math.round(token.x / quarter)},${Math.round(token.y / quarter)}`)
                 .join(' ');
 
-            if (key !== walkFogKey)
+            if (key !== walkFogKey || walks.size < walkers)
             {
                 walkFogKey = key;
                 refreshFog(shown);
@@ -1343,7 +1378,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         // tokens fade and glide, so they ask for the next frame. Reduced motion keeps the smoke and
         // the ring still and skips the fades; a walk still plays. Only once: the fog refreshed above
         // may already have asked, and two would draw every frame twice.
-        if ((walking || calling || fading.size > 0 || ringsMoving(time) || mounting.size > 0 || pings.length > 0 || hits.length > 0 || spells.length > 0 || decalsMoving || ((fog || scenario.mists?.length || turn) && !calm.matches)) && frame === 0)
+        if ((walkers > 0 || calling || fading.size > 0 || ringsMoving(time) || mounting.size > 0 || pings.length > 0 || hits.length > 0 || spells.length > 0 || decalsMoving || ((fog || scenario.mists?.length || turn) && !calm.matches)) && frame === 0)
             frame = requestAnimationFrame(draw);
 
         measure(time, performance.now() - started);

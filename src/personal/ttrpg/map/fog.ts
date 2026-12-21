@@ -1,12 +1,14 @@
 import type { FogSettings, Mist, Point, Scenario, Wall } from '../types';
 
+import { defaultOutside, ground, ink, mix } from './colours.ts';
 import { inSight, insidePolygon, visibilityPolygon, type Segment } from './visibility.ts';
 
 /*
- * The fog of war, see Fog of war in PLAN.md. Never seen is a smoky shadow, seen before is dimmed,
- * seen now is clear with a light haze far away. The fog is painted in world space on its own small
- * canvas, only when what is seen changes, so panning and zooming just draw that canvas again,
- * stretched and smoothed. The smoke drifts on top every frame, cut to the fog's shape.
+ * The fog of war, see Fog of war in PLAN.md. Never seen is the colour around the map with smoke in
+ * it, opaque, so the map's edge melts away. Seen before is dimmed, seen now is clear with a light
+ * haze far away. The fog is painted in world space on its own small canvas, only when what is
+ * seen changes, so panning and zooming just draw that canvas again, stretched and smoothed. The
+ * smoke drifts on top every frame, cut to the fog's shape.
  */
 
 /**
@@ -17,8 +19,6 @@ import { inSight, insidePolygon, visibilityPolygon, type Segment } from './visib
 const fogCellPixels = 24;
 /** And never more than this across, for a map with tiny cells. */
 const maxFogSide = 2048;
-/** Never seen. Opaque, so nothing of the map shows through, the smoke gives it depth. */
-const shadow = '#0c0e13';
 /** Cells around a token that stay fully clear before the haze starts. */
 const clearCells = 6;
 /** The smoke tile's side in pixels. */
@@ -64,6 +64,8 @@ export interface FogLayers
     /** The two blended, while a change fades in. */
     blend: HTMLCanvasElement;
     smoke: HTMLCanvasElement;
+    /** Opaque along the map's border, so the smoke thins out there rather than stop at a line. */
+    edge: HTMLCanvasElement;
     /** The explored flags as pixels, one per sample, stretched and blurred onto the fog. */
     memory: HTMLCanvasElement;
     /**
@@ -78,6 +80,8 @@ export interface FogLayers
     light: HTMLCanvasElement;
     sight: HTMLCanvasElement;
     pattern: CanvasPattern | null;
+    /** The colour the pattern's smoke was tinted, see smokeColour. */
+    tint: string;
     /** When the fog last changed, on the clock frames are drawn with. */
     changedAt: number;
     /** Whether the last frame showed blend, halfway through a change, rather than fog itself. */
@@ -356,12 +360,14 @@ export function createFogLayers(scenario: Scenario, explored: Explored, settings
         previous: canvas(width, height),
         blend: canvas(width, height),
         smoke: canvas(width, height),
+        edge: edgeOf(width, height),
         memory: canvas(explored.columns, explored.rows),
         shape: canvas(width, height),
         remembered: canvas(width, height),
         light: canvas(width, height),
         sight: canvas(width, height),
         pattern: null,
+        tint: '',
         changedAt: -Infinity,
         blended: false,
     };
@@ -379,6 +385,25 @@ export function createFogLayers(scenario: Scenario, explored: Explored, settings
     shapeSamples(layers, scenario, explored, seen, settings);
 
     return layers;
+}
+
+/**
+ * A canvas clear in the middle and opaque at its border, an oval fade so it shows no line or
+ * corner of its own.
+ */
+function edgeOf(width: number, height: number): HTMLCanvasElement
+{
+    const edge = canvas(width, height);
+    const ctx = context(edge);
+    const fade = ctx.createRadialGradient(0, 0, 0.5, 0, 0, 0.95);
+
+    fade.addColorStop(0, 'transparent');
+    fade.addColorStop(1, '#000');
+    ctx.setTransform(width / 2, 0, 0, height / 2, width / 2, height / 2);
+    ctx.fillStyle = fade;
+    ctx.fillRect(-1, -1, 2, 2);
+
+    return edge;
 }
 
 /** Repaints the fog from what has been seen and what the tokens see now. */
@@ -408,7 +433,7 @@ export function composeFog(
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     ctx.filter = 'none';
-    ctx.fillStyle = shadow;
+    ctx.fillStyle = scenario.outside ?? defaultOutside;
     ctx.fillRect(0, 0, fog.width, fog.height);
 
     const memoryCtx = context(memory);
@@ -463,13 +488,39 @@ export function composeFog(
     rememberedCtx.drawImage(layers.shape, 0, 0);
     rememberedCtx.globalCompositeOperation = 'source-over';
 
+    // The light dims towards its own edge, blurred and cut back to itself, so it fades into the
+    // fog at a wall too without ever reaching past it. Narrow, or a thin strip of light through a
+    // door blurs away. The sight canvas is free again by now.
+    const softCtx = context(layers.sight);
+    const inner = scenario.grid.size * settings.softness * 0.25 * scale;
+
+    softCtx.setTransform(1, 0, 0, 1, 0, 0);
+    softCtx.globalCompositeOperation = 'source-over';
+    softCtx.clearRect(0, 0, fog.width, fog.height);
+    softCtx.filter = inner > 0 ? `blur(${inner}px)` : 'none';
+    softCtx.drawImage(layers.light, 0, 0);
+    softCtx.filter = 'none';
+    softCtx.globalCompositeOperation = 'destination-in';
+    softCtx.drawImage(layers.light, 0, 0);
+    softCtx.globalCompositeOperation = 'source-over';
+
     // Both cut holes in the shadow rather than paint on it.
     ctx.globalCompositeOperation = 'destination-out';
     ctx.globalAlpha = settings.memory;
     ctx.drawImage(layers.remembered, 0, 0);
     ctx.globalAlpha = 1;
-    ctx.drawImage(layers.light, 0, 0);
+    ctx.drawImage(layers.sight, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
+
+    // A pixel of blur over the whole fog, so a hard edge, like the light at a wall, has no steps
+    // once the small canvas is stretched over the screen. Through the free remembered canvas.
+    rememberedCtx.globalCompositeOperation = 'copy';
+    rememberedCtx.drawImage(fog, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0, 0, fog.width, fog.height);
+    ctx.filter = 'blur(1px)';
+    ctx.drawImage(layers.remembered, 0, 0);
+    ctx.filter = 'none';
 }
 
 /** The same polygon, wound the same way round as every other, so a path of several unites them. */
@@ -566,7 +617,10 @@ function drawSight(
     ctx.restore();
 }
 
-/** Smooth 0 to 1 noise in a square that tiles, so the smoke repeats without a seam. */
+/**
+ * Smooth 0 to 1 noise in a square that tiles, so the smoke repeats without a seam. Only its alpha
+ * counts: the fog and every mist give it their own colour.
+ */
 function smokeTile(): HTMLCanvasElement
 {
     const size = tileSize;
@@ -609,10 +663,7 @@ function smokeTile(): HTMLCanvasElement
 
             const index = (y * size + x) * 4;
 
-            pixels.data[index] = 70;
-            pixels.data[index + 1] = 78;
-            pixels.data[index + 2] = 96;
-            pixels.data[index + 3] = Math.round(noise ** 2.2 * 255);
+            pixels.data[index + 3] = Math.round(noise ** 1.5 * 255);
         }
     }
 
@@ -623,13 +674,35 @@ function smokeTile(): HTMLCanvasElement
 
 let sharedTile: HTMLCanvasElement | null = null;
 
+/** Smoke a shade off the fog's colour, lighter on a dark one and darker on a light one. */
+function smokeColour(fog: string): string
+{
+    const light = [1, 3, 5].reduce((sum, at) => sum + parseInt(fog.slice(at, at + 2), 16), 0) > 3 * 128;
+
+    return mix(fog, light ? ground : ink, 0.22);
+}
+
+/** The smoke tile in one colour, its shape kept. */
+function tinted(tile: HTMLCanvasElement, colour: string): HTMLCanvasElement
+{
+    const copy = canvas(tile.width, tile.height);
+    const ctx = context(copy);
+
+    ctx.fillStyle = colour;
+    ctx.fillRect(0, 0, copy.width, copy.height);
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(tile, 0, 0);
+
+    return copy;
+}
+
 /**
  * In cells, so the smoke looks the same whatever the canvas's resolution: how wide one tile of
  * smoke is, and how many cells a second it drifts.
  */
 const drift = [
-    { across: 11, x: 0.18, y: 0.07, alpha: 0.45 },
-    { across: 20, x: -0.12, y: 0.15, alpha: 0.3 },
+    { across: 14, x: 0.18, y: 0.07, alpha: 0.35 },
+    { across: 26, x: -0.12, y: 0.15, alpha: 0.3 },
 ];
 
 /** Fills a canvas with the two drifting layers of smoke, cell being one grid cell in its pixels. */
@@ -698,7 +771,14 @@ export function drawFog(
     layers.blended = progress < 1;
 
     sharedTile ??= smokeTile();
-    layers.pattern ??= smokeCtx.createPattern(sharedTile, 'repeat');
+
+    const tint = smokeColour(scenario.outside ?? defaultOutside);
+
+    if (layers.tint !== tint)
+    {
+        layers.pattern = smokeCtx.createPattern(tinted(sharedTile, tint), 'repeat');
+        layers.tint = tint;
+    }
 
     smokeCtx.setTransform(1, 0, 0, 1, 0, 0);
     smokeCtx.globalCompositeOperation = 'source-over';
@@ -709,6 +789,8 @@ export function drawFog(
         fillSmoke(smokeCtx, layers.pattern, scenario.grid.size * layers.scale, time, look.settings.smoke);
         smokeCtx.globalCompositeOperation = 'destination-in';
         smokeCtx.drawImage(fog, 0, 0);
+        smokeCtx.globalCompositeOperation = 'destination-out';
+        smokeCtx.drawImage(layers.edge, 0, 0);
     }
 
     // The fog goes under the smoke.
@@ -721,7 +803,14 @@ export function drawFog(
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'low';
     ctx.globalAlpha = look.opacity;
+
     ctx.drawImage(smoke, 0, 0, scenario.width, scenario.height);
+
+    // Stretched, the canvas's outer pixels fade out over a pixel of their own, which let a line
+    // of the map show along its border. A frame in the colour around the map covers them.
+    ctx.strokeStyle = scenario.outside ?? defaultOutside;
+    ctx.lineWidth = 2 * (2 / layers.scale + 1 / ctx.getTransform().a);
+    ctx.strokeRect(0, 0, scenario.width, scenario.height);
     ctx.globalAlpha = 1;
 }
 
