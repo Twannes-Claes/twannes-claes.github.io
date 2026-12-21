@@ -7062,10 +7062,12 @@ html:has(.ttrpg[data-style='tavrn'][data-theme='light']) {
     rotate: 0.8deg;
 }
 
-/* In ink, which reads on the cream edge it lands on and on the map. */
+/* In the accent with a dark edge under it, so it reads on the cream edge it lands on and on a
+   dark map. */
 .ttrpg[data-style='tavrn'] .ttrpg-moment__die {
     align-self: start;
-    color: #1f0b08;
+    color: var(--ttrpg-accent);
+    filter: drop-shadow(0 0.04em 0 #1f0b08);
     font-size: clamp(3rem, 10vw, 5rem);
     animation: ttrpg-die-in var(--ttrpg-hit) var(--ttrpg-ease) backwards;
 }

@@ -4,7 +4,7 @@ Tavrn is the app, `ttrpg` its folder and `/tavrn` its address.
 
 What is still to build, in order. A built item leaves this list, and the rules it adds go in
 [PLAN.md](PLAN.md). Start one with `/feature` and its number. A new item takes the next free
-number: 104.
+number: 106.
 
 ## Before prod
 
@@ -18,6 +18,15 @@ Start both with what is true at the first prod release.
 a fight. The rules and the server already allow this, so check it at a live table from a phone, and
 fix whatever on the screen stops it. Out of a fight, Hit / Heal works on one token or many, and an
 area heal too, with its element showing on every screen like in a fight.
+
+**105. A better fog of war.** The fog was one of the first things built. Give it a fresh, richer
+look that fits both styles, and more for the GM to tune, like its colour, edge and how much of the
+map shows through.
+
+**104. A full speed check.** Before going live, measure the whole app on a phone and a laptop:
+loading, the menus, panels and the map at a table. Tavrn feels heavier than Modern, so find what in
+its look costs most and make it cheaper without changing how it looks. Last before the clean
+database, after the fog.
 
 **51. A clean database.** Before the first prod deploy, go through every table and file on dev
 and decide what moves over: no test sessions, test players, demo uploads, old feedback, expired
