@@ -6,7 +6,6 @@ import type { HitKind, SpellElement, Token } from '../types';
 
 import { Dropdown } from './Dropdown';
 import { Spinner } from './Feedback';
-import { Fold } from './Fold';
 import { SettingRow } from './SettingGroup';
 import { useKeydown } from './useKeys';
 import { elements } from '../content/elements';
@@ -54,7 +53,7 @@ interface HitSheetProps
     /** Whether the next token tapped on the map becomes the attacker, turned on by onChoose. */
     choosing?: boolean;
     onChoose?: () => void;
-    /** Whether the targets come from an area, which an element can then play in. */
+    /** Whether the targets come from an area, which an element can then play in, damage or heal. */
     area?: boolean;
     /** Hears who takes half the damage and the element to play too. Fails with the message to show. */
     onApply: (kind: HitKind, amount: number, halved: string[], element?: SpellElement) => Promise<void>;
@@ -90,7 +89,7 @@ export function HitSheet({ targets, hurts = () => true, attackers = [], attacker
             return;
 
         setBusy(true);
-        onApply(kind, value, halved, kind === 'attack' ? element : undefined)
+        onApply(kind, value, halved, element)
             .catch(fail())
             .finally(() => setBusy(false));
     };
@@ -168,25 +167,23 @@ export function HitSheet({ targets, hurts = () => true, attackers = [], attacker
                     />
                 </SettingRow>
                 {area && (
-                    <Fold open={damage}>
-                        <SettingRow label="Effect" icon={faWandMagicSparkles}>
-                            <div className="ttrpg-settings__choices" role="group" aria-label="Effect">
-                                {elements.map((option) => (
-                                    <button
-                                        key={option.element}
-                                        type="button"
-                                        className="ttrpg-segment"
-                                        title={option.name}
-                                        aria-label={option.name}
-                                        aria-pressed={element === option.element}
-                                        onClick={() => setElement(element === option.element ? undefined : option.element)}
-                                    >
-                                        <FontAwesomeIcon icon={option.icon} />
-                                    </button>
-                                ))}
-                            </div>
-                        </SettingRow>
-                    </Fold>
+                    <SettingRow label="Effect" icon={faWandMagicSparkles}>
+                        <div className="ttrpg-settings__choices" role="group" aria-label="Effect">
+                            {elements.map((option) => (
+                                <button
+                                    key={option.element}
+                                    type="button"
+                                    className="ttrpg-segment"
+                                    title={option.name}
+                                    aria-label={option.name}
+                                    aria-pressed={element === option.element}
+                                    onClick={() => setElement(element === option.element ? undefined : option.element)}
+                                >
+                                    <FontAwesomeIcon icon={option.icon} />
+                                </button>
+                            ))}
+                        </div>
+                    </SettingRow>
                 )}
             </div>
             <div className="ttrpg-popover__foot">

@@ -14,11 +14,6 @@ like the app in every style and theme. A changelog entry is a version and a date
 of what changed, like a game's patch notes. A deploy adds an entry, and new plans go in the roadmap.
 Start both with what is true at the first prod release.
 
-**103. Heal a teammate out of a fight.** A player may heal anyone at any time, but hurt others only in
-a fight. The rules and the server already allow this, so check it at a live table from a phone, and
-fix whatever on the screen stops it. Out of a fight, Hit / Heal works on one token or many, and an
-area heal too, with its element showing on every screen like in a fight.
-
 **105. A better fog of war.** The fog was one of the first things built. Give it a fresh, richer
 look that fits both styles, and more for the GM to tune, like its colour, edge and how much of the
 map shows through.

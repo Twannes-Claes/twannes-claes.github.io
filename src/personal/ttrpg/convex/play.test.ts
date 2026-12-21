@@ -409,6 +409,18 @@ describe('hits', () =>
         expect((await tokenAt(aliceToken))?.hp).toBe(17);
     });
 
+    test('outside a fight a player heals a teammate, with the element on every screen', async () =>
+    {
+        const { aliceAs, bobAs, gmAs, sessionId, bobToken, tokenAt } = await table();
+        const spell = { kind: 'area' as const, from: { x: 275, y: 125 }, to: { x: 275, y: 225 }, element: 'radiant' as const };
+
+        await gmAs.mutation(api.play.hit, { sessionId, tokenIds: [bobToken], kind: 'attack', amount: 5 });
+        await aliceAs.mutation(api.play.hit, { sessionId, tokenIds: [bobToken], kind: 'heal', amount: 3, spell });
+
+        expect((await tokenAt(bobToken))?.hp).toBe(18);
+        expect(await bobAs.query(api.play.spell, { sessionId })).not.toBeNull();
+    });
+
     test('in a fight a player hits what they see, never what is hidden or behind the wall', async () =>
     {
         const { aliceAs, gmAs, sessionId, aliceToken, goblin, ogre, imp, tokenAt } = await table();
@@ -557,9 +569,6 @@ describe('rulers and spells', () =>
         const { aliceAs, gmAs, sessionId, imp, goblin } = await table();
         const spell = { kind: 'area' as const, from: { x: 325, y: 125 }, to: { x: 325, y: 225 }, element: 'fire' as const };
         const blast = { sessionId, kind: 'attack' as const, amount: 99, spell };
-
-        await gmAs.mutation(api.play.hit, { ...blast, tokenIds: [imp], kind: 'heal' });
-        expect(await gmAs.query(api.play.spell, { sessionId })).toBeNull();
 
         await gmAs.mutation(api.play.hit, { ...blast, tokenIds: [imp] });
         expect(await aliceAs.query(api.play.spell, { sessionId })).toBeNull();

@@ -2027,7 +2027,7 @@ export const hit = mutation({
             throw new ConvexError('That token is not on the map.');
 
         const by = attacker ?? own;
-        const played = spell && kind === 'attack' ? await spellOf(ctx, session, userId, spell) : null;
+        const played = spell ? await spellOf(ctx, session, userId, spell) : null;
         const points = Number.isFinite(amount) ? Math.min(9999, Math.max(0, Math.round(amount))) : 0;
         const targets = [];
         const logged: Doc<'hitLog'>['targets'] = [];

@@ -311,7 +311,7 @@ every phone and Player view glides to it at its own zoom, as whoever looks elsew
 - **Hitting an area:** Hit, beside the elements, picks every token in the shape that this screen
   shows, friends too, never the attacker. A token is in it when the middle of any of its cells is. A
   cone leaves out the spot it comes from, a line who it starts on. An element picked with the damage
-  plays only if the damage goes through, and what it would give away is asked before the hit takes the
+  or the heal plays only if it goes through, in a fight or out of one, and what it would give away is asked before the hit takes the
   dead off the map.
 
 ### Drawings

@@ -3596,6 +3596,8 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
 }
 
 .ttrpg-hit__half {
+    position: relative;
+    isolation: isolate;
     justify-content: center;
     width: 44px;
     padding: 7px;
@@ -3603,10 +3605,20 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     animation: ttrpg-fade var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
-/* Only the middle fills, with room around it in the pill; a finger still has all 44px. */
+/* Only the middle fills, with room around it in the pill and its own corners; a finger still has all 44px. */
 .ttrpg-hit__half[aria-pressed='true'] {
-    background-clip: content-box;
+    background: none;
     box-shadow: none;
+}
+
+.ttrpg-hit__half[aria-pressed='true']::before {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    z-index: -1;
+    border-radius: var(--ttrpg-pill);
+    background: var(--ttrpg-pressed);
+    box-shadow: var(--ttrpg-pressed-shadow);
 }
 
 .ttrpg-hit__attacker {
