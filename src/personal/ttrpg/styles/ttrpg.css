@@ -6780,14 +6780,15 @@ html:has(.ttrpg[data-style='tavrn'][data-theme='light']) {
     padding-bottom: 8px;
 }
 
-/* On a slip of its own, as it lies on the map and on the page. Smaller than what can be pressed,
-   as on a phone the bar beside it comes close. */
+/* On a slip of paper of its own, as it lies on the map and on the page. Without a panel's torn
+   edge, which smears at this size. Smaller than what can be pressed, as on a phone the bar beside
+   it comes close. */
 .ttrpg[data-style='tavrn'] .ttrpg-home::before {
     position: absolute;
     inset: 5px;
     z-index: -1;
     border-radius: calc(12px * var(--ttrpg-round));
-    background: var(--ttrpg-card);
+    background: var(--ttrpg-panel) var(--ttrpg-texture);
     box-shadow: var(--ttrpg-pressed-shadow);
     content: '';
 }
