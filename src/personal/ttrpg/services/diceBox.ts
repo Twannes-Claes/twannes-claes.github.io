@@ -79,8 +79,17 @@ export function scaleOf({ sides, dice }: Pick<DiceRoll, 'sides' | 'dice'>): numb
     return Math.round(Math.max(24, Math.min(50, 50 * Math.sqrt(4 / count))));
 }
 
-/** Plain plastic dice in the roller's ring colour with white numbers, no texture to download. */
-export function colourSet(color: string)
+/** Where the library finds its textures, of which only paper is copied in, see colourSet. */
+export const diceAssets = '/assets/ttrpg/dice/';
+
+/**
+ * Dice in the roller's ring colour: plain plastic with white numbers in Modern, and in Tavrn paper,
+ * the library's own texture, with cream numbers inked round.
+ */
+export function colourSet(color: string, paper: boolean)
 {
+    if (paper)
+        return { name: `${color} paper`, foreground: '#fff3d6', background: color, outline: '#1f0b08', texture: 'paper', material: 'wood' };
+
     return { name: color, foreground: '#ffffff', background: color, outline: '#000000', texture: 'none', material: 'plastic' };
 }

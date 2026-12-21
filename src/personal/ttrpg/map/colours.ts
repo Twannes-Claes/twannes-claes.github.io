@@ -73,14 +73,17 @@ export function paintAccent(colour: string)
 
 /** Whether tokens are cut from paper, in Tavrn, or clean and round, in Modern, see drawToken. */
 export let paperTokens = false;
-/** A token's outer edge: cream paper, or in Modern dark grey, and white in the light theme. */
+/** A token's outer edge, by the theme: dark brown or cream paper, in Modern dark grey or white. */
 export let tokenEdge = '#2b292d';
+/** Under a token's numbers, dark in every theme as the map is what it reads on: brown paper in Tavrn. */
+export let labelGround = ground;
 
 /** Draws the tokens for the style and theme picked on this screen, redrawing the map, see map/view.ts. */
 export function paintTokens(paperCut: boolean, light: boolean)
 {
     paperTokens = paperCut;
-    tokenEdge = paperCut ? paper : light ? ink : '#2b292d';
+    tokenEdge = paperCut ? (light ? paper : '#3e261d') : light ? ink : '#2b292d';
+    labelGround = paperCut ? '#2f1b15' : ground;
     window.dispatchEvent(new Event('ttrpg-paint'));
 }
 

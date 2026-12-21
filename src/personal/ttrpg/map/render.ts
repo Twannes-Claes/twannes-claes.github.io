@@ -4,7 +4,7 @@ import type { Cell, CreatureSize, CutOut, Decal, Grid, HealthState, Point, Scena
 import { conditionKind, type ConditionKind } from '../content/conditions.ts';
 
 import { toWorld, type Camera } from './camera.ts';
-import { accent, blood, bloodDark, brighten, danger, door as doorColour, faded, ground, heal, highlight, ink, defaultOutside, lift, paper, paperTokens, tempHp, tokenEdge } from './colours.ts';
+import { accent, blood, bloodDark, brighten, danger, door as doorColour, faded, ground, heal, highlight, ink, defaultOutside, labelGround, lift, paper, paperTokens, tempHp, tokenEdge } from './colours.ts';
 import { bakedCutOut, headroom, outline, placed, sideroom } from './cutOut.ts';
 import { drawFog, drawMists, type FogLayers, type FogLook } from './fog.ts';
 import { distance, lerp, type Area } from './geometry.ts';
@@ -708,6 +708,35 @@ const healthColour: Record<HealthState, string> = {
     down: danger,
 };
 
+/** A small card for a token's numbers: rounded, or in Tavrn a slip of paper with its corners cut. */
+function plate(left: number, top: number, width: number, height: number, corner: number): Path2D
+{
+    const path = new Path2D();
+
+    if (!paperTokens)
+    {
+        path.roundRect(left, top, width, height, corner);
+
+        return path;
+    }
+
+    const cut = corner * 0.6;
+    const right = left + width;
+    const bottom = top + height;
+
+    path.moveTo(left + cut, top);
+    path.lineTo(right - cut, top);
+    path.lineTo(right, top + cut);
+    path.lineTo(right, bottom - cut);
+    path.lineTo(right - cut, bottom);
+    path.lineTo(left + cut, bottom);
+    path.lineTo(left, bottom - cut);
+    path.lineTo(left, top + cut);
+    path.closePath();
+
+    return path;
+}
+
 /**
  * A token's numbers on a small card under it, for the screens that have them: the GM's for every
  * token, a phone for its own. In the look of the page's tooltips, see .ttrpg-tip in
@@ -726,7 +755,8 @@ export function drawHealth(ctx: CanvasRenderingContext2D, token: Lifted, radius:
     const height = 32 * unit;
     const pad = 10 * unit;
 
-    ctx.font = `600 ${14 * unit}px 'Onest Variable', system-ui, sans-serif`;
+    // Lettered like Tavrn's headings, see Lettering in PLAN.md.
+    ctx.font = paperTokens ? `700 ${14 * unit}px Skranji, 'Onest Variable', sans-serif` : `600 ${14 * unit}px 'Onest Variable', system-ui, sans-serif`;
 
     const ac = String(token.ac ?? 0);
     const hp = String(token.hp);
@@ -740,15 +770,21 @@ export function drawHealth(ctx: CanvasRenderingContext2D, token: Lifted, radius:
     const width = acPart + pad + numbers + pad;
     const left = token.x - width / 2;
     const top = token.y + radius + 6 * unit;
-    const card = new Path2D();
-
-    card.roundRect(left, top, width, height, 10 * unit);
+    const card = plate(left, top, width, height, 10 * unit);
 
     ctx.save();
     ctx.shadowColor = 'rgb(0 0 0 / 0.4)';
     ctx.shadowBlur = 12 * unit;
     ctx.shadowOffsetY = 4 * unit;
-    ctx.fillStyle = ground;
+
+    // A sheet in the accent under it showing past its right and bottom, as under every panel in Tavrn.
+    if (paperTokens)
+    {
+        ctx.fillStyle = accent;
+        ctx.fill(plate(left + 2.5 * unit, top + 2.5 * unit, width, height, 10 * unit));
+    }
+
+    ctx.fillStyle = labelGround;
     ctx.fill(card);
     ctx.restore();
     ctx.lineWidth = unit;
@@ -781,7 +817,7 @@ export function drawHealth(ctx: CanvasRenderingContext2D, token: Lifted, radius:
     const barTop = middle + 7.5 * unit;
 
     ctx.beginPath();
-    ctx.roundRect(hpLeft, barTop, numbers, bar, bar / 2);
+    ctx.roundRect(hpLeft, barTop, numbers, bar, paperTokens ? 0 : bar / 2);
     ctx.fillStyle = faded(ink, 0.12);
     ctx.fill();
 
@@ -789,7 +825,7 @@ export function drawHealth(ctx: CanvasRenderingContext2D, token: Lifted, radius:
         return;
 
     ctx.beginPath();
-    ctx.roundRect(hpLeft, barTop, Math.max(bar, numbers * Math.min(1, token.hp / token.maxHp)), bar, bar / 2);
+    ctx.roundRect(hpLeft, barTop, Math.max(bar, numbers * Math.min(1, token.hp / token.maxHp)), bar, paperTokens ? 0 : bar / 2);
     ctx.fillStyle = healthColour[healthState(token.hp, token.maxHp)];
     ctx.fill();
 }
@@ -1167,9 +1203,7 @@ export function drawElevation(ctx: CanvasRenderingContext2D, { x, y, elevation, 
     const left = x - width / 2;
     const middle = y + radius * 0.86;
     const top = middle - height / 2;
-    const plate = new Path2D();
-
-    plate.roundRect(left, top, width, height, height * 0.3);
+    const card = plate(left, top, width, height, height * 0.3);
 
     ctx.save();
 
@@ -1180,15 +1214,15 @@ export function drawElevation(ctx: CanvasRenderingContext2D, { x, y, elevation, 
         ctx.shadowOffsetY = height * 0.2;
     }
 
-    ctx.fillStyle = ground;
-    ctx.fill(plate);
+    ctx.fillStyle = labelGround;
+    ctx.fill(card);
     ctx.restore();
 
     ctx.fillStyle = faded(color, 0.35);
-    ctx.fill(plate);
+    ctx.fill(card);
     ctx.lineWidth = radius * 0.03;
     ctx.strokeStyle = color;
-    ctx.stroke(plate);
+    ctx.stroke(card);
 
     ctx.fillStyle = lift(color);
     drawIcon(ctx, faArrowUp, { x: left + pad + iconSize / 2, y: middle }, iconSize);

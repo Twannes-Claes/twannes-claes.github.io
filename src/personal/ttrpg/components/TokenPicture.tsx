@@ -1,6 +1,6 @@
 import { faCamera, faTextHeight, faUpLong } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useId, useState } from 'react';
+import { useId, useState, type CSSProperties } from 'react';
 
 import type { CutOut } from '../types';
 
@@ -50,7 +50,7 @@ export function TokenFace({ name, color, avatar, cutOut, small }: TokenFaceProps
     const src = avatar && pictureSrc(avatar);
 
     return (
-        <span className={`ttrpg-face${small ? ' ttrpg-face--small' : ''}${baked && !cutOut ? ' ttrpg-face--out' : ''}`} style={{ borderColor: color, backgroundColor: `color-mix(in srgb, ${color} 35%, #1e1d1f)` }} aria-hidden="true">
+        <span className={`ttrpg-face${small ? ' ttrpg-face--small' : ''}${baked && !cutOut ? ' ttrpg-face--out' : ''}`} style={{ '--ttrpg-ring': color } as CSSProperties} aria-hidden="true">
             {!src && name.charAt(0)}
             {src && cutOut && cutOut.out > 0 && <StandingPicture src={src} cutOut={cutOut} />}
             {src && !(cutOut && cutOut.out > 0) && <img src={src} alt="" onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => setBaked(naturalHeight !== naturalWidth)} />}

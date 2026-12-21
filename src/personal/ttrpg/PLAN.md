@@ -497,14 +497,18 @@ Only the owner reads it.
   still goes by its circle, so a head never takes a press meant for what is behind it.
 - **Styles** are Tavrn, the default, and Modern, a plain modern app. Anything else a browser still has
   stored, like the style before Tavrn, is Tavrn.
-- **Tavrn is paper:** sheets cut by hand, lying on each other. A panel's cut edge is a border-image, as a
-  clip-path would cut off its shadow and the pop-outs in it. No blur or filter on anything that moves or
+- **Tavrn is paper:** sheets cut by hand, lying on each other. A panel's cut edge is a border-image, grained like the sheet so it
+  reads as one, as a clip-path would cut off the pop-outs in it. The sheet in the accent under it is a
+  box-shadow, as a picture cannot take a colour from the page. No blur or filter on anything that moves or
   scrolls, and the grain is one picture that never resizes. Corners are cut with `corner-shape`; a browser
   without it rounds them slightly.
 - **Lettering** is Skranji, for headings, the app's name and the fight banner. Text and numbers stay in
-  Onest and JetBrains Mono, as they are read small.
-- **The accent** colours what is picked, on or says yes. The paper's red, the torn strip and the fight
-  banner are Tavrn's own. Until someone picks an accent it is the style's: red in Tavrn, purple in Modern.
+  Onest and JetBrains Mono, as they are read small. It never takes an outline: a big title is cream
+  letters cut out and laid on the red, with a thin darker edge and a soft shadow. Inked round, it
+  looked like a sticker.
+- **The accent** colours what is picked, on or says yes, and in Tavrn also the sheet under every panel
+  and card on the map, the ribbon and the fight banner. Until someone picks an accent it is the
+  style's: red in Tavrn, purple in Modern.
 - **The fight start** is a torn banner in Tavrn and a plain band in Modern.
 - `ttrpg.css` copies the portfolio's colours rather than importing them, so its stylesheet stays out
   of the app.
