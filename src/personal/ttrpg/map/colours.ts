@@ -9,8 +9,10 @@ export const ink = '#fcf8ec';
 export const paper = '#ecdfc0';
 /** The app's background, behind a token's picture and under labels. */
 export const ground = '#1e1d1f';
-/** The app's accent before anyone picks their own, see components/useLook.ts. */
+/** Modern's accent before anyone picks their own, see components/useLook.ts, and the GM's colour. */
 export const defaultAccent = '#683c9b';
+/** Tavrn's, the red of the fight banner. */
+export const tavrnAccent = '#a3271d';
 
 /** A colour as six-digit hex, the only kind the server keeps and lift can read. */
 export const colourPattern = /^#[0-9a-f]{6}$/i;
@@ -69,7 +71,7 @@ export function paintAccent(colour: string)
     window.dispatchEvent(new Event('ttrpg-paint'));
 }
 
-/** Whether tokens are cut from paper, in Medieval, or clean and round, in Modern, see drawToken. */
+/** Whether tokens are cut from paper, in Tavrn, or clean and round, in Modern, see drawToken. */
 export let paperTokens = false;
 /** A token's outer edge: cream paper, or in Modern dark grey, and white in the light theme. */
 export let tokenEdge = '#2b292d';

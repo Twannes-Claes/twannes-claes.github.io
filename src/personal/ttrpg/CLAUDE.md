@@ -15,8 +15,12 @@ Every feature, fix or quality-of-life change follows these, without being asked.
 - **Copy is short.** Labels, tooltips and hints say in a few words what a control does. No tooltip
   where the label already says it. No side notes about what a control leaves alone. No em dashes.
 - **No undo hints**, like "Ctrl+Z brings it back", in a tooltip or toast.
-- **Nested corners.** A rounded thing tight inside another: outer radius = inner radius + padding +
+- **Nested corners.** In Modern, a rounded thing tight inside another: outer radius = inner radius + padding +
   border, the inner one 8px or more.
+- **Cut paper.** Tavrn's corners, cards, fields and headings come from the tokens at the top of
+  `styles/ttrpg.css`. A radius is `calc(12px * var(--ttrpg-round))`, a pill `var(--ttrpg-pill)`, and a
+  circle also says `corner-shape: round`. A card or tile takes `--ttrpg-card` and its shadow, a field
+  `--ttrpg-well` and `--ttrpg-sunk`.
 - **Centred.** Icons, text, badges and controls sit on one middle line in every button, row, chip
   and input.
 - **Smooth.** Nothing pops in or snaps shut. Use the shared eases and durations, never a new one.
@@ -33,7 +37,7 @@ Every feature, fix or quality-of-life change follows these, without being asked.
   narrow for its control stacks it under the name, and a hover never lifts out of a scrolling
   panel. A list that drops open, like `Dropdown`, floats over the panel and never moves or grows
   it. Check a phone at 375px wide too.
-- **Every style and theme.** Check Modern and Medieval, Dark and Light.
+- **Every style and theme.** Check Tavrn and Modern, Dark and Light.
 
 ## Shared pieces
 

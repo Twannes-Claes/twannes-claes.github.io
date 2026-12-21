@@ -8,7 +8,7 @@
    Everything is scoped under .ttrpg, because after a visit here this file stays
    loaded when the router moves on to a portfolio page. Onest and JetBrains Mono
    are already loaded by main.tsx for the whole site. A style other than Modern is
-   one block of the same properties under a data-style, like Medieval at the end.
+   one block of the same properties under a data-style, like Tavrn at the end.
 --------------------------------------------------------------------------- */
 
 /* Also on the root while a TTRPG page is up, so the area around the page and
@@ -34,9 +34,25 @@ html:has(.ttrpg) {
     /* What a style lays over its panels and dialogs, and their edge. */
     --ttrpg-texture: none;
     --ttrpg-border: 1px solid var(--ttrpg-edge);
+    /* A border-image with an edge of its own, like cut paper. It paints no pseudo-element, so a
+       pop-out or a scrolling panel is never clipped by it. */
+    --ttrpg-sheet: none;
+    --ttrpg-sheet-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+    /* How round every corner is, as a share of its px, and a pill. Corners are cut instead of
+       rounded with corner-shape, see Tavrn. */
+    --ttrpg-round: 1;
+    --ttrpg-pill: 999px;
+    /* A card of rows or a tile on a panel, and the shadow in a field. */
+    --ttrpg-card: var(--ttrpg-well);
+    --ttrpg-card-shadow: none;
+    --ttrpg-sunk: none;
     /* Panel headings. */
     --ttrpg-heading-font: var(--ttrpg-font);
     --ttrpg-heading: var(--ttrpg-muted);
+    --ttrpg-heading-size: 0.75rem;
+    --ttrpg-heading-weight: 600;
+    --ttrpg-heading-spacing: 0.08em;
+    --ttrpg-heading-case: uppercase;
     /* What is picked or on: a solid accent here, a style can give it its own fill. */
     --ttrpg-pressed: var(--ttrpg-accent);
     --ttrpg-pressed-shadow: none;
@@ -108,8 +124,9 @@ html:has(.ttrpg[data-theme='light']) {
     background: var(--ttrpg-panel);
     background-image: var(--ttrpg-texture);
     border: var(--ttrpg-border);
-    border-radius: 16px;
-    box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+    border-image: var(--ttrpg-sheet);
+    border-radius: calc(16px * var(--ttrpg-round));
+    box-shadow: var(--ttrpg-sheet-shadow);
     backdrop-filter: blur(12px);
 }
 
@@ -121,7 +138,7 @@ html:has(.ttrpg[data-theme='light']) {
 .ttrpg-saved,
 .ttrpg-credit {
     border: 1px solid color-mix(in srgb, var(--ttrpg-ink) 20%, transparent);
-    border-radius: 10px;
+    border-radius: calc(10px * var(--ttrpg-round));
     background: var(--ttrpg-bg);
     box-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
     font-weight: 500;
@@ -188,85 +205,58 @@ html:has(.ttrpg[data-theme='light']) {
     animation-timing-function: var(--ttrpg-ease-both) !important;
 }
 
-/* A fight is a torn red banner slashed across the top of the map. It sweeps open, a die rolls in and
-   lands on it, then the words slam down. Flat, as if cut from paper by hand. Presses go
-   through it, so the GM's initiative panel works at once. Its red and cream are its own, on every
-   theme. */
+/* A fight is a band across the top of the map: it opens from the middle, a die turns in beside
+   the words. Presses go through it, so the GM's initiative panel works at once. Tavrn makes a torn
+   banner of it, at the end. */
 .ttrpg-moment--fight {
-    --ttrpg-hit: calc(var(--ttrpg-slow) * 1.5);
     inset-block: 16% auto;
-    height: clamp(11rem, 34vw, 17rem);
+    grid-template-columns: auto auto;
+    place-content: center;
+    align-items: center;
+    gap: clamp(0.75rem, 3vw, 1.5rem);
+    padding: clamp(1.25rem, 4vw, 2.25rem) 1rem;
     overflow-x: clip;
-    color: #fff3d6;
     pointer-events: none;
 }
 
-.ttrpg-moment--fight > * {
-    grid-area: 1 / 1;
+.ttrpg-moment--fight > :not(.ttrpg-moment__slash) {
+    z-index: 1;
 }
 
 .ttrpg-moment__slash {
-    position: relative;
-    width: 112%;
-    height: 62%;
-    rotate: -3deg;
-    animation: ttrpg-slash var(--ttrpg-slow) var(--ttrpg-ease) backwards;
-}
-
-/* The banner, and a darker one showing past its torn edges. */
-.ttrpg-moment__slash::before,
-.ttrpg-moment__slash::after {
     position: absolute;
     inset: 0;
-    background: #a3271d;
-    clip-path: polygon(
-        0 14%,
-        7% 8%,
-        15% 12%,
-        24% 4%,
-        33% 9%,
-        45% 3%,
-        56% 8%,
-        66% 1%,
-        78% 7%,
-        89% 2%,
-        100% 9%,
-        100% 88%,
-        92% 94%,
-        81% 89%,
-        70% 97%,
-        58% 91%,
-        47% 98%,
-        35% 92%,
-        23% 99%,
-        12% 92%,
-        0 96%
+    border-block: 2px solid;
+    border-image: linear-gradient(
+            to right,
+            transparent 5%,
+            color-mix(in srgb, var(--ttrpg-accent) 75%, var(--ttrpg-ink)),
+            transparent 95%
+        )
+        1;
+    background: linear-gradient(
+        to right,
+        transparent,
+        var(--ttrpg-bg) 25%,
+        var(--ttrpg-bg) 75%,
+        transparent
     );
-    content: '';
-}
-
-.ttrpg-moment__slash::before {
-    background: #1f0b08;
-    scale: 1 1.16;
-    rotate: 0.8deg;
+    animation: ttrpg-widen calc(var(--ttrpg-slow) * 1.5) var(--ttrpg-ease) backwards;
 }
 
 .ttrpg-moment__die {
-    z-index: 1;
-    align-self: start;
-    font-size: clamp(3rem, 10vw, 5rem);
-    filter: drop-shadow(0.05em 0.06em 0 #1f0b08);
-    animation: ttrpg-die-in var(--ttrpg-hit) var(--ttrpg-ease) backwards;
+    color: color-mix(in srgb, var(--ttrpg-accent) 60%, var(--ttrpg-ink));
+    font-size: clamp(1.75rem, 8vw, 4rem);
+    animation: ttrpg-turn-in calc(var(--ttrpg-slow) * 2) var(--ttrpg-ease) 120ms backwards;
 }
 
 .ttrpg-moment--fight .ttrpg-moment__title {
-    z-index: 1;
-    font-size: clamp(2.4rem, 10.5vw, 6.5rem);
-    font-weight: 900;
-    line-height: 1;
+    padding-inline: 0;
+    font-size: clamp(1.75rem, 8vw, 4.5rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
     white-space: nowrap;
-    animation: ttrpg-slam calc(var(--ttrpg-slow) * 1.5)
-        calc(var(--ttrpg-hit) - var(--ttrpg-slow) * 0.6) backwards;
 }
 
 .ttrpg-moment--fight .ttrpg-moment__title::before,
@@ -274,63 +264,18 @@ html:has(.ttrpg[data-theme='light']) {
     content: none;
 }
 
-/* Tilted in here rather than with the title, as a browser blurs what it turns while it moves. */
-.ttrpg-moment--fight .ttrpg-moment__title > span {
-    display: inline-block;
-    rotate: -3deg;
-    -webkit-text-stroke: 0.11em #1f0b08;
-    paint-order: stroke fill;
-    text-shadow: 0.04em 0.06em 0 #1f0b08;
-}
-
-@keyframes ttrpg-slash {
-    from {
-        clip-path: inset(-40% 100% -40% 0);
-    }
-
-    to {
-        clip-path: inset(-40% 0);
-    }
-}
-
-@keyframes ttrpg-die-in {
+@keyframes ttrpg-widen {
     from {
         opacity: 0;
-        translate: -60vw -3rem;
-        rotate: -720deg;
-    }
-
-    40% {
-        opacity: 1;
+        scale: 0 1;
     }
 }
 
-/* Falls onto the banner, then shakes from the blow. */
-@keyframes ttrpg-slam {
-    0% {
+@keyframes ttrpg-turn-in {
+    from {
         opacity: 0;
-        scale: 3;
-        animation-timing-function: var(--ttrpg-ease-back);
-    }
-
-    40% {
-        opacity: 1;
-        scale: 0.94;
-        translate: 0 0.06em;
-    }
-
-    55% {
-        scale: 1.04;
-        translate: -0.06em -0.04em;
-    }
-
-    70% {
-        scale: 1;
-        translate: 0.05em 0.02em;
-    }
-
-    85% {
-        translate: -0.02em 0;
+        rotate: -1turn;
+        scale: 0.4;
     }
 }
 
@@ -546,7 +491,7 @@ html:has(.ttrpg[data-theme='light']) {
     align-items: center;
     gap: 0.5rem;
     padding: 0.5rem 0.9rem;
-    border-radius: 12px;
+    border-radius: calc(12px * var(--ttrpg-round));
     color: var(--ttrpg-muted);
     font-size: 0.875rem;
     font-weight: 500;
@@ -662,6 +607,7 @@ html:has(.ttrpg[data-theme='light']) {
     border: 2px solid var(--ttrpg-edge);
     border-top-color: var(--ttrpg-ink);
     border-radius: 50%;
+    corner-shape: round;
     animation: ttrpg-spin 800ms linear infinite;
 }
 
@@ -735,7 +681,7 @@ html:has(.ttrpg[data-theme='light']) {
 /* Undo and redo stacked as one control, in a soft well and split by a hairline. */
 .ttrpg-rail__history {
     display: grid;
-    border-radius: 12px;
+    border-radius: calc(12px * var(--ttrpg-round));
     background: color-mix(in srgb, var(--ttrpg-ink) 4%, transparent);
 }
 
@@ -744,12 +690,12 @@ html:has(.ttrpg[data-theme='light']) {
 }
 
 .ttrpg-rail__history .ttrpg-icon-button:first-child {
-    border-radius: 12px 12px 0 0;
+    border-radius: calc(12px * var(--ttrpg-round)) calc(12px * var(--ttrpg-round)) 0 0;
     box-shadow: 0 1px 0 var(--ttrpg-edge);
 }
 
 .ttrpg-rail__history .ttrpg-icon-button:last-child {
-    border-radius: 0 0 12px 12px;
+    border-radius: 0 0 calc(12px * var(--ttrpg-round)) calc(12px * var(--ttrpg-round));
 }
 
 .ttrpg-rail__history .ttrpg-icon-button:hover:not(:disabled) {
@@ -761,7 +707,7 @@ html:has(.ttrpg[data-theme='light']) {
     place-items: center;
     width: 40px;
     height: 40px;
-    border-radius: 12px;
+    border-radius: calc(12px * var(--ttrpg-round));
     color: var(--ttrpg-muted);
     cursor: pointer;
     transition:
@@ -772,7 +718,7 @@ html:has(.ttrpg[data-theme='light']) {
 .ttrpg-icon-button--small {
     width: 32px;
     height: 32px;
-    border-radius: 10px;
+    border-radius: calc(10px * var(--ttrpg-round));
     font-size: 0.8rem;
 }
 
@@ -827,7 +773,7 @@ html:has(.ttrpg[data-theme='light']) {
 .ttrpg-count {
     min-width: 1.4rem;
     padding: 0 0.4rem;
-    border-radius: 999px;
+    border-radius: var(--ttrpg-pill);
     background: var(--ttrpg-edge);
     color: var(--ttrpg-ink);
     font-family: var(--ttrpg-mono);
@@ -844,11 +790,11 @@ html:has(.ttrpg[data-theme='light']) {
 .ttrpg-subhead {
     color: var(--ttrpg-heading);
     font-family: var(--ttrpg-heading-font);
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
+    font-size: var(--ttrpg-heading-size);
+    font-weight: var(--ttrpg-heading-weight);
+    letter-spacing: var(--ttrpg-heading-spacing);
     white-space: nowrap;
-    text-transform: uppercase;
+    text-transform: var(--ttrpg-heading-case);
 }
 
 .ttrpg-properties h2,
@@ -972,8 +918,9 @@ html:has(.ttrpg[data-theme='light']) {
     /* minmax(0, ...): the rows shrink to the panel rather than push it wider. */
     grid-template-columns: minmax(0, 1fr);
     padding: 0.25rem 0.75rem;
-    border-radius: 14px;
-    background: var(--ttrpg-well);
+    border-radius: calc(14px * var(--ttrpg-round));
+    background: var(--ttrpg-card);
+    box-shadow: var(--ttrpg-card-shadow);
 }
 
 .ttrpg-group__row {
@@ -1031,7 +978,7 @@ html:has(.ttrpg[data-theme='light']) {
     margin-block: 0.6rem;
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--ttrpg-edge);
-    border-radius: 10px;
+    border-radius: calc(10px * var(--ttrpg-round));
     background: var(--ttrpg-panel);
     color: var(--ttrpg-ink);
     font-size: 0.875rem;
@@ -1049,11 +996,13 @@ html:has(.ttrpg[data-theme='light']) {
 :is(.ttrpg-row-edit, .ttrpg-rows, .ttrpg-group__card) .ttrpg-group__card {
     padding-inline: 0;
     background: none;
+    box-shadow: none;
 }
 
 /* A companion is a card in a card, so its own is an outline rather than a second well. */
 .ttrpg-group__card .ttrpg-summon {
     background: none;
+    box-shadow: none;
 }
 
 /* The choices of a row stay as small as their words, at the right. */
@@ -1170,7 +1119,7 @@ html:has(.ttrpg[data-theme='light']) {
     flex: none;
     width: 2.4rem;
     height: 1.4rem;
-    border-radius: 999px;
+    border-radius: var(--ttrpg-pill);
     background: color-mix(in srgb, var(--ttrpg-ink) 10%, transparent);
     box-shadow:
         inset 0 0 0 1px var(--ttrpg-edge),
@@ -1189,6 +1138,7 @@ html:has(.ttrpg[data-theme='light']) {
     width: 1rem;
     height: 1rem;
     border-radius: 50%;
+    corner-shape: round;
     /* Bright off as on, so an off switch reads as off rather than greyed out and unusable. */
     background: #faf8f4;
     box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
@@ -1211,7 +1161,7 @@ html:has(.ttrpg[data-theme='light']) {
 .ttrpg-group__row:focus-visible {
     outline: 2px solid var(--ttrpg-accent);
     outline-offset: 2px;
-    border-radius: 6px;
+    border-radius: calc(6px * var(--ttrpg-round));
 }
 
 /* The keys folded under Keys, in the card below its row. */
@@ -1272,7 +1222,7 @@ html:has(.ttrpg[data-theme='light']) {
     padding: calc(0.1rem + 1px) 0.4rem calc(0.1rem - 1px);
     border: 1px solid var(--ttrpg-edge);
     border-bottom-width: 2px;
-    border-radius: 6px;
+    border-radius: calc(6px * var(--ttrpg-round));
     background: var(--ttrpg-well);
     color: var(--ttrpg-ink);
     font-family: var(--ttrpg-mono);
@@ -1339,7 +1289,7 @@ html:has(.ttrpg[data-theme='light']) {
     min-height: 32px;
     padding: 0.2rem 0.4rem;
     border: 1px solid var(--ttrpg-edge);
-    border-radius: 10px;
+    border-radius: calc(10px * var(--ttrpg-round));
     background: var(--ttrpg-well);
     color: var(--ttrpg-ink);
     text-align: center;
@@ -1386,7 +1336,7 @@ html:has(.ttrpg[data-theme='light']) {
 .ttrpg-settings input:not([type]),
 .ttrpg-settings input[type='number'],
 .ttrpg-settings select,
-.ttrpg-scenarios input,
+.ttrpg-scenarios input:not([type='range']),
 .ttrpg-field :is(input:not([type='color']), select),
 .ttrpg-card__form input,
 .ttrpg-group__row > input:not([type='range']),
@@ -1396,8 +1346,9 @@ html:has(.ttrpg[data-theme='light']) {
     min-height: 40px;
     padding: 0.4rem 0.75rem;
     border: 1px solid var(--ttrpg-edge);
-    border-radius: 10px;
+    border-radius: calc(10px * var(--ttrpg-round));
     background: var(--ttrpg-well);
+    box-shadow: var(--ttrpg-sunk);
     color: var(--ttrpg-ink);
     font-size: 0.875rem;
     white-space: nowrap;
@@ -1408,7 +1359,7 @@ html:has(.ttrpg[data-theme='light']) {
     .ttrpg-settings input:not([type]),
     .ttrpg-settings input[type='number'],
     .ttrpg-settings select,
-    .ttrpg-scenarios input,
+    .ttrpg-scenarios input:not([type='range']),
     .ttrpg-field :is(input:not([type='color']), select),
     .ttrpg-card__form input,
     .ttrpg-group__row > input:not([type='range']),
@@ -1444,7 +1395,7 @@ html:has(.ttrpg[data-theme='light']) {
 
 .ttrpg input[type='range']::-webkit-slider-runnable-track {
     height: 4px;
-    border-radius: 2px;
+    border-radius: calc(2px * var(--ttrpg-round));
     background: linear-gradient(
         to right,
         var(--ttrpg-edge) var(--from, 0%),
@@ -1455,7 +1406,7 @@ html:has(.ttrpg[data-theme='light']) {
 
 .ttrpg input[type='range']::-moz-range-track {
     height: 4px;
-    border-radius: 2px;
+    border-radius: calc(2px * var(--ttrpg-round));
     background: linear-gradient(
         to right,
         var(--ttrpg-edge) var(--from, 0%),
@@ -1469,6 +1420,7 @@ html:has(.ttrpg[data-theme='light']) {
     height: 14px;
     margin-top: -5px;
     border-radius: 50%;
+    corner-shape: round;
     background: var(--ttrpg-ink);
     transition: box-shadow var(--ttrpg-quick) var(--ttrpg-ease);
     appearance: none;
@@ -1479,6 +1431,7 @@ html:has(.ttrpg[data-theme='light']) {
     height: 14px;
     border: 0;
     border-radius: 50%;
+    corner-shape: round;
     background: var(--ttrpg-ink);
     transition: box-shadow var(--ttrpg-quick) var(--ttrpg-ease);
 }
@@ -1526,8 +1479,9 @@ html:has(.ttrpg[data-theme='light']) {
     padding: 6px;
     overflow: hidden;
     border: 1px solid var(--ttrpg-edge);
-    border-radius: 10px;
-    background: var(--ttrpg-well);
+    border-radius: calc(10px * var(--ttrpg-round));
+    background: var(--ttrpg-card);
+    box-shadow: var(--ttrpg-card-shadow);
     cursor: pointer;
 }
 
@@ -1559,7 +1513,7 @@ html:has(.ttrpg[data-theme='light']) {
     right: 3px;
     width: 24px;
     height: 24px;
-    border-radius: 7px;
+    border-radius: calc(7px * var(--ttrpg-round));
     background: var(--ttrpg-bg);
     font-size: 0.7rem;
     opacity: 0;
@@ -1628,6 +1582,7 @@ html:has(.ttrpg[data-theme='light']) {
     margin: 3px;
     border: 4px solid;
     border-radius: 50%;
+    corner-shape: round;
     box-shadow:
         0 0 0 var(--ttrpg-token-edge-width, 2.5px) var(--ttrpg-token-edge, #2b292d),
         0 2px 3px var(--ttrpg-token-edge-width, 2.5px) rgb(0 0 0 / 0.45);
@@ -1652,6 +1607,7 @@ html:has(.ttrpg[data-theme='light']) {
     height: 100%;
     object-fit: cover;
     border-radius: 50%;
+    corner-shape: round;
     /* A drag carries the tile, not the picture on its own. */
     pointer-events: none;
 }
@@ -1705,7 +1661,7 @@ html:has(.ttrpg[data-theme='light']) {
 .ttrpg-tray__count {
     min-width: 1.4rem;
     padding: 0.1rem 0.4rem;
-    border-radius: 999px;
+    border-radius: var(--ttrpg-pill);
     background: var(--ttrpg-tint);
     color: var(--ttrpg-ink);
     font-family: var(--ttrpg-mono);
@@ -1784,7 +1740,7 @@ html:has(.ttrpg[data-theme='light']) {
 
 .ttrpg-picks__quick button {
     padding: 0.15rem 0.5rem;
-    border-radius: 6px;
+    border-radius: calc(6px * var(--ttrpg-round));
     color: var(--ttrpg-muted);
     font-size: 0.75rem;
     font-weight: 600;
@@ -1811,7 +1767,7 @@ html:has(.ttrpg[data-theme='light']) {
     min-height: 36px;
     padding: 0.3rem 0.8rem 0.3rem 0.55rem;
     border: 1px solid var(--ttrpg-edge);
-    border-radius: 999px;
+    border-radius: var(--ttrpg-pill);
     color: var(--ttrpg-muted);
     font-size: 0.875rem;
     cursor: pointer;
@@ -1853,8 +1809,9 @@ html:has(.ttrpg[data-theme='light']) {
     gap: 0.25rem;
     padding: 0.5rem 0 0.375rem;
     border: 1px solid var(--ttrpg-edge);
-    border-radius: 10px;
-    background: var(--ttrpg-well);
+    border-radius: calc(10px * var(--ttrpg-round));
+    background: var(--ttrpg-card);
+    box-shadow: var(--ttrpg-card-shadow);
     color: var(--ttrpg-muted);
     cursor: pointer;
     transition:
@@ -1963,7 +1920,8 @@ html:has(.ttrpg[data-theme='light']) {
 /* In the sender's colour, see who in ChatPanel.tsx, darkened so white text reads on any ring. */
 .ttrpg-chat__bubble {
     padding: 0.5rem 0.85rem;
-    border-radius: 16px 16px 16px 4px;
+    border-radius: calc(16px * var(--ttrpg-round)) calc(16px * var(--ttrpg-round))
+        calc(16px * var(--ttrpg-round)) calc(4px * var(--ttrpg-round));
     background: color-mix(in srgb, var(--ttrpg-who) 70%, #000);
     color: #fff;
     line-height: 1.4;
@@ -1972,7 +1930,8 @@ html:has(.ttrpg[data-theme='light']) {
 }
 
 .ttrpg-chat__line--mine .ttrpg-chat__bubble {
-    border-radius: 16px 16px 4px;
+    border-radius: calc(16px * var(--ttrpg-round)) calc(16px * var(--ttrpg-round))
+        calc(4px * var(--ttrpg-round));
 }
 
 /* Only the GM and one player see a whisper: a bubble in the sender's colour, hushed in italics,
@@ -2011,7 +1970,7 @@ html:has(.ttrpg[data-theme='light']) {
 .ttrpg-chat__handout img {
     max-width: 100%;
     max-height: 10rem;
-    border-radius: 12px;
+    border-radius: calc(12px * var(--ttrpg-round));
     object-fit: cover;
 }
 
@@ -2099,8 +2058,9 @@ html:has(.ttrpg[data-theme='light']) {
     flex: 1;
     gap: 2px;
     padding: 3px;
-    border-radius: 999px;
+    border-radius: var(--ttrpg-pill);
     background: var(--ttrpg-well);
+    box-shadow: var(--ttrpg-sunk);
 }
 
 .ttrpg-chat__tabs--top {
@@ -2116,7 +2076,7 @@ html:has(.ttrpg[data-theme='light']) {
     gap: 0.4rem;
     padding: 0.3rem 0.7rem;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--ttrpg-pill);
     background: transparent;
     color: var(--ttrpg-muted);
     font-size: 0.8rem;
@@ -2136,7 +2096,7 @@ html:has(.ttrpg[data-theme='light']) {
 .ttrpg-chat__count {
     min-width: 1.2rem;
     padding: 0 0.3rem;
-    border-radius: 999px;
+    border-radius: var(--ttrpg-pill);
     background: color-mix(in srgb, currentColor 20%, transparent);
     font-size: 0.7rem;
 }
@@ -2155,8 +2115,9 @@ html:has(.ttrpg[data-theme='light']) {
     overflow: hidden;
     padding: 0;
     border: 1px solid var(--ttrpg-edge);
-    border-radius: 12px;
-    background: var(--ttrpg-well);
+    border-radius: calc(12px * var(--ttrpg-round));
+    background: var(--ttrpg-card);
+    box-shadow: var(--ttrpg-card-shadow);
     color: var(--ttrpg-ink);
     text-align: left;
     cursor: zoom-in;
@@ -2251,7 +2212,7 @@ html:has(.ttrpg[data-theme='light']) {
     display: block;
     max-width: 8rem;
     max-height: 6rem;
-    border-radius: 10px;
+    border-radius: calc(10px * var(--ttrpg-round));
 }
 
 .ttrpg-chat__attached button {
@@ -2268,7 +2229,7 @@ html:has(.ttrpg[data-theme='light']) {
     gap: 8px;
     padding: 10px;
     border: 1px solid var(--ttrpg-edge);
-    border-radius: 23px;
+    border-radius: calc(23px * var(--ttrpg-round));
 }
 
 .ttrpg-chat__new-head {
@@ -2288,7 +2249,7 @@ html:has(.ttrpg[data-theme='light']) {
     gap: 6px;
     padding: 14px;
     border: 1px dashed var(--ttrpg-edge);
-    border-radius: 12px;
+    border-radius: calc(12px * var(--ttrpg-round));
     color: var(--ttrpg-muted);
     font-size: 0.8rem;
     text-align: center;
@@ -2306,7 +2267,7 @@ html:has(.ttrpg[data-theme='light']) {
 .ttrpg-chat__drop img {
     max-width: 100%;
     max-height: 8rem;
-    border-radius: 8px;
+    border-radius: calc(8px * var(--ttrpg-round));
 }
 
 /* Width 0 and grown, as a field's own width would push the send button out. */
@@ -2318,8 +2279,9 @@ html:has(.ttrpg[data-theme='light']) {
     min-height: 40px;
     padding: 0.5rem 0.9rem;
     border: 1px solid var(--ttrpg-edge);
-    border-radius: 20px;
+    border-radius: calc(20px * var(--ttrpg-round));
     background: var(--ttrpg-well);
+    box-shadow: var(--ttrpg-sunk);
     color: var(--ttrpg-ink);
     font-size: 0.875rem;
 }
@@ -2330,7 +2292,7 @@ html:has(.ttrpg[data-theme='light']) {
 
 .ttrpg-chat__new textarea {
     width: 100%;
-    border-radius: 12px;
+    border-radius: calc(12px * var(--ttrpg-round));
     resize: none;
 }
 
@@ -2348,7 +2310,7 @@ html:has(.ttrpg[data-theme='light']) {
     flex: none;
     width: 32px;
     height: 32px;
-    border-radius: 10px;
+    border-radius: calc(10px * var(--ttrpg-round));
 }
 
 .ttrpg-icon-button--send:not(:disabled) {
@@ -2369,6 +2331,7 @@ html:has(.ttrpg[data-theme='light']) {
     width: 9px;
     height: 9px;
     border-radius: 50%;
+    corner-shape: round;
     background: var(--ttrpg-accent);
     box-shadow: 0 0 0 2px var(--ttrpg-bg);
 }
@@ -2403,7 +2366,7 @@ html:has(.ttrpg[data-theme='light']) {
     max-height: 100%;
     overflow: auto;
     padding: 2.25rem 2.5rem;
-    border-radius: 4px;
+    border-radius: calc(4px * var(--ttrpg-round));
     background:
         radial-gradient(circle at 15% 10%, rgb(255 255 255 / 0.4), transparent 55%),
         linear-gradient(160deg, #f6eed8, #e3d3ad);
@@ -2430,7 +2393,7 @@ html:has(.ttrpg[data-theme='light']) {
     padding: 0.625rem 0.875rem;
     overflow: hidden;
     border: 6px solid color-mix(in srgb, var(--ttrpg-accent) 30%, #1a1612);
-    border-radius: 16px;
+    border-radius: calc(16px * var(--ttrpg-round));
     background: radial-gradient(
         ellipse at 50% 40%,
         color-mix(in srgb, var(--ttrpg-accent) 32%, var(--ttrpg-well)),
@@ -2593,7 +2556,7 @@ html:has(.ttrpg[data-theme='light']) {
     bottom: 0.625rem;
     z-index: 1;
     padding: 0.375rem 0.625rem;
-    border-radius: 10px;
+    border-radius: calc(10px * var(--ttrpg-round));
     background: rgb(0 0 0 / 0.35);
     backdrop-filter: blur(6px);
     animation: ttrpg-pop var(--ttrpg-swift) var(--ttrpg-ease) backwards;
@@ -2674,7 +2637,7 @@ html:has(.ttrpg[data-theme='light']) {
     margin: 0;
     padding: 1rem 0.75rem;
     border: 1px dashed var(--ttrpg-edge);
-    border-radius: 12px;
+    border-radius: calc(12px * var(--ttrpg-round));
     color: var(--ttrpg-muted);
     font-size: 0.8125rem;
     text-align: center;
@@ -2710,7 +2673,7 @@ html:has(.ttrpg[data-theme='light']) {
     gap: 2px;
     height: 6px;
     overflow: hidden;
-    border-radius: 3px;
+    border-radius: calc(3px * var(--ttrpg-round));
     background: var(--ttrpg-edge);
 }
 
@@ -2739,7 +2702,7 @@ html:has(.ttrpg[data-theme='light']) {
 .ttrpg-storage__legend li::before {
     width: 8px;
     height: 8px;
-    border-radius: 2px;
+    border-radius: calc(2px * var(--ttrpg-round));
     background: color-mix(in srgb, var(--ttrpg-ink) 35%, transparent);
     content: '';
 }
@@ -2811,8 +2774,9 @@ html:has(.ttrpg[data-theme='light']) {
     display: grid;
     gap: 0.125rem;
     padding: 0.5rem 0.75rem;
-    border-radius: 10px;
-    background: var(--ttrpg-well);
+    border-radius: calc(10px * var(--ttrpg-round));
+    background: var(--ttrpg-card);
+    box-shadow: var(--ttrpg-card-shadow);
 }
 
 .ttrpg-plan dd {
@@ -2876,7 +2840,7 @@ html:has(.ttrpg[data-theme='light']) {
     bottom: 16px;
     z-index: 30;
     padding: 0.35rem 0.6rem;
-    border-radius: 8px;
+    border-radius: calc(8px * var(--ttrpg-round));
     font-family: var(--ttrpg-mono);
     font-size: 0.75rem;
     pointer-events: none;
@@ -2989,7 +2953,7 @@ html:has(.ttrpg[data-theme='light']) {
     justify-items: center;
     gap: 0.25rem;
     padding: 0.45rem 0.25rem 0.4rem;
-    border-radius: 12px;
+    border-radius: calc(12px * var(--ttrpg-round));
     color: var(--ttrpg-muted);
     font-size: 0.75rem;
     font-weight: 500;
@@ -3141,8 +3105,9 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     gap: var(--ttrpg-gap);
     padding: 12px;
     border: 1px solid var(--ttrpg-edge);
-    border-radius: 14px;
-    background: var(--ttrpg-well);
+    border-radius: calc(14px * var(--ttrpg-round));
+    background: var(--ttrpg-card);
+    box-shadow: var(--ttrpg-card-shadow);
 }
 
 /* Join as and a long name take two lines rather than push the card wider than a phone. */
@@ -3188,7 +3153,7 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
 .ttrpg-summon__state {
     flex: none;
     padding: 0.1rem 0.45rem;
-    border-radius: 999px;
+    border-radius: var(--ttrpg-pill);
     background: var(--ttrpg-edge);
     color: var(--ttrpg-muted);
     font-size: 0.65rem;
@@ -3275,7 +3240,8 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
 
 .ttrpg-rows .ttrpg-piece-form > .ttrpg-group__card {
     padding-inline: 0.75rem;
-    background: var(--ttrpg-well);
+    background: var(--ttrpg-card);
+    box-shadow: var(--ttrpg-card-shadow);
 }
 
 /* Right after the rows, the buttons' line closes the last one, so that sits midway between two lines:
@@ -3305,6 +3271,7 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     width: 8px;
     height: 8px;
     border-radius: 50%;
+    corner-shape: round;
     background: var(--ttrpg-edge);
     content: '';
     transition: background var(--ttrpg-swift) var(--ttrpg-ease);
@@ -3383,8 +3350,9 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     gap: 0.2rem;
     padding: 0.5rem 0.5rem 0.35rem;
     border: var(--ttrpg-border);
-    border-radius: 12px;
-    background: var(--ttrpg-well);
+    border-radius: calc(12px * var(--ttrpg-round));
+    background: var(--ttrpg-card);
+    box-shadow: var(--ttrpg-card-shadow);
     cursor: text;
     transition:
         border-color var(--ttrpg-quick) var(--ttrpg-ease),
@@ -3404,8 +3372,8 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     font-family: var(--ttrpg-heading-font);
     font-size: 0.7rem;
     font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    letter-spacing: var(--ttrpg-heading-spacing);
+    text-transform: var(--ttrpg-heading-case);
 }
 
 /* min-height and font-size undo the settings' fields, whose look a box replaces. */
@@ -3447,7 +3415,7 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
 .ttrpg-piece-form__draft {
     padding: 0.75rem;
     border: var(--ttrpg-border);
-    border-radius: 14px;
+    border-radius: calc(14px * var(--ttrpg-round));
 }
 
 .ttrpg-piece-form__drafts {
@@ -3464,8 +3432,9 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     gap: 0.5rem;
     padding: 0.4rem 0.4rem 0.4rem 0.75rem;
     border: var(--ttrpg-border);
-    border-radius: 12px;
-    background: var(--ttrpg-well);
+    border-radius: calc(12px * var(--ttrpg-round));
+    background: var(--ttrpg-card);
+    box-shadow: var(--ttrpg-card-shadow);
 }
 
 .ttrpg-piece-form__drafts .ttrpg-row__text {
@@ -3478,6 +3447,7 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     display: grid;
     flex: none;
     border-radius: 50%;
+    corner-shape: round;
     cursor: pointer;
 }
 
@@ -3491,6 +3461,7 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     height: 28px;
     border: 2px solid var(--ttrpg-bg);
     border-radius: 50%;
+    corner-shape: round;
     background: var(--ttrpg-accent);
     color: var(--ttrpg-on-accent);
     font-size: 0.75rem;
@@ -3517,6 +3488,7 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     aspect-ratio: 1;
     border: 2px solid color-mix(in srgb, var(--ttrpg-ink) 20%, transparent);
     border-radius: 50%;
+    corner-shape: round;
     outline: 2px solid transparent;
     outline-offset: 2px;
     color: var(--ttrpg-muted);
@@ -3600,7 +3572,7 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     align-items: center;
     gap: 0.4rem;
     padding: 0.2rem 0.6rem;
-    border-radius: 999px;
+    border-radius: var(--ttrpg-pill);
     background: var(--ttrpg-edge);
     font-size: 0.85rem;
 }
@@ -3614,7 +3586,7 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     justify-content: center;
     width: 44px;
     padding: 7px;
-    border-radius: 999px;
+    border-radius: var(--ttrpg-pill);
     animation: ttrpg-fade var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
@@ -3681,7 +3653,7 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
 
     height: 6px;
     margin-bottom: 0.35rem;
-    border-radius: 3px;
+    border-radius: calc(3px * var(--ttrpg-round));
     background: linear-gradient(to right, var(--bar) var(--fill), var(--ttrpg-edge) 0);
 }
 
@@ -3708,7 +3680,7 @@ main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
     min-height: 48px;
     padding: 0.6rem 1rem;
     border: 1px solid var(--ttrpg-edge);
-    border-radius: 12px;
+    border-radius: calc(12px * var(--ttrpg-round));
     color: var(--ttrpg-ink);
     font-weight: 600;
     cursor: pointer;
@@ -3986,6 +3958,7 @@ details[open]::details-content {
     width: 8px;
     height: 8px;
     border-radius: 50%;
+    corner-shape: round;
     background: #d9534a;
     box-shadow: 0 0 0 0 rgb(217 83 74 / 0.6);
     animation: ttrpg-live 2s ease-out infinite;
@@ -4045,7 +4018,7 @@ details[open]::details-content {
     min-width: 0;
     padding: 0.5rem 0.7rem;
     border: 0;
-    border-radius: 10px;
+    border-radius: calc(10px * var(--ttrpg-round));
     background: color-mix(in srgb, var(--ttrpg-ink) 5%, transparent);
     color: var(--ttrpg-muted);
     font: inherit;
@@ -4068,6 +4041,7 @@ details[open]::details-content {
     margin-right: 0.6rem;
     border: 1.5px solid currentcolor;
     border-radius: 50%;
+    corner-shape: round;
     vertical-align: 0.05em;
     content: '';
 }
@@ -4129,7 +4103,7 @@ details[open]::details-content {
     padding: 4px;
     border: 1px solid var(--ttrpg-edge);
     /* The options' 8px plus the 4px around them and the border. */
-    border-radius: 13px;
+    border-radius: calc(13px * var(--ttrpg-round));
     background: var(--ttrpg-bg);
     box-shadow: 0 16px 40px rgb(0 0 0 / 0.5);
 }
@@ -4137,7 +4111,7 @@ details[open]::details-content {
 .ttrpg select option {
     display: block;
     padding: 0.45rem 0.6rem;
-    border-radius: 8px;
+    border-radius: calc(8px * var(--ttrpg-round));
     background: var(--ttrpg-bg);
     color: var(--ttrpg-muted);
     font-size: 0.875rem;
@@ -4241,7 +4215,7 @@ details[open]::details-content {
     gap: 0.6rem;
     padding: 0.5rem 0.7rem;
     border: 1px solid var(--ttrpg-edge);
-    border-radius: 10px;
+    border-radius: calc(10px * var(--ttrpg-round));
     color: var(--ttrpg-muted);
     font-size: 0.875rem;
     font-weight: 500;
@@ -4357,6 +4331,7 @@ details[open]::details-content {
 
 .ttrpg-placeholder h1,
 .ttrpg-dashboard__header h1 {
+    font-family: var(--ttrpg-heading-font);
     font-size: clamp(1.75rem, 3vw + 1rem, 3rem);
     font-weight: 600;
 }
@@ -4535,8 +4510,9 @@ details[open]::details-content {
     gap: 0.45rem;
     padding: 0.45rem 0.65rem;
     border: 1px solid var(--ttrpg-edge);
-    border-radius: 10px;
-    background: var(--ttrpg-well);
+    border-radius: calc(10px * var(--ttrpg-round));
+    background: var(--ttrpg-card);
+    box-shadow: var(--ttrpg-card-shadow);
     font-size: 0.8125rem;
     transition: none;
 }
@@ -4562,8 +4538,9 @@ details[open]::details-content {
     align-items: center;
     padding: 2px;
     border: 1px solid var(--ttrpg-edge);
-    border-radius: 13px;
-    background: var(--ttrpg-well);
+    border-radius: calc(13px * var(--ttrpg-round));
+    background: var(--ttrpg-card);
+    box-shadow: var(--ttrpg-card-shadow);
 }
 
 .ttrpg-condition__number {
@@ -4597,8 +4574,9 @@ details[open]::details-content {
     gap: 0.4rem;
     padding: 0.6rem 0.65rem;
     border: 1px solid var(--ttrpg-edge);
-    border-radius: 14px;
-    background: var(--ttrpg-well);
+    border-radius: calc(14px * var(--ttrpg-round));
+    background: var(--ttrpg-card);
+    box-shadow: var(--ttrpg-card-shadow);
 }
 
 .ttrpg-save {
@@ -4632,7 +4610,7 @@ details[open]::details-content {
 /* Stable or Dead, once all three are marked. */
 .ttrpg-save__result {
     padding: 0.15rem 0.5rem;
-    border-radius: 999px;
+    border-radius: var(--ttrpg-pill);
     background: color-mix(in srgb, var(--ttrpg-save) 20%, transparent);
     color: var(--ttrpg-save);
     font-size: 0.6875rem;
@@ -4653,6 +4631,7 @@ details[open]::details-content {
     height: 20px;
     border: 2px solid color-mix(in srgb, var(--ttrpg-save) 45%, transparent);
     border-radius: 50%;
+    corner-shape: round;
     background: transparent;
     cursor: pointer;
     transition:
@@ -4690,7 +4669,7 @@ details[open]::details-content {
     align-items: center;
     gap: 0.3rem;
     padding: 0.1rem 0.45rem;
-    border-radius: 6px;
+    border-radius: calc(6px * var(--ttrpg-round));
     background: var(--ttrpg-edge);
     color: var(--ttrpg-muted);
     font-family: var(--ttrpg-mono);
@@ -4843,7 +4822,7 @@ details[open]::details-content {
 .ttrpg-music__stage {
     position: relative;
     overflow: hidden;
-    border-radius: 8px;
+    border-radius: calc(8px * var(--ttrpg-round));
     aspect-ratio: 16 / 9;
 }
 
@@ -4868,7 +4847,7 @@ details[open]::details-content {
     justify-items: center;
     gap: 0.25rem;
     border: 1px solid var(--ttrpg-edge);
-    border-radius: 8px;
+    border-radius: calc(8px * var(--ttrpg-round));
     background:
         radial-gradient(
             circle at 50% 40%,
@@ -4887,6 +4866,7 @@ details[open]::details-content {
     height: 3rem;
     margin-bottom: 0.5rem;
     border-radius: 50%;
+    corner-shape: round;
     background: var(--ttrpg-accent);
     font-size: 1.25rem;
     color: var(--ttrpg-on-accent);
@@ -4986,7 +4966,7 @@ details[open]::details-content {
     gap: 1rem;
     width: min(100%, var(--ttrpg-qr-size) + 2rem);
     padding: 1rem;
-    border-radius: 24px;
+    border-radius: calc(24px * var(--ttrpg-round));
     font-size: 1.1rem;
     animation: ttrpg-pop var(--ttrpg-swift) var(--ttrpg-ease);
 }
@@ -5016,7 +4996,7 @@ details[open]::details-content {
     display: grid;
     place-items: center;
     aspect-ratio: 1;
-    border-radius: 14px;
+    border-radius: calc(14px * var(--ttrpg-round));
     background: #fcf8ec;
 }
 
@@ -5078,7 +5058,7 @@ details[open]::details-content {
     min-width: 1.25em;
     min-height: 1.75em;
     border: 1px solid var(--ttrpg-edge);
-    border-radius: 10px;
+    border-radius: calc(10px * var(--ttrpg-round));
     background: var(--ttrpg-panel);
 }
 
@@ -5104,14 +5084,16 @@ details[open]::details-content {
     width: 36px;
     height: 36px;
     border-radius: 50%;
+    corner-shape: round;
 }
 
 /* A list in the settings' look, see .ttrpg-group__card: a soft well, a hairline between rows. */
 .ttrpg-rows {
     display: grid;
     padding: 0.25rem;
-    border-radius: 14px;
-    background: var(--ttrpg-well);
+    border-radius: calc(14px * var(--ttrpg-round));
+    background: var(--ttrpg-card);
+    box-shadow: var(--ttrpg-card-shadow);
 }
 
 .ttrpg-rows:empty {
@@ -5184,7 +5166,7 @@ details[open]::details-content {
     flex: 1;
     min-width: 0;
     padding: 0.5rem 0.75rem;
-    border-radius: 10px;
+    border-radius: calc(10px * var(--ttrpg-round));
 }
 
 a.ttrpg-row__main:hover,
@@ -5208,7 +5190,7 @@ button.ttrpg-row__main {
 .ttrpg-row:has(> button.ttrpg-row__main[aria-expanded]) {
     padding-right: 4px;
     border: 1px solid transparent;
-    border-radius: 15px;
+    border-radius: calc(15px * var(--ttrpg-round));
     transition:
         background-color var(--ttrpg-quick) var(--ttrpg-ease),
         border-color var(--ttrpg-quick) var(--ttrpg-ease);
@@ -5227,7 +5209,7 @@ button.ttrpg-row__main {
 
 /* Against the row's border, so its curve is the row's less the border. */
 .ttrpg-row:has(> button.ttrpg-row__main[aria-expanded]) > .ttrpg-row__main {
-    border-radius: 14px;
+    border-radius: calc(14px * var(--ttrpg-round));
 }
 
 /* An opened monster or player: tabs for what to change, and the one picked, see RowEditor.tsx. */
@@ -5369,7 +5351,7 @@ button.ttrpg-row__main {
 .ttrpg-tag {
     margin-left: 0.5rem;
     padding: 0.05rem 0.45rem;
-    border-radius: 999px;
+    border-radius: var(--ttrpg-pill);
     background: var(--ttrpg-edge);
     color: var(--ttrpg-muted);
     font-size: 0.7rem;
@@ -5390,6 +5372,7 @@ button.ttrpg-row__main {
     width: 6px;
     height: 6px;
     border-radius: 50%;
+    corner-shape: round;
     background: #d9534a;
     box-shadow: 0 0 0 0 rgb(217 83 74 / 0.6);
     animation: ttrpg-live 2s ease-out infinite;
@@ -5484,6 +5467,7 @@ button.ttrpg-row__main {
     height: 12px;
     border: 2px solid color-mix(in srgb, var(--ttrpg-ink) 25%, transparent);
     border-radius: 50%;
+    corner-shape: round;
 }
 
 /* Whose turn it is in the initiative order, in the purple of their ring on the map. The tint is a
@@ -5498,7 +5482,7 @@ button.ttrpg-row__main {
     position: absolute;
     z-index: -1;
     inset: 4px 0;
-    border-radius: 10px;
+    border-radius: calc(10px * var(--ttrpg-round));
     background: var(--ttrpg-tint);
     content: '';
 }
@@ -5512,7 +5496,7 @@ button.ttrpg-row__main {
     margin-inline-start: 8px;
     padding: 0;
     border: 1px solid color-mix(in srgb, var(--ttrpg-who) 45%, transparent);
-    border-radius: 6px;
+    border-radius: calc(6px * var(--ttrpg-round));
     background: color-mix(in srgb, var(--ttrpg-who) 20%, transparent);
     color: var(--ttrpg-ink);
     font-family: var(--ttrpg-mono);
@@ -5698,7 +5682,7 @@ button.ttrpg-row__main {
     min-height: 32px;
     margin: 8px 0 8px 8px;
     padding: 0.25rem 0.4rem;
-    border-radius: 8px;
+    border-radius: calc(8px * var(--ttrpg-round));
     font-family: var(--ttrpg-mono);
     font-size: 1.05rem;
     font-weight: 600;
@@ -5742,7 +5726,7 @@ button.ttrpg-row__main {
     gap: 0.4rem;
     height: 32px;
     padding: 0 0.7rem;
-    border-radius: 10px;
+    border-radius: calc(10px * var(--ttrpg-round));
     color: var(--ttrpg-muted);
     font-size: 0.8rem;
     font-weight: 600;
@@ -5789,7 +5773,8 @@ button.ttrpg-row__main {
     margin: auto;
     padding: 0;
     border: var(--ttrpg-border);
-    border-radius: 16px;
+    border-image: var(--ttrpg-sheet);
+    border-radius: calc(16px * var(--ttrpg-round));
     background: var(--ttrpg-bg);
     background-image: var(--ttrpg-texture);
     color: var(--ttrpg-ink);
@@ -5852,8 +5837,9 @@ button.ttrpg-row__main {
     align-items: center;
     gap: 0.75rem;
     padding: 0.6rem 0.75rem;
-    border-radius: 14px;
-    background: var(--ttrpg-well);
+    border-radius: calc(14px * var(--ttrpg-round));
+    background: var(--ttrpg-card);
+    box-shadow: var(--ttrpg-card-shadow);
 }
 
 .ttrpg-preset__look .ttrpg-rings {
@@ -5895,8 +5881,9 @@ button.ttrpg-row__main {
     min-height: 0;
     padding: 0.75rem 1rem;
     border: 1px solid var(--ttrpg-edge);
-    border-radius: 12px;
+    border-radius: calc(12px * var(--ttrpg-round));
     background: var(--ttrpg-well);
+    box-shadow: var(--ttrpg-sunk);
     overflow: hidden auto;
 }
 
@@ -5973,7 +5960,7 @@ button.ttrpg-row__main {
 .ttrpg-message-menu {
     width: auto;
     padding: 4px;
-    border-radius: 13px;
+    border-radius: calc(13px * var(--ttrpg-round));
 }
 
 .ttrpg-message-menu__item {
@@ -5982,7 +5969,7 @@ button.ttrpg-row__main {
     gap: 0.5rem;
     padding: 0.45rem 0.75rem;
     border: 0;
-    border-radius: 8px;
+    border-radius: calc(8px * var(--ttrpg-round));
     background: transparent;
     color: color-mix(in srgb, var(--ttrpg-accent) 45%, var(--ttrpg-ink));
     font-weight: 600;
@@ -6069,8 +6056,9 @@ button.ttrpg-row__main {
     min-height: 40px;
     padding: 0.4rem 0.9rem 0.4rem 0.75rem;
     border: 1px solid var(--ttrpg-edge);
-    border-radius: 10px;
+    border-radius: calc(10px * var(--ttrpg-round));
     background: var(--ttrpg-well);
+    box-shadow: var(--ttrpg-sunk);
     color: var(--ttrpg-ink);
     font-size: 0.875rem;
     font-weight: 500;
@@ -6131,7 +6119,7 @@ button.ttrpg-row__main {
     padding: 4px;
     overflow: hidden auto;
     border: 1px solid var(--ttrpg-edge);
-    border-radius: 12px;
+    border-radius: calc(12px * var(--ttrpg-round));
     color: var(--ttrpg-ink);
     background: linear-gradient(var(--ttrpg-well), var(--ttrpg-well)), var(--ttrpg-bg);
     box-shadow: 0 10px 24px rgb(0 0 0 / 0.3);
@@ -6150,7 +6138,7 @@ button.ttrpg-row__main {
 .ttrpg-dropdown__option {
     min-height: 36px;
     padding: 0.35rem 0.7rem;
-    border-radius: 8px;
+    border-radius: calc(8px * var(--ttrpg-round));
     color: var(--ttrpg-ink);
     font-size: 0.875rem;
     transition: background var(--ttrpg-quick) var(--ttrpg-ease);
@@ -6382,6 +6370,7 @@ button.ttrpg-row__main {
     padding: 0;
     border: 2px solid color-mix(in srgb, var(--ttrpg-accent) 40%, #fff);
     border-radius: 50%;
+    corner-shape: round;
     background: var(--ttrpg-accent);
     color: var(--ttrpg-on-accent);
     font-size: 0.75rem;
@@ -6472,8 +6461,9 @@ button.ttrpg-row__main {
     width: 100%;
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--ttrpg-edge);
-    border-radius: 10px;
+    border-radius: calc(10px * var(--ttrpg-round));
     background: var(--ttrpg-well);
+    box-shadow: var(--ttrpg-sunk);
     color: var(--ttrpg-ink);
     font: inherit;
     font-size: 0.875rem;
@@ -6498,92 +6488,391 @@ button.ttrpg-row__main {
 }
 
 /* ---------------------------------------------------------------------------
-   Medieval
+   Tavrn
 
-   Parchment and iron-gall ink, an iron double rule round every panel, headings
-   rubricated in wax-seal red. Dark is ink-stained leather with parchment words,
-   light is the parchment itself. The fonts are loaded by Shell.tsx only once
-   this style is picked, so the fallbacks carry the first moment.
+   Sheets of paper cut by hand and lying on each other, in the red, cream and ink
+   of icon/tavrn.svg. A panel is a border-image: the sheet, and a red one under it
+   showing past the cut. Cards and buttons are smaller sheets on top, fields are
+   cut into them. Nothing here filters or blurs, so a panel costs no more beside a
+   moving map than a plain one. Where a browser has no corner-shape yet, corners
+   are slightly rounded instead of cut.
 --------------------------------------------------------------------------- */
 
-.ttrpg[data-style='medieval'],
-html:has(.ttrpg[data-style='medieval']) {
+.ttrpg[data-style='tavrn'],
+html:has(.ttrpg[data-style='tavrn']) {
     --ttrpg-token-edge: #ecdfc0;
     --ttrpg-token-edge-width: 2px;
-    --ttrpg-bg: #1c1813;
-    --ttrpg-ink: #ecdfc0;
-    --ttrpg-danger: #d6604a;
-    --ttrpg-panel: color-mix(in srgb, var(--ttrpg-bg) 90%, transparent);
-    --ttrpg-edge: color-mix(in srgb, #a08158 45%, transparent);
-    --ttrpg-font: 'Alegreya Variable', Georgia, serif;
-    --ttrpg-heading-font: 'Cinzel Variable', Georgia, serif;
-    --ttrpg-heading: #d97a5f;
-    /* The frame round panels, echoed as the rim of what is pressed. */
-    --ttrpg-iron: color-mix(in srgb, #a08158 70%, transparent);
-    --ttrpg-border: 3px double var(--ttrpg-iron);
-    /* SVG noise with no size of its own, so it is drawn once at the panel's size: a tile
-       repeated at a fractional pixel ratio leaves seams. */
-    --ttrpg-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 0.24 0 0 0 0 0.15 0 0 0 0 0.06 0 0 0 0.22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
-    /* Grain, broad stains and the edges aged darker. */
-    --ttrpg-texture:
-        radial-gradient(ellipse at center, transparent 50%, rgb(40 22 6 / 0.28)),
-        var(--ttrpg-grain),
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.22 0 0 0 0 0.08 0 0 0 0.5 -0.18'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E");
-    /* Picked is matte wax in the accent, pressed into the page. */
-    --ttrpg-pressed: var(--ttrpg-grain), color-mix(in srgb, var(--ttrpg-accent) 88%, #000);
-    --ttrpg-pressed-shadow: inset 0 1px 3px rgb(0 0 0 / 0.45), inset 0 0 0 1px var(--ttrpg-iron);
+    --ttrpg-bg: #271611;
+    --ttrpg-ink: #f3e7cb;
+    --ttrpg-muted: color-mix(in srgb, var(--ttrpg-ink) 70%, var(--ttrpg-bg));
+    --ttrpg-on-accent: #fff3d6;
+    --ttrpg-danger: #ee7a62;
+    --ttrpg-panel: #2f1b15;
+    --ttrpg-page: #5a2a1d;
+    --ttrpg-edge: color-mix(in srgb, #e2c48f 22%, transparent);
+    --ttrpg-well: rgb(12 4 2 / 0.3);
+    --ttrpg-round: 0.45;
+    --ttrpg-pill: 5px;
+    --ttrpg-border: 1px solid transparent;
+    --ttrpg-sheet: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' fill-rule='evenodd'%3E%3Cpath d='M7 16L15 6L70 4.5L144 1.5L158 11L158.5 60L156.5 110L155.5 147L148 154.5L110 156L60 157.5L17 159L1.5 149L2 100L4.5 50ZM17 9L9 17L9 143L17 151L143 151L151 143L151 17L143 9Z' fill='%239b2418'/%3E%3Cpath d='M7.3 17L14.8 8L50.8 9L90.8 7.5L145.8 8.5L154.3 16L154.8 62L153.8 107L154.8 148L147.8 155.5L100.8 155L60.8 156.5L13.8 155L6.8 147L7.8 102L6.3 62ZM17 9L9 17L9 143L17 151L143 151L151 143L151 17L143 9Z' fill='%231f0b08' opacity='.6'/%3E%3Cpath d='M6.5 15L14 6L50 7L90 5.5L145 6.5L153.5 14L154 60L153 105L154 146L147 153.5L100 153L60 154.5L13 153L6 145L7 100L5.5 60ZM17 9L9 17L9 143L17 151L143 151L151 143L151 17L143 9Z' fill='%232f1b15'/%3E%3C/svg%3E")
+        20 / 20px / 8px;
+    --ttrpg-sheet-shadow: 0 10px 22px 2px rgb(10 3 1 / 0.55);
+    /* Paper grain, one tile larger than any panel, so it is drawn once and never again as a panel
+       grows: a small one repeated at a fractional pixel ratio leaves seams. */
+    --ttrpg-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1100' height='1400'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 0.08 0 0 0 0 0.03 0 0 0 0 0.02 0 0 0 0.7 -0.2'/%3E%3C/filter%3E%3Crect width='1100' height='1400' filter='url(%23g)'/%3E%3C/svg%3E");
+    --ttrpg-card: #3e261d;
+    --ttrpg-card-shadow:
+        inset 0 1px 0 rgb(255 243 214 / 0.07), 0 1px 0 #1f0b08, 0 3px 7px rgb(10 3 1 / 0.45);
+    --ttrpg-sunk: inset 0 2px 4px rgb(10 3 1 / 0.45);
+    --ttrpg-heading-font: 'Skranji', var(--ttrpg-font);
+    --ttrpg-heading: var(--ttrpg-ink);
+    --ttrpg-heading-size: 1rem;
+    --ttrpg-heading-weight: 700;
+    --ttrpg-heading-spacing: 0.02em;
+    --ttrpg-heading-case: none;
+    /* Picked is a sheet in the accent, laid on top. */
+    --ttrpg-pressed-shadow:
+        inset 0 1px 0 rgb(255 243 214 / 0.18), 0 2px 0 rgb(31 11 8 / 0.75),
+        0 4px 7px rgb(10 3 1 / 0.4);
+    /* A long strip of paper, torn along both sides. */
+    --ttrpg-tear: polygon(
+        0 14%,
+        7% 8%,
+        15% 12%,
+        24% 4%,
+        33% 9%,
+        45% 3%,
+        56% 8%,
+        66% 1%,
+        78% 7%,
+        89% 2%,
+        100% 9%,
+        100% 88%,
+        92% 94%,
+        81% 89%,
+        70% 97%,
+        58% 91%,
+        47% 98%,
+        35% 92%,
+        23% 99%,
+        12% 92%,
+        0 96%
+    );
 }
 
-.ttrpg[data-style='medieval'][data-theme='light'],
-html:has(.ttrpg[data-style='medieval'][data-theme='light']) {
-    --ttrpg-bg: #eee0bf;
-    --ttrpg-ink: #2b2016;
+.ttrpg[data-style='tavrn'][data-theme='light'],
+html:has(.ttrpg[data-style='tavrn'][data-theme='light']) {
+    --ttrpg-bg: #f0e3c4;
+    --ttrpg-ink: #2a1510;
     --ttrpg-danger: #9b2418;
-    --ttrpg-edge: color-mix(in srgb, #5c4a36 35%, transparent);
-    --ttrpg-heading: #9b2418;
-    --ttrpg-iron: #4a3a2a;
-    --ttrpg-border: 4px double var(--ttrpg-iron);
+    --ttrpg-panel: #ecdfc0;
+    --ttrpg-page: #c79a63;
+    --ttrpg-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1100' height='1400'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 0.36 0 0 0 0 0.22 0 0 0 0 0.1 0 0 0 0.5 -0.16'/%3E%3C/filter%3E%3Crect width='1100' height='1400' filter='url(%23g)'/%3E%3C/svg%3E");
+    --ttrpg-edge: color-mix(in srgb, #5c3a24 30%, transparent);
+    --ttrpg-well: rgb(92 58 36 / 0.1);
+    --ttrpg-sheet: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' fill-rule='evenodd'%3E%3Cpath d='M7 16L15 6L70 4.5L144 1.5L158 11L158.5 60L156.5 110L155.5 147L148 154.5L110 156L60 157.5L17 159L1.5 149L2 100L4.5 50ZM17 9L9 17L9 143L17 151L143 151L151 143L151 17L143 9Z' fill='%239b2418'/%3E%3Cpath d='M7.3 17L14.8 8L50.8 9L90.8 7.5L145.8 8.5L154.3 16L154.8 62L153.8 107L154.8 148L147.8 155.5L100.8 155L60.8 156.5L13.8 155L6.8 147L7.8 102L6.3 62ZM17 9L9 17L9 143L17 151L143 151L151 143L151 17L143 9Z' fill='%231f0b08' opacity='.6'/%3E%3Cpath d='M6.5 15L14 6L50 7L90 5.5L145 6.5L153.5 14L154 60L153 105L154 146L147 153.5L100 153L60 154.5L13 153L6 145L7 100L5.5 60ZM17 9L9 17L9 143L17 151L143 151L151 143L151 17L143 9Z' fill='%23ecdfc0'/%3E%3C/svg%3E")
+        20 / 20px / 8px;
+    --ttrpg-sheet-shadow: 0 10px 22px 2px rgb(31 11 8 / 0.4);
+    --ttrpg-card: #f8efd9;
+    --ttrpg-card-shadow: 0 1px 0 rgb(92 58 36 / 0.45), 0 3px 6px rgb(60 30 14 / 0.22);
+    --ttrpg-sunk: inset 0 1px 3px rgb(60 30 14 / 0.3);
+    --ttrpg-heading: #8c2015;
+    --ttrpg-pressed-shadow: 0 2px 0 rgb(31 11 8 / 0.7), 0 4px 6px rgb(60 30 14 / 0.3);
 }
 
-/* Small capitals carved rather than shouted, so Cinzel stays readable at panel size. */
-.ttrpg[data-style='medieval']
+/* Cut straight where Modern is round. No weight of its own, so a circle keeps its corner-shape. */
+:where(.ttrpg[data-style='tavrn'], .ttrpg[data-style='tavrn'] *),
+:where(.ttrpg[data-style='tavrn'] *)::before,
+:where(.ttrpg[data-style='tavrn'] *)::after {
+    corner-shape: bevel;
+}
+
+.ttrpg[data-style='tavrn'] .ttrpg-panel {
+    backdrop-filter: none;
+}
+
+/* The small floating labels, a slip of paper each. */
+.ttrpg[data-style='tavrn'] :is(.ttrpg-tip, .ttrpg-toast, .ttrpg-saved, .ttrpg-credit) {
+    box-shadow:
+        0 2px 0 #1f0b08,
+        0 6px 14px rgb(10 3 1 / 0.5);
+}
+
+/* A button is a slip of paper on its card. */
+.ttrpg[data-style='tavrn']
     :is(
-        .ttrpg-properties h2,
-        .ttrpg-scenarios h2,
-        .ttrpg-card h2,
-        .ttrpg-popover__header h2,
-        .ttrpg-subhead
+        .ttrpg-button:not(.ttrpg-button--danger, .ttrpg-button--confirm),
+        .ttrpg-segment--block:not(
+            .ttrpg-segment--confirm,
+            .ttrpg-segment--hit,
+            [aria-pressed='true']
+        )
     ) {
-    font-size: 0.8rem;
-    letter-spacing: 0.12em;
+    background: var(--ttrpg-card);
 }
 
-.ttrpg[data-style='medieval'] .ttrpg-button {
-    letter-spacing: 0.02em;
+.ttrpg[data-style='tavrn'] :is(.ttrpg-button, .ttrpg-segment--block) {
+    box-shadow: var(--ttrpg-pressed-shadow);
 }
 
-/* An engraved groove, and a wax handle ringed in ink. */
-.ttrpg[data-style='medieval'] .ttrpg-walk__bar {
-    background: linear-gradient(to right, var(--bar) var(--fill), rgb(0 0 0 / 0.3) 0);
-    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5);
+.ttrpg[data-style='tavrn'] .ttrpg-switch {
+    box-shadow:
+        inset 0 0 0 1px var(--ttrpg-edge),
+        var(--ttrpg-sunk);
 }
 
-.ttrpg[data-style='medieval'] input[type='range']::-webkit-slider-runnable-track {
-    background: linear-gradient(to right, var(--ttrpg-accent) var(--fill, 0%), rgb(0 0 0 / 0.3) 0);
-    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5);
+.ttrpg[data-style='tavrn'] [aria-checked='true'] > .ttrpg-switch {
+    box-shadow: var(--ttrpg-sunk);
 }
 
-.ttrpg[data-style='medieval'] input[type='range']::-moz-range-track {
-    background: linear-gradient(to right, var(--ttrpg-accent) var(--fill, 0%), rgb(0 0 0 / 0.3) 0);
-    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5);
+.ttrpg[data-style='tavrn'] .ttrpg-switch::after {
+    border-radius: 3px;
+    background: #fff3d6;
+    box-shadow:
+        0 1px 0 #1f0b08,
+        0 2px 4px rgb(10 3 1 / 0.5);
+    corner-shape: bevel;
 }
 
-.ttrpg[data-style='medieval'] input[type='range']::-webkit-slider-thumb {
-    background: var(--ttrpg-pressed);
-    box-shadow: 0 0 0 2px var(--ttrpg-ink);
+/* Room for its tiles' shadow, which a scrolling box cuts off. */
+.ttrpg[data-style='tavrn'] .ttrpg-library {
+    margin-bottom: -8px;
+    padding-bottom: 8px;
 }
 
-.ttrpg[data-style='medieval'] input[type='range']::-moz-range-thumb {
-    background: var(--ttrpg-pressed);
-    box-shadow: 0 0 0 2px var(--ttrpg-ink);
+/* On a slip of its own, as it lies on the map and on the page. Smaller than what can be pressed,
+   as on a phone the bar beside it comes close. */
+.ttrpg[data-style='tavrn'] .ttrpg-home::before {
+    position: absolute;
+    inset: 5px;
+    z-index: -1;
+    border-radius: calc(12px * var(--ttrpg-round));
+    background: var(--ttrpg-card);
+    box-shadow: var(--ttrpg-pressed-shadow);
+    content: '';
+}
+
+/* A slot cut in the paper, with a slip to slide in it. */
+.ttrpg[data-style='tavrn'] input[type='range']::-webkit-slider-runnable-track {
+    box-shadow: var(--ttrpg-sunk);
+}
+
+.ttrpg[data-style='tavrn'] input[type='range']::-moz-range-track {
+    box-shadow: var(--ttrpg-sunk);
+}
+
+.ttrpg[data-style='tavrn'] input[type='range']::-webkit-slider-thumb {
+    border-radius: 4px;
+    corner-shape: bevel;
+}
+
+.ttrpg[data-style='tavrn'] input[type='range']::-moz-range-thumb {
+    border-radius: 4px;
+    corner-shape: bevel;
+}
+
+/* The page behind the cards, a warm sheet lit from above. */
+.ttrpg[data-style='tavrn'] .ttrpg-dashboard::before {
+    inset: 0;
+    height: auto;
+    background:
+        var(--ttrpg-texture),
+        radial-gradient(ellipse at 50% 15%, var(--ttrpg-page), transparent 75%);
+    mask-image: none;
+}
+
+.ttrpg[data-style='tavrn'] .ttrpg-placeholder {
+    background:
+        var(--ttrpg-texture), radial-gradient(ellipse, var(--ttrpg-page), transparent 85%),
+        var(--ttrpg-bg);
+}
+
+/* The app's name on a torn strip, like the fight's banner. */
+.ttrpg[data-style='tavrn'] .ttrpg-dashboard__header {
+    position: relative;
+    isolation: isolate;
+    margin-bottom: 1.5rem;
+    padding: 1.75rem 1.25rem;
+    color: #fff3d6;
+}
+
+.ttrpg[data-style='tavrn'] .ttrpg-dashboard__header::before,
+.ttrpg[data-style='tavrn'] .ttrpg-dashboard__header::after {
+    position: absolute;
+    inset: 0 -12px;
+    z-index: -1;
+    background: #a3271d;
+    clip-path: var(--ttrpg-tear);
+    rotate: -1deg;
+    content: '';
+}
+
+.ttrpg[data-style='tavrn'] .ttrpg-dashboard__header::before {
+    background: #1f0b08;
+    scale: -1 1.08;
+}
+
+.ttrpg[data-style='tavrn'] .ttrpg-dashboard__header h1 {
+    font-weight: 700;
+    -webkit-text-stroke: 0.11em #1f0b08;
+    paint-order: stroke fill;
+    text-shadow: 0.04em 0.06em 0 #1f0b08;
+}
+
+/* Its red on the strip's, so it needs a shadow to lie on it. */
+.ttrpg[data-style='tavrn'] .ttrpg-dashboard__mark {
+    filter: drop-shadow(0 3px 0 #1f0b08);
+    rotate: -3deg;
+}
+
+.ttrpg[data-style='tavrn'] .ttrpg-dashboard__header p {
+    color: #f3d9b4;
+}
+
+/* The fight: a torn red banner slashed across the top of the map, on a cream one. It sweeps open,
+   a die rolls in and lands on it, then the words slam down. Its red and cream are its own, on both
+   themes. */
+.ttrpg[data-style='tavrn'] .ttrpg-moment--fight {
+    --ttrpg-hit: calc(var(--ttrpg-slow) * 1.5);
+
+    grid-template-columns: none;
+    place-items: center;
+    place-content: stretch;
+    height: clamp(11rem, 34vw, 17rem);
+    padding: 0;
+    color: #fff3d6;
+}
+
+.ttrpg[data-style='tavrn'] .ttrpg-moment--fight::before,
+.ttrpg[data-style='tavrn'] .ttrpg-moment--fight > * {
+    grid-area: 1 / 1;
+}
+
+.ttrpg[data-style='tavrn'] .ttrpg-moment--fight::before,
+.ttrpg[data-style='tavrn'] .ttrpg-moment__slash {
+    position: relative;
+    inset: auto;
+    width: 112%;
+    height: 62%;
+    border: 0;
+    background: none;
+    rotate: -3deg;
+    animation: ttrpg-slash var(--ttrpg-slow) var(--ttrpg-ease) backwards;
+}
+
+.ttrpg[data-style='tavrn'] .ttrpg-moment--fight::before {
+    height: 80%;
+    background: var(--ttrpg-texture), #ecdfc0;
+    clip-path: var(--ttrpg-tear);
+    rotate: -2.2deg;
+    animation: ttrpg-fade var(--ttrpg-slow) var(--ttrpg-ease);
+    content: '';
+}
+
+/* The banner, and a darker one showing past its torn edges. */
+.ttrpg[data-style='tavrn'] .ttrpg-moment__slash::before,
+.ttrpg[data-style='tavrn'] .ttrpg-moment__slash::after {
+    position: absolute;
+    inset: 0;
+    background: var(--ttrpg-texture), #a3271d;
+    clip-path: var(--ttrpg-tear);
+    content: '';
+}
+
+.ttrpg[data-style='tavrn'] .ttrpg-moment__slash::before {
+    background: #1f0b08;
+    scale: 1 1.16;
+    rotate: 0.8deg;
+}
+
+.ttrpg[data-style='tavrn'] .ttrpg-moment__die {
+    align-self: start;
+    color: inherit;
+    font-size: clamp(3rem, 10vw, 5rem);
+    animation: ttrpg-die-in var(--ttrpg-hit) var(--ttrpg-ease) backwards;
+}
+
+/* Inked like the words, so its cream reads on the cream edge. */
+.ttrpg[data-style='tavrn'] .ttrpg-moment__die path {
+    stroke: #1f0b08;
+    stroke-width: 56px;
+    stroke-linejoin: round;
+    paint-order: stroke;
+}
+
+.ttrpg[data-style='tavrn'] .ttrpg-moment--fight .ttrpg-moment__title {
+    font-size: clamp(2.4rem, 10.5vw, 6.5rem);
+    letter-spacing: 0.01em;
+    line-height: 1;
+    animation: ttrpg-slam calc(var(--ttrpg-slow) * 1.5)
+        calc(var(--ttrpg-hit) - var(--ttrpg-slow) * 0.6) backwards;
+}
+
+/* Tilted in here rather than with the title, as a browser blurs what it turns while it moves. */
+.ttrpg[data-style='tavrn'] .ttrpg-moment--fight .ttrpg-moment__title > span {
+    display: inline-block;
+    rotate: -3deg;
+    -webkit-text-stroke: 0.11em #1f0b08;
+    paint-order: stroke fill;
+    text-shadow: 0.04em 0.06em 0 #1f0b08;
+}
+
+@keyframes ttrpg-slash {
+    from {
+        clip-path: inset(-40% 100% -40% 0);
+    }
+
+    to {
+        clip-path: inset(-40% 0);
+    }
+}
+
+@keyframes ttrpg-die-in {
+    from {
+        opacity: 0;
+        translate: -60vw -3rem;
+        rotate: -720deg;
+    }
+
+    40% {
+        opacity: 1;
+    }
+}
+
+/* Falls onto the banner, then shakes from the blow. */
+@keyframes ttrpg-slam {
+    0% {
+        opacity: 0;
+        scale: 3;
+        animation-timing-function: var(--ttrpg-ease-back);
+    }
+
+    40% {
+        opacity: 1;
+        scale: 0.94;
+        translate: 0 0.06em;
+    }
+
+    55% {
+        scale: 1.04;
+        translate: -0.06em -0.04em;
+    }
+
+    70% {
+        scale: 1;
+        translate: 0.05em 0.02em;
+    }
+
+    85% {
+        translate: -0.02em 0;
+    }
+}
+
+/* Everything in it only fades in and out with it. */
+@media (prefers-reduced-motion: reduce) {
+    .ttrpg[data-style='tavrn']
+        .ttrpg-moment--fight
+        :is(.ttrpg-moment__slash, .ttrpg-moment__die, .ttrpg-moment__title) {
+        animation: none;
+    }
 }

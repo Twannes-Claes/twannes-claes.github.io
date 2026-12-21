@@ -1,3 +1,5 @@
+import '@fontsource/skranji/700.css';
+
 import { faHouse } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
@@ -22,12 +24,11 @@ function cursorOf(accent: string)
     return `url("data:image/svg+xml,${encodeURIComponent(arrow)}") 3 2, auto`;
 }
 
-/** Medieval's fonts, fetched the first time it is picked so Modern never loads them. */
-function loadMedievalFonts()
-{
-    void import('@fontsource-variable/alegreya');
-    void import('@fontsource-variable/cinzel');
-}
+/** The browser's own bar around the page, in the app's background: --ttrpg-bg in styles/ttrpg.css. */
+const barColours = {
+    tavrn: { dark: '#271611', light: '#f0e3c4' },
+    modern: { dark: '#1e1d1f', light: '#fcf8ec' },
+};
 
 /** What pops in, each with an animation of its own in styles/ttrpg.css. */
 const popsIn = [
@@ -146,13 +147,6 @@ export function Shell({ title, home = '/tavrn', children }: ShellProps)
 
     useLeaving(root);
 
-    useEffect(() =>
-    {
-        if (style === 'medieval')
-            loadMedievalFonts();
-
-    }, [style]);
-
     return (
         <div
             ref={root}
@@ -180,7 +174,7 @@ export function Shell({ title, home = '/tavrn', children }: ShellProps)
             <Head>
                 <title>{`${title} | Tavrn`}</title>
                 <meta name="robots" content="noindex, nofollow" />
-                <meta name="theme-color" content={theme === 'light' ? '#fcf8ec' : '#1e1d1f'} />
+                <meta name="theme-color" content={barColours[style][theme]} />
                 <link rel="icon" type="image/svg+xml" href={tabIcon} sizes="any" />
                 <link rel="apple-touch-icon" href={homeScreenIcon} />
             </Head>

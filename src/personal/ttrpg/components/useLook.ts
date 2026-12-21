@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-import { colourPattern, defaultAccent, paintAccent, paintTokens } from '../map/colours';
+import { colourPattern, defaultAccent, paintAccent, paintTokens, tavrnAccent } from '../map/colours';
 
 /*
  * How the app looks on this screen, dark or light, the style and the accent colour, picked by
@@ -9,8 +9,8 @@ import { colourPattern, defaultAccent, paintAccent, paintTokens } from '../map/c
  */
 
 export type Theme = 'dark' | 'light';
-/** Modern is the default. Another style is one more block in styles/ttrpg.css. */
-export type Style = 'modern' | 'medieval';
+/** Tavrn is the default. Another style is one more block in styles/ttrpg.css. */
+export type Style = 'tavrn' | 'modern';
 
 const themeKey = 'ttrpg-theme';
 const styleKey = 'ttrpg-style';
@@ -61,12 +61,7 @@ function write(key: string, value: string)
         // Blocked storage: the pick holds until the page reloads.
     }
 
-    if (key === accentKey)
-        paintAccent(readAccent());
-
-    if (key === styleKey || key === themeKey)
-        paintTokens(readStyle() === 'medieval', readTheme() === 'light');
-
+    paintMap();
     listeners.forEach((listener) => listener());
 }
 
@@ -77,7 +72,8 @@ function readTheme(): Theme
 
 function readStyle(): Style
 {
-    return read(styleKey) === 'medieval' ? 'medieval' : 'modern';
+    // Anything else a browser still holds, such as a style that is gone, is the default.
+    return read(styleKey) === 'modern' ? 'modern' : 'tavrn';
 }
 
 /** Six-digit hex only, as map/colours.ts lifts it and adds see-through to it. */
@@ -88,21 +84,25 @@ function readColour(key: string, fallback: string): string
     return stored && colourPattern.test(stored) ? stored : fallback;
 }
 
-const readAccent = () => readColour(accentKey, defaultAccent);
+/** The style's own accent until someone picks one. */
+const readAccent = () => readColour(accentKey, readStyle() === 'tavrn' ? tavrnAccent : defaultAccent);
+
+function paintMap()
+{
+    paintAccent(readAccent());
+    paintTokens(readStyle() === 'tavrn', readTheme() === 'light');
+}
 
 // The map draws with the picked look from its first frame, before any component renders.
 if (typeof window !== 'undefined')
-{
-    paintAccent(readAccent());
-    paintTokens(readStyle() === 'medieval', readTheme() === 'light');
-}
+    paintMap();
 
 /** This screen's theme, style and accent. The prerender has no storage, so it shows the default look. */
 export function useLook()
 {
     const theme = useSyncExternalStore(subscribe, readTheme, () => 'dark' as Theme);
-    const style = useSyncExternalStore(subscribe, readStyle, () => 'modern' as Style);
-    const accent = useSyncExternalStore(subscribe, readAccent, () => defaultAccent);
+    const style = useSyncExternalStore(subscribe, readStyle, () => 'tavrn' as Style);
+    const accent = useSyncExternalStore(subscribe, readAccent, () => tavrnAccent);
 
     return {
         theme,

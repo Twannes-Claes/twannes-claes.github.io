@@ -29,7 +29,8 @@ export const whereValidator = v.object({
     page: v.string(),
     width: v.number(),
     height: v.number(),
-    style: v.union(v.literal('modern'), v.literal('medieval')),
+    // The last one is gone, but feedback already sent still says it.
+    style: v.union(v.literal('tavrn'), v.literal('modern'), v.literal('medieval')),
     theme: v.union(v.literal('dark'), v.literal('light')),
     /** A player's token name, as a player has no account name. */
     as: v.optional(v.string()),

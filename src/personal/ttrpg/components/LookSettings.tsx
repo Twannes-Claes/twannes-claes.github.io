@@ -1,5 +1,7 @@
 import { faCircleHalfStroke, faFeatherPointed, faPalette } from '@fortawesome/free-solid-svg-icons';
 
+import { ringColours, tavrnAccent } from '../map/colours';
+
 import { RingPicker } from './RingPicker';
 import { SettingRow } from './SettingGroup';
 import { useLook } from './useLook';
@@ -23,16 +25,16 @@ export function LookSettings()
             </SettingRow>
             <SettingRow label="Style" icon={faFeatherPointed}>
                 <div className="ttrpg-settings__choices">
+                    <button type="button" className="ttrpg-segment" aria-pressed={look.style === 'tavrn'} onClick={() => look.setStyle('tavrn')}>
+                        Tavrn
+                    </button>
                     <button type="button" className="ttrpg-segment" aria-pressed={look.style === 'modern'} onClick={() => look.setStyle('modern')}>
                         Modern
-                    </button>
-                    <button type="button" className="ttrpg-segment" aria-pressed={look.style === 'medieval'} onClick={() => look.setStyle('medieval')}>
-                        Medieval
                     </button>
                 </div>
             </SettingRow>
             <SettingRow label="Accent colour" icon={faPalette} stacked>
-                <RingPicker value={look.accent} onChange={look.setAccent} label="Accent colour" />
+                <RingPicker value={look.accent} onChange={look.setAccent} label="Accent colour" colours={[tavrnAccent, ...ringColours]} />
             </SettingRow>
         </>
     );

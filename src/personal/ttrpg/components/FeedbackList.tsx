@@ -69,7 +69,7 @@ function NoteRow({ note }: { note: Note })
                 <span className="ttrpg-report__where">
                     <span className="ttrpg-tag">{screenOf(page)}</span>
                     <span className="ttrpg-tag">{`${width} × ${height}`}</span>
-                    <span className="ttrpg-tag">{`${style === 'medieval' ? 'Medieval' : 'Modern'} ${theme}`}</span>
+                    <span className="ttrpg-tag">{`${style === 'modern' ? 'Modern' : 'Tavrn'} ${theme}`}</span>
                     {link && (
                         <a href={link} target="_blank" rel="noreferrer" className="ttrpg-tag ttrpg-report__link">
                             Session

@@ -51,9 +51,9 @@ function OldMap()
 /**
  * A big title over the screen for a moment, see useMoment.ts. Going to another map it covers
  * everything, and stays a little longer for a picture still loading. Starting a fight it is a
- * torn banner slashed across the map, where a die lands and the words slam down, and presses go
- * through it. It fades out with useLeaving in Shell.tsx. Put it
- * right after the map, keyed on the moment.
+ * banner across the map with a die, in each style its own, see styles/ttrpg.css, and presses go
+ * through it. It fades out with useLeaving in Shell.tsx. Put it right after the map, keyed on the
+ * moment.
  */
 export function TitleMoment({ moment, onDone }: { moment: Moment; onDone: () => void })
 {

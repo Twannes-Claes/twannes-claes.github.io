@@ -39,8 +39,7 @@ Roll20's.
   the prerender.
 - Opening a session was slow because each step waited for the last: signed in, then the session,
   then the live queries. They now start together, and `preloadSession` in `src/routes.tsx` fetches
-  the Convex part beside the page. The dice, YouTube and the Medieval fonts load only when used.
-  Medieval's colours load always, as fetching them later would flash Modern first.
+  the Convex part beside the page. The dice and YouTube load only when used.
 
 ## Backend
 
@@ -485,7 +484,7 @@ Only the owner reads it.
 - **The icon** is a hand-cut tankard in the red, cream and ink of the fight banner. The PNGs in `icon/`
   are made from its SVG, `discord.png` for the Discord application. Every page names its own icon in
   its `Head`, never `index.html`, as a browser shows the portfolio's when it finds both.
-- **Tokens** are cut paper in Medieval, which Tavern takes over, and clean and round in Modern. An
+- **Tokens** are cut paper in Tavrn and clean and round in Modern. An
   edge, then the colour, then the picture: the edge is cream paper, or in Modern white in the light
   theme and dark grey in the dark one.
   `TokenFace` is the same token in panels and lists.
@@ -496,8 +495,17 @@ Only the owner reads it.
   see-through background or from before this: not square, it was cut to stick out, and the form can still
   change it, but what was cut off at the bottom only comes back with the file. Pressing a token
   still goes by its circle, so a head never takes a press meant for what is behind it.
-- **Styles** are Modern and Medieval. Fantasy and Forest wait until Medieval has been tried at the
-  table.
+- **Styles** are Tavrn, the default, and Modern, a plain modern app. Anything else a browser still has
+  stored, like the style before Tavrn, is Tavrn.
+- **Tavrn is paper:** sheets cut by hand, lying on each other. A panel's cut edge is a border-image, as a
+  clip-path would cut off its shadow and the pop-outs in it. No blur or filter on anything that moves or
+  scrolls, and the grain is one picture that never resizes. Corners are cut with `corner-shape`; a browser
+  without it rounds them slightly.
+- **Lettering** is Skranji, for headings, the app's name and the fight banner. Text and numbers stay in
+  Onest and JetBrains Mono, as they are read small.
+- **The accent** colours what is picked, on or says yes. The paper's red, the torn strip and the fight
+  banner are Tavrn's own. Until someone picks an accent it is the style's: red in Tavrn, purple in Modern.
+- **The fight start** is a torn banner in Tavrn and a plain band in Modern.
 - `ttrpg.css` copies the portfolio's colours rather than importing them, so its stylesheet stays out
   of the app.
 - The map comes first: it fills the screen, every panel floats over it, and the dark theme is the
