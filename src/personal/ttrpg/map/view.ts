@@ -438,8 +438,6 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
      */
     let badgePoint: Point | null = null;
     let badgeKey = '';
-    /** When the phone's own token last stopped walking, for its ring, see drawPulse in map/render.ts. */
-    let ownRestedAt = performance.now();
     /** Other screens' paths, see setDrafts. */
     let drafts: Draft[] = [];
     /** Other screens' rulers and areas, see setMarks. */
@@ -508,12 +506,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             const { point, lift, done } = walkAt(walk, time);
 
             if (done)
-            {
                 walks.delete(token.id);
-
-                if (token.id === own)
-                    ownRestedAt = time;
-            }
 
             return { ...token, ...point, lift: done ? 0 : lift };
         });
@@ -1098,8 +1091,8 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             return;
 
         called = null;
-        // Only now, and twice, so nobody misses it while their view still moves.
-        pings.push({ ...to, color, start: time }, { ...to, color, start: time + pingLife * 0.7 });
+        // Only now, so nobody misses it while their view still moves.
+        pings.push({ ...to, color, start: time });
     };
 
     const draw = (time: number) =>
@@ -1223,8 +1216,6 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             tokens: withRings(scenario, landing ? [...fadeTokens(visible, time), landing] : fadeTokens(visible, time), time),
             editing: !fogEnabled,
             doors: peek,
-            own,
-            ownRestedAt,
             motion: !calm.matches,
             fog,
             fogLook: { fade: !calm.matches, opacity: peek ? 0.5 : 1, settings: fogSettings },

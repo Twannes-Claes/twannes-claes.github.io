@@ -12,9 +12,6 @@ number: 108.
 dark ink on Light, with its pointer and grab hand to match. Modern keeps the system cursor, which
 already fits a clean look. Touch screens show none.
 
-**107. A nicer ping.** Give the ping, and the ring that fills while a long press charges it, a
-fresher look that fits both styles, and keep it as light on a phone as now.
-
 **104. A full speed check.** Before going live, measure the whole app on a phone and a laptop:
 loading, the menus, panels and the map at a table. Tavrn feels heavier than Modern, so find what in
 its look costs most and make it cheaper without changing how it looks. The paper and its edges

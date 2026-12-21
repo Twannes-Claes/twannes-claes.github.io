@@ -11,9 +11,10 @@ This session plans and reports. It builds nothing itself.
 1. **Read** `src/personal/ttrpg/TODO.md` and `src/personal/ttrpg/CLAUDE.md`, then name the open items
    in one short line each and say which to start next. Look up rules and dropped ideas
    in `PLAN.md`.
-2. **Start** only what the user picks, each item in its own session in this repo's folder, not in a
-   worktree. Its brief is `/feature` with the number, plus anything the user decided here that the
-   item does not say. Small items that touch the same files can share a session. Never run two
+2. **Start** only what the user specifically tells you to start, never on your own after an item
+   is done. Each item gets its own session in this repo's folder, not in a worktree. Its
+   brief is `/feature` with the number, plus anything the user decided here that the item does not
+   say. Small items that touch the same files can share a session. Never run two
    sessions that touch the same files.
 3. **Settle** open choices with the user before starting, one short question at a time.
 4. **Report** when a session is done: look at its diff, then say in at most 5 lines what is new, what

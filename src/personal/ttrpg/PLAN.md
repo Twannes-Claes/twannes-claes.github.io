@@ -302,6 +302,9 @@ Playing never changes a prepared session, so it can be run again with other peop
 
 A long press flashes a spot on every screen. Held a second longer by the GM it calls everyone there:
 every phone and Player view glides to it at its own zoom, as whoever looks elsewhere misses a ping.
+The ping and the ring that fills while the GM holds share one clean sonar look, not the paper one:
+play reads the same in both styles, and flat arcs stay cheap. A phone's own token gets no ring of
+its own: the camera opening on it is enough.
 
 ### Rulers and areas
 

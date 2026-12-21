@@ -54,12 +54,7 @@ export interface Scene
     editing: boolean;
     /** The GM view: every door is marked, never on a screen the players see. */
     doors: boolean;
-    /** On a phone, the player's own token, which gets a pulsing ring. */
-    own: string | null;
-    /** When the own token last came to rest, on the clock frames are drawn with. Its ring waits a
-     * moment after that, so it never starts the instant a walk ends. */
-    ownRestedAt: number;
-    /** False for people who reduce motion: the ring around the own token stands still. */
+    /** False for people who reduce motion: what moves on its own, like the turn ring, stands still. */
     motion: boolean;
     /** Null when the fog is off, like in edit mode. */
     fog: FogLayers | null;
@@ -359,56 +354,73 @@ export function drawUnknownStep(ctx: CanvasRenderingContext2D, from: Point, to: 
     drawPill(ctx, 'Unknown', to, zoom, ground);
 }
 
+/** Fast at first and settling at the end, for a ring sweeping out from a spot. */
+const easeOut = (step: number) => 1 - (1 - step) ** 3;
+
 /**
- * A ping, progress 0 to 1 through its life: a dot, and three rings spreading from it one after
- * another and fading, the same size on screen at any zoom. With motion reduced, one still ring
- * fades out instead. In the player's colour, or the app's own for the GM.
+ * A ping, progress 0 to 1 through its life, like sonar: a dot, a soft disc shrinking into it and
+ * two crisp rings sweeping out one after the other, the same size on screen at any zoom. With
+ * motion reduced, one still ring fades out instead. In the player's colour, or the app's own for
+ * the GM.
  */
 export function drawPing(ctx: CanvasRenderingContext2D, at: Point & { color?: string }, progress: number, zoom: number, motion: boolean)
 {
     const colour = at.color ?? highlight;
     const fade = 1 - progress;
-    const rings = motion ? [0, 0.2, 0.4].map((delay) => (progress - delay) / 0.6) : [0.5];
+    const rings = motion ? [0, 0.25].map((delay) => (progress - delay) / 0.75) : [0.5];
 
-    ctx.lineWidth = 3 / zoom;
+    ctx.lineWidth = 2 / zoom;
 
     for (const ring of rings.filter((step) => step > 0 && step < 1))
     {
         ctx.beginPath();
-        ctx.arc(at.x, at.y, (8 + ring * 52) / zoom, 0, Math.PI * 2);
-        ctx.strokeStyle = faded(colour, (motion ? 1 - ring : 1) * fade);
+        ctx.arc(at.x, at.y, (6 + easeOut(ring) * 50) / zoom, 0, Math.PI * 2);
+        ctx.strokeStyle = faded(colour, motion ? Math.min(1, 1.1 * (1 - ring)) : fade);
         ctx.stroke();
     }
 
+    if (motion && progress < 2 / 3)
+    {
+        ctx.beginPath();
+        ctx.arc(at.x, at.y, (22 * (1 - easeOut(progress * 1.5))) / zoom, 0, Math.PI * 2);
+        ctx.fillStyle = faded(colour, 0.25 * fade);
+        ctx.fill();
+    }
+
     ctx.beginPath();
-    ctx.arc(at.x, at.y, 6 / zoom, 0, Math.PI * 2);
+    ctx.arc(at.x, at.y, 5 / zoom, 0, Math.PI * 2);
     ctx.fillStyle = faded(colour, fade);
     ctx.fill();
 }
 
 /**
- * A held press on its way to calling everyone, progress 0 to 1: a soft glow growing from the spot
- * to a thin ring, in the GM's colour, the same size on screen at any zoom and wide enough to show
- * around a finger.
+ * A held press on its way to calling everyone, progress 0 to 1: a faint track with a crisp arc
+ * going round it and a soft disc filling it, in the GM's colour, the same size on screen at any
+ * zoom and wide enough to show around a finger.
  */
 export function drawHold(ctx: CanvasRenderingContext2D, at: Point, progress: number, zoom: number, colour: string)
 {
     const alpha = Math.min(1, progress * 5);
-    const reach = 52 / zoom;
-    const radius = Math.max(reach * progress, 6 / zoom);
-    const glow = ctx.createRadialGradient(at.x, at.y, 0, at.x, at.y, radius);
+    const reach = 40 / zoom;
+    const top = -Math.PI / 2;
 
-    glow.addColorStop(0, faded(colour, 0.15 * alpha));
-    glow.addColorStop(1, faded(colour, 0.6 * alpha));
     ctx.beginPath();
-    ctx.arc(at.x, at.y, radius, 0, Math.PI * 2);
-    ctx.fillStyle = glow;
+    ctx.arc(at.x, at.y, reach * easeOut(progress), 0, Math.PI * 2);
+    ctx.fillStyle = faded(colour, 0.22 * alpha);
     ctx.fill();
     ctx.beginPath();
     ctx.arc(at.x, at.y, reach, 0, Math.PI * 2);
-    ctx.strokeStyle = faded(colour, 0.7 * alpha);
-    ctx.lineWidth = 2 / zoom;
+    ctx.strokeStyle = faded(colour, 0.35 * alpha);
+    ctx.lineWidth = 1.5 / zoom;
     ctx.stroke();
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(at.x, at.y, reach, top, top + progress * Math.PI * 2);
+    ctx.strokeStyle = faded(colour, 0.95 * alpha);
+    ctx.lineWidth = 3 / zoom;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.restore();
 }
 
 /** One target's part of an attack or a heal, where it stood, see SharedHit. */
@@ -1372,39 +1384,6 @@ function drawBadgeValue(ctx: CanvasRenderingContext2D, { x, y, radius, value }: 
     ctx.fillText(String(value), dot.x, dot.y + radius * 0.05);
 }
 
-/** How long the own token stands still before its ring first shows, how long one pulse lasts, and
- * how often one starts. */
-const pulseDelay = 1000;
-const pulseTime = 2400;
-const pulseEvery = 4000;
-
-/**
- * A soft ring in the token's colour around a phone's own token, so the player finds themselves at
- * a glance. A moment after the token comes to rest it fades in, drifts out and fades away, then
- * rests before the next, every four seconds; it stays put without motion. rested is how long the
- * token has stood still.
- */
-function drawPulse(ctx: CanvasRenderingContext2D, token: Token, base: number, rested: number, motion: boolean)
-{
-    const cycle = (rested - pulseDelay) % pulseEvery;
-
-    if (motion && (rested < pulseDelay || cycle > pulseTime))
-        return;
-
-    const phase = motion ? cycle / pulseTime : 0.5;
-    // Eased out, so it leaves the token quickly and settles as it fades.
-    const spread = 1 - (1 - phase) ** 2;
-
-    ctx.save();
-    ctx.globalAlpha *= 0.45 * Math.sin(Math.PI * phase);
-    ctx.beginPath();
-    ctx.arc(token.x, token.y, base * (1.1 + spread * 0.4), 0, Math.PI * 2);
-    ctx.lineWidth = base * 0.08;
-    ctx.strokeStyle = token.color;
-    ctx.stroke();
-    ctx.restore();
-}
-
 /**
  * Whose turn it is: the dashes of the ruler's circle slowly going round the token, in the
  * colour of its movement line, see drawRoute.
@@ -1480,7 +1459,7 @@ function markDoors(ctx: CanvasRenderingContext2D, walls: Wall[], zoom: number)
  */
 export function render(
     ctx: CanvasRenderingContext2D,
-    { scenario, background, picture, tokens, editing, doors, own, ownRestedAt, motion, fog, fogLook, time, beneath, decals = [], drops = [], wounds = true, turn = null }: Scene,
+    { scenario, background, picture, tokens, editing, doors, motion, fog, fogLook, time, beneath, decals = [], drops = [], wounds = true, turn = null }: Scene,
     camera: Camera,
     viewport: Viewport,
 )
@@ -1623,11 +1602,6 @@ export function render(
     for (const token of tokens)
     {
         ctx.globalAlpha = token.alpha ?? 1;
-
-        // Not while it walks: the lift and the trail of fog say enough, and a ring would chase it.
-        // Nor on its turn, whose own ring already points it out.
-        if (token.id === own && token.id !== turn && token.lift === undefined)
-            drawPulse(ctx, token, shownRadius(grid, token), time - ownRestedAt, motion);
 
         if (token.id === turn)
             drawTurn(ctx, token, shownRadius(grid, token), time, motion);
