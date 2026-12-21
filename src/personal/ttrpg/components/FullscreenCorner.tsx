@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useFullscreen } from './useScreen';
 
 /**
- * Full screen, in the bottom right corner of every play screen with a map. Rendered after the
+ * Full screen, in the bottom right corner of every screen with a map. Rendered after the
  * dock, the tab bar and the tray, which it steps above in styles/ttrpg.css, because a CSS anchor
  * must come before what it places.
  */

@@ -1024,7 +1024,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const draggedOver = (event: DragEvent) => event.preventDefault();
 
     return (
-        <main className="ttrpg-editor" onDrop={dropped} onDragOver={draggedOver}>
+        <main className={`ttrpg-editor ttrpg-editor--${mode}`} onDrop={dropped} onDragOver={draggedOver}>
             <MapCanvas
                 scenario={active}
                 // The Player view shows how hurt everyone looks, not the numbers.
@@ -1521,7 +1521,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 />
             )}
 
-            {mode !== 'edit' && !pending && !targets && <FullscreenCorner hidden={idle} />}
+            {!pending && !targets && <FullscreenCorner hidden={idle} />}
 
             {menuToken && (
                 <TokenMenu

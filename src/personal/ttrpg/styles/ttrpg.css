@@ -2922,7 +2922,7 @@ html:has(.ttrpg[data-theme='light']) {
 }
 
 /* The ruler of a phone or the Player view, bottom left, the other thumb's corner from the
-   settings. The map's credit moves up out of its way. */
+   settings. */
 .ttrpg-corner--left {
     right: auto;
     left: max(16px, env(safe-area-inset-left));
@@ -3002,17 +3002,26 @@ html:has(.ttrpg[data-theme='light']) {
     max-width: calc(100vw - 32px);
 }
 
-/* The map's credit stays clear of the bar, the tools above it and a tool's pop-out above those. */
-main:has(.ttrpg-tabbar) .ttrpg-credit {
-    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 4rem);
+/* The map's credit keeps its corner beside the bar, also while Hit takes the bar's place. */
+@media (width >= 760px) {
+    .ttrpg-editor--players .ttrpg-credit {
+        max-width: calc(50% - 11rem - 40px);
+    }
 }
 
-main:has(.ttrpg-tabbar__tools) .ttrpg-credit {
-    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 7.5rem);
-}
+/* Too narrow for that, it sits above the bar and the tools stand on it, not the other way round,
+   as an anchor has to come before what follows it. */
+@media (width < 760px) {
+    .ttrpg-editor--players .ttrpg-credit {
+        bottom: calc(max(16px, env(safe-area-inset-bottom)) + 4rem);
+    }
 
-main:has(.ttrpg-tabbar__tools .ttrpg-pop__menu) .ttrpg-credit {
-    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 11rem);
+    .ttrpg-editor--players .ttrpg-tabbar__tools {
+        bottom: max(
+            calc(max(16px, env(safe-area-inset-bottom)) + 4rem),
+            calc(anchor(--ttrpg-credit top, 0px) + 8px)
+        );
+    }
 }
 
 /* Top right on a phone, which keeps its bottom right for the settings. */
@@ -4303,6 +4312,17 @@ details[open]::details-content {
     }
 }
 
+/* Ends above full screen, which keeps the corner under it. */
+.ttrpg-editor--edit .ttrpg-scenarios {
+    max-height: calc(100svh / var(--ttrpg-ui, 1) - 48px - 3rem - 8px);
+}
+
+@media (width < 820px) {
+    .ttrpg-editor--edit .ttrpg-scenarios {
+        max-height: calc(100svh / var(--ttrpg-ui, 1) - 104px - 3rem - 8px);
+    }
+}
+
 .ttrpg-link {
     color: var(--ttrpg-ink);
     text-decoration: underline;
@@ -4372,10 +4392,10 @@ details[open]::details-content {
     color: var(--ttrpg-ink);
 }
 
-/* Whether the editor's changes are stored yet, quietly in the bottom right. */
+/* Whether the editor's changes are stored yet, quietly in the bottom right, left of full screen. */
 .ttrpg-saved {
     position: fixed;
-    right: 16px;
+    right: calc(max(16px, env(safe-area-inset-right)) + 3rem + 8px);
     bottom: 16px;
     z-index: 10;
     display: flex;
@@ -6249,21 +6269,31 @@ button.ttrpg-row__main {
     color: var(--ttrpg-muted);
     font-size: 0.75rem;
     transition: color var(--ttrpg-quick) var(--ttrpg-ease);
+    anchor-name: --ttrpg-credit;
 }
 
 /* Beside the monster tray, which shares its corner. A phone has no room for both side by side,
    so there the tray stands on it instead. */
 @media (width >= 560px) {
-    main:has(.ttrpg-tray:not(.ttrpg-leaving)) .ttrpg-credit {
+    .ttrpg-editor--gm:has(.ttrpg-tray:not(.ttrpg-leaving)) .ttrpg-credit {
         left: calc(16px + 17rem + 8px);
     }
 }
 
-@media (width < 560px) {
-    .ttrpg-credit {
-        anchor-name: --ttrpg-credit;
-    }
+/* Editing, it leaves the tray's corner alone and sits left of full screen, see
+   FullscreenCorner.tsx. */
+.ttrpg-editor--edit .ttrpg-credit {
+    right: calc(max(16px, env(safe-area-inset-right)) + 3rem + 8px);
+    left: auto;
+}
 
+@media (width >= 560px) {
+    .ttrpg-editor--edit .ttrpg-credit {
+        max-width: calc(100% - 17rem - 104px);
+    }
+}
+
+@media (width < 560px) {
     .ttrpg-tray {
         bottom: max(16px, env(safe-area-inset-bottom), calc(anchor(--ttrpg-credit top, 0px) + 8px));
     }
