@@ -6569,15 +6569,14 @@ html:has(.ttrpg[data-style='tavrn']) {
     --ttrpg-round: 0.45;
     --ttrpg-pill: 5px;
     --ttrpg-border: 1px solid transparent;
-    --ttrpg-sheet: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' fill-rule='evenodd'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.45' numOctaves='4'/%3E%3CfeColorMatrix values='0 0 0 0 0.08 0 0 0 0 0.03 0 0 0 0 0.02 0 0 0 0.4 -0.12'/%3E%3CfeComposite in2='SourceGraphic' operator='in'/%3E%3CfeMerge%3E%3CfeMergeNode in='SourceGraphic'/%3E%3CfeMergeNode/%3E%3C/feMerge%3E%3C/filter%3E%3Cpath d='M7 15.5L14.5 6.5L50.5 7.5L92 6L147 7L155.5 14.5L156 60.5L155 107L156 148L149 155.5L102 155L60.5 156.5L13.5 155L6.5 147L7.5 102L6 60.5ZM16 8L8 16L8 144L16 152L144 152L152 144L152 16L144 8Z' fill='%231f0b08' opacity='.6'/%3E%3Cpath d='M6.5 15L14 6L50 7L90 5.5L145 6.5L153.5 14L154 60L153 105L154 146L147 153.5L100 153L60 154.5L13 153L6 145L7 100L5.5 60ZM16 8L8 16L8 144L16 152L144 152L152 144L152 16L144 8Z' fill='%232f1b15' filter='url(%23g)'/%3E%3C/svg%3E")
-        20 / 20px / 8px;
+    --ttrpg-sheet: url('./edge-dark.webp') 40 / 20px / 8px;
     /* The sheet under every panel, in the accent and showing past its right and bottom. A shadow,
        so it never clips a pop-out or a scrolling panel. */
     --ttrpg-sheet-under: color-mix(in srgb, var(--ttrpg-accent) 88%, #1f0b08);
     --ttrpg-sheet-shadow: 7px 7px 0 var(--ttrpg-sheet-under), 0 10px 22px 2px rgb(10 3 1 / 0.55);
-    /* Paper grain, one tile larger than any panel, so it is drawn once and never again as a panel
-       grows: a small one repeated at a fractional pixel ratio leaves seams. */
-    --ttrpg-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1100' height='1400'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.45' numOctaves='4'/%3E%3CfeColorMatrix values='0 0 0 0 0.08 0 0 0 0 0.03 0 0 0 0 0.02 0 0 0 0.4 -0.12'/%3E%3C/filter%3E%3Crect width='1100' height='1400' filter='url(%23g)'/%3E%3C/svg%3E");
+    /* Paper, soft mottling and fibres in a tile that wraps without a seam. Images, not SVG noise,
+       which a panel growing in a fold drew again on every frame. */
+    --ttrpg-texture: url('./paper-dark.webp');
     --ttrpg-card: #3e261d;
     --ttrpg-card-shadow:
         inset 0 1px 0 rgb(255 243 214 / 0.07), 0 1px 0 #1f0b08, 0 3px 7px rgb(10 3 1 / 0.45);
@@ -6655,11 +6654,10 @@ html:has(.ttrpg[data-style='tavrn'][data-theme='light']) {
     --ttrpg-danger: #9b2418;
     --ttrpg-panel: #ecdfc0;
     --ttrpg-page: #c79a63;
-    --ttrpg-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1100' height='1400'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.45' numOctaves='4'/%3E%3CfeColorMatrix values='0 0 0 0 0.36 0 0 0 0 0.22 0 0 0 0 0.1 0 0 0 0.3 -0.1'/%3E%3C/filter%3E%3Crect width='1100' height='1400' filter='url(%23g)'/%3E%3C/svg%3E");
+    --ttrpg-texture: url('./paper-light.webp');
     --ttrpg-edge: color-mix(in srgb, #5c3a24 30%, transparent);
     --ttrpg-well: rgb(92 58 36 / 0.1);
-    --ttrpg-sheet: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' fill-rule='evenodd'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.45' numOctaves='4'/%3E%3CfeColorMatrix values='0 0 0 0 0.36 0 0 0 0 0.22 0 0 0 0 0.1 0 0 0 0.3 -0.1'/%3E%3CfeComposite in2='SourceGraphic' operator='in'/%3E%3CfeMerge%3E%3CfeMergeNode in='SourceGraphic'/%3E%3CfeMergeNode/%3E%3C/feMerge%3E%3C/filter%3E%3Cpath d='M7 15.5L14.5 6.5L50.5 7.5L92 6L147 7L155.5 14.5L156 60.5L155 107L156 148L149 155.5L102 155L60.5 156.5L13.5 155L6.5 147L7.5 102L6 60.5ZM16 8L8 16L8 144L16 152L144 152L152 144L152 16L144 8Z' fill='%231f0b08' opacity='.6'/%3E%3Cpath d='M6.5 15L14 6L50 7L90 5.5L145 6.5L153.5 14L154 60L153 105L154 146L147 153.5L100 153L60 154.5L13 153L6 145L7 100L5.5 60ZM16 8L8 16L8 144L16 152L144 152L152 144L152 16L144 8Z' fill='%23ecdfc0' filter='url(%23g)'/%3E%3C/svg%3E")
-        20 / 20px / 8px;
+    --ttrpg-sheet: url('./edge-light.webp') 40 / 20px / 8px;
     --ttrpg-sheet-shadow: 7px 7px 0 var(--ttrpg-sheet-under), 0 10px 22px 2px rgb(31 11 8 / 0.4);
     --ttrpg-card: #f8efd9;
     --ttrpg-card-shadow: 0 1px 0 rgb(92 58 36 / 0.45), 0 3px 6px rgb(60 30 14 / 0.22);

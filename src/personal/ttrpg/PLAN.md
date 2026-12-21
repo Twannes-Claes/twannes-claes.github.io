@@ -512,7 +512,8 @@ Only the owner reads it.
 - **Tavrn is paper:** sheets cut by hand, lying on each other. A panel's cut edge is a border-image, grained like the sheet so it
   reads as one, as a clip-path would cut off the pop-outs in it. The sheet in the accent under it is a
   box-shadow, as a picture cannot take a colour from the page. No blur or filter on anything that moves or
-  scrolls, and the grain is one picture that never resizes. Corners are cut with `corner-shape`; a browser
+  scrolls. The paper and its edges are small images baked from noise, soft mottling and short fibres,
+  as SVG noise is drawn again on every frame a panel grows in a fold. Corners are cut with `corner-shape`; a browser
   without it rounds them slightly.
 - **Lettering** is Skranji, for headings, the app's name and the fight banner. Text and numbers stay in
   Onest and JetBrains Mono, as they are read small. It never takes an outline: a big title is cream

@@ -11,7 +11,7 @@ Every feature, fix or quality-of-life change follows these, without being asked.
 - **Simple and readable first.** Fewer things on screen, clear text, nothing decorative that makes
   something harder to read.
 - **Indie fantasy, hand-made.** Not generic or AI-looking. No AI art: art is human-made, textures are
-  CSS or SVG noise.
+  CSS, SVG noise or images baked from noise.
 - **Copy is short.** Labels, tooltips and hints say in a few words what a control does. No tooltip
   where the label already says it. No side notes about what a control leaves alone. No em dashes.
 - **No undo hints**, like "Ctrl+Z brings it back", in a tooltip or toast.
