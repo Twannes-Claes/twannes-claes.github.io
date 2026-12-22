@@ -26,11 +26,10 @@ import { fail, notify } from '../services/notify';
 import { baseName } from '../services/images';
 import { listenForDoors, type DoorChange } from '../services/tableChannel';
 
-import { DrawPicker } from './DrawPicker';
 import { Spinner, Toast, Toasts } from './Feedback';
 import { FogPanel } from './FogPanel';
 import { FullscreenCorner } from './FullscreenCorner';
-import { gmAttacker, HitButton, HitSheet } from './HitSheet';
+import { gmAttacker, HitSheet } from './HitSheet';
 import { GridPanel } from './GridPanel';
 import { CheckPanel } from './CheckPanel';
 import { ChatPanel } from './ChatPanel';
@@ -46,7 +45,6 @@ import { PlayDock, type PlayTool } from './PlayDock';
 import { Popover } from './Popover';
 import { PresetLibrary } from './PresetLibrary';
 import { PropLibrary } from './PropLibrary';
-import { RulerPicker } from './RulerPicker';
 import { ScenarioList } from './ScenarioList';
 import { Settings } from './Settings';
 import { StatBlock } from './StatBlock';
@@ -1423,22 +1421,13 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     onTab={(next) => (next === 'dice' || next === 'chat' ? togglePanel(next) : setPanel(null))}
                     chatUnread={chatUnread}
                     hidden={idle}
-                >
-                    <RulerPicker
-                        tool={playTool}
-                        onMeasure={(next) => pickPlayTool(next ?? 'open-doors')}
-                        start
-                    />
-                    <DrawPicker
-                        tool={playTool}
-                        onSketch={(next) => pickPlayTool(next ?? 'open-doors')}
-                        pen={pen}
-                        onPen={setPen}
-                        colour={gmColor}
-                        start
-                    />
-                    <HitButton onClick={startTargets} />
-                </TabBar>
+                    tool={playTool}
+                    onTool={(next) => pickPlayTool(next ?? 'open-doors')}
+                    pen={pen}
+                    onPen={setPen}
+                    colour={gmColor}
+                    onHit={startTargets}
+                />
             )}
 
             {mode === 'gm' && !pending && !idle && panel === 'fog' && (

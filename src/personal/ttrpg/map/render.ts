@@ -749,66 +749,44 @@ function plate(left: number, top: number, width: number, height: number, corner:
     return path;
 }
 
-/** A token whose numbers this screen has. */
-export type Numbered = Lifted & { hp: number; maxHp: number; alpha?: number };
-
-/** Where a token's card goes and what is on it, in world pixels, see drawHealth. Sets the font too. */
-export function healthCard(ctx: CanvasRenderingContext2D, token: Numbered, radius: number, zoom: number, scale = 1)
-{
-    const unit = scale / zoom;
-    const iconSize = 11 * unit;
-    const pad = 10 * unit;
-
-    // Lettered like Tavrn's headings, see Lettering in PLAN.md.
-    ctx.font = paperTokens ? `700 ${14 * unit}px Skranji, 'Onest Variable', sans-serif` : `600 ${14 * unit}px 'Onest Variable', system-ui, sans-serif`;
-
-    const ac = String(token.ac ?? 0);
-    const hp = String(token.hp);
-    const max = ` / ${token.maxHp}`;
-    const temp = token.tempHp ? ` +${token.tempHp}` : '';
-    const hpWidth = ctx.measureText(hp).width;
-    const maxWidth = ctx.measureText(max).width;
-    const numbers = hpWidth + maxWidth + (temp ? ctx.measureText(temp).width : 0);
-    const acPart = pad + iconSize + 5 * unit + ctx.measureText(ac).width + pad;
-    const width = acPart + pad + numbers + pad;
-
-    return { unit, iconSize, pad, ac, hp, max, temp, hpWidth, maxWidth, numbers, acPart, left: token.x - width / 2, top: token.y + radius + 6 * unit, width, height: 32 * unit };
-}
-
-/** The HP as only a bar, as wide as the token, where its card would touch another's, see view.ts. */
-export function drawHealthBar(ctx: CanvasRenderingContext2D, token: Numbered, radius: number, zoom: number, scale = 1)
-{
-    const unit = scale / zoom;
-    const rim = 1.5 * unit;
-    const width = radius * 1.8;
-    const height = 7 * unit;
-    const left = token.x - width / 2;
-    const top = token.y + radius + 4 * unit;
-    const room = width - rim * 2;
-    const bar = height - rim * 2;
-
-    ctx.fillStyle = labelGround;
-    ctx.fill(plate(left, top, width, height, height / 2));
-
-    if (token.hp <= 0)
-        return;
-
-    ctx.beginPath();
-    ctx.roundRect(left + rim, top + rim, Math.max(bar, room * Math.min(1, token.hp / token.maxHp)), bar, paperTokens ? 0 : bar / 2);
-    ctx.fillStyle = healthColour[healthState(token.hp, token.maxHp)];
-    ctx.fill();
-}
-
 /**
  * A token's numbers on a small card under it, for the screens that have them: the GM's for every
  * token, a phone for its own. In the look of the page's tooltips, see .ttrpg-tip in
  * styles/ttrpg.css: AC behind a muted shield, a hairline, then the HP over a slim bar of how much
  * is left, the only part that takes the colour of how hurt it is. Temp HP follows as a blue +4.
- * Dark in every style and theme, since the map is what it has to read on.
+ * Dark in every style and theme, since the map is what it has to read on. No wider than
+ * the room it gets, so zoomed out it shrinks with the map. Nothing for a token without numbers.
  */
-export function drawHealth(ctx: CanvasRenderingContext2D, token: Numbered, radius: number, zoom: number, scale = 1)
+export function drawHealth(ctx: CanvasRenderingContext2D, token: Lifted, radius: number, zoom: number, room: number)
 {
-    const { unit, iconSize, pad, ac, hp, max, temp, hpWidth, maxWidth, numbers, acPart, left, top, width, height } = healthCard(ctx, token, radius, zoom, scale);
+    if (token.hp === undefined || token.maxHp === undefined)
+        return;
+
+    // Lettered like Tavrn's headings, see Lettering in PLAN.md.
+    const lettering = (size: number) => (paperTokens ? `700 ${size}px Skranji, 'Onest Variable', sans-serif` : `600 ${size}px 'Onest Variable', system-ui, sans-serif`);
+    const ac = String(token.ac ?? 0);
+    const hp = String(token.hp);
+    const max = ` / ${token.maxHp}`;
+    const temp = token.tempHp ? ` +${token.tempHp}` : '';
+
+    ctx.font = lettering(14);
+
+    // The words at full size, and 56 for the shield and the space around them.
+    const full = ctx.measureText(ac).width + ctx.measureText(hp + max + temp).width + 56;
+    const unit = Math.min(1 / zoom, room / full);
+    const iconSize = 11 * unit;
+    const height = 32 * unit;
+    const pad = 10 * unit;
+
+    ctx.font = lettering(14 * unit);
+
+    const hpWidth = ctx.measureText(hp).width;
+    const maxWidth = ctx.measureText(max).width;
+    const numbers = hpWidth + maxWidth + (temp ? ctx.measureText(temp).width : 0);
+    const acPart = pad + iconSize + 5 * unit + ctx.measureText(ac).width + pad;
+    const width = acPart + pad + numbers + pad;
+    const left = token.x - width / 2;
+    const top = token.y + radius + 6 * unit;
     const card = plate(left, top, width, height, 10 * unit);
 
     ctx.save();

@@ -17,6 +17,7 @@ import { fail, notify } from '../services/notify';
 import { Card } from './Card';
 import { Loading, Spinner } from './Feedback';
 import { Fold } from './Fold';
+import { NumberField } from './NumberField';
 import { RingPicker } from './RingPicker';
 import { SettingRow } from './SettingGroup';
 import { SizePicker } from './SizePicker';
@@ -193,19 +194,19 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
     const numbers = (
         <div className="ttrpg-stat-boxes">
             <StatBox icon={faHeart} label="Max HP">
-                <input name="maxHp" type="number" inputMode="numeric" min={1} max={9999} required placeholder="0" defaultValue={start.maxHp} />
+                <NumberField name="maxHp" min={1} max={9999} required placeholder="0" defaultValue={start.maxHp} />
             </StatBox>
             <StatBox icon={faShieldHalved} label="AC" title="Armour class">
-                <input name="ac" type="number" inputMode="numeric" min={0} max={50} required placeholder="0" defaultValue={start.ac} />
+                <NumberField name="ac" min={0} max={50} required placeholder="0" defaultValue={start.ac} />
             </StatBox>
             {character && (
                 <StatBox icon={faEye} label="Perception" title="Passive Perception">
-                    <input name="perception" type="number" inputMode="numeric" min={0} max={50} required placeholder="10" defaultValue={start.perception} />
+                    <NumberField name="perception" min={0} max={50} required placeholder="10" defaultValue={start.perception} />
                 </StatBox>
             )}
             {character && (
                 <StatBox icon={faBolt} label="Initiative" title="Added to initiative rolls">
-                    <input name="initiative" type="number" inputMode="numeric" min={-20} max={30} placeholder="+0" defaultValue={start.initiative} />
+                    <NumberField name="initiative" min={-20} max={30} placeholder="+0" defaultValue={start.initiative} />
                 </StatBox>
             )}
         </div>
@@ -263,10 +264,10 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
                     </div>
                     <div className="ttrpg-stat-boxes">
                         <StatBox icon={faHeart} label="Max HP">
-                            <input type="number" inputMode="numeric" min={1} max={9999} placeholder="0" value={draft.maxHp} onChange={(event) => setDraft({ ...draft, maxHp: event.target.value })} />
+                            <NumberField min={1} max={9999} placeholder="0" value={draft.maxHp} onChange={(event) => setDraft({ ...draft, maxHp: event.target.value })} />
                         </StatBox>
                         <StatBox icon={faShieldHalved} label="AC" title="Armour class">
-                            <input type="number" inputMode="numeric" min={0} max={50} placeholder="0" value={draft.ac} onChange={(event) => setDraft({ ...draft, ac: event.target.value })} />
+                            <NumberField min={0} max={50} placeholder="0" value={draft.ac} onChange={(event) => setDraft({ ...draft, ac: event.target.value })} />
                         </StatBox>
                     </div>
                     <div className="ttrpg-popover__foot">

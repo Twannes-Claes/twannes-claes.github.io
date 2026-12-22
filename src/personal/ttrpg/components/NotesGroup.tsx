@@ -9,7 +9,7 @@ const states = { saved: 'Saved', saving: 'Saving', failed: 'Not saved yet, kept 
 export function NotesGroup({ notes }: { notes: Notes })
 {
     return (
-        <SettingGroup title="Your notes" folds="open" aside={<span role="status">{states[notes.state]}</span>}>
+        <SettingGroup title="Your notes" folds="shut" aside={<span role="status">{states[notes.state]}</span>}>
             <textarea
                 className="ttrpg-group__text"
                 rows={6}

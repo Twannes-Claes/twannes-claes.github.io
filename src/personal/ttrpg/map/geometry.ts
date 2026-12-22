@@ -105,23 +105,3 @@ export function onMap({ width, height }: { width: number; height: number }, { x,
 {
     return { x: Math.min(Math.max(x, 0), width), y: Math.min(Math.max(y, 0), height) };
 }
-
-/** The places in the list of the boxes that touch another one in it. */
-export function touching(boxes: { left: number; top: number; width: number; height: number }[]): Set<number>
-{
-    const found = new Set<number>();
-
-    boxes.forEach((a, index) =>
-    {
-        for (let other = index + 1; other < boxes.length; other++)
-        {
-            const b = boxes[other];
-
-            if (a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height)
-                found.add(index).add(other);
-
-        }
-    });
-
-    return found;
-}

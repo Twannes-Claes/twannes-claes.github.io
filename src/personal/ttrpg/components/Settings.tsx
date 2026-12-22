@@ -167,10 +167,10 @@ export function Settings({ settings, onChange, phone = false, children, table, h
                         <Fold open={!table || tab === 'editor'}>
                             <div className="ttrpg-groups">
                                 {children}
-                                <SettingGroup title="Look" folds="open">
+                                <SettingGroup title="Look" folds={phone ? 'shut' : 'open'}>
                                     <LookSettings />
                                 </SettingGroup>
-                                <SettingGroup title="Screen" folds="open">
+                                <SettingGroup title="Screen" folds={phone ? 'shut' : 'open'}>
                                     <SettingRow label="Control size" icon={faUpRightAndDownLeftFromCenter} hint="Buttons and panels here" stacked>
                                         <div className="ttrpg-settings__line">
                                             <input

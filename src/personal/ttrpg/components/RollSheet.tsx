@@ -8,6 +8,7 @@ import { diceName } from '../map/dice';
 
 import { DicePanel } from './DicePanel';
 import { Spinner } from './Feedback';
+import { NumberField } from './NumberField';
 import { SettingRow } from './SettingGroup';
 import { morph, readMs } from './morph';
 import { typesAtOnce } from './useKeys';
@@ -108,7 +109,7 @@ export function RollSheet({ title, note, rolls, system, bonus, onDice, onSend }:
             {/* Typing first, but not back from the dice. */}
             <div className="ttrpg-group__card">
                 <SettingRow label="You rolled" icon={faDiceD20} field>
-                    <input type="number" inputMode="numeric" min={-99} max={99} value={typed} autoFocus={typesAtOnce && typed === ''} onChange={(event) => setTyped(event.target.value)} />
+                    <NumberField min={-99} max={99} value={typed} autoFocus={typesAtOnce && typed === ''} onChange={(event) => setTyped(event.target.value)} />
                 </SettingRow>
             </div>
             <div className="ttrpg-popover__foot">

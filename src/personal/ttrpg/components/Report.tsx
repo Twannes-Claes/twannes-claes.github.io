@@ -92,7 +92,7 @@ export function ReportForm({ onSend, as }: ReportFormProps)
 export function ReportGroup(props: ReportFormProps)
 {
     return (
-        <SettingGroup title="Feedback" folds="open">
+        <SettingGroup title="Feedback" folds="shut">
             <ReportForm {...props} />
         </SettingGroup>
     );

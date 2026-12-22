@@ -13,6 +13,7 @@ import { fail } from '../services/notify';
 import { useMediaQuery } from '../../../shared/hooks/useMediaQuery';
 
 import { Spinner } from './Feedback';
+import { NumberField } from './NumberField';
 import { Popover } from './Popover';
 import { useLook } from './useLook';
 
@@ -381,18 +382,17 @@ export function DicePanel({ rolls, onRoll, system, host = false, phone = false, 
                     {diceSides.map((die) => (
                         <button key={die} type="button" className="ttrpg-dice__tile" aria-pressed={sides === die} aria-label={`d${die}`} onClick={() => setSides(die)}>
                             <DieIcon sides={die} />
-                            <span className="ttrpg-dice__sides">d{die}</span>
                         </button>
                     ))}
                 </div>
                 <div className="ttrpg-dice__numbers">
                     <label className="ttrpg-field">
                         How many
-                        <input type="number" inputMode="numeric" min={1} max={maxDice} value={countText} onChange={(event) => setCountText(event.target.value)} onBlur={() => setCountText(String(count))} />
+                        <NumberField min={1} max={maxDice} value={countText} onChange={(event) => setCountText(event.target.value)} onBlur={() => setCountText(String(count))} />
                     </label>
                     <label className="ttrpg-field">
                         Add
-                        <input type="number" inputMode="numeric" min={-99} max={99} value={modifierText} onChange={(event) => setModifierText(event.target.value)} onBlur={() => setModifierText(String(modifier))} />
+                        <NumberField min={-99} max={99} value={modifierText} onChange={(event) => setModifierText(event.target.value)} onBlur={() => setModifierText(String(modifier))} />
                     </label>
                 </div>
                 <div className="ttrpg-picks">

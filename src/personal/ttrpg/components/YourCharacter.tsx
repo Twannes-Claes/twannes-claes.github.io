@@ -33,7 +33,7 @@ export function YourCharacter({ sessionId, token, system }: YourCharacterProps)
     const [changing, setChanging] = useState(false);
 
     return (
-        <SettingGroup title="Your character" folds="open">
+        <SettingGroup title="Your character" folds="shut">
             <div className="ttrpg-your-character">
                 <Swap
                     open={changing}

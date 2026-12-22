@@ -380,9 +380,13 @@ describe('turns', () =>
         await bobAs.mutation(api.play.endTurn, { sessionId });
         expect((await gmAs.query(api.play.status, { sessionId: sessionId as string }))?.initiative?.turn).toBe(aliceToken);
 
-        await aliceAs.mutation(api.play.endTurn, { sessionId });
+        expect(await aliceAs.mutation(api.play.endTurn, { sessionId })).toBe(true);
         expect((await gmAs.query(api.play.status, { sessionId: sessionId as string }))?.initiative?.turn).toBe(bobToken);
         await bobAs.mutation(api.play.move, await stepRight(tokenAt, bobToken));
+
+        // Alone in the order, the turn comes straight back.
+        await gmAs.mutation(api.play.setInitiative, { sessionId, initiative: { begun: true, round: 1, order: [{ tokenId: bobToken, roll: 7 }], turn: bobToken } });
+        expect(await bobAs.mutation(api.play.endTurn, { sessionId })).toBe(false);
     });
 
     test('players cannot run the fight themselves', async () =>

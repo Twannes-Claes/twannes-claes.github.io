@@ -29,11 +29,13 @@ interface ToastProps
     icon?: IconDefinition;
     /** Adds a close button. */
     onClose?: () => void;
+    /** A button for what it is about, like End turn. */
+    action?: ReactNode;
     children: ReactNode;
 }
 
 /** One message in the toast column: something that went wrong, that worked, or that is running. */
-export function Toast({ kind, icon, onClose, children }: ToastProps)
+export function Toast({ kind, icon, onClose, action, children }: ToastProps)
 {
     let mark: ReactNode = icon && <FontAwesomeIcon icon={icon} />;
 
@@ -48,6 +50,7 @@ export function Toast({ kind, icon, onClose, children }: ToastProps)
         <div className={`ttrpg-panel ttrpg-toast ttrpg-toast--${kind}`} role={kind === 'error' ? 'alert' : 'status'}>
             {mark}
             <span>{children}</span>
+            {action}
             {onClose && (
                 <button type="button" className="ttrpg-icon-button ttrpg-icon-button--small" aria-label="Dismiss" onClick={onClose}>
                     <FontAwesomeIcon icon={faXmark} />

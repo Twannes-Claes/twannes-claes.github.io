@@ -37,7 +37,8 @@ export function useKeydown(handler: (event: KeyboardEvent) => void, active = tru
 /**
  * Calls onClose on a press outside the element, for a panel or a drawer. A press on a button that
  * is open, which carries aria-expanded, does not count, so it can close what it opened itself, and
- * nor does one in the confirm dialog, like Remove on a player.
+ * nor does one in the confirm dialog, like Remove on a player. A player's bar swaps the panel itself,
+ * and closing it on the way down would light Map up until the finger lifts.
  */
 export function usePressOutside(element: RefObject<HTMLElement | null>, onClose: () => void, active = true)
 {
@@ -45,7 +46,7 @@ export function usePressOutside(element: RefObject<HTMLElement | null>, onClose:
     {
         const target = event.target instanceof Element ? event.target : null;
 
-        if (target && !element.current?.contains(target) && !target.closest('[aria-expanded="true"], dialog'))
+        if (target && !element.current?.contains(target) && !target.closest('[aria-expanded="true"], .ttrpg-tabbar--me, dialog'))
             onClose();
 
     });

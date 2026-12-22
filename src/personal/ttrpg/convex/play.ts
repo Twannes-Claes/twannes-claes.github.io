@@ -1560,7 +1560,10 @@ export const rollInitiative = mutation({
     },
 });
 
-/** A player ends their own turn. Quietly nothing when it is not theirs, like a second press. */
+/**
+ * A player ends their own turn. Quietly nothing when it is not theirs, like a second press. False
+ * when the turn came straight back, as nobody else is in the order, which their screen says.
+ */
 export const endTurn = mutation({
     args: { sessionId: v.id('sessions') },
     handler: async (ctx, { sessionId }) =>
@@ -1574,10 +1577,11 @@ export const endTurn = mutation({
             return null;
 
         const kinds = await kindsOn(ctx, session);
+        const next = nextTurn(fight, (id) => kinds.has(id));
 
-        await setState(ctx, sessionId, { initiative: nextTurn(fight, (id) => kinds.has(id)) });
+        await setState(ctx, sessionId, { initiative: next });
 
-        return null;
+        return next.turn !== fight.turn;
     },
 });
 

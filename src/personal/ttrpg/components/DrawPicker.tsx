@@ -21,21 +21,48 @@ interface DrawPickerProps
     onPen: (pen: Pen) => void;
     /** The colour a line gets with none picked: the player's ring colour or the GM's. */
     colour: string;
-    /** For a player's bar: two slim lines, opening to the right rather than centred. */
-    start?: boolean;
+}
+
+/** What is in the pen: its colour and how thick, for both looks below. */
+function penParts({ pen, onPen, colour }: Pick<DrawPickerProps, 'pen' | 'onPen' | 'colour'>)
+{
+    return {
+        rings: <RingPicker value={pen.color ?? colour} onChange={(color) => onPen({ ...pen, color })} label="Pen colour" />,
+        thickness: <Slider label="Thickness" icon={faPenNib} shown={String(pen.width)} value={pen.width} min={penWidths.min} max={penWidths.max} step={1} onChange={(width) => onPen({ ...pen, width })} />,
+    };
+}
+
+/** The pen on two slim lines, for the player's bar, see TabBar.tsx. */
+export function PenStrip({ tool, onSketch, ...rest }: DrawPickerProps)
+{
+    const { rings, thickness } = penParts(rest);
+
+    return (
+        <div className="ttrpg-draw">
+            <span className="ttrpg-draw__line">
+                <button type="button" className="ttrpg-segment" aria-pressed={tool === 'draw'} aria-label="Pen" title="Pen" onClick={() => onSketch('draw')}>
+                    <FontAwesomeIcon icon={faPen} />
+                </button>
+                <button type="button" className="ttrpg-segment" aria-pressed={tool === 'rub-out'} aria-label="Eraser" title="Eraser" onClick={() => onSketch('rub-out')}>
+                    <FontAwesomeIcon icon={faEraser} />
+                </button>
+                <span className="ttrpg-draw__width" inert={tool !== 'draw'}>{thickness}</span>
+            </span>
+            <Fold open={tool === 'draw'}>{rings}</Fold>
+        </div>
+    );
 }
 
 /**
- * Drawing on the map, for the game master and the players alike, beside the ruler and working
+ * Drawing on the map in the GM's dock, beside the ruler and working
  * like it: pressing it turns it on to draw, and its pop-out picks drawing or erasing, see
  * RulerPicker.tsx. While drawing, it also picks the colour and how thick. Pressing it again puts
  * it away.
  */
-export function DrawPicker({ tool, onSketch, pen, onPen, colour, start = false }: DrawPickerProps)
+export function DrawPicker({ tool, onSketch, ...rest }: DrawPickerProps)
 {
     const sketch = tool === 'draw' || tool === 'rub-out' ? tool : null;
-    const rings = <RingPicker value={pen.color ?? colour} onChange={(color) => onPen({ ...pen, color })} label="Pen colour" />;
-    const thickness = <Slider label="Thickness" icon={faPenNib} shown={String(pen.width)} value={pen.width} min={penWidths.min} max={penWidths.max} step={1} onChange={(width) => onPen({ ...pen, width })} />;
+    const { rings, thickness } = penParts(rest);
 
     return (
         <span className="ttrpg-pop">
@@ -50,21 +77,7 @@ export function DrawPicker({ tool, onSketch, pen, onPen, colour, start = false }
                 <FontAwesomeIcon icon={faPen} />
                 Draw
             </button>
-            {sketch && start && (
-                <span className="ttrpg-panel ttrpg-pop__menu ttrpg-pop__menu--start ttrpg-draw" role="group" aria-label="Draw">
-                    <span className="ttrpg-draw__line">
-                        <button type="button" className="ttrpg-segment" aria-pressed={sketch === 'draw'} aria-label="Pen" title="Pen" onClick={() => onSketch('draw')}>
-                            <FontAwesomeIcon icon={faPen} />
-                        </button>
-                        <button type="button" className="ttrpg-segment" aria-pressed={sketch === 'rub-out'} aria-label="Eraser" title="Eraser" onClick={() => onSketch('rub-out')}>
-                            <FontAwesomeIcon icon={faEraser} />
-                        </button>
-                        <span className="ttrpg-draw__width" inert={sketch !== 'draw'}>{thickness}</span>
-                    </span>
-                    <Fold open={sketch === 'draw'}>{rings}</Fold>
-                </span>
-            )}
-            {sketch && !start && (
+            {sketch && (
                 <span className="ttrpg-panel ttrpg-pop__menu ttrpg-pop__panel" role="group" aria-label="Draw">
                     <span className="ttrpg-subhead">Draw</span>
                     <span className="ttrpg-settings__choices">

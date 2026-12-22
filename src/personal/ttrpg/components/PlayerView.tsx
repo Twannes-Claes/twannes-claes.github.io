@@ -36,17 +36,17 @@ import { CharacterList, PieceForm } from './CharacterList';
 import { ChatPanel } from './ChatPanel';
 import { ConditionPicker } from './ConditionPicker';
 import { DicePanel } from './DicePanel';
-import { DrawPicker, type Sketch } from './DrawPicker';
+import { type Sketch } from './DrawPicker';
 import { Loading, Spinner, Toast, Toasts } from './Feedback';
 import { FullscreenCorner } from './FullscreenCorner';
 import { LootList } from './LootList';
 import { MapCanvas } from './MapCanvas';
-import { HitButton, HitSheet } from './HitSheet';
+import { HitSheet } from './HitSheet';
 import { MoveSheet } from './MoveSheet';
 import { NotesGroup } from './NotesGroup';
 import { ReportGroup } from './Report';
 import { RollSheet } from './RollSheet';
-import { RulerPicker, type Measure } from './RulerPicker';
+import { type Measure } from './RulerPicker';
 import { SettingGroup } from './SettingGroup';
 import { Settings } from './Settings';
 import { StatsForm } from './StatsForm';
@@ -518,6 +518,16 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
     // What the player filled in for their character, or in Pathfinder their Perception, see initiativeBonus.
     const ownBonus = ownToken ? (initiativeBonus(ownToken, [], system) ?? null) : null;
 
+    const passTurn = () =>
+        void endTurn({ sessionId })
+            .then((passed) =>
+            {
+                if (passed === false)
+                    notify('Nobody else is in the fight, so it is your turn again.', 'done');
+
+            })
+            .catch(fail());
+
     const sendRoll = (roll: number) =>
         rollInitiative({ sessionId, roll }).then(
             () => undefined,
@@ -633,33 +643,20 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
         <main className="ttrpg-player">
             {/* The bar makes way for the move sheet and the hit sheet at the bottom. */}
             {!onTable && !pending && !targets && !rolling && !checking && (
-                <TabBar tab={tab} onTab={setTab} chatUnread={chatUnread} me>
-                    <RulerPicker
-                        tool={tool}
-                        onMeasure={(next) => setTool(next ?? resting)}
-                        start
-                    />
-                    <DrawPicker
-                        tool={tool}
-                        onSketch={(next) => setTool(next ?? resting)}
-                        pen={pen}
-                        onPen={setPen}
-                        colour={ownColour ?? highlight}
-                        start
-                    />
-                    {/* Frozen, or waiting for their turn, players cannot attack, see play.hit. */}
-                    <HitButton onClick={startTargets} disabled={held} />
-                    {myTurn && (
-                        <button
-                            type="button"
-                            className="ttrpg-segment ttrpg-segment--confirm"
-                            onClick={() => void endTurn({ sessionId }).catch(fail())}
-                        >
-                            <FontAwesomeIcon icon={faForwardStep} />
-                            End turn
-                        </button>
-                    )}
-                </TabBar>
+                <TabBar
+                    tab={tab}
+                    onTab={setTab}
+                    chatUnread={chatUnread}
+                    me
+                    tool={tool}
+                    onTool={(next) => setTool(next ?? resting)}
+                    pen={pen}
+                    onPen={setPen}
+                    colour={ownColour ?? highlight}
+                    onHit={startTargets}
+                    // Frozen, or waiting for their turn, players cannot attack, see play.hit.
+                    hitDisabled={held}
+                />
             )}
 
             {onTable && <FullscreenCorner hidden={idle} />}
@@ -690,6 +687,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
 
             {!onTable && !pending && !targets && (
                 <Settings settings={screen} onChange={setScreen} phone open={tab === 'me'} onOpen={(open) => setTab(open ? 'me' : 'map')} feedback={<ReportGroup onSend={sendFeedback} as={ownToken?.name} />}>
+                    {/* Only the numbers open at first, so someone new is not met by everything at once. */}
                     {token && mine && (
                         <SettingGroup title="Your numbers" folds="open">
                             <StatsForm
@@ -706,8 +704,9 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
                         </SettingGroup>
                     )}
                     {notes && <NotesGroup notes={notes} />}
+                    {/* Open for one who is down, whose death saves are in it. */}
                     {token && mine && (
-                        <SettingGroup title="Your conditions" folds="open">
+                        <SettingGroup title="Your conditions" folds={downPlayer(token) ? 'open' : 'shut'}>
                             <ConditionPicker
                                 system={system}
                                 conditions={token.conditions ?? []}
@@ -725,7 +724,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
                         </SettingGroup>
                     )}
                     {token && <YourCharacter sessionId={sessionId} token={token} system={system} />}
-                    <SettingGroup title="At the table" folds="open">
+                    <SettingGroup title="At the table" folds="shut">
                         <button type="button" className="ttrpg-group__row ttrpg-group__row--action" onClick={rest}>
                             <span className="ttrpg-group__label">
                                 <FontAwesomeIcon icon={faBed} />
@@ -825,7 +824,15 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
                     </Toast>
                 )}
                 {fight?.begun && turnName && (
-                    <Toast kind="info" icon={faDiceD20}>
+                    <Toast
+                        kind="info"
+                        icon={faDiceD20}
+                        action={myTurn && (
+                            <button type="button" className="ttrpg-segment ttrpg-segment--confirm" onClick={passTurn}>
+                                End turn
+                            </button>
+                        )}
+                    >
                         {myTurn ? 'Your turn' : `${turnName}'s turn`}
                     </Toast>
                 )}

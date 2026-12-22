@@ -53,6 +53,7 @@ const popsIn = [
     '.ttrpg-rail',
     '.ttrpg-dock',
     '.ttrpg-tabbar',
+    '.ttrpg-tabbar__tools',
     '.ttrpg-scenarios',
     '.ttrpg-weather',
     '.ttrpg-moment',

@@ -9,6 +9,7 @@ import { unhurried } from '../services/busy';
 import { fail } from '../services/notify';
 
 import { Spinner } from './Feedback';
+import { NumberField } from './NumberField';
 import { StatBox } from './StatBox';
 
 interface StatsFormProps
@@ -88,27 +89,27 @@ export function StatsForm({ token, onSave }: StatsFormProps)
         >
             <div className="ttrpg-stat-boxes ttrpg-stat-boxes--small">
                 <StatBox icon={faHeartPulse} label="HP">
-                    <input name="hp" type="number" inputMode="numeric" min={0} max={9999} defaultValue={token.hp} />
+                    <NumberField name="hp" min={0} max={9999} defaultValue={token.hp} />
                 </StatBox>
                 <StatBox icon={faHeart} label="Max HP">
-                    <input name="maxHp" type="number" inputMode="numeric" min={1} max={9999} defaultValue={token.maxHp} required />
+                    <NumberField name="maxHp" min={1} max={9999} defaultValue={token.maxHp} required />
                 </StatBox>
                 <StatBox icon={faHeartCirclePlus} label="Temp HP">
-                    <input name="tempHp" type="number" inputMode="numeric" min={0} max={999} defaultValue={token.tempHp ?? 0} />
+                    <NumberField name="tempHp" min={0} max={999} defaultValue={token.tempHp ?? 0} />
                 </StatBox>
                 <StatBox icon={faShieldHalved} label="AC" title="Armour class">
-                    <input name="ac" type="number" inputMode="numeric" min={0} max={50} defaultValue={token.ac ?? 10} />
+                    <NumberField name="ac" min={0} max={50} defaultValue={token.ac ?? 10} />
                 </StatBox>
                 <StatBox icon={faEye} label="Perception" title="Passive Perception">
-                    <input name="perception" type="number" inputMode="numeric" min={0} max={50} defaultValue={token.perception ?? 10} />
+                    <NumberField name="perception" min={0} max={50} defaultValue={token.perception ?? 10} />
                 </StatBox>
                 {token.kind === 'player' && (
                     <StatBox icon={faBolt} label="Initiative" title="Added to initiative rolls">
-                        <input name="initiative" type="number" inputMode="numeric" min={-20} max={30} placeholder="+0" defaultValue={token.initiative} />
+                        <NumberField name="initiative" min={-20} max={30} placeholder="+0" defaultValue={token.initiative} />
                     </StatBox>
                 )}
                 <StatBox icon={faArrowUp} label="Elevation" title="Feet off the ground">
-                    <input name="elevation" type="number" inputMode="numeric" min={0} max={9999} step={5} placeholder="0" defaultValue={token.elevation} />
+                    <NumberField name="elevation" min={0} max={9999} step={5} placeholder="0" defaultValue={token.elevation} />
                 </StatBox>
             </div>
             <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={saving}>

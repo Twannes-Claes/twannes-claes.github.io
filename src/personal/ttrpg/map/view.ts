@@ -23,7 +23,7 @@ import {
     type MistLook,
 } from './fog.ts';
 import { accent, ground, highlight, tooFar } from './colours.ts';
-import { distance, lerp, midpoint, onMap, touching } from './geometry.ts';
+import { distance, lerp, midpoint, onMap } from './geometry.ts';
 import { defaultBlood, stateOf } from './health.ts';
 import { extendPath, lineFeet, pathBlocked, pathFeet, speedReach } from './path.ts';
 import {
@@ -32,7 +32,6 @@ import {
     drawnAcross,
     drawElevation,
     drawHealth,
-    drawHealthBar,
     drawHit,
     drawHold,
     drawPill,
@@ -42,7 +41,6 @@ import {
     drawSelected,
     drawTarget,
     drawUnknownStep,
-    healthCard,
     perched,
     render,
     shownRadius,
@@ -50,12 +48,11 @@ import {
     type Drop,
     type HitEffect,
     type Lifted,
-    type Numbered,
     type Scene,
     type Viewport,
 } from './render.ts';
 import { propAt } from './props.ts';
-import { anchorAt, footprint, footprintCenter, footprintKeys, landingAt, partners } from './size.ts';
+import { anchorAt, cellsAcross, footprint, footprintCenter, footprintKeys, landingAt, partners } from './size.ts';
 import { stuckAt } from './spawn.ts';
 import { drawSpell, prepareSpells, spellLife } from './spells.ts';
 import { drawLine, penWidths } from './drawings.ts';
@@ -107,8 +104,6 @@ const dropGap = 0.45;
 const dropLife = 30 * 1000;
 const dropFade = 8 * 1000;
 const maxDrops = 400;
-/** How long a token's numbers take to turn into a bar and back. */
-const barFade = 180;
 /** A downed body moved leaves a smear: a drop about every this many cells, so they run together. */
 const smearGap = 0.15;
 /** How long a new pool of blood takes to spread out, and a cleared one to fade. */
@@ -1100,47 +1095,6 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         pings.push({ ...to, color, start: time });
     };
 
-    /** How far each token's card has turned into a bar, from 0 to 1. */
-    let barred = new Map<string, number>();
-    let barring = false;
-
-    /** The HP under the tokens: a card, or where two would touch, as zoomed out, a bar for both. */
-    const drawNumbers = (numbered: Numbered[], grid: Grid, since: number) =>
-    {
-        const cards = numbered.map((token) => healthCard(context, token, tokenRadius(grid, token.size), camera.zoom, pillScale()));
-        const crowded = touching(cards);
-        // Not all at once after a still while without frames.
-        const step = calm.matches ? 1 : Math.min(32, since) / barFade;
-
-        barring = false;
-        barred = new Map(
-            numbered.map((token, index) =>
-            {
-                const to = crowded.has(index) ? 1 : 0;
-                const from = barred.get(token.id) ?? to;
-                const bar = to > from ? Math.min(to, from + step) : Math.max(to, from - step);
-                const radius = tokenRadius(grid, token.size);
-
-                barring ||= bar !== to;
-
-                if (bar > 0)
-                {
-                    context.globalAlpha = (token.alpha ?? 1) * bar;
-                    drawHealthBar(context, token, radius, camera.zoom, pillScale());
-                }
-
-                if (bar < 1)
-                {
-                    context.globalAlpha = (token.alpha ?? 1) * (1 - bar);
-                    drawHealth(context, token, radius, camera.zoom, pillScale());
-                }
-
-                return [token.id, bar];
-            }),
-        );
-        context.globalAlpha = 1;
-    };
-
     const draw = (time: number) =>
     {
         frame = 0;
@@ -1181,7 +1135,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         ];
         const decalsMoving = blood.ground && (clearedDecals.length > 0 || decals.some((decal) => progress(decal.at, decalSpread) < 1));
         const settling =
-            calling || barring || fading.size > 0 || ringsMoving(time) || mounting.size > 0 || pings.length > 0 || hits.length > 0 || spells.length > 0 || decalsMoving || (layers !== null && time - layers.changedAt < fogSettings.fade);
+            calling || fading.size > 0 || ringsMoving(time) || mounting.size > 0 || pings.length > 0 || hits.length > 0 || spells.length > 0 || decalsMoving || (layers !== null && time - layers.changedAt < fogSettings.fade);
 
         // Only the smoke is moving: skip frames until its own rate comes round.
         if (!urgent && walkers === 0 && !settling && time - drawnAt < 1000 / smokeFps)
@@ -1190,8 +1144,6 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
 
             return;
         }
-
-        const since = time - drawnAt;
 
         urgent = false;
         drawnAt = time;
@@ -1301,11 +1253,20 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         if (fogEnabled)
         {
             const staying = new Set(visible.map((token) => token.id));
-            // A rider's HP would cover its carrier's picture; its own phone and the Players list
-            // have it. Hidden too while it walks to get on, and gets on or off.
-            const numbered = scene.tokens.filter((token): token is Numbered => staying.has(token.id) && token.radius === undefined && !boarding.has(token.id) && token.hp !== undefined && token.maxHp !== undefined);
 
-            drawNumbers(numbered, scenario.grid, since);
+            for (const token of scene.tokens)
+            {
+                // A rider's HP would cover its carrier's picture; its own phone and the Players list
+                // have it. Hidden too while it walks to get on, and gets on or off.
+                if (!staying.has(token.id) || token.radius !== undefined || boarding.has(token.id))
+                    continue;
+
+                context.globalAlpha = token.alpha ?? 1;
+                // A hair within the cells it stands on, so two side by side never touch.
+                drawHealth(context, token, tokenRadius(scenario.grid, token.size), camera.zoom, scenario.grid.size * cellsAcross(token.size ?? 'medium') * 0.94);
+            }
+
+            context.globalAlpha = 1;
         }
 
         // An area rings who it would hit, from its first drag until Hit or the next press.
@@ -1409,7 +1370,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         // tokens fade and glide, so they ask for the next frame. Reduced motion keeps the smoke and
         // the ring still and skips the fades; a walk still plays. Only once: the fog refreshed above
         // may already have asked, and two would draw every frame twice.
-        if ((walkers > 0 || calling || barring || fading.size > 0 || ringsMoving(time) || mounting.size > 0 || pings.length > 0 || hits.length > 0 || spells.length > 0 || decalsMoving || ((fog || scenario.mists?.length || turn) && !calm.matches)) && frame === 0)
+        if ((walkers > 0 || calling || fading.size > 0 || ringsMoving(time) || mounting.size > 0 || pings.length > 0 || hits.length > 0 || spells.length > 0 || decalsMoving || ((fog || scenario.mists?.length || turn) && !calm.matches)) && frame === 0)
             frame = requestAnimationFrame(draw);
 
         measure(time, performance.now() - started);

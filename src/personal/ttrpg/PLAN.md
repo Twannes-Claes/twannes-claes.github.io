@@ -356,8 +356,8 @@ block holds and advantage on the dice.
 - **At 0** a monster dies and leaves the map, as a dead mini comes off the table. One with **Goes
   down at 0**, for an NPC to save or a foe to question, lies down like a player. A player stays on
   the map and keeps their turn.
-- **Crowded numbers** turn into a bar as wide as the token wherever two would touch, for both, so
-  neither hides the other's.
+- **HP and AC** under a token never get wider than the cells it stands on. Zoomed out they shrink
+  whole with the map, too small to read, rather than cover a neighbour or change shape.
 - **Rest** gives full HP, no temp HP and no conditions: the GM's for every player or one, a player's
   for themselves.
 - **Auras** count from a token's edge, as both systems do. They are drawn under the tokens and the

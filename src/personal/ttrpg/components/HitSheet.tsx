@@ -6,6 +6,7 @@ import type { HitKind, SpellElement, Token } from '../types';
 
 import { Dropdown } from './Dropdown';
 import { Spinner } from './Feedback';
+import { NumberField } from './NumberField';
 import { SettingRow } from './SettingGroup';
 import { useKeydown } from './useKeys';
 import { elements } from '../content/elements';
@@ -155,9 +156,7 @@ export function HitSheet({ targets, hurts = () => true, attackers = [], attacker
             {!damage && <p className="ttrpg-hit__hint">Outside a fight you only heal, or hurt your own.</p>}
             <div className="ttrpg-group__card">
                 <SettingRow label="Amount" icon={faHeartPulse} field>
-                    <input
-                        type="number"
-                        inputMode="numeric"
+                    <NumberField
                         min={0}
                         max={9999}
                         value={amount}
