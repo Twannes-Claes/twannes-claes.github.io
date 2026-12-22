@@ -47,8 +47,8 @@ interface TabBarProps
 /**
  * The bar at the bottom of a player's screen and the Player view in the GM's own window, like a phone app's: Map,
  * Dice, Chat and Me. Each tab but Map opens its panel above the bar, and pressing the open tab
- * again goes back to the map. Pressing Map there offers the map's tools, and the one picked takes
- * Map's place in the bar, with its own choices above it. So one thing is on, and one panel open.
+ * again goes back to the map. Pressing Map there offers the map's tools, and the one picked shows
+ * its own choices in their place. Map always says Map, as pressing it brings the tools back.
  */
 export function TabBar({ tab, onTab, chatUnread, me = false, hidden = false, tool, onTool, pen, onPen, colour, onHit, hitDisabled = false }: TabBarProps)
 {
@@ -117,28 +117,22 @@ export function TabBar({ tab, onTab, chatUnread, me = false, hidden = false, too
                 </div>
             )}
             <nav className={`ttrpg-panel ttrpg-tabbar${me ? ' ttrpg-tabbar--me' : ''}${hidden ? ' ttrpg-hidden' : ''}`} aria-label="Views">
-                {tabs.filter((entry) => me || entry.id !== 'me').map((entry) =>
-                {
-                    const { icon, label } = entry.id === 'map' && current.tool ? current : entry;
-
-                    return (
-                        <button
-                            key={entry.id}
-                            type="button"
-                            className="ttrpg-tabbar__tab"
-                            aria-pressed={tab === entry.id}
-                            aria-expanded={entry.id === 'map' ? open : tab === entry.id}
-                            onClick={() => press(entry.id)}
-                        >
-                            {/* Faded in afresh as another tool takes Map's place. */}
-                            <span key={label} className="ttrpg-tabbar__face">
-                                <FontAwesomeIcon icon={icon} />
-                                {label}
-                            </span>
-                            {entry.id === 'chat' && chatUnread && <span className="ttrpg-chat__dot" aria-label="Unread" />}
-                        </button>
-                    );
-                })}
+                {tabs.filter((entry) => me || entry.id !== 'me').map(({ id, label, icon }) => (
+                    <button
+                        key={id}
+                        type="button"
+                        className="ttrpg-tabbar__tab"
+                        aria-pressed={tab === id}
+                        aria-expanded={id === 'map' ? open : tab === id}
+                        onClick={() => press(id)}
+                    >
+                        <span className="ttrpg-tabbar__face">
+                            <FontAwesomeIcon icon={icon} />
+                            {label}
+                        </span>
+                        {id === 'chat' && chatUnread && <span className="ttrpg-chat__dot" aria-label="Unread" />}
+                    </button>
+                ))}
             </nav>
         </>
     );

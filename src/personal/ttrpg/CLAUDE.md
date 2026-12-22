@@ -56,8 +56,8 @@ into the shared piece, not beside it.
 - **Tucked away controls:** `Drawer` in `components/Drawer.tsx`, a button whose pop-out holds the
   rarer ones, like the GM dock's Table and the edit rail's groups.
 - **A player's bar:** `TabBar` in `components/TabBar.tsx`, Map, Dice, Chat and Me, on a phone and
-  in the Player view in the GM's own window. The map tool picked takes Map's place, so one thing is
-  on at a time. The table screen has none, only the map.
+  in the Player view in the GM's own window. The map tool picked shows its own choices, and
+  Map, which always says Map, brings the tools back. The table screen has none, only the map.
 - **Settings:** `SettingGroup`, `SettingRow` and `SwitchRow` in `components/SettingGroup.tsx`,
   named cards of rows, each with an icon and a short hint under its name rather than a tooltip.
   Every form and panel uses them, `field` for a text box and `Slider` in `FogPanel.tsx` for a
