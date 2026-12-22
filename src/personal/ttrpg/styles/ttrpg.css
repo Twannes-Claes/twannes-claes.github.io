@@ -1118,7 +1118,7 @@ html:has(.ttrpg[data-theme='light']) {
 /* A phone zooms in on a field under 16px when it gets focus. */
 @media (pointer: coarse) {
     .ttrpg-group__card > .ttrpg-group__text {
-        font-size: 1rem;
+        font-size: var(--ttrpg-field-size);
     }
 }
 
@@ -1327,6 +1327,33 @@ html:has(.ttrpg[data-theme='light']) {
     color: var(--ttrpg-muted);
 }
 
+/* A number, so scripts read the outcome of the sum below. */
+@property --ttrpg-ui {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 1;
+}
+
+/* The size from the settings, see useScreenSettings.ts, where 100% on a phone is a bit smaller: at
+   full size its small screen gets busy. */
+.ttrpg {
+    --ttrpg-ui: calc(var(--ttrpg-size, 1) * var(--ttrpg-phone, 1));
+    --ttrpg-field-size: 1rem;
+}
+
+/* 16px on screen however small the controls, or a phone zooms in on the field. */
+@media (pointer: coarse) {
+    .ttrpg {
+        --ttrpg-field-size: calc(1rem / min(1, var(--ttrpg-ui)));
+    }
+}
+
+@media (pointer: coarse) and (width < 560px), (pointer: coarse) and (height < 480px) {
+    .ttrpg {
+        --ttrpg-phone: 0.9;
+    }
+}
+
 /*
  * The control size from the settings, see Settings.tsx: every control zooms, the map never does,
  * so the canvas keeps its pixels and pointer maths. The tip is placed in zoomed pixels, see
@@ -1496,7 +1523,7 @@ html:has(.ttrpg[data-theme='light']) {
     .ttrpg-group__row > .ttrpg-number > input,
     .ttrpg-group__row > input:not([type='range']),
     .ttrpg-row__input {
-        font-size: 1rem;
+        font-size: var(--ttrpg-field-size);
     }
 }
 
@@ -2503,7 +2530,7 @@ html:has(.ttrpg[data-theme='light']) {
     .ttrpg-chat__compose input,
     .ttrpg-chat__new input,
     .ttrpg-chat__new textarea {
-        font-size: 1rem;
+        font-size: var(--ttrpg-field-size);
     }
 }
 
@@ -3570,7 +3597,7 @@ html:has(.ttrpg[data-theme='light']) {
 }
 
 .ttrpg .ttrpg-stat-boxes--small .ttrpg-stat-box input {
-    font-size: 1rem;
+    font-size: var(--ttrpg-field-size);
 }
 
 .ttrpg-stat-box {
@@ -3615,7 +3642,7 @@ html:has(.ttrpg[data-theme='light']) {
     outline: none;
     background: none;
     color: var(--ttrpg-ink);
-    font-size: 1.2rem;
+    font-size: max(1.2rem, var(--ttrpg-field-size));
     line-height: 1.15;
     text-align: center;
     appearance: textfield;

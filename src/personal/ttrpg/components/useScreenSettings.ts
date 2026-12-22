@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 
 /*
  * What each screen sets for itself, kept in its browser: the 4K table screen wants bigger controls
- * that stay out of the way longer than a laptop's. The stylesheet zooms every control by
- * --ttrpg-ui, never the map, see styles/ttrpg.css. Changed in components/Settings.tsx.
+ * that stay out of the way longer than a laptop's. The stylesheet makes --ttrpg-ui of the size, a
+ * bit smaller on a phone, and zooms every control by it, never the map, see styles/ttrpg.css.
+ * Changed in components/Settings.tsx.
  */
 
 export interface ScreenSettings
@@ -51,7 +52,7 @@ export function useScreenSettings()
     {
         const root = document.querySelector<HTMLElement>('.ttrpg');
 
-        root?.style.setProperty('--ttrpg-ui', String(settings.scale));
+        root?.style.setProperty('--ttrpg-size', String(settings.scale));
 
         try
         {
@@ -62,7 +63,7 @@ export function useScreenSettings()
             // Blocked storage: the settings hold until the page reloads.
         }
 
-        return () => void root?.style.removeProperty('--ttrpg-ui');
+        return () => void root?.style.removeProperty('--ttrpg-size');
     }, [settings]);
 
     return [settings, setSettings] as const;
