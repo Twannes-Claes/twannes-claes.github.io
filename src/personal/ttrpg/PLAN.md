@@ -356,6 +356,8 @@ block holds and advantage on the dice.
 - **At 0** a monster dies and leaves the map, as a dead mini comes off the table. One with **Goes
   down at 0**, for an NPC to save or a foe to question, lies down like a player. A player stays on
   the map and keeps their turn.
+- **Crowded numbers** turn into a bar as wide as the token wherever two would touch, for both, so
+  neither hides the other's.
 - **Rest** gives full HP, no temp HP and no conditions: the GM's for every player or one, a player's
   for themselves.
 - **Auras** count from a token's edge, as both systems do. They are drawn under the tokens and the
@@ -446,6 +448,8 @@ and shows the rest as written. Deleting a preset leaves its monsters.
 
 - The server rolls, so nobody picks their own numbers, and the dice are thrown to land on them. The
   last 20 rolls are a log for the whole table. The GM can roll hidden.
+- The dice fall only on the screen that rolled, a player's in their ring colour. The rest of the table
+  reads the result in the log.
 - The initiative and check pop-ups turn into the dice and back, and the total fills the field.
 
 ### Chat and handouts
@@ -535,6 +539,7 @@ Only the owner reads it.
 - The map comes first: it fills the screen, every panel floats over it, and the dark theme is the
   default, as a table is often in dim light.
 - On a touch screen a small control takes presses a little outside itself, so it stays small to look at.
+- On a touch screen the keyboard opens only on a tap on a field, never with a panel. Renaming is that tap.
 - Phones are held in one hand, so controls sit at the bottom. Haptics do nothing on iOS Safari,
   which has none.
 

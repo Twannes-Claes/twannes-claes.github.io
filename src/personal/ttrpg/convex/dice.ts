@@ -57,7 +57,7 @@ export const list = query({
             .order('desc')
             .take(maxRolls);
 
-        return docs.filter((doc) => host || !doc.hidden).map(({ _id, name, color, sides, count, modifier, edge, hidden, dice, total }) => ({ id: _id, name: capitalised(name), color, sides, count, modifier, edge, hidden, dice, total }));
+        return docs.filter((doc) => host || !doc.hidden).map(({ _id, userId: by, name, color, sides, count, modifier, edge, hidden, dice, total }) => ({ id: _id, name: capitalised(name), color, mine: by === userId, sides, count, modifier, edge, hidden, dice, total }));
     },
 });
 
@@ -91,6 +91,7 @@ export const roll = mutation({
 
         await ctx.db.insert('rolls', {
             sessionId,
+            userId,
             name: mine ? mine.name : 'GM',
             color: mine?.color,
             ...ask,

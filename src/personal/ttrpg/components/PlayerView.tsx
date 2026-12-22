@@ -53,6 +53,7 @@ import { StatsForm } from './StatsForm';
 import { TabBar, type PlayTab } from './TabBar';
 import { TitleMoment } from './TitleMoment';
 import { TokenFace } from './TokenPicture';
+import { typesAtOnce } from './useKeys';
 import { useMoment } from './useMoment';
 import { useNotes } from './useNotes';
 import { useUnread } from './useUnread';
@@ -264,7 +265,7 @@ function JoinForm({ sessionId, name }: JoinFormProps)
                 <form action={check} className="ttrpg-panel ttrpg-card">
                     <label className="ttrpg-field">
                         Password
-                        <input name="password" type="password" autoComplete="off" required autoFocus />
+                        <input name="password" type="password" autoComplete="off" required autoFocus={typesAtOnce} />
                     </label>
                     <button type="submit" className="ttrpg-button ttrpg-button--confirm" disabled={checking}>
                         {checking ? 'Checking' : 'Next'}
@@ -293,7 +294,7 @@ function JoinForm({ sessionId, name }: JoinFormProps)
                 <p>
                     {saved
                         ? 'Pick a character to join as, or make a new one.'
-                        : 'A name, a colour for the ring around your token, a picture, and a few numbers off your sheet.'}
+                        : 'A name, a picture and a few numbers.'}
                 </p>
             </header>
             {saved ? (
@@ -303,7 +304,6 @@ function JoinForm({ sessionId, name }: JoinFormProps)
                 // upload. One that fails leaves the token with its initial.
                 <div className="ttrpg-panel ttrpg-card">
                     <PieceForm
-                        title="Your character"
                         start={{}}
                         character
                         joining
@@ -666,11 +666,11 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
 
             {/* After the title that says so, see TitleMoment.tsx. */}
             {rolling && moment?.kind !== 'fight' && !pending && !targets && (
-                <RollSheet title="Roll initiative" note={system === 'pf2e' ? 'Usually your Perception' : undefined} rolls={rolls ?? []} system={system} own={ownColour} bonus={ownBonus} onDice={sendDice} onSend={sendRoll} />
+                <RollSheet title="Roll initiative" note={system === 'pf2e' ? 'Usually your Perception' : undefined} rolls={rolls ?? []} system={system} bonus={ownBonus} onDice={sendDice} onSend={sendRoll} />
             )}
 
             {tab === 'dice' && !pending && !targets && !rolling && !checking && (
-                <DicePanel rolls={rolls ?? []} onRoll={sendDice} system={system} phone own={ownColour} onClose={() => setTab('map')} />
+                <DicePanel rolls={rolls ?? []} onRoll={sendDice} system={system} phone onClose={() => setTab('map')} />
             )}
 
             {tab === 'chat' && !pending && !targets && !rolling && !checking && (
@@ -686,7 +686,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
             )}
 
             {/* Keyed on the text, so a new check starts with an empty field. */}
-            {check && checking && !pending && !targets && <RollSheet key={check.text} title={check.text} rolls={rolls ?? []} system={system} own={ownColour} onDice={sendDice} onSend={sendCheck} />}
+            {check && checking && !pending && !targets && <RollSheet key={check.text} title={check.text} rolls={rolls ?? []} system={system} onDice={sendDice} onSend={sendCheck} />}
 
             {!onTable && !pending && !targets && (
                 <Settings settings={screen} onChange={setScreen} phone open={tab === 'me'} onOpen={(open) => setTab(open ? 'me' : 'map')} feedback={<ReportGroup onSend={sendFeedback} as={ownToken?.name} />}>
@@ -855,7 +855,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
 
             {screen.frameRate && stats && (
                 <p className="ttrpg-panel ttrpg-stats" aria-hidden="true">
-                    {`${stats.fps} fps Â· ${stats.frameMs.toFixed(1)} ms Â· worst ${stats.worstMs.toFixed(1)} ms`}
+                    {`${stats.fps} fps · ${stats.frameMs.toFixed(1)} ms · worst ${stats.worstMs.toFixed(1)} ms`}
                 </p>
             )}
         </main>

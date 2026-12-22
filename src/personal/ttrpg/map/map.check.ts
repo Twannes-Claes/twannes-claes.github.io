@@ -21,7 +21,7 @@ import { bakedCutOut, cleanCutOut, fitOut, placed, tallest } from './cutOut.ts';
 import { toScreen, toWorld, zoomAt } from './camera.ts';
 import { createExplored, fogIsOff, markSeen, packedFlag, packSeen, wasSeen } from './fog.ts';
 import { drawingsAt, extendLine, maxDrawingPoints } from './drawings.ts';
-import { distance } from './geometry.ts';
+import { distance, touching } from './geometry.ts';
 import {
     carried, clampOffset,
     cellAt,
@@ -1537,4 +1537,12 @@ assert.deepEqual(
         { title: 'v1 | 2026', text: ['Intro goes on', 'New'], parts: [{ title: 'Map', items: ['**Fog:** first more', 'second'] }] },
         { title: 'Later', text: [], parts: [{ title: '', items: ['loose'] }] },
     ]);
+}
+
+// Cards under tokens that would touch, see drawNumbers in view.ts: both of a pair, not the one apart.
+{
+    const card = (left: number) => ({ left, top: 0, width: 10, height: 4 });
+
+    assert.deepEqual([...touching([card(0), card(30), card(8)])].sort(), [0, 2]);
+    assert.equal(touching([card(0), card(10)]).size, 0);
 }

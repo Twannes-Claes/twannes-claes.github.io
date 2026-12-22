@@ -1,5 +1,8 @@
 import { useEffect, useEffectEvent, type RefObject } from 'react';
 
+/** Whether a field opens ready to type in. Not on a touch screen, where the keyboard would jump up. */
+export const typesAtOnce = typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches;
+
 /** Whether a key went to a field, where it is text rather than a shortcut. */
 export function typing(event: KeyboardEvent): boolean
 {

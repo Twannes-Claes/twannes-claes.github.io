@@ -623,6 +623,8 @@ export interface DiceRoll extends DiceAsk
     name: string;
     /** The player's ring colour. Missing for the GM. */
     color?: string;
+    /** Rolled by whoever is looking, whose tray throws the dice. */
+    mine: boolean;
     dice: number[];
     total: number;
 }

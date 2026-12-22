@@ -372,7 +372,7 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
         {
             const rolled = rollDice(ask, Math.random);
 
-            setRolls((current) => [{ id: crypto.randomUUID(), name: 'GM', ...ask, ...rolled }, ...current].slice(0, 20));
+            setRolls((current) => [{ id: crypto.randomUUID(), name: 'GM', mine: true, ...ask, ...rolled }, ...current].slice(0, 20));
 
             return Promise.resolve(rolled);
         },

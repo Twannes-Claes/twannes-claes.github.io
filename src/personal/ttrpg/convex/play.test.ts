@@ -804,7 +804,7 @@ describe('chat and dice', () =>
         await aliceAs.mutation(api.dice.roll, d20);
 
         expect((await aliceAs.query(api.dice.list, { sessionId })).map((roll) => roll.name)).toEqual(['Alice']);
-        expect(await gmAs.query(api.dice.list, { sessionId })).toHaveLength(2);
+        expect((await gmAs.query(api.dice.list, { sessionId })).map((roll) => roll.mine)).toEqual([false, true]);
     });
 
     test('only the owner reads feedback', async () =>

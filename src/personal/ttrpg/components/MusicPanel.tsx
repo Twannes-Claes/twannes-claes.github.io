@@ -16,6 +16,7 @@ import { Slider } from './FogPanel';
 import { Fold } from './Fold';
 import { Popover } from './Popover';
 import { SettingRow } from './SettingGroup';
+import { typesAtOnce } from './useKeys';
 import { useStored } from './useStored';
 import { YouTube } from './YouTube';
 
@@ -216,7 +217,7 @@ function Music({ controls, map, mapVolume, onMapVolume, onMapVolumeDone, mapMute
     // Add keeps its form on the page, so autoFocus would only fire once, while Links shows.
     useEffect(() =>
     {
-        if (adding)
+        if (adding && typesAtOnce)
             nameField.current?.focus({ preventScroll: true });
 
     }, [adding]);

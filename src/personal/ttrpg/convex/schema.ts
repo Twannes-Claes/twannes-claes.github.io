@@ -465,6 +465,8 @@ export default defineSchema({
     /** The last dice rolls of a session, at most maxRolls, see DiceRoll in types.ts and dice.ts. */
     rolls: defineTable({
         sessionId: v.id('sessions'),
+        /** Who rolled it, whose screen alone throws the dice. */
+        userId: v.optional(v.id('users')),
         name: v.string(),
         color: v.optional(v.string()),
         sides: v.number(),

@@ -23,6 +23,7 @@ import { SizePicker } from './SizePicker';
 import { StatBox } from './StatBox';
 import { Swap } from './Swap';
 import { PicturePicker, StickOutRow, TokenFace } from './TokenPicture';
+import { typesAtOnce } from './useKeys';
 import { usePicture } from './usePicture';
 
 /** What the form starts from. A character has a ring colour and Perception, a summon neither. */
@@ -66,7 +67,8 @@ const emptyDraft = { name: '', size: 'medium' as CreatureSize, maxHp: '', ac: ''
 
 interface PieceFormProps
 {
-    title: string;
+    /** Missing where the page says it already, as on joining. */
+    title?: string;
     start: Piece;
     character: boolean;
     /** The ring a summon shows, its character's. */
@@ -85,7 +87,7 @@ const steps = ['Look', 'Numbers', 'Companions'];
 
 /**
  * A character's or a companion's picture, name, ring, size and numbers, new or changed, on the
- * account page, the join form and the Me tab. A new character is made in steps, each a pane of the one form,
+ * account page, the join form and the Me tab. A new character is made in steps, each a fold of the one form,
  * so every field is sent together at the end, its companions saved once it exists.
  */
 export function PieceForm({ title, start, character, ring, onSave, onDone, joining, numberless }: PieceFormProps)
@@ -175,7 +177,7 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
     const look = (
         <div className="ttrpg-group__card">
             <SettingRow label="Name" icon={faSignature} field>
-                <input name="name" maxLength={30} autoComplete="off" required autoFocus={!numberless} defaultValue={start.name} onChange={(event) => setName(event.target.value)} />
+                <input name="name" maxLength={30} autoComplete="off" required autoFocus={typesAtOnce && !numberless} defaultValue={start.name} onChange={(event) => setName(event.target.value)} />
             </SettingRow>
             {character && (
                 <SettingRow label="Ring colour" icon={faPalette} stacked>
@@ -253,7 +255,7 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
                 >
                     <div className="ttrpg-group__card">
                         <SettingRow label="Name" icon={faSignature} field>
-                            <input maxLength={30} autoComplete="off" autoFocus value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+                            <input maxLength={30} autoComplete="off" autoFocus={typesAtOnce} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
                         </SettingRow>
                         <SettingRow label="Size" icon={faUpRightAndDownLeftFromCenter}>
                             <SizePicker size={draft.size} onChange={(size) => setDraft({ ...draft, size })} />
@@ -280,11 +282,10 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
             </Swap>
         </div>
     );
-    const pane = (index: number) => `ttrpg-pane ttrpg-piece-form__step${step === index ? '' : ' ttrpg-pane--away'}`;
 
     return (
         <form action={save} onSubmit={next} noValidate={!last} className="ttrpg-piece-form">
-            <h3 className="ttrpg-subhead">{title}</h3>
+            {title && <h3 className="ttrpg-subhead">{title}</h3>}
             {stepped ? (
                 <>
                     <ol className="ttrpg-steps" aria-label="Steps">
@@ -294,17 +295,15 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
                             </li>
                         ))}
                     </ol>
-                    <div ref={panes} className="ttrpg-panes">
-                        <div className={pane(0)} inert={step !== 0}>
-                            {portrait}
-                            {look}
-                        </div>
-                        <div className={pane(1)} inert={step !== 1}>
-                            {numbers}
-                        </div>
-                        <div className={pane(2)} inert={step !== 2}>
-                            {companionsStep}
-                        </div>
+                    <div ref={panes} className="ttrpg-swap">
+                        <Fold open={step === 0}>
+                            <div className="ttrpg-piece-form__step">
+                                {portrait}
+                                {look}
+                            </div>
+                        </Fold>
+                        <Fold open={step === 1}>{numbers}</Fold>
+                        <Fold open={step === 2}>{companionsStep}</Fold>
                     </div>
                 </>
             ) : (

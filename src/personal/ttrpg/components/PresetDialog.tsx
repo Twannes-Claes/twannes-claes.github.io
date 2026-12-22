@@ -12,6 +12,7 @@ import { explain, notify } from '../services/notify';
 import { RingPicker } from './RingPicker';
 import { StatBlock } from './StatBlock';
 import { StickOutRow, TokenFace } from './TokenPicture';
+import { typesAtOnce } from './useKeys';
 import { usePicture } from './usePicture';
 
 interface PresetDialogProps
@@ -128,7 +129,7 @@ export function PresetDialog({ preset, onSave, onRemove, onClose }: PresetDialog
                     value={markdown}
                     maxLength={20_000}
                     spellCheck={false}
-                    autoFocus
+                    autoFocus={typesAtOnce}
                     onChange={(event) => setMarkdown(event.target.value)}
                 />
                 <div className="ttrpg-preset__preview">

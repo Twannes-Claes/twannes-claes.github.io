@@ -10,6 +10,7 @@ import { DicePanel } from './DicePanel';
 import { Spinner } from './Feedback';
 import { SettingRow } from './SettingGroup';
 import { morph, readMs } from './morph';
+import { typesAtOnce } from './useKeys';
 import { explain, fail, notify } from '../services/notify';
 
 interface RollSheetProps
@@ -21,8 +22,6 @@ interface RollSheetProps
     /** For the dice, see DicePanel.tsx. */
     rolls: DiceRoll[];
     system: GameSystem;
-    /** The player's ring colour, which their own rolls carry. */
-    own?: string;
     /**
      * What the roll adds, from the token's stats, for a button that rolls with it, see
      * initiativeBonus in map/presets.ts. Null greys it out, where the stats do not say; without
@@ -42,7 +41,7 @@ interface RollSheetProps
  * the field and the sheet comes back. Both sit at the bottom of the screen, so only one shows at a
  * time.
  */
-export function RollSheet({ title, note, rolls, system, own, bonus, onDice, onSend }: RollSheetProps)
+export function RollSheet({ title, note, rolls, system, bonus, onDice, onSend }: RollSheetProps)
 {
     const [typed, setTyped] = useState('');
     const [busy, setBusy] = useState(false);
@@ -94,16 +93,11 @@ export function RollSheet({ title, note, rolls, system, own, bonus, onDice, onSe
         );
     };
 
-    // Back once the player's own roll shows its total, flat or 3D, with a moment to read it.
-    const landed = (thrown: DiceRoll) =>
-    {
-        if (thrown.color === own)
-            setTimeout(() => swap(false), readMs);
-
-    };
+    // Back once the roll shows its total, flat or 3D, with a moment to read it.
+    const landed = () => void setTimeout(() => swap(false), readMs);
 
     if (diceOpen)
-        return <DicePanel rolls={rolls} onRoll={throwDice} system={system} phone quick modifier={start} own={own} onLanded={landed} onClose={() => swap(false)} />;
+        return <DicePanel rolls={rolls} onRoll={throwDice} system={system} phone quick modifier={start} onLanded={landed} onClose={() => swap(false)} />;
 
     return (
         <form className={`ttrpg-panel ttrpg-sheet ttrpg-roll-swap${morphed ? ' ttrpg-roll-swap--still' : ''}`} aria-label={title} onSubmit={send}>
@@ -111,10 +105,10 @@ export function RollSheet({ title, note, rolls, system, own, bonus, onDice, onSe
                 <strong>{title}</strong>
                 {note && <span>{note}</span>}
             </p>
-            {/* Typing first, but not back from the dice, where a phone's keyboard would jump up mid-morph. */}
+            {/* Typing first, but not back from the dice. */}
             <div className="ttrpg-group__card">
                 <SettingRow label="You rolled" icon={faDiceD20} field>
-                    <input type="number" inputMode="numeric" min={-99} max={99} value={typed} autoFocus={typed === ''} onChange={(event) => setTyped(event.target.value)} />
+                    <input type="number" inputMode="numeric" min={-99} max={99} value={typed} autoFocus={typesAtOnce && typed === ''} onChange={(event) => setTyped(event.target.value)} />
                 </SettingRow>
             </div>
             <div className="ttrpg-popover__foot">

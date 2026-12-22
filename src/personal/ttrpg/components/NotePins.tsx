@@ -7,7 +7,7 @@ import type { Note, Point } from '../types';
 
 import { confirmAction } from '../services/confirm';
 
-import { useKeydown } from './useKeys';
+import { typesAtOnce, useKeydown } from './useKeys';
 
 /** How far a press moves, in page pixels, before it drags a pin rather than opening it. */
 const dragAfter = 4;
@@ -75,7 +75,7 @@ function NoteForm({ note, onSave, onCancel }: NoteFormProps)
                 save();
             }}
         >
-            <input aria-label="Title" placeholder="Title" value={title} maxLength={80} autoFocus onChange={(event) => setTitle(event.target.value)} />
+            <input aria-label="Title" placeholder="Title" value={title} maxLength={80} autoFocus={typesAtOnce} onChange={(event) => setTitle(event.target.value)} />
             <textarea
                 aria-label="Text"
                 placeholder="What is in the chest, what the statue says"

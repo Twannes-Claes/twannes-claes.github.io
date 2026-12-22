@@ -415,6 +415,67 @@ html:has(.ttrpg[data-theme='light']) {
     border-top: 0;
 }
 
+/* The player's Draw, two slim lines, so the map it draws on stays in view: the pen, the eraser and
+   how thick, then the colours. */
+.ttrpg-draw {
+    --ttrpg-gap: 8px;
+
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ttrpg-gap);
+    width: min(20rem, 100vw - 32px);
+    padding: 8px 12px;
+}
+
+.ttrpg-draw__line {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.ttrpg-draw .ttrpg-segment {
+    justify-content: center;
+    width: 44px;
+}
+
+.ttrpg-draw__width {
+    flex: 1;
+    min-width: 0;
+    transition: opacity var(--ttrpg-swift) var(--ttrpg-ease);
+}
+
+.ttrpg-draw__width[inert] {
+    opacity: 0.35;
+}
+
+.ttrpg-draw .ttrpg-group__row {
+    flex-direction: row;
+    align-items: center;
+    padding-block: 0;
+}
+
+.ttrpg-draw .ttrpg-group__label {
+    flex-shrink: 0;
+}
+
+.ttrpg-draw .ttrpg-settings__line {
+    flex: 1;
+    min-width: 0;
+}
+
+.ttrpg-draw .ttrpg-settings__value {
+    min-width: 1.5rem;
+}
+
+/* Only its icon, the word is for a screen reader. */
+.ttrpg-draw .ttrpg-group__words {
+    position: absolute;
+    clip-path: inset(50%);
+}
+
+.ttrpg-draw .ttrpg-rings {
+    justify-content: space-between;
+}
+
 /* Faded in afresh when what it says changes. */
 .ttrpg-pop__hint {
     color: var(--ttrpg-muted);
@@ -535,7 +596,7 @@ html:has(.ttrpg[data-theme='light']) {
    Feedback.tsx, so the browser's own popover look is undone here. */
 .ttrpg-toasts {
     position: fixed;
-    inset: 76px auto auto 50%;
+    inset: var(--ttrpg-toast-top, 76px) auto auto 50%;
     display: grid;
     justify-items: center;
     gap: 8px;
@@ -763,10 +824,6 @@ html:has(.ttrpg[data-theme='light']) {
 
     .ttrpg-ring::after {
         inset: -8px -3px;
-    }
-
-    .ttrpg-tabbar__tools .ttrpg-pop__panel {
-        width: min(20rem, 100vw - 32px);
     }
 
     .ttrpg-fold-title::after {
@@ -1925,11 +1982,6 @@ html:has(.ttrpg[data-theme='light']) {
 /* A new roll pops into the log on every screen. */
 .ttrpg-dice__roll {
     animation: ttrpg-pop var(--ttrpg-swift) var(--ttrpg-ease);
-}
-
-/* The log scrolls on its own, so the form and the tray stay put. */
-.ttrpg-dice__log {
-    max-height: 13rem;
 }
 
 /* Roomy like the token lists, see .ttrpg-initiative. */
@@ -4619,7 +4671,7 @@ details[open]::details-content {
 /* A token's conditions to turn on and off, two or more to a line, see ConditionPicker.tsx. */
 .ttrpg-conditions {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(10rem, 50% - 3px), 1fr));
     gap: 6px;
     padding-block: 0.5rem 0.75rem;
 }
@@ -4947,9 +4999,26 @@ details[open]::details-content {
     max-height: calc(100dvh / var(--ttrpg-ui, 1) - 180px);
 }
 
-/* A player's panel also stays under the messages, which take the middle of a phone's top. */
+/* A phone has no top bar, so the messages take the top, between the home button and as much room on
+   the right. Under the frame rate while that is there. */
+.ttrpg:has(.ttrpg-player) {
+    --ttrpg-toast-top: 16px;
+}
+
+.ttrpg:has(.ttrpg-player .ttrpg-stats) {
+    --ttrpg-toast-top: 76px;
+}
+
+.ttrpg:has(.ttrpg-player) .ttrpg-toasts {
+    width: min(32rem, calc(100% - 136px));
+}
+
+/* A player's panel stays under the messages. */
 .ttrpg:has(.ttrpg-player) .ttrpg-dock-panel {
-    --ttrpg-room: calc(100dvh / var(--ttrpg-ui, 1) - max(180px, 160px + var(--ttrpg-toasts, 0px)));
+    --ttrpg-room: calc(
+        100dvh / var(--ttrpg-ui, 1) -
+            max(156px, 84px + var(--ttrpg-toast-top) + var(--ttrpg-toasts, 0px))
+    );
 
     max-height: var(--ttrpg-room);
     transition: max-height var(--ttrpg-swift) var(--ttrpg-ease);
@@ -4964,34 +5033,33 @@ details[open]::details-content {
         opacity var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
+/* On a phone the tray shrinks to what is left under the form, so a roll needs no scrolling. */
+.ttrpg:has(.ttrpg-player) .ttrpg-dice__tray--3d {
+    height: clamp(8rem, 100dvh / var(--ttrpg-ui, 1) - 556px, 12rem);
+}
+
+/* The dice and their log as tabs, which stay put while each scrolls under them. The log fills the
+   room the dice take, and lends none. */
+.ttrpg-dice-tabs > .ttrpg-popover__scroll {
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: hidden;
+}
+
+.ttrpg-dice-tabs .ttrpg-panes {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    min-height: 0;
+}
+
+.ttrpg-dice-tabs .ttrpg-dice__log {
+    align-content: start;
+    contain: size;
+}
+
 /* A phone on its side: a player's panels take the whole height above the bar, and the messages
-   go beside them, under the home button. */
+   go beside them on the right. */
 @media (height < 480px) {
     .ttrpg:has(.ttrpg-player) .ttrpg-dock-panel {
         --ttrpg-room: calc(100dvh / var(--ttrpg-ui, 1) - 96px);
-    }
-
-    /* Each setting on one line, without the words, so Draw fits above the tools. */
-    .ttrpg-tabbar__tools .ttrpg-pop__panel {
-        --ttrpg-gap: 6px;
-
-        width: 26rem;
-        max-height: calc(100dvh / var(--ttrpg-ui, 1) - 160px);
-        padding: 0.5rem;
-        overflow: hidden auto;
-    }
-
-    .ttrpg-tabbar__tools .ttrpg-pop__panel > :is(.ttrpg-subhead, .ttrpg-pop__hint) {
-        display: none;
-    }
-
-    .ttrpg-tabbar__tools .ttrpg-group__row--stacked {
-        flex-direction: row;
-        align-items: center;
-    }
-
-    .ttrpg-tabbar__tools .ttrpg-group__row--stacked > :last-child {
-        flex: 0 1 16.5rem;
     }
 
     /* The tabs beside the close button, then the log and the field, all in view at once. */
@@ -4999,14 +5067,14 @@ details[open]::details-content {
         width: clamp(21.5rem, 100% - 21rem, 34rem);
     }
 
-    .ttrpg:has(.ttrpg-player) .ttrpg-chat .ttrpg-popover__header {
+    .ttrpg:has(.ttrpg-player) .ttrpg-popover:has(.ttrpg-chat__tabs--top) .ttrpg-popover__header {
         position: absolute;
         top: 1rem;
         right: 1rem;
         z-index: 1;
     }
 
-    .ttrpg:has(.ttrpg-player) .ttrpg-chat .ttrpg-popover__header h2 {
+    .ttrpg:has(.ttrpg-player) .ttrpg-popover:has(.ttrpg-chat__tabs--top) .ttrpg-popover__header h2 {
         display: none;
     }
 
@@ -5045,13 +5113,10 @@ details[open]::details-content {
         grid-row: 1;
     }
 
-    .ttrpg:has(.ttrpg-player) .ttrpg-dice__tray--3d {
-        height: 9rem;
-    }
-
     .ttrpg:has(.ttrpg-player) .ttrpg-toasts {
-        left: 16px;
-        justify-items: start;
+        right: 16px;
+        left: auto;
+        justify-items: end;
         width: 8.5rem;
         translate: none;
     }
@@ -7193,6 +7258,18 @@ html:has(.ttrpg[data-style='tavrn'][data-theme='light']) {
     background:
         var(--ttrpg-texture), radial-gradient(ellipse, var(--ttrpg-page), transparent 85%),
         var(--ttrpg-bg);
+}
+
+/* On a phone the page starts right under the home button. */
+@media (width < 480px) {
+    .ttrpg-dashboard {
+        padding-top: 76px;
+    }
+
+    .ttrpg[data-style='tavrn'] .ttrpg-dashboard .ttrpg-dashboard__header {
+        margin-bottom: 1rem;
+        padding-block: 1rem;
+    }
 }
 
 /* The app's name on a torn strip, like the fight's banner. */

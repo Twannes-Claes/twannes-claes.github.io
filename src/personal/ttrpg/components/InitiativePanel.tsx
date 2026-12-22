@@ -168,13 +168,9 @@ export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll,
         });
     };
 
-    // A GM's roll that shows its total throws for the next token, or after a moment to read it turns
-    // back. Players' rolls carry their ring colour, the GM's none.
-    const landed = (thrown: DiceRoll) =>
+    // A roll that shows its total throws for the next token, or after a moment to read it turns back.
+    const landed = () =>
     {
-        if (thrown.color !== undefined)
-            return;
-
         if (queue.current.length > 0)
             setTimeout(throwNext, nextMs);
         else

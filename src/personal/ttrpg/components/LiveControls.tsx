@@ -30,7 +30,7 @@ import { RowEditor } from './RowEditor';
 import { RowLabel, SettingRow } from './SettingGroup';
 import { useOpenRow } from './useOpenRow';
 import { StatChips, StatsForm } from './StatsForm';
-import { useKeydown } from './useKeys';
+import { typesAtOnce, useKeydown } from './useKeys';
 
 /** The QR code maker, loaded when the code is first shown. */
 function loadQr()
@@ -314,7 +314,7 @@ export function LiveControls({ live, scenarioId, grid, onSave, onContinued, hidd
                         <form action={start} className="ttrpg-popover__body ttrpg-settings">
                             <div className="ttrpg-group__card">
                                 <SettingRow label="Password" icon={faKey} hint="What players type to join" field>
-                                    <input name="password" autoComplete="off" maxLength={50} required autoFocus />
+                                    <input name="password" autoComplete="off" maxLength={50} required autoFocus={typesAtOnce} />
                                 </SettingRow>
                             </div>
                             <div className="ttrpg-popover__foot">

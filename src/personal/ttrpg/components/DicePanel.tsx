@@ -32,10 +32,8 @@ interface DicePanelProps
     quick?: boolean;
     /** What the Add field starts at, like a bonus the roll pop-up throws with. */
     modifier?: number;
-    /** The player's ring colour. Their own rolls show in this screen's accent instead. */
-    own?: string;
     /** A roll in the tray has landed and shows its total. */
-    onLanded?: (roll: DiceRoll) => void;
+    onLanded?: () => void;
     onClose: () => void;
 }
 
@@ -159,7 +157,7 @@ function throwOf(index: number)
 
 /**
  * The newest roll as flat dice tumbling into a tray, each landing on its number, then the total.
- * Keyed on the roll, so every new one on any phone plays it again.
+ * Keyed on the roll, so every new one plays it again.
  */
 function Tray({ roll, color, still, onLanded }: { roll: DiceRoll; color: string; still: boolean; onLanded?: (roll: DiceRoll) => void })
 {
@@ -305,7 +303,7 @@ function Tray3D({ roll, color, scale, onLanded }: { roll: DiceRoll; color: strin
  * The dice roller above the dock or the phone's buttons: pick a die, how many and what to add,
  * roll, and everyone at the table sees it in the log. The server rolls, see convex/dice.ts.
  */
-export function DicePanel({ rolls, onRoll, system, host = false, phone = false, quick = false, modifier: start = 0, own, onLanded, onClose }: DicePanelProps)
+export function DicePanel({ rolls, onRoll, system, host = false, phone = false, quick = false, modifier: start = 0, onLanded, onClose }: DicePanelProps)
 {
     const [sides, setSides] = useState(20);
     // Held as typed, so a field can be emptied before the next number goes in.
@@ -320,17 +318,19 @@ export function DicePanel({ rolls, onRoll, system, host = false, phone = false, 
     const [threeD, setThreeD] = useState(readThreeD);
     // Without motion the flat tray, which then shows the dice as they landed.
     const calm = useMediaQuery('(prefers-reduced-motion: reduce)');
-    // The last roll when the tray emptied, on opening or a switch of look. It shows only later ones.
-    const [seen, setSeen] = useState<string | undefined>(rolls[0]?.id);
-    const fresh = rolls[0] && rolls[0].id !== seen ? rolls[0] : undefined;
+    // Only this screen's own rolls fall in its tray, the rest of the table's are in the log.
+    const last = rolls.find((entry) => entry.mine);
+    // The last one when the tray emptied, on opening or a switch of look. It shows only later ones.
+    const [seen, setSeen] = useState(last?.id);
+    const fresh = last?.id === seen ? undefined : last;
     // The last roll whose dice came to rest. Another waits for them, or the throws would pile up.
     const [landed, setLanded] = useState<string>();
     const rolling = fresh !== undefined && fresh.id !== landed;
     const thrown = threeD && !calm;
-    // The GM's dice, and a player's own on their phone, in the accent lifted, like the GM's marks on
-    // the map, following a new pick.
+    // The GM's dice in the accent lifted, like their marks on the map, following a new pick.
     const accent = lift(useLook().accent);
-    const colourOf = (entry: DiceRoll) => (entry.color && entry.color !== own ? entry.color : accent);
+    const colourOf = (entry: DiceRoll) => entry.color ?? accent;
+    const [onLog, setOnLog] = useState(false);
     const edges = system === '5e' && sides === 20 && count === 1;
     const ask: DiceAsk = { sides, count, modifier, edge: edges ? edge : undefined, hidden: host && hidden };
 
@@ -356,13 +356,13 @@ export function DicePanel({ rolls, onRoll, system, host = false, phone = false, 
     const land = (entry: DiceRoll) =>
     {
         setLanded(entry.id);
-        onLanded?.(entry);
+        onLanded?.();
     };
 
     const toggleThreeD = () =>
     {
         setThreeD(!threeD);
-        setSeen(rolls[0]?.id);
+        setSeen(last?.id);
 
         try
         {
@@ -374,8 +374,8 @@ export function DicePanel({ rolls, onRoll, system, host = false, phone = false, 
         }
     };
 
-    return (
-        <Popover title="Dice" className={`ttrpg-dock-panel${quick ? ' ttrpg-roll-swap ttrpg-roll-swap--still' : ''}`} dismissOnOutside={phone} onClose={onClose}>
+    const thrower = (
+        <>
             <form className="ttrpg-popover__body ttrpg-check-form" onSubmit={roll}>
                 <div className="ttrpg-dice__pick" role="group" aria-label="Die">
                     {diceSides.map((die) => (
@@ -431,32 +431,56 @@ export function DicePanel({ rolls, onRoll, system, host = false, phone = false, 
             ) : (
                 <Tray key={fresh.id} roll={fresh} color={colourOf(fresh)} still={calm} onLanded={land} />
             )}
-
-            {!quick && (
-                <div className="ttrpg-popover__scroll ttrpg-dice__log">
-                    {rolls.length === 0 && <p className="ttrpg-empty">No rolls yet.</p>}
-                    <ul className="ttrpg-rows">
-                        {rolls.map((entry) => (
-                            <li key={entry.id} className="ttrpg-row ttrpg-dice__roll">
-                                <span className="ttrpg-row__main">
-                                    <span className="ttrpg-row__text">
-                                        <span className="ttrpg-row__name" style={inColour(colourOf(entry))}>
-                                            {entry.name}
-                                            {entry.hidden && ', hidden'}
-                                        </span>
-                                        <span className="ttrpg-row__detail ttrpg-dice__detail">
-                                            <DieIcon sides={entry.sides} />
-                                            <span className="ttrpg-dice__name">{`${entry.count > 1 ? entry.count : ''}d${entry.sides}`}</span>
-                                            {entry.modifier !== 0 && <Extra modifier={entry.modifier} />}
-                                            {entry.edge && <span className="ttrpg-chip">{entry.edge}</span>}
-                                        </span>
-                                    </span>
+        </>
+    );
+    const log = (
+        <div className={`ttrpg-pane ttrpg-popover__scroll ttrpg-dice__log${onLog ? '' : ' ttrpg-pane--away'}`} inert={!onLog}>
+            {rolls.length === 0 && <p className="ttrpg-empty">No rolls yet.</p>}
+            <ul className="ttrpg-rows">
+                {rolls.map((entry) => (
+                    <li key={entry.id} className="ttrpg-row ttrpg-dice__roll">
+                        <span className="ttrpg-row__main">
+                            <span className="ttrpg-row__text">
+                                <span className="ttrpg-row__name" style={inColour(colourOf(entry))}>
+                                    {entry.name}
+                                    {entry.hidden && ', hidden'}
                                 </span>
-                                <strong className="ttrpg-row__total">{entry.total}</strong>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
+                                <span className="ttrpg-row__detail ttrpg-dice__detail">
+                                    <DieIcon sides={entry.sides} />
+                                    <span className="ttrpg-dice__name">{`${entry.count > 1 ? entry.count : ''}d${entry.sides}`}</span>
+                                    {entry.modifier !== 0 && <Extra modifier={entry.modifier} />}
+                                    {entry.edge && <span className="ttrpg-chip">{entry.edge}</span>}
+                                </span>
+                            </span>
+                        </span>
+                        <strong className="ttrpg-row__total">{entry.total}</strong>
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+
+    return (
+        <Popover title="Dice" className={`ttrpg-dock-panel${quick ? ' ttrpg-roll-swap ttrpg-roll-swap--still' : ' ttrpg-dice-tabs'}`} dismissOnOutside={phone} onClose={onClose}>
+            {quick ? (
+                thrower
+            ) : (
+                <>
+                    <div className="ttrpg-chat__tabs ttrpg-chat__tabs--top" role="group" aria-label="Show">
+                        <button type="button" aria-pressed={!onLog} onClick={() => setOnLog(false)}>
+                            Roll
+                        </button>
+                        <button type="button" aria-pressed={onLog} onClick={() => setOnLog(true)}>
+                            History
+                        </button>
+                    </div>
+                    <div className="ttrpg-panes">
+                        <div className={`ttrpg-pane ttrpg-popover__scroll${onLog ? ' ttrpg-pane--away' : ''}`} inert={onLog}>
+                            {thrower}
+                        </div>
+                        {log}
+                    </div>
+                </>
             )}
         </Popover>
     );

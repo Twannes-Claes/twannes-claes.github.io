@@ -8,6 +8,7 @@ import { inColour } from '../map/colours';
 
 import { Popover } from './Popover';
 import { SettingRow } from './SettingGroup';
+import { typesAtOnce } from './useKeys';
 
 interface CheckPanelProps
 {
@@ -51,7 +52,7 @@ export function CheckPanel({ check, players, onSend, onClose }: CheckPanelProps)
                 <form className="ttrpg-popover__body ttrpg-check-form" onSubmit={send}>
                     <div className="ttrpg-group__card">
                         <SettingRow label="What to roll" icon={faDiceD20} field stacked>
-                            <input value={text} maxLength={200} placeholder="Reflex save, the floor gives way" autoFocus onChange={(event) => setText(event.target.value)} />
+                            <input value={text} maxLength={200} placeholder="Reflex save, the floor gives way" autoFocus={typesAtOnce} onChange={(event) => setText(event.target.value)} />
                         </SettingRow>
                         <div className="ttrpg-group__row ttrpg-group__row--stacked" role="group" aria-label="Who rolls">
                             <span className="ttrpg-picks__head">
