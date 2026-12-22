@@ -291,6 +291,38 @@ describe('invisible', () =>
     });
 });
 
+describe('effects', () =>
+{
+    test('a ping, a hit and a spell go once played, unless a newer one took their place', async () =>
+    {
+        const { t, aliceAs, gmAs, sessionId, aliceToken } = await table();
+        const spell = { kind: 'area' as const, from: { x: 275, y: 125 }, to: { x: 275, y: 225 }, element: 'radiant' as const };
+        const seen = async () => ({
+            pings: await aliceAs.query(api.play.ping, { sessionId }),
+            hits: await aliceAs.query(api.play.lastHit, { sessionId }),
+            casts: await aliceAs.query(api.play.spell, { sessionId }),
+        });
+
+        await gmAs.mutation(api.play.sendPing, { sessionId, x: 125, y: 125 });
+        await gmAs.mutation(api.play.hit, { sessionId, tokenIds: [aliceToken], kind: 'heal', amount: 1, spell });
+
+        const planned = await t.run((ctx) => ctx.db.system.query('_scheduled_functions').collect());
+
+        expect(planned.map(({ args }) => args[0].table).sort()).toEqual(['casts', 'hits', 'pings']);
+
+        for (const table of ['pings', 'hits', 'casts'] as const)
+        {
+            const at = (await seen())[table]?.at ?? 0;
+
+            await t.mutation(internal.play.dropEffect, { table, sessionId, at: at - 1 });
+            expect((await seen())[table]).not.toBeNull();
+            await t.mutation(internal.play.dropEffect, { table, sessionId, at });
+            expect((await seen())[table]).toBeNull();
+        }
+
+    });
+});
+
 describe('moves', () =>
 {
     test('a player walks their own token along a drawn path', async () =>

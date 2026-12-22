@@ -481,8 +481,8 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
 
     useEffect(() =>
     {
-        // Only a fresh one: the last also comes back on opening the page. Healing is a soft pulse.
-        if (hitAt !== null && Date.now() - hitAt < 5000)
+        // Always a fresh one, see effectLife in convex/play.ts. Healing is a soft pulse.
+        if (hitAt !== null)
             buzz(hitKind === 'heal' ? [20, 100, 20] : 200);
 
     }, [hitAt, hitKind]);
@@ -666,8 +666,9 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
                 <RollSheet title="Roll initiative" note={system === 'pf2e' ? 'Usually your Perception' : undefined} rolls={rolls ?? []} system={system} bonus={ownBonus} onDice={sendDice} onSend={sendRoll} />
             )}
 
-            {tab === 'dice' && !pending && !targets && !rolling && !checking && (
-                <DicePanel rolls={rolls ?? []} onRoll={sendDice} system={system} phone onClose={() => setTab('map')} />
+            {/* Once loaded, or the last roll would count as new and be thrown again. */}
+            {rolls && tab === 'dice' && !pending && !targets && !rolling && !checking && (
+                <DicePanel rolls={rolls} onRoll={sendDice} system={system} phone onClose={() => setTab('map')} />
             )}
 
             {tab === 'chat' && !pending && !targets && !rolling && !checking && (

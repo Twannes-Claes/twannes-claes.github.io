@@ -1702,6 +1702,29 @@ export const open = mutation({
 const pingGap = 500;
 
 /**
+ * How long a ping, spell or hit stays, enough for every screen to play it once. Gone after that, so
+ * a screen that joins or wakes up later never takes an old one for new, whatever its clock says.
+ */
+const effectLife = 5000;
+
+/** Drops a ping, spell or hit that had its time, unless a newer one took its place. */
+export const dropEffect = internalMutation({
+    args: { table: v.union(v.literal('pings'), v.literal('casts'), v.literal('hits')), sessionId: v.id('sessions'), at: v.number() },
+    handler: async (ctx, { table, sessionId, at }) =>
+    {
+        const doc = await ctx.db
+            .query(table)
+            .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
+            .unique();
+
+        if (doc?.at === at)
+            await ctx.db.delete(table, doc._id);
+
+        return null;
+    },
+});
+
+/**
  * The last ping on the map being played, for the host and the players. Every screen flashes one
  * when it changes, never the one already there when the page opens, so the clock stays out of
  * this query.
@@ -1756,11 +1779,16 @@ export const sendPing = mutation({
         const at = Date.now();
         const ping = { sessionId, scenarioId, x, y, at, color: mine ? mine.color : gmColorOf(session), call };
 
-        if (!doc)
-            await ctx.db.insert('pings', ping);
         // A call always goes through, also right after someone's ping.
-        else if (call || at - doc.at >= pingGap)
+        if (doc && !call && at - doc.at < pingGap)
+            return null;
+
+        if (doc)
             await ctx.db.replace('pings', doc._id, ping);
+        else
+            await ctx.db.insert('pings', ping);
+
+        await ctx.scheduler.runAfter(effectLife, internal.play.dropEffect, { table: 'pings', sessionId, at });
 
         return null;
     },
@@ -1827,6 +1855,7 @@ async function playSpell(ctx: MutationCtx, row: NonNullable<Awaited<ReturnType<t
     else
         await ctx.db.insert('casts', row);
 
+    await ctx.scheduler.runAfter(effectLife, internal.play.dropEffect, { table: 'casts', sessionId: row.sessionId, at: row.at });
 }
 
 /**
@@ -2109,6 +2138,8 @@ export const hit = mutation({
             await ctx.db.replace('hits', doc._id, row);
         else
             await ctx.db.insert('hits', row);
+
+        await ctx.scheduler.runAfter(effectLife, internal.play.dropEffect, { table: 'hits', sessionId, at: row.at });
 
         return null;
     },

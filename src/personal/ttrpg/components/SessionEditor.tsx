@@ -5,7 +5,7 @@ import { ConvexError } from 'convex/values';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
-import type { ChatMessage, ChatSend, Decal, DiceRoll, Draft, Drawing, Live, LoggedHit, PictureBytes, Preset, PropPicture, Scenario, SharedMark, Sound, Token, Track } from '../types';
+import type { ChatSend, Decal, DiceRoll, Draft, Drawing, Live, LoggedHit, PictureBytes, Preset, PropPicture, Scenario, SharedMark, Sound, Token, Track } from '../types';
 
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
@@ -74,7 +74,6 @@ const noDrawings: Drawing[] = [];
 const noDecals: Decal[] = [];
 const noRolls: DiceRoll[] = [];
 const noHits: LoggedHit[] = [];
-const noChat: ChatMessage[] = [];
 const noPresets: Preset[] = [];
 const noTracks: Track[] = [];
 const noSounds: Sound[] = [];
@@ -262,7 +261,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
             setConditions: (tokenId, conditions) => friendly(setConditions({ tokenId: tokenId as Id<'tokens'>, conditions })),
             setAura: (tokenId, feet) => friendly(setAura({ tokenId: tokenId as Id<'tokens'>, feet })),
             setSize: (tokenId, size) => friendly(setSize({ tokenId: tokenId as Id<'tokens'>, size })),
-            lastHit: lastHit ?? null,
+            lastHit,
             hit: (tokenIds, kind, amount, halved, attackerId, spell) => friendly(hit({ sessionId: id, tokenIds: tokenIds as Id<'tokens'>[], kind, amount, halved: halved as Id<'tokens'>[], attackerId: attackerId as Id<'tokens'> | undefined, spell })),
             hitLog: hitLog ?? noHits,
             undoHit: (hitId) => friendly(undoHit({ sessionId: id, hitId: hitId as Id<'hitLog'> })),
@@ -303,7 +302,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
             setCheck: (check) => friendly(setCheck({ sessionId: id, check })),
             rolls: rolls ?? noRolls,
             roll: (ask) => explained(roll({ sessionId: id, ...ask })),
-            chat: chat ?? noChat,
+            chat,
             deleteChat: (messageId) => friendly(removeChat({ messageId: messageId as Id<'messages'> })),
             sendChat: ({ text, to, handout, picture }: ChatSend) =>
                 friendly(

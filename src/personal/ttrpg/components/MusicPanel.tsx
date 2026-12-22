@@ -54,10 +54,12 @@ interface MusicPanelProps
  */
 export function MusicPanel(props: MusicPanelProps)
 {
-    const broken = (_: unknown, retry: () => void) => props.shown && (
+    const broken = (error: unknown, retry: () => void) => props.shown && (
         <Popover title="Music" className="ttrpg-dock-panel" onClose={props.onClose}>
             <div className="ttrpg-popover__body">
                 <p className="ttrpg-empty">The music stopped working.</p>
+                {/* Its cause is not known yet, see item 110 in TODO.md. */}
+                {import.meta.env.DEV && <p className="ttrpg-empty">{String(error)}</p>}
                 <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={retry}>
                     <FontAwesomeIcon icon={faRotateRight} />
                     Try again

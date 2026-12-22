@@ -306,6 +306,9 @@ The ping and the ring that fills while the GM holds share one clean sonar look, 
 play reads the same in both styles, and flat arcs stay cheap. A phone's own token gets no ring of
 its own: the camera opening on it is enough.
 
+A ping, spell or hit leaves the server after 5 seconds (`effectLife`), so nobody who joins, reloads
+or wakes a phone gets an old one. Never compare its time with a screen's own clock, which may be off.
+
 ### Rulers and areas
 
 - Measure, line, circle and cone, for everyone, live on every screen while dragged. Measure follows

@@ -444,8 +444,8 @@ export interface Live
     setAura: (tokenId: string, feet: number) => Promise<void>;
     /** Sets any token's size, moving it onto the grid for its new footprint, see resizedSpot in map/spawn.ts. */
     setSize: (tokenId: string, size: CreatureSize) => Promise<void>;
-    /** The last attack or heal, null before any, see SharedHit. */
-    lastHit: SharedHit | null;
+    /** The last attack or heal, undefined while it loads, see SharedHit. */
+    lastHit: SharedHit | null | undefined;
     /** Deals damage to tokens, half to those in halved, or heals them, see hit in convex/play.ts. */
     hit: (tokenIds: string[], kind: HitKind, amount: number, halved: string[], attackerId?: string, spell?: Omit<Spell, 'at' | 'rise'>) => Promise<void>;
     /** The fight's hits, newest first, see LoggedHit. */
@@ -520,8 +520,8 @@ export interface Live
     rolls: DiceRoll[];
     /** Gives the dice and the total, like convex/dice.ts. */
     roll: (ask: DiceAsk) => Promise<Pick<DiceRoll, 'dice' | 'total'>>;
-    /** The session's chat, oldest first, every whisper and handout too. */
-    chat: ChatMessage[];
+    /** The session's chat, oldest first, every whisper and handout too. Undefined while it loads. */
+    chat: ChatMessage[] | undefined;
     /** Sends a message or a handout, see convex/chat.ts. Fails with the message to show. */
     sendChat: (message: ChatSend) => Promise<void>;
     /** The GM takes a message out of the chat. */

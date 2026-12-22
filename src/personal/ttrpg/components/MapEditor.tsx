@@ -430,7 +430,9 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     }
 
     const tableMap = playing ? active : playedMap;
-    const { moment, endMoment } = useMoment(tableMap ?? null, fightAtTable !== null && !fightAtTable.begun);
+    // None while a game's table is closed, so Continue does not play the fight it was left in.
+    const momentMap = live?.played && !live.live ? null : tableMap;
+    const { moment, endMoment } = useMoment(momentMap ?? null, fightAtTable !== null && !fightAtTable.begun);
 
     const report = (promise: Promise<void>) => void promise.catch(fail());
     // The music panel plays it, so it is there from now on, unseen if it was never opened.
@@ -1459,7 +1461,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             {/* The Player view has only what is for everyone. */}
             {mode !== 'edit' && !pending && !idle && panel === 'chat' && (
                 <ChatPanel
-                    messages={mode === 'gm' ? chat : chat.filter((message) => !message.to && !message.toGm)}
+                    messages={mode === 'gm' ? (chat ?? []) : (chat ?? []).filter((message) => !message.to && !message.toGm)}
                     onSend={sendChat}
                     host={mode === 'gm'}
                     onDelete={mode === 'gm' ? deleteChat : undefined}
