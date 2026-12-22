@@ -2100,16 +2100,37 @@ html:has(.ttrpg[data-theme='light']) {
     grid-template-columns: minmax(0, 1fr);
 }
 
-.ttrpg-chat__log {
-    height: 16rem;
+/* Runs upwards from its newest line, so the browser keeps that in view while a picture loads or
+   the room for the log changes. */
+.ttrpg-chat .ttrpg-chat__log--newest {
+    display: flex;
+    flex-direction: column-reverse;
 }
 
-/* The Chat or Loot tab, its line to write on at the bottom. */
+.ttrpg-chat__log--newest > .ttrpg-empty {
+    margin-bottom: auto;
+}
+
+/* The tabs stay put above, and the line to write on below: only the log gives way. */
+.ttrpg-chat > .ttrpg-popover__scroll {
+    grid-template-rows: auto minmax(0, 1fr);
+}
+
+.ttrpg-chat .ttrpg-panes {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    min-height: 0;
+}
+
 .ttrpg-chat__pane {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-content: space-between;
+    display: flex;
+    flex-direction: column;
     gap: 0.875rem;
+    min-height: 0;
+}
+
+.ttrpg-chat .ttrpg-chat__pane > :first-child {
+    flex: 1 1 16rem;
+    min-height: 2rem;
 }
 
 /* A log that scrolls inside a popover's own scroll, like the chat's or the dice', stays in its
@@ -2118,10 +2139,8 @@ html:has(.ttrpg[data-theme='light']) {
     margin-right: 0;
 }
 
-/* At the bottom, like any chat. The log's fixed height would otherwise stretch every row. */
 .ttrpg-chat__lines {
     display: grid;
-    align-content: end;
     gap: 6px;
 }
 
@@ -2450,6 +2469,22 @@ html:has(.ttrpg[data-theme='light']) {
     right: 4px;
     background: rgb(0 0 0 / 0.6);
     color: #fff;
+}
+
+/* On a phone it floats over the messages, which have no room to give. */
+@media (width < 560px), (height < 480px) {
+    .ttrpg-chat__form {
+        position: relative;
+    }
+
+    .ttrpg-chat__attached {
+        position: absolute;
+        bottom: calc(100% + 0.875rem);
+        left: 0;
+        z-index: 1;
+        filter: drop-shadow(0 3px 8px rgb(0 0 0 / 0.55));
+        animation: ttrpg-rise-start var(--ttrpg-swift) var(--ttrpg-ease);
+    }
 }
 
 /* The GM's handout, written in its own card rather than the chat's one line. */
@@ -5129,15 +5164,6 @@ details[open]::details-content {
     transition: max-height var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
-/* Only as tall as leaves the field to write in under it in view. */
-.ttrpg:has(.ttrpg-player) .ttrpg-chat__log {
-    height: min(16rem, var(--ttrpg-room) - 246px);
-    min-height: 4rem;
-    transition:
-        height var(--ttrpg-swift) var(--ttrpg-ease),
-        opacity var(--ttrpg-swift) var(--ttrpg-ease);
-}
-
 /* On a phone the tray shrinks to what is left under the form, so a roll needs no scrolling. */
 .ttrpg:has(.ttrpg-player) .ttrpg-dice__tray--3d {
     height: clamp(8rem, 100dvh / var(--ttrpg-ui, 1) - 556px, 12rem);
@@ -5187,10 +5213,6 @@ details[open]::details-content {
         margin: 0 2.5rem 0 0;
     }
 
-    .ttrpg:has(.ttrpg-player) .ttrpg-chat__log {
-        height: calc(var(--ttrpg-room) - 146px);
-    }
-
     .ttrpg:has(.ttrpg-player) .ttrpg-chat__pane.ttrpg-pane--away {
         height: 0;
         overflow: hidden;
@@ -5211,11 +5233,6 @@ details[open]::details-content {
 
     .ttrpg:has(.ttrpg-player) .ttrpg-chat__form:has(> .ttrpg-dropdown) .ttrpg-chat__compose {
         gap: 2px;
-    }
-
-    .ttrpg:has(.ttrpg-player) .ttrpg-chat__form > .ttrpg-chat__attached {
-        grid-column: 1 / -1;
-        grid-row: 1;
     }
 
     .ttrpg:has(.ttrpg-player) .ttrpg-toasts {

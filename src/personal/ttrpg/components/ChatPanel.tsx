@@ -162,7 +162,8 @@ export function ChatPanel({ messages, onSend, host = false, players = [], own, l
 
     useEffect(() =>
     {
-        log.current?.scrollTo({ top: log.current.scrollHeight });
+        // Its bottom, as it runs upwards, see .ttrpg-chat__log--newest.
+        log.current?.scrollTo({ top: 0 });
     }, [newest]);
 
     const closeHandout = () =>
@@ -214,7 +215,7 @@ export function ChatPanel({ messages, onSend, host = false, players = [], own, l
                         <div className={`ttrpg-pane ttrpg-popover__scroll ttrpg-chat__log${onShelf ? '' : ' ttrpg-pane--away'}`} inert={!onShelf}>
                             <Handouts messages={handouts} host={host} onOpen={setOpened} />
                         </div>
-                        <div ref={log} className={`ttrpg-pane ttrpg-popover__scroll ttrpg-chat__log${onShelf ? ' ttrpg-pane--away' : ''}`} inert={onShelf} aria-live="polite">
+                        <div ref={log} className={`ttrpg-pane ttrpg-popover__scroll ttrpg-chat__log ttrpg-chat__log--newest${onShelf ? ' ttrpg-pane--away' : ''}`} inert={onShelf} aria-live="polite">
                             {messages.length === 0 && <p className="ttrpg-empty">No messages yet.</p>}
                             <ul className="ttrpg-chat__lines">
                                 {messages.map((message, index) =>
