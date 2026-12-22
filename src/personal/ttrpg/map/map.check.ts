@@ -1169,6 +1169,12 @@ const order = (fight: typeof newFight) => fight.order.map((entry) => entry.token
 assert.deepEqual(order(roll('5e')), ['bo', 'ann', 'orc', 'imp']);
 assert.deepEqual(order(roll('pf2e')), ['bo', 'orc', 'ann', 'imp']);
 assert.deepEqual(order(swapped(roll('5e'), 'orc', true)), ['bo', 'orc', 'ann', 'imp']);
+
+const annAway = { ...roll('5e'), order: roll('5e').order.map((entry) => (entry.tokenId === 'ann' ? { ...entry, away: true } : entry)) };
+
+assert.deepEqual(order(swapped(annAway, 'orc', true)), ['orc', 'ann', 'bo', 'imp']);
+assert.deepEqual(order(swapped(annAway, 'bo', true)), order(annAway));
+assert.deepEqual(order(begun(annAway, (id) => id !== 'ann')), order(annAway));
 assert.equal(cleanRoll(150.4), 99);
 assert.equal(cleanRoll(Number.NaN), null);
 

@@ -247,54 +247,40 @@ async function closeTable(live: Live, save: () => Promise<void>)
 
 /**
  * Opening and closing the table, beside the mode switch. Start, on a prepared session, asks for the
- * password players join with and plays in a copy; Continue opens a played one again. While open,
- * the players at the table, with the QR code that leads to the join page above them and Close below.
+ * password players join with and plays in a copy; Continue opens a played one again, with the same
+ * password unless the GM changes it. While open, the players at the table, with the QR code that
+ * leads to the join page above them and Close below.
  */
 export function LiveControls({ live, scenarioId, grid, onSave, onContinued, hidden = false }: LiveControlsProps)
 {
     const [asking, setAsking] = useState(false);
     const [showQr, setShowQr] = useState(false);
-    const [opening, setOpening] = useState(false);
 
-    const [, start, starting] = useActionState(
+    const [, open, opening] = useActionState(
         (_: void, form: FormData) =>
             onSave()
-                .then(() => live.start(String(form.get('password')), scenarioId))
-                .then(opened)
+                .then(() => (live.played ? live.resume : live.start)(String(form.get('password')), scenarioId))
+                .then(() =>
+                {
+                    setAsking(false);
+
+                    if (live.played)
+                        onContinued();
+
+                    opened();
+                })
                 .catch(fail()),
         undefined,
     );
-
-    const resume = () =>
-    {
-        setOpening(true);
-        onSave()
-            .then(() => live.resume(scenarioId))
-            .then(() =>
-            {
-                onContinued();
-                opened();
-            })
-            .catch(fail())
-            .finally(() => setOpening(false));
-    };
 
     const kick = (id: string, name: string) => kickPlayer(live, id, name);
 
     const end = () => void closeTable(live, onSave).catch(fail());
 
-    if (!live.live && live.played)
-    {
-        return (
-            <button type="button" className="ttrpg-segment" title="Open the table again" disabled={opening} onClick={resume}>
-                {opening ? <Spinner /> : <FontAwesomeIcon icon={faPlay} />}
-                Continue
-            </button>
-        );
-    }
-
     if (!live.live)
     {
+        const action = live.played ? 'Continue' : 'Start';
+
         return (
             <>
                 <button
@@ -302,28 +288,28 @@ export function LiveControls({ live, scenarioId, grid, onSave, onContinued, hidd
                     className="ttrpg-segment"
                     aria-pressed={asking}
                     aria-expanded={asking}
-                    title="Let players join"
-                    onClick={() => setAsking((open) => !open)}
+                    title={live.played ? 'Open the table again' : 'Let players join'}
+                    onClick={() => setAsking((shown) => !shown)}
                 >
                     <FontAwesomeIcon icon={faPlay} />
-                    Start
+                    {action}
                 </button>
 
                 {asking && !hidden && (
-                    <Popover title="Start the session" className="ttrpg-start" dismissOnOutside onClose={() => setAsking(false)}>
-                        <form action={start} className="ttrpg-popover__body ttrpg-settings">
+                    <Popover title={`${action} the session`} className="ttrpg-start" dismissOnOutside onClose={() => setAsking(false)}>
+                        <form action={open} className="ttrpg-popover__body ttrpg-settings">
                             <div className="ttrpg-group__card">
-                                <SettingRow label="Password" icon={faKey} hint="What players type to join" field>
-                                    <input name="password" autoComplete="off" maxLength={50} required autoFocus={typesAtOnce} />
+                                <SettingRow label="Password" icon={faKey} hint={live.played ? 'Players type it again' : 'What players type to join'} field>
+                                    <input name="password" defaultValue={live.password} autoComplete="off" maxLength={50} required autoFocus={typesAtOnce} />
                                 </SettingRow>
                             </div>
                             <div className="ttrpg-popover__foot">
                                 <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={() => setAsking(false)}>
                                     Cancel
                                 </button>
-                                <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={starting}>
-                                    {starting ? <Spinner /> : <FontAwesomeIcon icon={faPlay} />}
-                                    {starting ? 'Starting' : 'Start'}
+                                <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={opening}>
+                                    {opening ? <Spinner /> : <FontAwesomeIcon icon={faPlay} />}
+                                    {opening ? 'Opening' : action}
                                 </button>
                             </div>
                         </form>

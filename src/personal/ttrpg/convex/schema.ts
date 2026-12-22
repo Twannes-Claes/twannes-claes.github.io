@@ -46,7 +46,7 @@ export const systemValidator = v.union(v.literal('5e'), v.literal('pf2e'), v.lit
 export const initiativeValidator = v.object({
     begun: v.boolean(),
     round: v.number(),
-    order: v.array(v.object({ tokenId: v.string(), roll: v.number() })),
+    order: v.array(v.object({ tokenId: v.string(), roll: v.number(), away: v.optional(v.boolean()) })),
     turn: v.union(v.string(), v.null()),
 });
 
@@ -132,6 +132,11 @@ export const tokenValidator = v.object({
     summonOf: v.optional(v.id('tokens')),
     /** The saved companion a summon came from, which owns the picture. */
     companionId: v.optional(v.id('companions')),
+    /**
+     * A player who has not given the password again since Continue, and their summons with them: off
+     * the map, and nobody at the table until then, see resume and comeBack in play.ts.
+     */
+    away: v.optional(v.boolean()),
 });
 
 /** A token's numbers a hit changes, before or after it, see hitLog. */

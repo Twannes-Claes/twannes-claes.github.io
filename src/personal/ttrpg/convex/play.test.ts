@@ -6,8 +6,9 @@ import type { Scenario } from '../types';
 
 import { api, internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
-import { maxNotes, maxSoundBytes, maxSounds } from '../content/limits';
+import { maxNotes, maxPlayers, maxSoundBytes, maxSounds } from '../content/limits';
 import { stashWorth } from '../content/loot';
+import { nextTurn } from '../map/initiative';
 import schema from './schema';
 
 /*
@@ -1872,6 +1873,8 @@ describe('played sessions', () =>
 
         await gmAs.mutation(api.play.resume, { sessionId: gameId, scenarioId: 'gone' });
 
+        expect(await status()).toMatchObject({ live: true, mine: null });
+        expect(await aliceAs.mutation(api.play.check, { sessionId: gameId, password })).toEqual([]);
         expect(await status()).toMatchObject({ live: true, mine: aliceToken });
         expect(kept(await tokensIn(gameId))).toEqual(before);
         expect((await aliceAs.query(api.loot.list, { sessionId: gameId }))?.things).toHaveLength(1);
@@ -1967,6 +1970,282 @@ describe('played sessions', () =>
 
         await expect(gmAs.mutation(api.play.resume, { sessionId, scenarioId: cave.id })).rejects.toThrow(/Start this session first/);
         await expect(gmAs.mutation(api.play.start, { sessionId: gameId, password, scenarioId: cave.id, date: '' })).rejects.toThrow(/already started/);
+    });
+});
+
+describe('joining again after Continue', () =>
+{
+    /** The table closed and continued, with a new password when one is given. */
+    async function continued(before?: (at: Awaited<ReturnType<typeof table>>) => Promise<unknown>, secret?: string)
+    {
+        const at = await table();
+        const { gmAs, sessionId } = at;
+
+        await before?.(at);
+        await gmAs.mutation(api.play.end, { sessionId, discard: false });
+        await gmAs.mutation(api.play.resume, { sessionId, scenarioId: cave.id, password: secret });
+
+        return at;
+    }
+
+    const names = (tokens: { name: string }[] | null) => (tokens ?? []).map((token) => token.name).sort();
+
+    test('a phone left open reaches nothing until the password is given again', async () =>
+    {
+        const { t, alice, aliceAs, gmAs, goblin, aliceToken, sessionId, tokenAt } = await continued(async ({ aliceAs, sessionId }) =>
+        {
+            await aliceAs.mutation(api.chat.send, { sessionId, text: 'Hello' });
+            await aliceAs.mutation(api.summons.add, { sessionId, name: 'Owl', size: 'tiny', maxHp: 1, ac: 11 });
+        });
+        const at = { sessionId };
+        const point = { x: 125, y: 125 };
+        const owl = (await t.run((ctx) => ctx.db.query('tokens').collect())).find((token) => token.name === 'Owl')!._id;
+
+        expect(await aliceAs.query(api.play.status, { sessionId: sessionId as string })).toMatchObject({ live: true, mine: null, characterId: null, playerCheck: null });
+
+        for (const query of [api.play.tokens, api.play.scenario, api.play.fog, api.play.ping, api.play.spell, api.play.lastHit, api.loot.list])
+            expect(await aliceAs.query(query, at)).toBeNull();
+
+        for (const query of [api.play.decals, api.play.drafts, api.play.marks, api.play.drawings, api.chat.list, api.chat.people, api.dice.list, api.summons.mine])
+            expect(await aliceAs.query(query, at)).toEqual([]);
+
+        const before = await tokenAt(aliceToken);
+        const refused = [
+            async () => aliceAs.mutation(api.play.move, await stepRight(tokenAt, aliceToken)),
+            async () => aliceAs.mutation(api.play.move, await stepRight(tokenAt, owl)),
+            () => aliceAs.mutation(api.play.setStats, { tokenId: aliceToken, hp: 1, maxHp: 1, tempHp: 0, ac: 1, perception: 1 }),
+            () => aliceAs.mutation(api.play.setConditions, { tokenId: aliceToken, conditions: [] }),
+            () => aliceAs.mutation(api.play.setAura, { tokenId: aliceToken, feet: 10 }),
+            () => aliceAs.mutation(api.play.setSize, { tokenId: aliceToken, size: 'large' }),
+            () => aliceAs.mutation(api.play.setLook, { ...at, name: 'Eve', color: '#000000', size: 'medium' }),
+            () => aliceAs.mutation(api.play.hit, { ...at, tokenIds: [goblin], kind: 'heal', amount: 5 }),
+            () => aliceAs.mutation(api.play.cast, { ...at, kind: 'area', from: point, to: point, element: 'fire' }),
+            () => aliceAs.mutation(api.play.sendPing, { ...at, ...point }),
+            () => aliceAs.mutation(api.play.rest, at),
+            () => aliceAs.mutation(api.play.drawLine, { ...at, key: 'line', points: [point], pen: { width: 4 } }),
+            () => aliceAs.mutation(api.play.rollInitiative, { ...at, roll: 10 }),
+            () => aliceAs.mutation(api.play.rollCheck, { ...at, roll: 10 }),
+            () => aliceAs.mutation(api.dice.roll, { ...at, sides: 20, count: 1, modifier: 0 }),
+            () => aliceAs.mutation(api.chat.send, { ...at, text: 'Hello' }),
+            () => aliceAs.mutation(api.loot.change, { ...at, change: { kind: 'add', text: 'Sword' } }),
+            () => aliceAs.mutation(api.summons.add, { ...at, name: 'Cat', size: 'tiny', maxHp: 1, ac: 11 }),
+            () => aliceAs.mutation(api.summons.setOn, { tokenId: owl, on: true }),
+            () => aliceAs.mutation(api.summons.resummon, { tokenId: owl }),
+            () => aliceAs.mutation(api.summons.edit, { tokenId: owl, name: 'Cat', size: 'tiny', maxHp: 1, ac: 11 }),
+            () => aliceAs.mutation(api.summons.remove, { tokenId: owl }),
+        ];
+
+        for (const attempt of refused)
+            await expect(attempt()).rejects.toThrow();
+
+        // These say nothing, and do nothing.
+        await aliceAs.mutation(api.play.mark, { ...at, mark: { kind: 'line', from: point, to: point } });
+        await aliceAs.mutation(api.play.endTurn, at);
+        await aliceAs.mutation(api.play.leave, at);
+
+        expect(await gmAs.query(api.play.marks, at)).toEqual([]);
+        expect(await t.mutation(internal.chat.allowPicture, { ...at, userId: alice })).toBe('not joined');
+        expect(await tokenAt(aliceToken)).toEqual(before);
+    });
+
+    test('who is away is off every screen, sees nothing and takes nothing from the GM', async () =>
+    {
+        const { bobAs, gmAs, aliceToken, bobToken, goblin, sessionId, tokenAt } = await continued(async ({ t, aliceAs, aliceToken, sessionId }) =>
+        {
+            await aliceAs.mutation(api.summons.add, { sessionId, name: 'Owl', size: 'tiny', maxHp: 1, ac: 11 });
+            await t.run((ctx) => ctx.db.patch('tokens', aliceToken, { hp: 5 }));
+        });
+
+        expect(names(await gmAs.query(api.play.tokens, { sessionId }))).toEqual(['Goblin', 'Imp', 'Ogre']);
+        expect(await tokenAt(goblin)).toMatchObject({ inSight: false });
+
+        await bobAs.mutation(api.play.check, { sessionId, password });
+
+        expect(names(await bobAs.query(api.play.tokens, { sessionId }))).toEqual(['Bob', 'Goblin']);
+        expect(await bobAs.query(api.chat.people, { sessionId })).toEqual([]);
+        await expect(bobAs.mutation(api.chat.send, { sessionId, text: 'Psst', to: aliceToken })).rejects.toThrow(/has left/);
+        await expect(gmAs.mutation(api.loot.change, { sessionId, change: { kind: 'add', text: 'Sword', to: aliceToken } })).rejects.toThrow(/has left/);
+        await expect(gmAs.mutation(api.play.move, { tokenId: aliceToken, x: 425, y: 125 })).rejects.toThrow(/gone/);
+
+        await gmAs.mutation(api.play.rest, { sessionId });
+        await gmAs.mutation(api.play.hit, { sessionId, tokenIds: [aliceToken, bobToken], kind: 'attack', amount: 3 });
+
+        expect(await tokenAt(aliceToken)).toMatchObject({ hp: 5 });
+        expect(await tokenAt(bobToken)).toMatchObject({ hp: 17 });
+    });
+
+    test('the password brings back their own token and companions as they were, however they join', async () =>
+    {
+        const { t, aliceAs, bobAs, aliceToken, bobToken, sessionId } = await continued(async ({ t, gmAs, aliceAs, aliceToken, sessionId }) =>
+        {
+            await aliceAs.mutation(api.summons.add, { sessionId, name: 'Owl', size: 'tiny', maxHp: 1, ac: 11 });
+            const cat = await aliceAs.mutation(api.summons.add, { sessionId, name: 'Cat', size: 'tiny', maxHp: 1, ac: 11 });
+
+            await aliceAs.mutation(api.summons.setOn, { tokenId: cat, on: false });
+            await gmAs.mutation(api.play.move, { tokenId: aliceToken, x: 225, y: 325 });
+            await t.run((ctx) => ctx.db.patch('tokens', aliceToken, { hp: 3, conditions: [{ id: 'prone' }] }));
+        });
+        const rows = async () => (await t.run((ctx) => ctx.db.query('tokens').collect())).filter((token) => token.kind === 'player').map(({ away, stood, ...rest }) => ({ ...rest, away: away === true, stood: stood?.length && undefined }));
+        const before = await rows();
+        // An open join form sends a whole character, which must not make a second or heal the first.
+        const form = { sessionId, password, name: 'Eve', color: '#000000', maxHp: 99, ac: 10, perception: 10, size: 'large' as const };
+
+        expect(before.every((token) => token.away)).toBe(true);
+        expect(await aliceAs.mutation(api.play.join, form)).toBe(aliceToken);
+        expect(await bobAs.mutation(api.play.check, { sessionId, password })).toEqual([]);
+        expect(await rows()).toEqual(before.map((token) => ({ ...token, away: false })));
+        expect(names(await aliceAs.query(api.play.tokens, { sessionId }))).toEqual(['Alice', 'Bob', 'Goblin', 'Owl']);
+        expect(names(await aliceAs.query(api.summons.mine, { sessionId }))).toEqual(['Cat', 'Owl']);
+
+        // A reload the same evening asks nothing again.
+        expect(await bobAs.query(api.play.status, { sessionId: sessionId as string })).toMatchObject({ mine: bobToken });
+    });
+
+    test('a second Continue sends nobody off', async () =>
+    {
+        const { gmAs, aliceAs, aliceToken, sessionId } = await table();
+
+        await gmAs.mutation(api.play.resume, { sessionId, scenarioId: cave.id, password: 'sun' });
+
+        expect(await aliceAs.query(api.play.status, { sessionId: sessionId as string })).toMatchObject({ mine: aliceToken });
+        expect(await gmAs.query(api.play.status, { sessionId: sessionId as string })).toMatchObject({ password });
+    });
+
+    test('a new password shuts out the old one, also on a form already open, and wrong ones count', async () =>
+    {
+        const { gmAs, aliceAs, strangerAs, aliceToken, sessionId } = await continued(undefined, ' sun ');
+        const form = { sessionId, name: 'Eve', color: '#000000', maxHp: 9, ac: 10, perception: 10, size: 'medium' as const };
+
+        expect(await gmAs.query(api.play.status, { sessionId: sessionId as string })).toMatchObject({ password: 'sun' });
+        expect(await strangerAs.mutation(api.play.join, { ...form, password })).toBeNull();
+        expect(await strangerAs.mutation(api.play.rejoin, { sessionId, password, tokenId: aliceToken })).toBeNull();
+        expect(await aliceAs.mutation(api.play.join, { ...form, password })).toBeNull();
+
+        for (let miss = 3; miss < 10; miss++)
+            expect(await aliceAs.mutation(api.play.check, { sessionId, password })).toBeNull();
+
+        await expect(aliceAs.mutation(api.play.check, { sessionId, password: 'sun' })).rejects.toThrow(/Too many wrong passwords/);
+        expect(await aliceAs.query(api.play.tokens, { sessionId })).toBeNull();
+    });
+
+    test('an empty new password leaves the table closed', async () =>
+    {
+        const { gmAs, sessionId } = await table();
+
+        await gmAs.mutation(api.play.end, { sessionId, discard: false });
+        await expect(gmAs.mutation(api.play.resume, { sessionId, scenarioId: cave.id, password: ' ' })).rejects.toThrow(/Pick a password/);
+        expect(await gmAs.query(api.play.status, { sessionId: sessionId as string })).toMatchObject({ live: false, password });
+    });
+
+    test('a phone that forgot its player takes the character back, and nobody holds two', async () =>
+    {
+        const { t, strangerAs, aliceAs, bobAs, aliceToken, bobToken, sessionId } = await continued();
+
+        // Bob is away himself, so he gets his own and never Alice's beside it.
+        await expect(bobAs.mutation(api.play.rejoin, { sessionId, password, tokenId: aliceToken })).rejects.toThrow(/at the table already/);
+
+        expect((await strangerAs.mutation(api.play.check, { sessionId, password }))?.map((player) => player.id).sort()).toEqual([aliceToken, bobToken].sort());
+        expect(await strangerAs.mutation(api.play.rejoin, { sessionId, password, tokenId: aliceToken })).toBe(aliceToken);
+        expect(await strangerAs.query(api.play.status, { sessionId: sessionId as string })).toMatchObject({ mine: aliceToken });
+        expect(await aliceAs.query(api.play.tokens, { sessionId })).toBeNull();
+        expect((await t.run((ctx) => ctx.db.query('tokens').collect())).filter((token) => token.kind === 'player')).toHaveLength(2);
+    });
+
+    test('a player signed in with Discord gets their own back, and nobody else can take it', async () =>
+    {
+        const at = await table();
+        const { t, gmAs, strangerAs, sessionId } = at;
+        const carol = await t.run((ctx) => ctx.db.insert('users', { name: 'Carol' }));
+        const carolAs = t.withIdentity({ subject: `${carol}|test` });
+        const token = await carolAs.mutation(api.play.join, { sessionId, password, name: 'Vex', color: '#3366ff', maxHp: 20, ac: 14, perception: 12, size: 'medium' });
+
+        if (!token)
+            throw new Error('Carol could not join.');
+
+        await carolAs.mutation(api.summons.add, { sessionId, name: 'Owl', size: 'tiny', maxHp: 1, ac: 11 });
+        await gmAs.mutation(api.play.end, { sessionId, discard: false });
+        await gmAs.mutation(api.play.resume, { sessionId, scenarioId: cave.id });
+
+        expect((await strangerAs.mutation(api.play.check, { sessionId, password }))?.map((player) => player.name).sort()).toEqual(['Alice', 'Bob']);
+        await expect(strangerAs.mutation(api.play.rejoin, { sessionId, password, tokenId: token })).rejects.toThrow(/Discord/);
+
+        await carolAs.mutation(api.play.check, { sessionId, password });
+
+        expect(await carolAs.query(api.play.status, { sessionId: sessionId as string })).toMatchObject({ mine: token });
+        expect(names(await carolAs.query(api.summons.mine, { sessionId }))).toEqual(['Owl']);
+        expect(await carolAs.query(api.characters.mine, {})).toHaveLength(1);
+    });
+
+    test('a fight goes on without them and keeps their turn and place', async () =>
+    {
+        const { gmAs, aliceAs, bobAs, aliceToken, bobToken, goblin, sessionId } = await continued(({ gmAs, aliceToken, bobToken, goblin, sessionId }) =>
+            gmAs.mutation(api.play.setInitiative, { sessionId, initiative: { begun: true, round: 1, order: [{ tokenId: bobToken, roll: 9 }, { tokenId: aliceToken, roll: 15 }, { tokenId: goblin, roll: 3 }], turn: aliceToken } }));
+        const fight = async () => (await gmAs.query(api.play.status, { sessionId: sessionId as string }))!.initiative!;
+        const pass = async () =>
+        {
+            const here = new Set((await gmAs.query(api.play.tokens, { sessionId }))!.map((token) => token.id));
+
+            await gmAs.mutation(api.play.setInitiative, { sessionId, initiative: nextTurn(await fight(), (id) => here.has(id)) });
+        };
+
+        await bobAs.mutation(api.play.check, { sessionId, password });
+
+        // Alice's turn is still on, so nobody hears a name that is not there, and the GM passes it on.
+        expect((await bobAs.query(api.play.status, { sessionId: sessionId as string }))?.fight?.turn).toBeNull();
+        await pass();
+        expect((await fight()).turn).toBe(goblin);
+        await pass();
+        expect(await fight()).toMatchObject({ round: 2, turn: bobToken });
+
+        // Bob's own End turn goes past her too.
+        await bobAs.mutation(api.play.endTurn, { sessionId });
+        expect((await fight()).turn).toBe(goblin);
+
+        await aliceAs.mutation(api.play.check, { sessionId, password });
+        expect((await fight()).order).toEqual([{ tokenId: bobToken, roll: 9 }, { tokenId: aliceToken, roll: 15 }, { tokenId: goblin, roll: 3 }]);
+
+        await pass();
+        await bobAs.mutation(api.play.endTurn, { sessionId });
+        expect((await fight()).turn).toBe(aliceToken);
+    });
+
+    test('back after the table went to another map or their spot was taken, they stand in free room', async () =>
+    {
+        const { gmAs, aliceAs, bobAs, aliceToken, bobToken, goblin, sessionId, tokenAt } = await continued();
+        const spot = (await tokenAt(aliceToken))!;
+
+        await gmAs.mutation(api.play.move, { tokenId: goblin, x: spot.x, y: spot.y });
+        await aliceAs.mutation(api.play.check, { sessionId, password });
+
+        const back = (await tokenAt(aliceToken))!;
+
+        expect(Math.hypot(back.x - spot.x, back.y - spot.y)).toBeGreaterThan(0);
+        expect(Math.hypot(back.x - spot.x, back.y - spot.y)).toBeLessThan(75);
+
+        await gmAs.mutation(api.sessions.save, { sessionId, order: [cave.id, 'attic'], changed: [{ ...cave, id: 'attic', name: 'Attic', spawn: { x: 275, y: 275 } }], held: [] });
+        await gmAs.mutation(api.play.open, { sessionId, scenarioId: 'attic' });
+
+        expect(await tokenAt(bobToken)).toMatchObject({ scenarioId: cave.id });
+        await bobAs.mutation(api.play.check, { sessionId, password });
+        expect(await tokenAt(bobToken)).toMatchObject({ scenarioId: 'attic' });
+        expect(names(await bobAs.query(api.play.tokens, { sessionId }))).toEqual(['Alice', 'Bob']);
+    });
+
+    test('another group fits beside players who are away, never past a full table', async () =>
+    {
+        const { t, aliceAs, sessionId } = await continued();
+        const join = async (name: string) =>
+        {
+            const userId = await t.run((ctx) => ctx.db.insert('users', { isAnonymous: true }));
+
+            return t.withIdentity({ subject: `${userId}|test` }).mutation(api.play.join, { sessionId, password, name, color: '#3366ff', maxHp: 20, ac: 14, perception: 12, size: 'medium' });
+        };
+
+        for (let seat = 0; seat < maxPlayers; seat++)
+            expect(await join(`Player ${seat}`)).not.toBeNull();
+
+        await expect(join('One more')).rejects.toThrow(/full/);
+        await expect(aliceAs.mutation(api.play.check, { sessionId, password })).rejects.toThrow(/full/);
     });
 });
 

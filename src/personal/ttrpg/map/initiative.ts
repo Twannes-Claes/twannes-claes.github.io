@@ -34,7 +34,7 @@ export function withRoll(fight: Initiative, token: Pick<Token, 'id' | 'kind'>, r
     const order = fight.order.filter((entry) => entry.tokenId !== token.id);
     const at = order.findIndex((entry) =>
     {
-        const kind = kindOf(entry.tokenId);
+        const kind = entry.away ? 'player' : kindOf(entry.tokenId);
 
         return entry.roll < roll || (entry.roll === roll && kind !== undefined && winsTie(token.kind, kind, system));
     });
@@ -55,9 +55,11 @@ export function withoutRoll(fight: Initiative, tokenId: string, alive: (id: stri
 export function swapped(fight: Initiative, tokenId: string, up: boolean): Initiative
 {
     const index = fight.order.findIndex((entry) => entry.tokenId === tokenId);
-    const other = up ? index - 1 : index + 1;
+    // Past a player who is away, whom the GM's list does not show.
+    const shown = fight.order.filter((entry) => !entry.away);
+    const other = fight.order.indexOf(shown[shown.indexOf(fight.order[index]) + (up ? -1 : 1)]);
 
-    if (index === -1 || other < 0 || other >= fight.order.length)
+    if (index === -1 || other === -1)
         return fight;
 
     const order = [...fight.order];
@@ -70,14 +72,15 @@ export function swapped(fight: Initiative, tokenId: string, up: boolean): Initia
 /** The turns begun: round 1, the first in the order who is still here. */
 export function begun(fight: Initiative, alive: (id: string) => boolean): Initiative
 {
-    const order = fight.order.filter((entry) => alive(entry.tokenId));
+    const order = fight.order.filter((entry) => entry.away || alive(entry.tokenId));
 
-    return { ...fight, begun: true, round: 1, order, turn: order[0]?.tokenId ?? null };
+    return { ...fight, begun: true, round: 1, order, turn: order.find((entry) => alive(entry.tokenId))?.tokenId ?? null };
 }
 
 /**
  * The turn passed to the next one in the order who is still here, a new round after the last.
- * Whoever is gone leaves the order now, once the turn no longer needs their place.
+ * Whoever is gone leaves the order now, once the turn no longer needs their place. A player who is
+ * away keeps theirs for when they are back.
  */
 export function nextTurn(fight: Initiative, alive: (id: string) => boolean): Initiative
 {
@@ -87,7 +90,7 @@ export function nextTurn(fight: Initiative, alive: (id: string) => boolean): Ini
     const at = fight.order.findIndex((entry) => entry.tokenId === fight.turn);
     const after = fight.order.slice(at + 1).find((entry) => alive(entry.tokenId));
     const first = fight.order.find((entry) => alive(entry.tokenId));
-    const order = fight.order.filter((entry) => alive(entry.tokenId));
+    const order = fight.order.filter((entry) => entry.away || alive(entry.tokenId));
 
     if (after)
         return { ...fight, order, turn: after.tokenId };
@@ -110,7 +113,7 @@ export function upNext(fight: Initiative, alive: (id: string) => boolean): strin
 export function cleanFight(fight: Initiative): Initiative
 {
     const seen = new Set<string>();
-    const order = fight.order.slice(0, 200).flatMap(({ tokenId, roll }) =>
+    const order = fight.order.slice(0, 200).flatMap(({ tokenId, roll, away }) =>
     {
         const clean = cleanRoll(roll);
 
@@ -119,7 +122,7 @@ export function cleanFight(fight: Initiative): Initiative
 
         seen.add(tokenId);
 
-        return [{ tokenId, roll: clean }];
+        return [{ tokenId, roll: clean, ...(away && { away }) }];
     });
     const turn = fight.turn !== null && seen.has(fight.turn) ? fight.turn : null;
 

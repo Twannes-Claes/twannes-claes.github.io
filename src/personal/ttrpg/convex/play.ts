@@ -137,16 +137,27 @@ export async function requireTurn(ctx: QueryCtx, session: Doc<'sessions'>, owner
 
 }
 
-/** A player's token while the table is open. Closed, its players are offline and reach nothing of it. */
+/** The token kept for a player, also while they are away. Only for coming back, see ownToken. */
+function keptToken(ctx: QueryCtx, sessionId: Id<'sessions'>, userId: Id<'users'>)
+{
+    return ctx.db
+        .query('tokens')
+        .withIndex('by_sessionId_and_userId', (q) => q.eq('sessionId', sessionId).eq('userId', userId))
+        .unique();
+}
+
+/**
+ * The token of a player at the table, which every call of theirs asks for. Null while the table is
+ * closed, and after Continue until they give the password again, so they reach nothing of it.
+ */
 export async function ownToken(ctx: QueryCtx, sessionId: Id<'sessions'>, userId: Id<'users'>)
 {
     if ((await ctx.db.get('sessions', sessionId))?.live !== true)
         return null;
 
-    return await ctx.db
-        .query('tokens')
-        .withIndex('by_sessionId_and_userId', (q) => q.eq('sessionId', sessionId).eq('userId', userId))
-        .unique();
+    const token = await keptToken(ctx, sessionId, userId);
+
+    return token?.away === true ? null : token;
 }
 
 export async function scenarioOf(ctx: QueryCtx, sessionId: Id<'sessions'>, scenarioId: string): Promise<Scenario | null>
@@ -212,7 +223,8 @@ async function respawn(ctx: MutationCtx, session: Doc<'sessions'>, scenarioId: s
     if (!scenario)
         throw new ConvexError('That map is not saved yet. Wait for Saved and try again.');
 
-    const tokens = await tokensOf(ctx, session._id);
+    // Who is away comes to it when they are back, see comeBack.
+    const tokens = (await tokensOf(ctx, session._id)).filter((token) => token.away !== true);
     // Summons waiting off the map come along to it, still off.
     const players = tokens.filter((token) => token.kind === 'player' && token.tray !== true);
     const monsters = tokens.filter((token) => token.kind === 'npc' && token.scenarioId === scenarioId && token.tray !== true);
@@ -281,7 +293,7 @@ async function fightFor(ctx: QueryCtx, session: Doc<'sessions'>, fight: Initiati
     // Only the token whose turn it is, so a move elsewhere does not rerun this on every screen.
     const turnId = fight.turn ? ctx.db.normalizeId('tokens', fight.turn) : null;
     const turnToken = turnId ? await ctx.db.get('tokens', turnId) : null;
-    const current = turnToken && turnToken.sessionId === session._id && turnToken.scenarioId === session.activeScenarioId && turnToken.tray !== true ? turnToken : null;
+    const current = turnToken && turnToken.sessionId === session._id && turnToken.scenarioId === session.activeScenarioId && turnToken.tray !== true && turnToken.away !== true ? turnToken : null;
     const here = mine !== null && session.upNext === true ? await tokensOn(ctx, session._id, session.activeScenarioId) : [];
     const alive = (id: string) => here.some((token) => token._id === id);
 
@@ -472,7 +484,7 @@ async function requireControl(ctx: MutationCtx, tokenId: Id<'tokens'>)
     const userId = await requireUser(ctx);
     const token = await ctx.db.get('tokens', tokenId);
 
-    if (!token)
+    if (!token || token.away)
         throw new ConvexError('That token is gone.');
 
     const session = await sessionOf(ctx, token.sessionId);
@@ -659,19 +671,74 @@ async function tryPassword(ctx: MutationCtx, session: Doc<'sessions'>, password:
     return false;
 }
 
+/** Refuses one more player at a full table. Who is away takes no seat, so another group fits. */
+function requireSeat(tokens: Doc<'tokens'>[])
+{
+    if (tokens.filter((token) => token.kind === 'player' && !token.summonOf && !token.away).length >= maxPlayers)
+        throw new ConvexError('The table is full.');
+
+}
+
+/**
+ * A player who gave the password again after Continue is back with their own token and summons,
+ * with everything they had, in their place in the fight. They stand where they stood, or in the
+ * nearest room when someone took that spot, or around the spawn point of a map new to them.
+ */
+async function comeBack(ctx: MutationCtx, session: Doc<'sessions'>, token: Doc<'tokens'>)
+{
+    const scenario = session.activeScenarioId ? await scenarioOf(ctx, session._id, session.activeScenarioId) : null;
+
+    if (!scenario)
+        throw new ConvexError('The map is not ready yet. Try again in a moment.');
+
+    const all = await tokensOf(ctx, session._id);
+
+    requireSeat(all);
+
+    const back = all.filter((other) => other._id === token._id || other.summonOf === token._id);
+    const placed = back.filter((other) => other.tray !== true);
+    const stoodOn = (other: Doc<'tokens'>) => stoodOf(other).find((spot) => spot.scenarioId === scenario.id);
+    const here = all.filter((other) => other.scenarioId === scenario.id && other.tray !== true && other.away !== true);
+    const spots = arrivalSpots({ ...scenario, spawn: stoodOn(token) ?? scenario.spawn }, placed.map((other) => ({ ...mapped(other), stood: stoodOn(other) })), here);
+
+    for (const other of back)
+        await ctx.db.patch('tokens', other._id, { away: undefined, scenarioId: scenario.id });
+
+    for (const [index, other] of placed.entries())
+        await ctx.db.patch('tokens', other._id, { ...spots[index], stood: stoodOf(other) });
+
+    const fight = await fightOf(ctx, session._id);
+
+    if (fight)
+        await setState(ctx, session._id, { initiative: { ...fight, order: fight.order.map((entry) => (entry.tokenId === token._id ? { ...entry, away: undefined } : entry)) } });
+
+    await refreshSight(ctx, session._id, scenario);
+}
+
 /**
  * Whether a password opens a live session, so the join page can ask it before the character. Null
- * for a wrong one; otherwise the anonymous players at the table, so someone whose phone forgot them
- * can take their character back, see rejoin.
+ * for a wrong one. The right one brings a player who was away back at once, see comeBack. For
+ * anyone else it gives the anonymous players of the table, so someone whose phone forgot them can
+ * take their character back, see rejoin.
  */
 export const check = mutation({
     args: { sessionId: v.id('sessions'), password: v.string() },
     handler: async (ctx, { sessionId, password }) =>
     {
-        await requireUser(ctx);
+        const userId = await requireUser(ctx);
+        const session = await sessionOf(ctx, sessionId);
 
-        if (!(await tryPassword(ctx, await sessionOf(ctx, sessionId), password)))
+        if (!(await tryPassword(ctx, session, password)))
             return null;
+
+        const kept = await keptToken(ctx, sessionId, userId);
+
+        if (kept?.away)
+        {
+            await comeBack(ctx, session, kept);
+
+            return [];
+        }
 
         const players = (await tokensOf(ctx, sessionId)).filter((token) => token.kind === 'player');
         const open = [];
@@ -725,11 +792,15 @@ export const rejoin = mutation({
         if (!(await takeable(ctx, token)))
             throw new ConvexError('That player signed in with Discord. They sign in again to get it back.');
 
-        if (await ownToken(ctx, sessionId, userId))
+        // Also one who is away, as nobody has two tokens.
+        if (await keptToken(ctx, sessionId, userId))
             throw new ConvexError('You are at the table already.');
 
         await ctx.db.patch('tokens', tokenId, { userId });
         await dropDraftOf(ctx, tokenId);
+
+        if (token.away)
+            await comeBack(ctx, session, token);
 
         return tokenId;
     },
@@ -770,6 +841,16 @@ export const join = mutation({
         if (!(await tryPassword(ctx, session, password)))
             return null;
 
+        const existing = await keptToken(ctx, sessionId, userId);
+
+        // As they were, not as the form says, which would heal them.
+        if (existing?.away)
+        {
+            await comeBack(ctx, session, existing);
+
+            return existing._id;
+        }
+
         await limit(ctx, userId, 'make');
 
         if (!character)
@@ -781,7 +862,6 @@ export const join = mutation({
         // Signed in with Discord, the character is kept for next time, picture and all.
         const saved = await saveCharacter(ctx, userId, characterId, { name: character, color, size, maxHp: stats.maxHp, ac: stats.ac, perception: stats.perception, initiative: stats.initiative });
         const kept = saved ? { characterId: saved._id, ...(saved.avatar ? { avatar: saved.avatar, cutOut: saved.cutOut } : {}) } : {};
-        const existing = await ownToken(ctx, sessionId, userId);
 
         if (existing)
         {
@@ -798,10 +878,9 @@ export const join = mutation({
 
         const all = await tokensOf(ctx, sessionId);
 
-        if (all.filter((token) => token.kind === 'player' && !token.summonOf).length >= maxPlayers)
-            throw new ConvexError('The table is full.');
+        requireSeat(all);
 
-        const here = all.filter((token) => token.scenarioId === session.activeScenarioId && token.tray !== true);
+        const here = all.filter((token) => token.scenarioId === session.activeScenarioId && token.tray !== true && token.away !== true);
         const [spot] = spawnSpots(scenario, [{ size }], here);
 
         if (session.joined !== true)
@@ -913,7 +992,7 @@ export const move = mutation({
         const userId = await requireUser(ctx);
         const token = await ctx.db.get('tokens', tokenId);
 
-        if (!token)
+        if (!token || token.away)
             throw new ConvexError('That token is gone.');
 
         await limit(ctx, userId, 'move');
@@ -1066,22 +1145,49 @@ export const start = mutation({
 });
 
 /**
- * The host opens the table of a game again, with the same password, everyone where they stood. On
- * scenarioId only when the map they were on is gone.
+ * The host opens the table of a game again, with the same password or a new one. Every player is
+ * away until they give it, see comeBack. On scenarioId only when the map they were on is gone.
  */
 export const resume = mutation({
-    args: { sessionId: v.id('sessions'), scenarioId: v.string() },
-    handler: async (ctx, { sessionId, scenarioId }) =>
+    args: { sessionId: v.id('sessions'), scenarioId: v.string(), password: v.optional(v.string()) },
+    handler: async (ctx, { sessionId, scenarioId, password }) =>
     {
         const session = await requireSession(ctx, sessionId);
 
         if (session.played !== true)
             throw new ConvexError('Start this session first.');
 
+        // Continued from another window already, so nobody is sent off again.
+        if (session.live === true)
+            return null;
+
         const scenario = session.activeScenarioId ? await scenarioOf(ctx, sessionId, session.activeScenarioId) : null;
 
         // Opening the table again forgives whoever was removed: they still need the password.
-        await ctx.db.patch('sessions', sessionId, { live: true, kicked: undefined, updatedAt: Date.now() });
+        await ctx.db.patch('sessions', sessionId, {
+            live: true,
+            kicked: undefined,
+            updatedAt: Date.now(),
+            ...(password !== undefined && { password: cleanPassword(password) }),
+        });
+
+        const players = new Set<string>();
+
+        for (const token of await tokensOf(ctx, sessionId))
+        {
+            if (token.kind !== 'player')
+                continue;
+
+            players.add(token._id);
+            await ctx.db.patch('tokens', token._id, { away: true, path: undefined, movedAt: undefined });
+        }
+
+        const fight = await fightOf(ctx, sessionId);
+
+        // A turn of someone away stays theirs until the GM passes it on, so nobody loses a turn
+        // by typing the password a moment later.
+        if (fight)
+            await setState(ctx, sessionId, { initiative: { ...fight, order: fight.order.map((entry) => (players.has(entry.tokenId) ? { ...entry, away: true } : entry)) } });
 
         if (scenario)
             await refreshSight(ctx, sessionId, scenario);
@@ -1961,7 +2067,7 @@ export const rest = mutation({
 
         const players = own
             ? [own]
-            : (await tokensOf(ctx, sessionId)).filter((token) => token.kind === 'player' && !token.summonOf && (!tokenId || token._id === tokenId));
+            : (await tokensOf(ctx, sessionId)).filter((token) => token.kind === 'player' && !token.summonOf && !token.away && (!tokenId || token._id === tokenId));
 
         for (const player of players)
         {
@@ -2056,7 +2162,7 @@ export const hit = mutation({
 
         const attacker = attackerId ? await ctx.db.get('tokens', attackerId) : null;
 
-        if (attackerId && (!attacker || attacker.sessionId !== sessionId || attacker.scenarioId !== scenarioId || attacker.tray === true))
+        if (attackerId && (!attacker || attacker.sessionId !== sessionId || attacker.scenarioId !== scenarioId || attacker.tray === true || attacker.away === true))
             throw new ConvexError('That token is not on the map.');
 
         const by = attacker ?? own;
@@ -2070,7 +2176,7 @@ export const hit = mutation({
         {
             const token = await ctx.db.get('tokens', tokenId);
 
-            if (!token || token.sessionId !== sessionId || token.scenarioId !== scenarioId || token.tray === true)
+            if (!token || token.sessionId !== sessionId || token.scenarioId !== scenarioId || token.tray === true || token.away === true)
                 continue;
 
             if (own && !shownTo(token, own._id))
@@ -2241,7 +2347,7 @@ export const draw = mutation({
         const userId = await requireUser(ctx);
         const token = await ctx.db.get('tokens', tokenId);
 
-        if (!token || token.kind !== 'player')
+        if (!token || token.kind !== 'player' || token.away)
             return null;
 
         const session = await sessionOf(ctx, token.sessionId);

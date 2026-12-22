@@ -135,7 +135,7 @@ function Player({ sessionId, table }: PlayerViewProps)
                 <h1>{status.name}</h1>
                 {/* A prepared session is never played itself, only copies of it, see start in
                     convex/play.ts. Only its GM has a link to it. */}
-                <p>{status.played ? 'The table is closed. This page opens it as soon as the GM continues.' : 'Start this session first, then open the Player view again.'}</p>
+                <p>{status.played ? 'The table is closed. Once the GM continues, you can join again here.' : 'Start this session first, then open the Player view again.'}</p>
             </Note>
         );
     }
@@ -226,11 +226,14 @@ function JoinForm({ sessionId, name }: JoinFormProps)
         undefined,
     );
 
-    // The GM changed the password since it was checked, by starting again.
+    // The GM changed the password since it was checked, on Continue, so it is asked again.
     const joined = (tokenId: Id<'tokens'> | null) =>
     {
         if (!tokenId)
-            throw new ConvexError('The password changed. Reload the page and type the new one.');
+        {
+            setPassword(null);
+            throw new ConvexError('The password changed. Ask the GM for the new one.');
+        }
 
         return { session: sessionId };
     };
@@ -244,12 +247,7 @@ function JoinForm({ sessionId, name }: JoinFormProps)
     {
         setTaking(id);
         rejoin({ sessionId, password: password ?? '', tokenId: id })
-            .then((tokenId) =>
-            {
-                if (!tokenId)
-                    notify('The password changed. Reload the page and type the new one.');
-
-            })
+            .then(joined)
             .catch(fail('That did not work. Check the connection and try again.'))
             .finally(() => setTaking(null));
     };

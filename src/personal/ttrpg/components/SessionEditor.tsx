@@ -234,7 +234,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
                     startSession({ sessionId: id, password, scenarioId, date: dateFormat.format(new Date()) })
                         .then((gameId) => navigate(`/tavrn/edit?s=${gameId}`)),
                 ),
-            resume: (scenarioId) => friendly(resumeSession({ sessionId: id, scenarioId })),
+            resume: (password, scenarioId) => friendly(resumeSession({ sessionId: id, scenarioId, password })),
             end: (discard) =>
                 explained(
                     endSession({ sessionId: id, discard }).then((result) =>

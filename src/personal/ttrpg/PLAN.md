@@ -269,7 +269,14 @@ Playing never changes a prepared session, so it can be run again with other peop
 - **Close the table** sends the players offline and keeps everything, a fight and its log too. Only
   what lasts a moment goes: rolls, a group check, rulers, paths, pings, spells and drawings. Closed,
   the server gives a player nothing.
-- **Continue** opens the same table with the same QR code, and lets back in whoever was removed.
+- **Continue** opens the same table with the same QR code, with a new password if the GM wants one
+  for another group. Nobody is back by themselves: every player gives the password again, also on a
+  phone left open. A rejoin in one tap was turned down, as it is less secure. Whoever was removed
+  may join again too.
+- **Away** is a player who has not given it yet. For the server they are not at the table: their
+  token and companions are off every screen, nobody sees through them, and they take no seat. The
+  password brings back their own character as it was, never a second one, where it stood or in the
+  nearest room.
 - Closing a game no player ever joined deletes it, asking first if the GM changed something in it.
 
 ### GM view and Player view
@@ -400,7 +407,9 @@ block holds and advantage on the dice.
 - **The order** is on the GM view only. A hidden monster's turn reads as an enemy turn elsewhere.
 - **Bonus:** what the player filled in as their Initiative, in any system, as a feat can have them
   roll another skill. Else from the stat block, else Perception in Pathfinder 2e.
-- A map switch ends the fight. Closing the table only pauses it.
+- A map switch ends the fight. Closing the table only pauses it. After Continue the turns skip who
+  is away and keep their place. A turn that was theirs waits for the GM to pass it on, so typing the
+  password a minute late loses nobody a turn.
 - **Up next** is a table setting: the phone of whoever comes next says so, to plan their turn.
 - **The turn ring** is the ruler's dashes going round the token. Gold arrowheads and fading arcs
   were tried and did not fit the look.

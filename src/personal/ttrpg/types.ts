@@ -413,7 +413,7 @@ export interface Live
     /** Copies the prepared session into a game, and opens that in the editor. */
     start: (password: string, scenarioId: string) => Promise<void>;
     /** Opens a game's table again, on scenarioId only when the map it was on is gone. */
-    resume: (scenarioId: string) => Promise<void>;
+    resume: (password: string, scenarioId: string) => Promise<void>;
     /** Closes the table. A game nobody joined is deleted, once discard says so if the GM changed it. */
     end: (discard: boolean) => Promise<'closed' | 'deleted' | 'changed'>;
     freeze: (frozen: boolean) => Promise<void>;
@@ -571,8 +571,11 @@ export interface Initiative
     begun: boolean;
     /** From 1 once begun. */
     round: number;
-    /** Everyone taking part, in turn order. */
-    order: { tokenId: string; roll: number }[];
+    /**
+     * Everyone taking part, in turn order. Away is a player not back since Continue, whose turn is
+     * skipped and whose place is kept.
+     */
+    order: { tokenId: string; roll: number; away?: boolean }[];
     /** Whose turn it is, null before the turns begin. */
     turn: string | null;
 }

@@ -135,7 +135,7 @@ export const people = query({
             return [];
 
         return (await tokensOf(ctx, sessionId))
-            .filter((token) => token.kind === 'player' && !token.summonOf && token._id !== mine._id)
+            .filter((token) => token.kind === 'player' && !token.summonOf && !token.away && token._id !== mine._id)
             .map((token) => ({ id: token._id, name: capitalised(token.name) }));
     },
 });
@@ -171,7 +171,7 @@ export const send = mutation({
         const gm = !host && toGm === true;
         const player = to && !gm ? await ctx.db.get('tokens', to) : null;
 
-        if (to && !gm && (!player || player.sessionId !== sessionId || player.kind !== 'player' || player._id === mine?._id))
+        if (to && !gm && (!player || player.sessionId !== sessionId || player.kind !== 'player' || player.away || player._id === mine?._id))
             throw new ConvexError('That player has left.');
 
         const clean = text.trim().slice(0, maxText);

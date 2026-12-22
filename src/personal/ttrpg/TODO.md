@@ -14,26 +14,6 @@ in initiative: the player's own roll fills in for their companion too, and can s
 the companion alone. Let the player say which of their tokens attacks, so the hit log names the
 companion. This changes "not in initiative" under Summons and companions in PLAN.md.
 
-**110. Music that stops for good.** Now and then the music panel says "The music stopped working." and
-Try again does nothing. The cause is not found. On dev the panel now shows the real error under that
-text, so when it comes back, note that line first. Known so far:
-
-- Code saved half finished while the page is open gives exactly this: every retry fails until the
-  code is right again. A hot reload that changes a shared hook also breaks the panel, but there Try
-  again works. Both are dev only, and neither is proven to be what was seen.
-- Ruled out: a hot reload without changes, paused music kept in the browser, a video that does not
-  exist, and 40 seconds of random presses on the built site.
-- Not tried: a long session on the built site, a real table with a map's own music or a fight's, and
-  a laptop that slept.
-
-**111. Joining again after Continue.** Today everyone is back at the table the moment the GM continues,
-also who is not there that evening. Instead Continue lets nobody back in by itself: every player
-gives the password again, checked on the server, then picks up their own character. Continue also
-offers the GM a new password, with the old one kept unless they change it, for a table with another
-group. Until a player joins, their token and companions are off the map and out of the turn order,
-and nobody sees through them. Joining puts them back where they stood, with their HP, conditions and
-place in a fight. Close the table still keeps everything.
-
 **104. A full speed check.** Before going live, measure the whole app on a phone and a laptop:
 loading, the menus, panels and the map at a table. Tavrn feels heavier than Modern, so find what in
 its look costs most and make it cheaper without changing how it looks. The paper and its edges

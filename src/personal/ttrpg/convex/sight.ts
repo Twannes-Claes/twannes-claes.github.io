@@ -5,27 +5,35 @@ import { inSight } from '../map/visibility';
 import type { Doc, Id } from './_generated/dataModel';
 import type { MutationCtx, QueryCtx } from './_generated/server';
 
-/** Every token of a session, a table full at most. */
+/**
+ * The most tokens read of a session: its monsters, a full table, and the players of other evenings
+ * who are away. ponytail: a game continued with ever new groups would pass it one day; let the GM
+ * delete players who are away if that happens.
+ */
+const maxTokens = 400;
+
+/** Every token of a session, also of players who are away. */
 export function tokensOf(ctx: QueryCtx, sessionId: Id<'sessions'>)
 {
     return ctx.db
         .query('tokens')
         .withIndex('by_sessionId_and_userId', (q) => q.eq('sessionId', sessionId))
-        .take(200);
+        .take(maxTokens);
 }
 
 /**
  * The tokens on one map of a session, so a move re-reads only the map being played. Not the
- * monsters on its tray, which are off the map for sight, turns and the players' screens alike.
+ * monsters on its tray or the players who are away, which are off the map for sight, turns and
+ * everyone's screens alike.
  */
 export async function tokensOn(ctx: QueryCtx, sessionId: Id<'sessions'>, scenarioId: string)
 {
     const here = await ctx.db
         .query('tokens')
         .withIndex('by_sessionId_and_scenarioId', (q) => q.eq('sessionId', sessionId).eq('scenarioId', scenarioId))
-        .take(200);
+        .take(maxTokens);
 
-    return here.filter((token) => token.tray !== true);
+    return here.filter((token) => token.tray !== true && token.away !== true);
 }
 
 /**

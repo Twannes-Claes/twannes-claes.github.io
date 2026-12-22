@@ -60,7 +60,7 @@ export const change = mutation({
         const doc = await lootOf(ctx, sessionId);
         const toId = change.kind === 'take' ? mine?._id : 'to' in change ? change.to : undefined;
         const token = toId ? await ctx.db.get('tokens', toId) : null;
-        const to = token && token.sessionId === sessionId && token.kind === 'player' && !token.summonOf ? { tokenId: token._id, characterId: token.characterId, name: capitalised(token.name) } : undefined;
+        const to = token && token.sessionId === sessionId && token.kind === 'player' && !token.summonOf && !token.away ? { tokenId: token._id, characterId: token.characterId, name: capitalised(token.name) } : undefined;
         const changed = changedLoot(doc ?? { gold: 0, things: [] }, change, { actor: mine?._id ?? null, to, id: crypto.randomUUID() });
 
         if (typeof changed === 'string')
