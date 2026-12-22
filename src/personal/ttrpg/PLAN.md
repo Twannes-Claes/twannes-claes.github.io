@@ -534,6 +534,7 @@ Only the owner reads it.
   of the app.
 - The map comes first: it fills the screen, every panel floats over it, and the dark theme is the
   default, as a table is often in dim light.
+- On a touch screen a small control takes presses a little outside itself, so it stays small to look at.
 - Phones are held in one hand, so controls sit at the bottom. Haptics do nothing on iOS Safari,
   which has none.
 

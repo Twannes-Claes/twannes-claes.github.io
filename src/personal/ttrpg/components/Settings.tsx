@@ -134,7 +134,7 @@ export function Settings({ settings, onChange, phone = false, children, table, h
             )}
 
             {open && !hidden && (
-                <Popover title="Settings" className={phone ? 'ttrpg-dock-panel' : 'ttrpg-start'} dismissOnOutside closeButton={false} onClose={() => setOpen(false)}>
+                <Popover title={phone ? 'Me' : 'Settings'} className={phone ? 'ttrpg-dock-panel' : 'ttrpg-start'} dismissOnOutside closeButton={false} onClose={() => setOpen(false)}>
                     <div className="ttrpg-popover__body ttrpg-settings">
                         {table && (
                             <div className="ttrpg-settings__choices" role="tablist" aria-label="Settings for">

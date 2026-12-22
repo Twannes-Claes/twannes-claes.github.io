@@ -732,6 +732,57 @@ html:has(.ttrpg[data-theme='light']) {
     font-size: 0.8rem;
 }
 
+/* A finger gets more room to press than the control shows, so a phone's panels stay as compact.
+   Within the 4px gaps, so no control takes a press off the next. No weight on the position, so a
+   control that is placed keeps its own. */
+@media (pointer: coarse) {
+    :where(.ttrpg-segment, .ttrpg-icon-button, .ttrpg-fold-title, .ttrpg-chat__tabs button) {
+        position: relative;
+    }
+
+    :where(
+        .ttrpg-segment,
+        .ttrpg-icon-button,
+        .ttrpg-ring,
+        .ttrpg-fold-title,
+        .ttrpg-chat__tabs button
+    )::after {
+        position: absolute;
+        inset: -4px -2px;
+        content: '';
+    }
+
+    /* Larger and closer, so seven in a row each get as much room as a phone has. */
+    .ttrpg-rings {
+        gap: 6px;
+    }
+
+    .ttrpg-ring {
+        flex-basis: 32px;
+    }
+
+    .ttrpg-ring::after {
+        inset: -8px -3px;
+    }
+
+    .ttrpg-tabbar__tools .ttrpg-pop__panel {
+        width: min(20rem, 100vw - 32px);
+    }
+
+    .ttrpg-fold-title::after {
+        inset: -12px 0 -4px;
+    }
+
+    .ttrpg-segment--block,
+    .ttrpg-tabbar__tools .ttrpg-segment {
+        min-height: 44px;
+    }
+
+    .ttrpg-chat__tabs button {
+        min-height: 36px;
+    }
+}
+
 /* Segments and icon buttons share their states: quiet until hovered, accent while on. */
 .ttrpg-segment:hover,
 .ttrpg-segment:focus-visible,
@@ -3009,7 +3060,15 @@ html:has(.ttrpg[data-theme='light']) {
     bottom: calc(max(16px, env(safe-area-inset-bottom)) + 4rem);
     left: 50%;
     translate: -50% 0;
+    /* Without it the row only gets the half of the screen right of its left edge, and stacks. */
+    width: max-content;
     max-width: calc(100vw - 32px);
+}
+
+/* End turn, on a row of its own on a phone, fills it. */
+.ttrpg-tabbar__tools > .ttrpg-segment--confirm {
+    flex: 1;
+    justify-content: center;
 }
 
 /* The map's credit keeps its corner beside the bar, also while Hit takes the bar's place. */
@@ -3056,7 +3115,12 @@ html:has(.ttrpg[data-theme='light']) {
 
 /* Room for the initiative bonus beside the dice and Send. */
 .ttrpg-sheet .ttrpg-popover__foot:has(> :nth-child(3)) {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Three have to fit a phone 360px wide. */
+.ttrpg-sheet .ttrpg-popover__foot > .ttrpg-segment {
+    padding-inline: 0.25rem;
 }
 
 /* The roll sheet or the GM's initiative and the dice morph into each other, one box growing into
@@ -3095,12 +3159,11 @@ html:has(.ttrpg[data-theme='light']) {
     font-size: 0.85rem;
 }
 
+/* Wraps rather than cuts off: the GM's own words, saying what to roll. */
 .ttrpg-sheet__who strong {
-    overflow: hidden;
     color: var(--ttrpg-ink);
     font-size: 1rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 /* A player's summons in the Me tab, see SummonList.tsx: a card each, with where it is
@@ -3108,6 +3171,7 @@ html:has(.ttrpg[data-theme='light']) {
 .ttrpg-summon-list,
 .ttrpg-summons {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
 }
 
@@ -3142,7 +3206,7 @@ html:has(.ttrpg[data-theme='light']) {
 }
 
 /* Join as and a long name take two lines rather than push the card wider than a phone. */
-.ttrpg-summon > .ttrpg-segment {
+.ttrpg-summon .ttrpg-segment--block {
     white-space: normal;
 }
 
@@ -3207,6 +3271,13 @@ html:has(.ttrpg[data-theme='light']) {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 6px;
+}
+
+/* Conditions does not fit a quarter of the smallest phones. */
+@media (width < 375px) {
+    .ttrpg-summon__actions {
+        grid-template-columns: 1fr 1fr;
+    }
 }
 
 /* min-width: 0 and nowrap, so a long word shortens itself rather than reach the edge. */
@@ -3861,7 +3932,8 @@ details[open]::details-content {
    picked colour's ring still shows. */
 .ttrpg-fold {
     display: grid;
-    grid-template-rows: 1fr;
+    /* minmax(0, ...): a wide part shrinks to the panel, or a shut form pushes its card wider. */
+    grid-template: 1fr / minmax(0, 1fr);
     gap: inherit;
     transition:
         grid-template-rows var(--ttrpg-swift) var(--ttrpg-ease-both),
@@ -3871,6 +3943,7 @@ details[open]::details-content {
 
 .ttrpg-fold__inner {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: inherit;
     min-height: 0;
     overflow: clip;
@@ -4341,9 +4414,10 @@ details[open]::details-content {
     text-underline-offset: 4px;
 }
 
-/* The way back to the portfolio, in the top left corner of every page. */
+/* The way back to the portfolio, in the top left corner of every page. It scrolls away with a long
+   one, or it covers the text on a phone. */
 .ttrpg-home {
-    position: fixed;
+    position: absolute;
     top: 16px;
     left: 16px;
     z-index: 10;
@@ -4871,6 +4945,116 @@ details[open]::details-content {
 .ttrpg-dock-panel {
     bottom: calc(max(16px, env(safe-area-inset-bottom)) + 72px);
     max-height: calc(100dvh / var(--ttrpg-ui, 1) - 180px);
+}
+
+/* A player's panel also stays under the messages, which take the middle of a phone's top. */
+.ttrpg:has(.ttrpg-player) .ttrpg-dock-panel {
+    --ttrpg-room: calc(100dvh / var(--ttrpg-ui, 1) - max(180px, 160px + var(--ttrpg-toasts, 0px)));
+
+    max-height: var(--ttrpg-room);
+    transition: max-height var(--ttrpg-swift) var(--ttrpg-ease);
+}
+
+/* Only as tall as leaves the field to write in under it in view. */
+.ttrpg:has(.ttrpg-player) .ttrpg-chat__log {
+    height: min(16rem, var(--ttrpg-room) - 246px);
+    min-height: 4rem;
+    transition:
+        height var(--ttrpg-swift) var(--ttrpg-ease),
+        opacity var(--ttrpg-swift) var(--ttrpg-ease);
+}
+
+/* A phone on its side: a player's panels take the whole height above the bar, and the messages
+   go beside them, under the home button. */
+@media (height < 480px) {
+    .ttrpg:has(.ttrpg-player) .ttrpg-dock-panel {
+        --ttrpg-room: calc(100dvh / var(--ttrpg-ui, 1) - 96px);
+    }
+
+    /* Each setting on one line, without the words, so Draw fits above the tools. */
+    .ttrpg-tabbar__tools .ttrpg-pop__panel {
+        --ttrpg-gap: 6px;
+
+        width: 26rem;
+        max-height: calc(100dvh / var(--ttrpg-ui, 1) - 160px);
+        padding: 0.5rem;
+        overflow: hidden auto;
+    }
+
+    .ttrpg-tabbar__tools .ttrpg-pop__panel > :is(.ttrpg-subhead, .ttrpg-pop__hint) {
+        display: none;
+    }
+
+    .ttrpg-tabbar__tools .ttrpg-group__row--stacked {
+        flex-direction: row;
+        align-items: center;
+    }
+
+    .ttrpg-tabbar__tools .ttrpg-group__row--stacked > :last-child {
+        flex: 0 1 16.5rem;
+    }
+
+    /* The tabs beside the close button, then the log and the field, all in view at once. */
+    .ttrpg:has(.ttrpg-player) .ttrpg-chat {
+        width: clamp(21.5rem, 100% - 21rem, 34rem);
+    }
+
+    .ttrpg:has(.ttrpg-player) .ttrpg-chat .ttrpg-popover__header {
+        position: absolute;
+        top: 1rem;
+        right: 1rem;
+        z-index: 1;
+    }
+
+    .ttrpg:has(.ttrpg-player) .ttrpg-chat .ttrpg-popover__header h2 {
+        display: none;
+    }
+
+    .ttrpg:has(.ttrpg-player) .ttrpg-chat__tabs--top {
+        margin: 0 2.5rem 0 0;
+    }
+
+    .ttrpg:has(.ttrpg-player) .ttrpg-chat__log {
+        height: calc(var(--ttrpg-room) - 146px);
+    }
+
+    .ttrpg:has(.ttrpg-player) .ttrpg-chat__pane.ttrpg-pane--away {
+        height: 0;
+        overflow: hidden;
+    }
+
+    .ttrpg:has(.ttrpg-player) .ttrpg-chat__form:has(> .ttrpg-dropdown) {
+        grid-template-columns: 7.75rem minmax(0, 1fr);
+        align-items: center;
+    }
+
+    /* Narrower around the words, for more room to write. */
+    .ttrpg:has(.ttrpg-player)
+        .ttrpg-chat__form:has(> .ttrpg-dropdown)
+        :is(.ttrpg-dropdown button, input) {
+        gap: 0.3rem;
+        padding-inline: 0.5rem;
+    }
+
+    .ttrpg:has(.ttrpg-player) .ttrpg-chat__form:has(> .ttrpg-dropdown) .ttrpg-chat__compose {
+        gap: 2px;
+    }
+
+    .ttrpg:has(.ttrpg-player) .ttrpg-chat__form > .ttrpg-chat__attached {
+        grid-column: 1 / -1;
+        grid-row: 1;
+    }
+
+    .ttrpg:has(.ttrpg-player) .ttrpg-dice__tray--3d {
+        height: 9rem;
+    }
+
+    .ttrpg:has(.ttrpg-player) .ttrpg-toasts {
+        left: 16px;
+        justify-items: start;
+        width: 8.5rem;
+        translate: none;
+    }
 }
 
 /* Unseen rather than gone, so the music plays on while it is closed, see MusicPanel.tsx. */

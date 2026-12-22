@@ -342,10 +342,12 @@ export function DicePanel({ rolls, onRoll, system, host = false, phone = false, 
 
     }, [thrown]);
 
-    const roll = (event: FormEvent) =>
+    const roll = (event: FormEvent<HTMLFormElement>) =>
     {
         event.preventDefault();
         setBusy(true);
+        // The tray under the form, below the panel's edge on a small phone.
+        event.currentTarget.nextElementSibling?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
         onRoll(ask)
             .catch(fail())
             .finally(() => setBusy(false));
