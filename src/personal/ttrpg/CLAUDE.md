@@ -82,6 +82,7 @@ into the shared piece, not beside it.
   and goes. Tabs that must keep one height crossfade in `ttrpg-panes`, as `RowEditor` does.
 - **A form in place of a row or button:** `Swap` in `components/Swap.tsx`.
 - **Rows that come and go:** `ttrpg-glides` on each `li`, in a list that stays on the page when empty.
+  Rows that come with their list stand still, so show the list only once its rows are loaded.
 - **Leaving:** `useLeaving` and its `popsIn` list in `components/Shell.tsx`.
 - **Asking first:** `confirmAction` in `services/confirm.ts`, shown by `ConfirmHost` in
   `components/Confirm.tsx`.

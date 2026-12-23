@@ -74,8 +74,19 @@ function useLeaving(root: RefObject<HTMLDivElement | null>)
     {
         const observer = new MutationObserver((records) =>
         {
-            for (const { target, removedNodes, nextSibling } of records)
+            for (const { target, addedNodes, removedNodes, nextSibling } of records)
             {
+                // Rows that come with their list stand still, only one added to it later glides in.
+                for (const node of addedNodes)
+                {
+                    if (!(node instanceof HTMLElement))
+                        continue;
+
+                    for (const row of node.querySelectorAll<HTMLElement>('.ttrpg-glides'))
+                        row.dataset.still = '';
+
+                }
+
                 for (const node of removedNodes)
                 {
                     // Still on the page when React only moved it, as in a list put in a new order.
@@ -128,8 +139,8 @@ interface ShellProps
 {
     /** The tab title, without the app name, which is added after it. */
     title: string;
-    /** Where the house button goes: the sessions page by default, the portfolio from the sessions page itself. */
-    home?: string;
+    /** The sessions page itself, which has no house button, as that leads there. */
+    home?: boolean;
     children: ReactNode;
 }
 
@@ -140,7 +151,7 @@ interface ShellProps
  * cover over this one says so. The app is not linked from the portfolio and is private, so search
  * engines are kept out.
  */
-export function Shell({ title, home = '/tavrn', children }: ShellProps)
+export function Shell({ title, home = false, children }: ShellProps)
 {
     const root = useRef<HTMLDivElement>(null);
 
@@ -192,14 +203,11 @@ export function Shell({ title, home = '/tavrn', children }: ShellProps)
                 </div>
             )}
 
-            <Link
-                to={home}
-                className="ttrpg-home"
-                aria-label={home === '/' ? 'Back to the portfolio' : 'Back to the sessions'}
-                title={home === '/' ? 'Portfolio' : 'Sessions'}
-            >
-                <FontAwesomeIcon icon={faHouse} />
-            </Link>
+            {!home && (
+                <Link to="/tavrn" className="ttrpg-home" aria-label="Back to the sessions" title="Sessions">
+                    <FontAwesomeIcon icon={faHouse} />
+                </Link>
+            )}
 
             <ToastHost>{children}</ToastHost>
             <ConfirmHost />

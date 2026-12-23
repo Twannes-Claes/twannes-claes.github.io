@@ -1,4 +1,5 @@
-import { faBug, faLightbulb, faPaperPlane } from '@fortawesome/free-solid-svg-icons';
+import { faBug, faCheck, faLightbulb, faPaperPlane } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { FunctionArgs } from 'convex/server';
 import { useState } from 'react';
 
@@ -7,7 +8,8 @@ import type { api } from '../convex/_generated/api';
 import { fail, notify } from '../services/notify';
 
 import { Spinner } from './Feedback';
-import { RowLabel, SettingGroup, SettingRow } from './SettingGroup';
+import { Fold } from './Fold';
+import { SettingGroup, SettingRow } from './SettingGroup';
 import { useLook } from './useLook';
 
 /** A bug or an idea, with where it was sent from filled in here, see send in convex/feedback.ts. */
@@ -37,6 +39,8 @@ export function ReportForm({ onSend, as }: ReportFormProps)
     const [kind, setKind] = useState<ReportKind>('bug');
     const [text, setText] = useState('');
     const [busy, setBusy] = useState(false);
+    /** Said under the button until the next note is typed, as the toast is short and far from it. */
+    const [sent, setSent] = useState(false);
 
     const send = () =>
     {
@@ -47,6 +51,7 @@ export function ReportForm({ onSend, as }: ReportFormProps)
             .then(() =>
             {
                 setText('');
+                setSent(true);
                 notify(kind === 'bug' ? 'Bug sent. Thank you.' : 'Idea sent. Thank you.', 'done');
             })
             .catch(fail('It did not send. Try again.'))
@@ -78,12 +83,22 @@ export function ReportForm({ onSend, as }: ReportFormProps)
                 aria-label="Note"
                 placeholder={kind === 'bug' ? 'What went wrong?' : 'What would help?'}
                 value={text}
-                onChange={(event) => setText(event.target.value)}
+                onChange={(event) =>
+                {
+                    setText(event.target.value);
+                    setSent(false);
+                }}
             />
-            <button type="button" className="ttrpg-group__row ttrpg-group__row--action" disabled={busy || !text.trim()} onClick={send}>
-                <RowLabel label="Send" icon={faPaperPlane} hint="To the app's maker" />
-                {busy && <Spinner />}
+            <button type="button" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={busy || !text.trim()} onClick={send}>
+                {busy ? <Spinner /> : <FontAwesomeIcon icon={faPaperPlane} />}
+                {busy ? 'Sending' : 'Send'}
             </button>
+            <Fold open={sent}>
+                <p className="ttrpg-report__sent">
+                    <FontAwesomeIcon icon={faCheck} />
+                    Sent to the app&apos;s maker. Thank you.
+                </p>
+            </Fold>
         </>
     );
 }

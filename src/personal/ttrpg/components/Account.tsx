@@ -41,8 +41,9 @@ interface Slots
 {
     /** Not for a host, who adds the demo map as a session of their own, see SessionList.tsx. */
     demo: ReactNode;
-    /** Last, under Feedback: the changelog, the roadmap and the look. */
-    last: ReactNode;
+    look: ReactNode;
+    /** The changelog and the roadmap. */
+    updates: ReactNode;
 }
 
 /** Whose main menu the owner can see, by the role it goes with. */
@@ -66,24 +67,28 @@ function Part({ open, kept = false, children }: PartProps)
     return <Fold open={open}>{(open || kept) && children}</Fold>;
 }
 
-function Home({ demo, last }: Slots)
+function Home({ demo, look, updates }: Slots)
 {
     const { isLoading, isAuthenticated } = useConvexAuth();
     const { signOut } = useAuthActions();
-    const me = useQuery(api.hosts.me);
+    // Not asked before the sign-in is through, or its answer for nobody flashes the sign in card.
+    const me = useQuery(api.hosts.me, isAuthenticated ? {} : 'skip');
+    const canHost = me?.role === 'owner' || me?.role === 'host';
+    const characters = useQuery(api.characters.mine, me ? {} : 'skip');
+    const sessions = useQuery(api.sessions.list, canHost ? {} : 'skip');
+    /** Once the cards show they stay, also when a new host's sessions still load. */
+    const [shown, setShown] = useState(false);
+    const listed = Boolean(characters && (sessions || !canHost));
     const sendFeedback = useMutation(api.feedback.send);
     /** Whose menu the owner looks at. Only what shows: the server still knows them as the owner. */
     const [seenAs, setSeenAs] = useState<(typeof menus)[number]['role']>('owner');
 
-    if (isLoading || (isAuthenticated && me === undefined))
-    {
-        return (
-            <>
-                <Loading>Checking your account</Loading>
-                {last}
-            </>
-        );
-    }
+    if (listed && !shown)
+        setShown(true);
+
+    // Everything comes at once, so no card moves as another loads.
+    if (isLoading || (isAuthenticated && me === undefined) || (me && !listed && !shown))
+        return <Loading>Loading</Loading>;
 
     if (!me)
     {
@@ -91,7 +96,8 @@ function Home({ demo, last }: Slots)
             <>
                 <SignIn />
                 {demo}
-                {last}
+                {look}
+                {updates}
             </>
         );
     }
@@ -123,7 +129,6 @@ function Home({ demo, last }: Slots)
             <Part open={hosting} kept={kept}>
                 <SessionList />
             </Part>
-            <CharacterList />
             <Part open={role === 'guest'} kept={kept}>
                 <AskToHost />
             </Part>
@@ -138,18 +143,20 @@ function Home({ demo, last }: Slots)
             <Part open={!hosting} kept={kept}>
                 {demo}
             </Part>
+            <CharacterList />
+            {look}
+            <Card title="Feedback" folded>
+                <div className="ttrpg-group__card">
+                    <ReportForm onSend={sendFeedback} />
+                </div>
+            </Card>
+            {updates}
             <Part open={role === 'owner'} kept={kept}>
                 <Admin />
             </Part>
             <Part open={role === 'host'} kept={kept}>
                 <Storage />
             </Part>
-            <Card title="Feedback" folded>
-                <div className="ttrpg-group__card">
-                    <ReportForm onSend={sendFeedback} />
-                </div>
-            </Card>
-            {last}
         </>
     );
 }
@@ -174,7 +181,7 @@ function useUsed()
 {
     const usage = useQuery(api.pictures.usage);
 
-    return { usage, used: usage && `${fileSize(usage.propBytes + usage.otherBytes)} used` };
+    return { usage, used: usage && `${fileSize(usage.propBytes + usage.otherBytes)} used by all hosts` };
 }
 
 /** For a host: the whole plan's storage, shared by every host, with this host's props marked in it. */

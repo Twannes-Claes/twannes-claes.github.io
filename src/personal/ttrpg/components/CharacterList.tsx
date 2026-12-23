@@ -253,24 +253,22 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
     const companionsStep = (
         <div className="ttrpg-piece-form__companions">
             <p className="ttrpg-pop__hint">A pet, familiar or summon. Skip this if there is none.</p>
-            {companions.length > 0 && (
-                <ul className="ttrpg-piece-form__drafts">
-                    {companions.map(({ fields: companion, avatar, cutOut }, index) => (
-                        <li key={index} className="ttrpg-glides">
-                            <TokenFace name={companion.name} color={color} avatar={avatar} cutOut={cutOut} small />
-                            <span className="ttrpg-row__text">
-                                <span className="ttrpg-row__name">{companion.name}</span>
-                                <span className="ttrpg-row__detail">
-                                    HP {companion.maxHp} · AC {companion.ac}
-                                </span>
+            <ul className="ttrpg-piece-form__drafts">
+                {companions.map(({ fields: companion, avatar, cutOut }, index) => (
+                    <li key={index} className="ttrpg-glides">
+                        <TokenFace name={companion.name} color={color} avatar={avatar} cutOut={cutOut} small />
+                        <span className="ttrpg-row__text">
+                            <span className="ttrpg-row__name">{companion.name}</span>
+                            <span className="ttrpg-row__detail">
+                                HP {companion.maxHp} · AC {companion.ac}
                             </span>
-                            <button type="button" className="ttrpg-icon-button" aria-label={`Remove ${companion.name}`} onClick={() => setCompanions(companions.filter((_, other) => other !== index))}>
-                                <FontAwesomeIcon icon={faXmark} />
-                            </button>
-                        </li>
-                    ))}
-                </ul>
-            )}
+                        </span>
+                        <button type="button" className="ttrpg-icon-button" aria-label={`Remove ${companion.name}`} onClick={() => setCompanions(companions.filter((_, other) => other !== index))}>
+                            <FontAwesomeIcon icon={faXmark} />
+                        </button>
+                    </li>
+                ))}
+            </ul>
             <Swap
                 open={drafting}
                 instead={

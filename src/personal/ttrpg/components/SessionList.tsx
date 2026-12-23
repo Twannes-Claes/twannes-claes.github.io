@@ -154,8 +154,7 @@ export function SessionList()
     return (
         <>
             <Card title="Sessions">
-                {!sessions && <Loading>Loading your sessions</Loading>}
-                <SessionRows sessions={prepared} />
+                {sessions ? <SessionRows sessions={prepared} /> : <Loading>Loading your sessions</Loading>}
                 <Fold open={sessions !== undefined && prepared.length === 0}>
                     <p className="ttrpg-dashboard__note">No sessions yet.</p>
                 </Fold>

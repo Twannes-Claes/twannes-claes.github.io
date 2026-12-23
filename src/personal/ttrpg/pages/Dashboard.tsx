@@ -32,28 +32,28 @@ export default function Dashboard()
             </div>
         </Card>
     );
-    const last = (
-        <>
-            <Card title="Updates">
-                <div className="ttrpg-group__card">
-                    <Link to="/tavrn/changelog" className="ttrpg-group__row ttrpg-group__row--action">
-                        <RowLabel label="Changelog" icon={faScroll} hint="What changed with each update." />
-                    </Link>
-                    <Link to="/tavrn/roadmap" className="ttrpg-group__row ttrpg-group__row--action">
-                        <RowLabel label="Roadmap" icon={faRoute} hint="What is planned next." />
-                    </Link>
-                </div>
-            </Card>
-            <Card title="Look">
-                <div className="ttrpg-group__card">
-                    <LookSettings />
-                </div>
-            </Card>
-        </>
+    const look = (
+        <Card title="Look">
+            <div className="ttrpg-group__card">
+                <LookSettings />
+            </div>
+        </Card>
+    );
+    const updates = (
+        <Card title="Updates">
+            <div className="ttrpg-group__card">
+                <Link to="/tavrn/changelog" className="ttrpg-group__row ttrpg-group__row--action">
+                    <RowLabel label="Changelog" icon={faScroll} hint="What changed with each update." />
+                </Link>
+                <Link to="/tavrn/roadmap" className="ttrpg-group__row ttrpg-group__row--action">
+                    <RowLabel label="Roadmap" icon={faRoute} hint="What is planned next." />
+                </Link>
+            </div>
+        </Card>
     );
 
     return (
-        <Shell title="Sessions" home="/">
+        <Shell title="Sessions" home>
             <main className="ttrpg-dashboard">
                 <header className="ttrpg-dashboard__header">
                     <h1>
@@ -63,15 +63,15 @@ export default function Dashboard()
                     <p>Battle maps for the table.</p>
                 </header>
 
-                {/* The account places the two among its own cards. */}
-                {account ? (
-                    <account.Account demo={demo} last={last} />
-                ) : (
+                {/* The account places the cards among its own. Until it is there none show, or they would move. */}
+                {account && <account.Account demo={demo} look={look} updates={updates} />}
+                {!account && convexUrl && <Loading>Loading</Loading>}
+                {!convexUrl && (
                     <>
-                        {convexUrl ? <Loading>Loading</Loading> : <p className="ttrpg-dashboard__note">The backend is not set up yet, see README.md.</p>}
-                        {/* With a backend it waits for the account, as a host never sees it. */}
-                        {!convexUrl && demo}
-                        {last}
+                        <p className="ttrpg-dashboard__note">The backend is not set up yet, see README.md.</p>
+                        {demo}
+                        {look}
+                        {updates}
                     </>
                 )}
             </main>

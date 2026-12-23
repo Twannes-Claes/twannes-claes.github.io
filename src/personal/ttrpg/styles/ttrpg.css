@@ -138,6 +138,11 @@ html:has(.ttrpg[data-theme='light']) {
     cursor: var(--ttrpg-pointer);
 }
 
+/* Over the portfolio's own link colour, which follows its theme, not the app's. */
+:where(.ttrpg) :where(a) {
+    color: inherit;
+}
+
 /* Text fields keep the system I-beam, so the caret stays easy to place. */
 .ttrpg input:not([type='range'], [type='color'], [type='checkbox'], [type='radio'], [type='file']),
 .ttrpg textarea,
@@ -3791,6 +3796,10 @@ li:not(.ttrpg-row--open) .ttrpg-segment--confirm:not(:hover, :focus-visible),
     list-style: none;
 }
 
+.ttrpg-piece-form__drafts:empty {
+    display: none;
+}
+
 .ttrpg-piece-form__drafts li {
     display: flex;
     align-items: center;
@@ -4088,10 +4097,14 @@ li:not(.ttrpg-row--open) .ttrpg-segment--confirm:not(:hover, :focus-visible),
     }
 }
 
-/* A screen coming in: the main menu, a page waiting or asking, like joining and making a
-   character, and the editor's rail and map list. Each rises a beat after the one before; where
-   sibling-index() is missing they rise together. */
-.ttrpg-dashboard > *,
+/* The main menu fades in where it stands, as people come back to it all the time. */
+.ttrpg-dashboard > * {
+    animation: ttrpg-fade var(--ttrpg-swift) var(--ttrpg-ease);
+}
+
+/* A screen coming in: a page waiting or asking, like joining and making a character, and the
+   editor's rail and map list. Each rises a beat after the one before; where sibling-index() is
+   missing they rise together. */
 .ttrpg-placeholder > *,
 .ttrpg-rail,
 .ttrpg-scenarios {
@@ -4247,6 +4260,11 @@ details[open]::details-content {
 .ttrpg-card.ttrpg-leaving {
     animation: ttrpg-glide var(--ttrpg-swift) var(--ttrpg-ease-both);
     interpolate-size: allow-keywords;
+}
+
+/* It came with its list, see useLeaving in Shell.tsx. */
+.ttrpg-glides[data-still]:not(.ttrpg-leaving) {
+    animation: none;
 }
 
 /* The first row takes the space above the next one along, and the last one the list's own padding
@@ -4676,7 +4694,7 @@ details[open]::details-content {
     text-underline-offset: 4px;
 }
 
-/* The way back to the portfolio, in the top left corner of every page. It scrolls away with a long
+/* The way back to the sessions, in the top left corner of every other page. It scrolls away with a long
    one, or it covers the text on a phone. */
 .ttrpg-home {
     position: absolute;
@@ -4727,7 +4745,7 @@ details[open]::details-content {
     animation: ttrpg-fade var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
-/* Both pages have the house button, so it stays in sight. */
+/* The page after it most often has the house button too, so it stays in sight. */
 .ttrpg-opening ~ .ttrpg-home {
     z-index: 61;
 }
@@ -4791,7 +4809,12 @@ details[open]::details-content {
     gap: 1rem;
     width: min(36rem, 100%);
     margin-inline: auto;
-    padding: 96px 16px 48px;
+    padding: 48px 16px;
+}
+
+/* Clear of the house button, which the main menu itself has not. */
+.ttrpg-home ~ .ttrpg-dashboard {
+    padding-top: 96px;
 }
 
 /* Cut off only while it glides, or it would clip the shadows of the cards in it. */
@@ -5968,6 +5991,19 @@ button.ttrpg-row__main {
 .ttrpg-report__link:hover,
 .ttrpg-report__link:focus-visible {
     background: var(--ttrpg-pressed);
+}
+
+.ttrpg-report__sent {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding-block: 0.6rem;
+    font-size: 0.875rem;
+}
+
+.ttrpg-report__sent > svg {
+    color: var(--ttrpg-success);
 }
 
 .ttrpg-report--done {

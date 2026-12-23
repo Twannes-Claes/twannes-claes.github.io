@@ -481,7 +481,7 @@ html:has(.ttrpg[data-style='tavrn'][data-theme='light']) {
 
 /* On a phone the page starts right under the home button. */
 @media (width < 480px) {
-    .ttrpg-dashboard {
+    .ttrpg-home ~ .ttrpg-dashboard {
         padding-top: 76px;
     }
 
