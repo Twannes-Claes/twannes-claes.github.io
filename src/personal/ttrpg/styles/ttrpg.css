@@ -1288,11 +1288,17 @@ li:not(.ttrpg-row--open) .ttrpg-segment--confirm:not(:hover, :focus-visible),
     box-shadow:
         inset 0 0 0 1px var(--ttrpg-edge),
         inset 0 1px 3px rgb(0 0 0 / 0.25);
-    transition: background var(--ttrpg-swift) var(--ttrpg-ease);
+    transition:
+        background var(--ttrpg-swift) var(--ttrpg-ease),
+        filter var(--ttrpg-quick) var(--ttrpg-ease);
 }
 
-.ttrpg-group__row:hover > .ttrpg-switch {
+.ttrpg-group__row:hover:not([aria-checked='true']) > .ttrpg-switch {
     background: color-mix(in srgb, var(--ttrpg-ink) 18%, transparent);
+}
+
+.ttrpg-group__row[aria-checked='true']:enabled:hover > .ttrpg-switch {
+    filter: brightness(1.2);
 }
 
 .ttrpg-switch::after {

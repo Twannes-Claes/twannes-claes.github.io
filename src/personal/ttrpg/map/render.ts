@@ -1473,12 +1473,16 @@ function drawTurn(ctx: CanvasRenderingContext2D, token: Token, radius: number, t
     ctx.restore();
 }
 
-/** Where players appear: a dashed ring with a dot, in the accent colour. */
+/** Where players appear: a dashed ring with a dot, in the accent colour, clear of a token on it. */
 function drawSpawn(ctx: CanvasRenderingContext2D, at: Point, radius: number)
 {
+    const ring = radius * 1.2;
+    // Twelve dashes, so they close up evenly at any size.
+    const step = (ring * Math.PI * 2) / 12;
+
     ctx.beginPath();
-    ctx.arc(at.x, at.y, radius, 0, Math.PI * 2);
-    ctx.setLineDash([radius * 0.35, radius * 0.25]);
+    ctx.arc(at.x, at.y, ring, 0, Math.PI * 2);
+    ctx.setLineDash([step * 0.55, step * 0.45]);
     ctx.strokeStyle = highlight;
     ctx.lineWidth = radius * 0.12;
     ctx.stroke();

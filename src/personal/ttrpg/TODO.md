@@ -8,6 +8,5 @@ number: 116.
 
 ## Before prod
 
-**51. A clean database.** Before the first prod deploy, go through every table and file on dev
-and decide what moves over: no test sessions, test players, demo uploads, old feedback, expired
-sign-ins or files nothing points at. Prod starts with only what a real table needs.
+Nothing left to build. Prod starts on an empty database, nothing moves over from dev. The steps are
+under Going live in [README.md](README.md).
