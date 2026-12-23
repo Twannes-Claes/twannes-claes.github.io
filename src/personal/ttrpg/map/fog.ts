@@ -1,7 +1,7 @@
 import type { FogSettings, Mist, Point, Scenario, Wall } from '../types';
 
 import { defaultOutside, ground, ink, mix } from './colours.ts';
-import { inSight, insidePolygon, visibilityPolygon, type Segment } from './visibility.ts';
+import { inSight, visibilityPolygon, type Segment } from './visibility.ts';
 
 /*
  * The fog of war, see Fog of war in PLAN.md. Never seen is the colour around the map with smoke in
@@ -167,12 +167,31 @@ export function markSeen(explored: Explored, polygon: Point[], flag = 1): boolea
 
     for (let row = firstRow; row <= lastRow; row++)
     {
+        // Where the outline crosses this row, once for all its samples: a sample is inside with an
+        // odd number of crossings to its right, as in insidePolygon.
+        const y = (row + 0.5) * sample;
+        const crossings: number[] = [];
+
+        polygon.forEach((a, index) =>
+        {
+            const b = polygon.at(index - 1) ?? a;
+
+            if (a.y > y !== b.y > y)
+                crossings.push(((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x);
+
+        });
+        crossings.sort((first, second) => first - second);
+
+        let passed = 0;
+
         for (let column = firstColumn; column <= lastColumn; column++)
         {
             const index = row * columns + column;
-            const center = { x: (column + 0.5) * sample, y: (row + 0.5) * sample };
 
-            if (seen[index] !== flag && insidePolygon(center, polygon))
+            while (crossings[passed] <= (column + 0.5) * sample)
+                passed++;
+
+            if (seen[index] !== flag && (crossings.length - passed) % 2 === 1)
             {
                 seen[index] = flag;
                 changed = true;
@@ -543,9 +562,6 @@ function clockwise(polygon: Point[]): Point[]
  * The views are added up, so where all five reach it is fully lit and where only some do it is
  * partly, the soft edge of a shadow. The light blur that smooths the steps is cut off where the
  * furthest view ends, so it never crosses a wall.
- * ponytail: five sight polygons per player per fog change, each testing every wall against
- * every wall. Fine for the few hundred walls of a hand drawn map; for a huge import, cut the
- * lamp to three points, or sort the walls into a grid in map/visibility.ts.
  */
 function drawSight(
     layers: FogLayers,

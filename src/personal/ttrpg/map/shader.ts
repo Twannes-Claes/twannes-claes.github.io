@@ -33,12 +33,12 @@ function startProgram(gl: WebGL2RenderingContext, vertex: string, fragment: stri
  */
 export async function programOf(gl: WebGL2RenderingContext, vertex: string, fragment: string): Promise<WebGLProgram | null>
 {
+    // Asked for first, as asking waits for all the driver was given before, the whole shader too.
+    const parallel = gl.getExtension('KHR_parallel_shader_compile');
     const program = startProgram(gl, vertex, fragment);
 
     if (!program)
         return null;
-
-    const parallel = gl.getExtension('KHR_parallel_shader_compile');
 
     await until(() => gl.isContextLost() || !parallel || gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR));
 

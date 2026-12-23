@@ -10,6 +10,7 @@ import { drawFog, drawMists, type FogLayers, type FogLook } from './fog.ts';
 import { distance, lerp, type Area } from './geometry.ts';
 import { cellAt, cellCenter, cellCorners, hexRadius } from './grid.ts';
 import { healthState, stateOf } from './health.ts';
+import { drawKept } from './kept.ts';
 import { auraReach, cellsAcross, ridesOn } from './size.ts';
 
 /** The floor of a map without a picture, like the demo. */
@@ -759,6 +760,28 @@ function plate(left: number, top: number, width: number, height: number, corner:
  */
 export function drawHealth(ctx: CanvasRenderingContext2D, token: Lifted, radius: number, zoom: number, room: number)
 {
+    const { x, y, hp, maxHp, tempHp: temp, ac } = token;
+    const top = y + radius;
+
+    if (hp === undefined || maxHp === undefined)
+        return;
+
+    // At least as big as its numbers get, and how far its shadow reaches, which is in screen pixels.
+    const unit = Math.min(1 / zoom, room / 56);
+    const shade = (24 * unit) / ctx.getTransform().a;
+
+    drawKept(
+        ctx,
+        `${token.id} health`,
+        [x, top, room, hp, maxHp, temp, ac, paperTokens, accent, labelGround],
+        { left: x - room / 2 - 3 * unit - shade, top: top - shade, right: x + room / 2 + 3 * unit + shade, bottom: top + 42 * unit + shade },
+        (on) => paintHealth(on, token, radius, zoom, room),
+    );
+}
+
+/** The card itself, see drawHealth. */
+function paintHealth(ctx: CanvasRenderingContext2D, token: Lifted, radius: number, zoom: number, room: number)
+{
     if (token.hp === undefined || token.maxHp === undefined)
         return;
 
@@ -1074,6 +1097,63 @@ function drawToken(
     wounds: boolean,
 )
 {
+    const { x, y, color, name, cutOut, hiding, stuck, elevation, conditions } = token;
+    const lift = token.lift ?? 0;
+    const radius = base * (1 + lift * 0.06);
+
+    drawKept(
+        ctx,
+        token.id,
+        [x, y, base, lift, color, name, avatar, cutOut, hiding, stateOf(token), wounds, paperTokens, tokenEdge],
+        // The shadow reaches a third of it past the edge, a picture that sticks out up to three times.
+        { left: x - radius * (1.4 + lift), top: y - radius * (avatar ? 3 : 1.4 + lift), right: x + radius * (1.4 + lift), bottom: y + radius * (1.4 + lift) },
+        (on) => paintToken(on, token, base, avatar, wounds),
+    );
+
+    const inner = radius * (paperTokens ? 0.77 : 0.74);
+
+    drawMarks(ctx, token, inner, time, motion, wounds);
+
+    if (!hiding && !stuck && !elevation && !conditions?.length)
+        return;
+
+    // The elevation's shadow is in screen pixels, whatever the zoom.
+    const reach = radius * (1.5 + 0.4 / ctx.getTransform().a);
+
+    drawKept(
+        ctx,
+        `${token.id} signs`,
+        [x, y, base, lift, color, hiding, stuck, elevation, conditions, stateOf(token), accent],
+        { left: x - reach, top: y - reach, right: x + reach, bottom: y + reach },
+        (on) => paintSigns(on, token, base, inner, radius),
+    );
+}
+
+/** What sits on a token: hidden, stuck, its elevation and its conditions. */
+function paintSigns(ctx: CanvasRenderingContext2D, token: Lifted, base: number, inner: number, radius: number)
+{
+    if (token.hiding)
+        drawHidden(ctx, token, inner, radius, token.hiding);
+
+    if (token.stuck)
+        drawStuck(ctx, token, radius, token.stuck);
+
+    drawElevation(ctx, token, base);
+
+    // Every value over every badge, so the next badge down never covers one.
+    const badges = conditionBadges(token, base);
+
+    for (const badge of badges)
+        drawBadge(ctx, badge);
+
+    for (const badge of badges)
+        drawBadgeValue(ctx, badge);
+
+}
+
+/** The token itself, see drawToken, without what moves or sits on it. */
+function paintToken(ctx: CanvasRenderingContext2D, token: Lifted, base: number, avatar: HTMLImageElement | null, wounds: boolean)
+{
     // A walking token grows a touch and its shadow drops, as if picked up off the map.
     const lift = token.lift ?? 0;
     const radius = base * (1 + lift * 0.06);
@@ -1175,26 +1255,6 @@ function drawToken(
         ctx.drawImage(plain ? avatar : stained(token, avatar, out, wounds), middle - width / 2, top, width, height);
         ctx.restore();
     }
-
-    drawMarks(ctx, token, inner, time, motion, wounds);
-
-    if (token.hiding)
-        drawHidden(ctx, token, inner, radius, token.hiding);
-
-    if (token.stuck)
-        drawStuck(ctx, token, radius, token.stuck);
-
-    drawElevation(ctx, token, base);
-
-    // Every value over every badge, so the next badge down never covers one.
-    const badges = conditionBadges(token, base);
-
-    for (const badge of badges)
-        drawBadge(ctx, badge);
-
-    for (const badge of badges)
-        drawBadgeValue(ctx, badge);
-
 }
 
 /**

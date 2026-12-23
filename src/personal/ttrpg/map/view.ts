@@ -544,13 +544,31 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         return calm.matches ? aura : shown;
     };
 
+    /** Which tokens are stuck, see stuckAt, asked again only once one moves or the map changes. */
+    const stuck = new Map<string, { map: Scenario; at: string; is: boolean }>();
+
+    const isStuck = (map: Scenario, token: Token) =>
+    {
+        const last = stuck.get(token.id);
+        const at = `${token.x},${token.y},${token.size}`;
+
+        if (last?.map === map && last.at === at)
+            return last.is;
+
+        const is = stuckAt(map, token);
+
+        stuck.set(token.id, { map, at, is });
+
+        return is;
+    };
+
     /**
      * How far each token's stuck ring, see stuckAt in map/spawn.ts, and hidden look are in, and
      * its aura's size, so they fade rather than blink, as a token is dragged across a wall or one is hidden.
      * Reduced motion jumps.
      */
     const withRings = (map: Scenario, tokens: Lifted[], time: number): Lifted[] =>
-        tokens.map((token) => ({ ...token, stuck: ringAt(`${token.id} stuck`, stuckAt(map, token), time), hiding: ringAt(`${token.id} hidden`, isConcealed(token), time), aura: auraAt(token, time) }));
+        tokens.map((token) => ({ ...token, stuck: ringAt(`${token.id} stuck`, isStuck(map, token), time), hiding: ringAt(`${token.id} hidden`, isConcealed(token), time), aura: auraAt(token, time) }));
 
     /** Starts a token fading. One fading the other way turns round from where it is, no jump. */
     const startFade = (id: string, fadingIn: boolean, time: number, token?: Lifted) =>

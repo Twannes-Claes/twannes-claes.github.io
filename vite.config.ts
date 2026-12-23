@@ -23,6 +23,15 @@ function keepLatinFontPreloads(html: string): string
 }
 
 /**
+ * Drops the preloads of what only some visits need: Tavrn's 3D dice, which load once a tray opens,
+ * and the paper of its light theme.
+ */
+function dropRarePreloads(html: string): string
+{
+    return html.replace(/<link\b[^>]*\bhref="[^"]*(?:dice-box|paper-light)[^>]*>/g, '');
+}
+
+/**
  * The dev server on this laptop's network address, for the TTRPG QR code, so phones on the same
  * Wi-Fi reach it wherever the laptop is. A home network's 192.168 address wins over the virtual
  * adapters Windows adds. Read when the dev server starts, so moving networks needs a restart.
@@ -46,6 +55,6 @@ export default defineConfig(({ command }) => ({
         __JOIN_ORIGIN__: JSON.stringify(command === 'serve' ? lanOrigin() : null),
     },
     ssgOptions: {
-        onPageRendered: (_route, html) => keepLatinFontPreloads(html),
+        onPageRendered: (_route, html) => dropRarePreloads(keepLatinFontPreloads(html)),
     },
 }));

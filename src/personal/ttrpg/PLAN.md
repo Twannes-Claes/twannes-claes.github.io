@@ -41,7 +41,8 @@ Roll20's.
   the prerender.
 - Opening a session was slow because each step waited for the last: signed in, then the session,
   then the live queries. They now start together, and `preloadSession` in `src/routes.tsx` fetches
-  the Convex part beside the page. The dice and YouTube load only when used.
+  the Convex part beside the page. The dice and YouTube load only when used, and `vite.config.ts` drops the
+  preloads the prerender adds for them.
 
 ## Backend
 
@@ -581,8 +582,13 @@ where a walk rebuilds the fog 13 ms, inside 60 frames a second. `?debug` shows b
   does not freeze.
 - **No three.js for the map**, it is a 3D scene graph and none of it would be used. Only the dice
   load it.
-- If a device ever runs short, in this order: the fog and smoke in one shader, sight on the GPU for
-  maps with thousands of walls, where the sweep is O(walls²), then batched props.
+- **Shadows and cut edges are the dear part of a token**, not the paper of the panels. What stands
+  still goes through `drawKept` in `map/kept.ts`, as a picture taken once. It must name everything
+  its look depends on, and what moves by itself, like the drips, stays out of it. Only what is on
+  screen has one, of 4 MB at most, as phones cap the memory canvases take.
+- **A walk asks for every player's sight at each quarter cell**, so a wall only tests the rays that
+  go its way, and the sight of whoever stands still is kept.
+- If a device ever runs short, in this order: the fog and smoke in one shader, then batched props.
 
 ## Dropped
 

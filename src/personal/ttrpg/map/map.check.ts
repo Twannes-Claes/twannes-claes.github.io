@@ -466,6 +466,14 @@ const glass = { ...open, walls: [{ ...sideWall(0, 1000), blocksSight: false }] }
 
 assert.ok(insidePolygon({ x: 750, y: 500 }, visibilityPolygon(eye, sightSegments(glass))));
 
+// Looking left, where angles go round, works the same, and a second look is the same one.
+const gapWalls = sightSegments(gapped);
+const leftward = visibilityPolygon({ x: 750, y: 500 }, gapWalls);
+
+assert.ok(insidePolygon({ x: 250, y: 500 }, leftward));
+assert.ok(!insidePolygon({ x: 250, y: 100 }, leftward));
+assert.equal(visibilityPolygon({ x: 750, y: 500 }, gapWalls), leftward);
+
 // The server's line test agrees with the polygons the screens draw.
 for (const [scenario, polygon] of [
     [walled, sight],

@@ -8,11 +8,6 @@ number: 116.
 
 ## Before prod
 
-**104. A full speed check.** Before going live, measure the whole app on a phone and a laptop:
-loading, the menus, panels and the map at a table. Tavrn feels heavier than Modern, so find what in
-its look costs most and make it cheaper without changing how it looks. The paper and its edges
-are already images. Last before the clean database.
-
 **51. A clean database.** Before the first prod deploy, go through every table and file on dev
 and decide what moves over: no test sessions, test players, demo uploads, old feedback, expired
 sign-ins or files nothing points at. Prod starts with only what a real table needs.

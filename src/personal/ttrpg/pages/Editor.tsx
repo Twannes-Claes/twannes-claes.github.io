@@ -30,6 +30,8 @@ export default function Editor()
     const session = search.get('s');
     const demo = search.has('demo');
     const debug = search.has('debug');
+    // The prerendered page cannot see the address, so it waits, see Join.tsx.
+    const waiting = session || typeof window === 'undefined';
     const loaded = useModule(loadSession, !demo && Boolean(session && convexUrl));
 
     if (demo)
@@ -54,8 +56,8 @@ export default function Editor()
     return (
         <Shell title="Editor">
             <main className="ttrpg-placeholder ttrpg-placeholder--still">
-                {session ? <Loading>Opening the session</Loading> : <p>No session picked.</p>}
-                {!session && (
+                {waiting ? <Loading>Opening the session</Loading> : <p>No session picked.</p>}
+                {!waiting && (
                     <p>
                         <Link to="/tavrn" className="ttrpg-link">
                             Your sessions

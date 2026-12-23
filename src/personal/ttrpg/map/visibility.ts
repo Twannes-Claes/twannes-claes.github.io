@@ -53,15 +53,47 @@ function rayHit(origin: Point, dx: number, dy: number, { a, b }: Segment): numbe
     return along >= 0 && onWall >= 0 && onWall <= 1 ? along : Infinity;
 }
 
+/** The angles a segment spans seen from origin, with a hair to spare either side. */
+function spanOf(origin: Point, { a, b }: Segment): [number, number]
+{
+    const from = Math.atan2(a.y - origin.y, a.x - origin.x);
+    const across = Math.atan2(b.y - origin.y, b.x - origin.x) - from;
+    const turn = across > Math.PI ? across - 2 * Math.PI : across < -Math.PI ? across + 2 * Math.PI : across;
+
+    // Standing on the wall or on an end of it, there is no telling which way it goes.
+    if (Math.abs(turn) > Math.PI - 0.001 || [a, b].some((end) => end.x === origin.x && end.y === origin.y))
+        return [-Infinity, Infinity];
+
+    return [Math.min(from, from + turn) - glance, Math.max(from, from + turn) + glance];
+}
+
+/** The index of the first of the sorted angles that is not below one. */
+function firstFrom(angles: number[], angle: number): number
+{
+    let low = 0;
+    let high = angles.length;
+
+    while (low < high)
+    {
+        const middle = (low + high) >> 1;
+
+        if (angles[middle] < angle)
+            low = middle + 1;
+        else
+            high = middle;
+
+    }
+
+    return low;
+}
+
 /**
  * What can be seen from origin: a polygon, found by casting a ray at the end of every wall and a
  * hair either side of it, after Red Blob Games' 2D visibility article. The rays either side
  * slip past a wall's end to whatever lies behind it, which gives the shadow its edge.
  */
-export function visibilityPolygon(origin: Point, segments: Segment[]): Point[]
+function sightFrom(origin: Point, segments: Segment[]): Point[]
 {
-    // ponytail: every ray tests every wall, O(walls²). Fine for a few hundred walls; past that,
-    // sort the walls into a coarse grid and only test the ones along each ray.
     const angles: number[] = [];
     // Joined walls share their ends, and one set of rays per corner is enough.
     const corners = new Set<string>();
@@ -85,23 +117,53 @@ export function visibilityPolygon(origin: Point, segments: Segment[]): Point[]
 
     angles.sort((first, second) => first - second);
 
-    const polygon: Point[] = [];
+    const rays = angles.map((angle) => ({ dx: Math.cos(angle), dy: Math.sin(angle), nearest: Infinity }));
 
-    for (const angle of angles)
+    // Each wall only tests the rays that go its way, or a map of a few hundred walls froze a phone.
+    for (const segment of segments)
     {
-        const dx = Math.cos(angle);
-        const dy = Math.sin(angle);
-        let nearest = Infinity;
+        const [start, end] = spanOf(origin, segment);
 
-        for (const segment of segments)
-            nearest = Math.min(nearest, rayHit(origin, dx, dy, segment));
+        // Angles go round, so a wall across the left side has rays at both ends of the list.
+        for (const turn of [-2 * Math.PI, 0, 2 * Math.PI])
+        {
+            for (let index = firstFrom(angles, start + turn); index < angles.length && angles[index] <= end + turn; index++)
+            {
+                const ray = rays[index];
 
-        if (nearest !== Infinity)
-            polygon.push({ x: origin.x + dx * nearest, y: origin.y + dy * nearest });
-
+                ray.nearest = Math.min(ray.nearest, rayHit(origin, ray.dx, ray.dy, segment));
+            }
+        }
     }
 
-    return polygon;
+    return rays
+        .filter((ray) => ray.nearest !== Infinity)
+        .map(({ dx, dy, nearest }) => ({ x: origin.x + dx * nearest, y: origin.y + dy * nearest }));
+}
+
+/** What was seen from where, for each set of walls, latest used last. */
+const views = new WeakMap<Segment[], Map<string, Point[]>>();
+/** A big party with its lamps, see drawSight in map/fog.ts, and where they walked last. */
+const mostViews = 100;
+
+/**
+ * What can be seen from origin, see sightFrom. Kept for a while: the fog asks for every player at
+ * each step one of them takes, and the others stand still. Read only, as it is shared.
+ */
+export function visibilityPolygon(origin: Point, segments: Segment[]): Point[]
+{
+    const from = views.get(segments) ?? new Map<string, Point[]>();
+    const key = `${origin.x},${origin.y}`;
+    const view = from.get(key) ?? sightFrom(origin, segments);
+
+    views.set(segments, from);
+    from.delete(key);
+    from.set(key, view);
+
+    if (from.size > mostViews)
+        from.delete(from.keys().next().value as string);
+
+    return view;
 }
 
 /** Whether a point lies inside a polygon, by counting how many edges a ray to the right crosses. */
