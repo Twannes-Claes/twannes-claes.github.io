@@ -39,6 +39,14 @@ export const whereValidator = v.object({
 /** What a ruler or area is, see Mark in types.ts. */
 export const markKindValidator = v.union(v.literal('ruler'), v.literal('line'), v.literal('area'), v.literal('cone'));
 
+/** A spell effect in the shape of a ruler, see Spell in types.ts. */
+export const spellFields = {
+    kind: markKindValidator,
+    from: v.object({ x: v.number(), y: v.number() }),
+    to: v.object({ x: v.number(), y: v.number() }),
+    element: v.union(v.literal('fire'), v.literal('frost'), v.literal('lightning'), v.literal('acid'), v.literal('radiant')),
+};
+
 /** The game a session is played in, see GameSystem in types.ts. */
 export const systemValidator = v.union(v.literal('5e'), v.literal('pf2e'), v.literal('other'));
 
@@ -222,6 +230,17 @@ export const scenarioValidator = v.object({
  * The tables. The users and sign-in tables come from Convex Auth. A host row is the
  * permission to make sessions; the owner, set with OWNER_ID, is always one, see access.ts.
  */
+/** What the GM sets for the whole table, see TableSettings in types.ts. content/tableSettings.ts fills in what is missing. */
+export const tableSettingsValidator = v.object({
+    fogLook: v.optional(fogSettingsValidator),
+    blood: v.optional(bloodSettingsValidator),
+    secretSaves: v.optional(v.boolean()),
+    system: v.optional(systemValidator),
+    upNext: v.optional(v.boolean()),
+    gmColor: v.optional(v.string()),
+    privateWhispers: v.optional(v.boolean()),
+});
+
 export default defineSchema({
     ...authTables,
     hosts: defineTable({ userId: v.id('users'), approvedAt: v.number() }).index('by_userId', [
@@ -255,24 +274,11 @@ export default defineSchema({
         mapOnly: v.optional(v.boolean()),
         /** Players the host removed, who cannot join again until the table opens again. */
         kicked: v.optional(v.array(v.id('users'))),
-        /** How the fog looks on every screen. Missing is the look in map/fog.ts. */
-        fogLook: v.optional(fogSettingsValidator),
-        /** Which blood every screen shows, see BloodSettings in types.ts. Missing shows it all. */
-        blood: v.optional(bloodSettingsValidator),
-        /** Death saves only the host sees, kept off the players' screens, see isSave. */
-        secretSaves: v.optional(v.boolean()),
-        /** The game it is played in. Missing is 5e. */
-        system: v.optional(systemValidator),
-        /** Whoever comes after the current turn hears so, see Initiative in PLAN.md. */
-        upNext: v.optional(v.boolean()),
-        /** The GM's colour on every screen: their chat, pings, rulers and lines. Missing is the app's purple. */
-        gmColor: v.optional(v.string()),
-        /** Players' whispers to each other stay between them, the GM does not see them. */
-        privateWhispers: v.optional(v.boolean()),
+        ...tableSettingsValidator.fields,
     }).index('by_ownerId', ['ownerId']),
     /**
      * What changes often while a session is played, one row each, kept off the session document
-     * that every query at the table reads, see stateOf in play.ts.
+     * that every query at the table reads, see stateOf in table.ts.
      */
     tableState: defineTable({
         sessionId: v.id('sessions'),
@@ -309,7 +315,7 @@ export default defineSchema({
     }).index('by_sessionId_and_scenarioId', ['sessionId', 'scenarioId']),
     /**
      * The last ping of a session, one row each: a spot on the map being played that flashes on
-     * every screen, see ping in convex/play.ts. Its own table, as it changes often.
+     * every screen, see ping in convex/passing.ts. Its own table, as it changes often.
      */
     pings: defineTable({
         sessionId: v.id('sessions'),
@@ -324,7 +330,7 @@ export default defineSchema({
     }).index('by_sessionId', ['sessionId']),
     /**
      * The last spell effect of a session, one row each, played in a ruler's shape on every
-     * screen, see cast in convex/play.ts. Its own table, like pings.
+     * screen, see cast in convex/passing.ts. Its own table, like pings.
      */
     casts: defineTable({
         sessionId: v.id('sessions'),
@@ -363,7 +369,7 @@ export default defineSchema({
         sessionId: v.id('sessions'),
         /** Who hit: the player's token, or GM. */
         by: v.string(),
-        /** Their ring colour, or the GM colour, see gmColorOf in play.ts. */
+        /** Their ring colour, or the GM colour, see gmColorOf in table.ts. */
         color: v.optional(v.string()),
         kind: v.union(v.literal('attack'), v.literal('heal')),
         amount: v.number(),
@@ -404,7 +410,7 @@ export default defineSchema({
     }).index('by_sessionId_and_scenarioId', ['sessionId', 'scenarioId']),
     /**
      * A player's path while it is drawn and until it is walked or dropped, one row per token, so
-     * every other screen shows it live, see drafts in convex/play.ts. Its own table, as it
+     * every other screen shows it live, see drafts in convex/passing.ts. Its own table, as it
      * changes with every cell.
      */
     drafts: defineTable({

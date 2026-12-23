@@ -12,9 +12,11 @@ import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/s
 import { requireUser } from './access';
 import { dropCompanion } from './characters';
 import { limit } from './limits';
-import { dropDraftOf, dropToken, joinFight, ownToken, requireTurn, scenarioOf, sessionOf, showLook, tokenOf } from './play';
+import { dropDraftOf } from './passing';
+import { dropToken, joinFight, showLook, tokenOf } from './play';
 import { cutOutValidator, sizeValidator } from './schema';
 import { refreshSight, tokensOn } from './sight';
+import { ownToken, requireTurn, scenarioOf, sessionOf } from './table';
 
 /*
  * A player's summons and companions, see "Summons and companions" in PLAN.md: tokens of kind player

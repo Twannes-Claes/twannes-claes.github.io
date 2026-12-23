@@ -91,6 +91,9 @@ into the shared piece, not beside it.
   `--ttrpg-lift`, `--ttrpg-pop` and the shared keyframes in `styles/ttrpg.css`.
 - **Remembering:** `useStored` in `components/useStored.ts`, for state the browser keeps, like a
   folded card or paused music.
+- **Picking targets:** `useTargets` in `components/useTargets.ts`, for the GM and players alike.
+- **Table settings:** a new one goes in `TableSettings` in `types.ts`, its validator in
+  `convex/schema.ts`, its default in `content/tableSettings.ts` and its row in `components/TableRules.tsx`.
 - **Lazy modules:** `useModule` in `components/useModule.ts`.
 
 ## Code

@@ -186,11 +186,25 @@ describe('sight', () =>
         expect(await turnOf(imp)).toBe('enemy');
     });
 
+    test('the table settings: only the ones given change, checked, and only by the GM', async () =>
+    {
+        const { aliceAs, gmAs, sessionId } = await table();
+        const settings = async () => (await gmAs.query(api.play.status, { sessionId: sessionId as string }))?.settings;
+
+        await gmAs.mutation(api.play.setSettings, { sessionId, change: { secretSaves: true } });
+        await gmAs.mutation(api.play.setSettings, { sessionId, change: { fogLook: { fade: 9000, softness: -1, memory: 0.5, haze: 0.5, smoke: 2 } } });
+        await gmAs.mutation(api.play.setSettings, { sessionId, change: { system: 'pf2e' } });
+
+        expect(await settings()).toMatchObject({ secretSaves: true, system: 'pf2e', upNext: false, fogLook: { fade: 3000, softness: 0, memory: 0.5, haze: 0.5, smoke: 1 } });
+        await expect(gmAs.mutation(api.play.setSettings, { sessionId, change: { gmColor: 'url(x)' } })).rejects.toThrow(/not a colour/);
+        await expect(aliceAs.mutation(api.play.setSettings, { sessionId, change: { upNext: true } })).rejects.toThrow(/Only hosts/);
+    });
+
     test('Up next tells a player their turn is coming', async () =>
     {
         const { aliceAs, bobAs, gmAs, sessionId, aliceToken, bobToken } = await table();
 
-        await gmAs.mutation(api.play.setUpNext, { sessionId, upNext: true });
+        await gmAs.mutation(api.play.setSettings, { sessionId, change: { upNext: true } });
         await gmAs.mutation(api.play.setInitiative, { sessionId, initiative: { begun: true, round: 1, order: [{ tokenId: aliceToken, roll: 12 }, { tokenId: bobToken, roll: 8 }], turn: aliceToken } });
 
         expect((await bobAs.query(api.play.status, { sessionId: sessionId as string }))?.fight?.upNext).toBe(true);
@@ -266,13 +280,13 @@ describe('invisible', () =>
         const here = { x: at?.x ?? 0, y: at?.y ?? 0 };
 
         await aliceAs.mutation(api.play.setConditions, { tokenId: aliceToken, conditions: invisible });
-        await aliceAs.mutation(api.play.draw, { tokenId: aliceToken, points: [here, { x: here.x + 50, y: here.y }], feet: 5 });
-        await aliceAs.mutation(api.play.mark, { sessionId, mark: { kind: 'ruler', from: here, to: { x: here.x, y: here.y + 200 } } });
-        expect(await bobAs.query(api.play.drafts, { sessionId })).toEqual([]);
-        expect(await gmAs.query(api.play.drafts, { sessionId, asPlayer: true })).toEqual([]);
-        expect(await gmAs.query(api.play.drafts, { sessionId })).toHaveLength(1);
-        expect(await bobAs.query(api.play.marks, { sessionId })).toEqual([]);
-        expect(await gmAs.query(api.play.marks, { sessionId })).toHaveLength(1);
+        await aliceAs.mutation(api.passing.draw, { tokenId: aliceToken, points: [here, { x: here.x + 50, y: here.y }], feet: 5 });
+        await aliceAs.mutation(api.passing.mark, { sessionId, mark: { kind: 'ruler', from: here, to: { x: here.x, y: here.y + 200 } } });
+        expect(await bobAs.query(api.passing.drafts, { sessionId })).toEqual([]);
+        expect(await gmAs.query(api.passing.drafts, { sessionId, asPlayer: true })).toEqual([]);
+        expect(await gmAs.query(api.passing.drafts, { sessionId })).toHaveLength(1);
+        expect(await bobAs.query(api.passing.marks, { sessionId })).toEqual([]);
+        expect(await gmAs.query(api.passing.marks, { sessionId })).toHaveLength(1);
 
         const fight = (turn: Id<'tokens'>) => ({ begun: true, round: 1, order: [{ tokenId: aliceToken, roll: 12 }, { tokenId: bobToken, roll: 8 }], turn });
         const turnFor = async (as: Table['aliceAs']) => (await as.query(api.play.status, { sessionId: sessionId as string }))?.fight?.turn;
@@ -299,12 +313,12 @@ describe('effects', () =>
         const { t, aliceAs, gmAs, sessionId, aliceToken } = await table();
         const spell = { kind: 'area' as const, from: { x: 275, y: 125 }, to: { x: 275, y: 225 }, element: 'radiant' as const };
         const seen = async () => ({
-            pings: await aliceAs.query(api.play.ping, { sessionId }),
+            pings: await aliceAs.query(api.passing.ping, { sessionId }),
             hits: await aliceAs.query(api.play.lastHit, { sessionId }),
-            casts: await aliceAs.query(api.play.spell, { sessionId }),
+            casts: await aliceAs.query(api.passing.spell, { sessionId }),
         });
 
-        await gmAs.mutation(api.play.sendPing, { sessionId, x: 125, y: 125 });
+        await gmAs.mutation(api.passing.sendPing, { sessionId, x: 125, y: 125 });
         await gmAs.mutation(api.play.hit, { sessionId, tokenIds: [aliceToken], kind: 'heal', amount: 1, spell });
 
         const planned = await t.run((ctx) => ctx.db.system.query('_scheduled_functions').collect());
@@ -315,9 +329,9 @@ describe('effects', () =>
         {
             const at = (await seen())[table]?.at ?? 0;
 
-            await t.mutation(internal.play.dropEffect, { table, sessionId, at: at - 1 });
+            await t.mutation(internal.passing.dropEffect, { table, sessionId, at: at - 1 });
             expect((await seen())[table]).not.toBeNull();
-            await t.mutation(internal.play.dropEffect, { table, sessionId, at });
+            await t.mutation(internal.passing.dropEffect, { table, sessionId, at });
             expect((await seen())[table]).toBeNull();
         }
 
@@ -530,7 +544,7 @@ describe('hits', () =>
         await aliceAs.mutation(api.play.hit, { sessionId, tokenIds: [bobToken], kind: 'heal', amount: 3, spell });
 
         expect((await tokenAt(bobToken))?.hp).toBe(18);
-        expect(await bobAs.query(api.play.spell, { sessionId })).not.toBeNull();
+        expect(await bobAs.query(api.passing.spell, { sessionId })).not.toBeNull();
     });
 
     test('in a fight a player hits what they see, never what is hidden or behind the wall', async () =>
@@ -649,17 +663,17 @@ describe('rulers and spells', () =>
         const { aliceAs, gmAs, sessionId } = await table();
 
         // From the hidden Imp.
-        await gmAs.mutation(api.play.mark, { sessionId, mark: from(325) });
-        expect(await aliceAs.query(api.play.marks, { sessionId })).toEqual([]);
-        expect(await gmAs.query(api.play.marks, { sessionId, asPlayer: true })).toEqual([]);
+        await gmAs.mutation(api.passing.mark, { sessionId, mark: from(325) });
+        expect(await aliceAs.query(api.passing.marks, { sessionId })).toEqual([]);
+        expect(await gmAs.query(api.passing.marks, { sessionId, asPlayer: true })).toEqual([]);
 
         // To the Ogre behind the wall.
-        await gmAs.mutation(api.play.mark, { sessionId, mark: { kind: 'ruler', from: { x: 125, y: 300 }, to: { x: 775, y: 125 } } });
-        expect(await aliceAs.query(api.play.marks, { sessionId })).toEqual([]);
+        await gmAs.mutation(api.passing.mark, { sessionId, mark: { kind: 'ruler', from: { x: 125, y: 300 }, to: { x: 775, y: 125 } } });
+        expect(await aliceAs.query(api.passing.marks, { sessionId })).toEqual([]);
 
         // From the Goblin in plain sight.
-        await gmAs.mutation(api.play.mark, { sessionId, mark: from(275) });
-        expect(await aliceAs.query(api.play.marks, { sessionId })).toHaveLength(1);
+        await gmAs.mutation(api.passing.mark, { sessionId, mark: from(275) });
+        expect(await aliceAs.query(api.passing.marks, { sessionId })).toHaveLength(1);
     });
 
     test('a GM spell cast from a hidden monster plays only on GM screens', async () =>
@@ -667,13 +681,13 @@ describe('rulers and spells', () =>
         const { aliceAs, gmAs, sessionId } = await table();
         const spell = { sessionId, kind: 'cone' as const, from: { x: 325, y: 125 }, to: { x: 125, y: 125 }, element: 'fire' as const };
 
-        await gmAs.mutation(api.play.cast, spell);
-        expect(await aliceAs.query(api.play.spell, { sessionId })).toBeNull();
-        expect(await gmAs.query(api.play.spell, { sessionId, asPlayer: true })).toBeNull();
-        expect(await gmAs.query(api.play.spell, { sessionId })).not.toBeNull();
+        await gmAs.mutation(api.passing.cast, spell);
+        expect(await aliceAs.query(api.passing.spell, { sessionId })).toBeNull();
+        expect(await gmAs.query(api.passing.spell, { sessionId, asPlayer: true })).toBeNull();
+        expect(await gmAs.query(api.passing.spell, { sessionId })).not.toBeNull();
 
-        await gmAs.mutation(api.play.cast, { ...spell, from: { x: 275, y: 125 } });
-        expect(await aliceAs.query(api.play.spell, { sessionId })).not.toBeNull();
+        await gmAs.mutation(api.passing.cast, { ...spell, from: { x: 275, y: 125 } });
+        expect(await aliceAs.query(api.passing.spell, { sessionId })).not.toBeNull();
     });
 
     test('a spell with a hit that kills a hidden monster stays on GM screens', async () =>
@@ -683,11 +697,11 @@ describe('rulers and spells', () =>
         const blast = { sessionId, kind: 'attack' as const, amount: 99, spell };
 
         await gmAs.mutation(api.play.hit, { ...blast, tokenIds: [imp] });
-        expect(await aliceAs.query(api.play.spell, { sessionId })).toBeNull();
-        expect(await gmAs.query(api.play.spell, { sessionId })).not.toBeNull();
+        expect(await aliceAs.query(api.passing.spell, { sessionId })).toBeNull();
+        expect(await gmAs.query(api.passing.spell, { sessionId })).not.toBeNull();
 
         await gmAs.mutation(api.play.hit, { ...blast, tokenIds: [goblin], spell: { ...spell, from: { x: 275, y: 125 } } });
-        expect(await aliceAs.query(api.play.spell, { sessionId })).not.toBeNull();
+        expect(await aliceAs.query(api.passing.spell, { sessionId })).not.toBeNull();
     });
 
     test('a refused hit plays no spell', async () =>
@@ -697,15 +711,15 @@ describe('rulers and spells', () =>
 
         await gmAs.mutation(api.play.freeze, { sessionId, frozen: true });
         await expect(aliceAs.mutation(api.play.hit, { sessionId, tokenIds: [goblin], kind: 'attack', amount: 5, spell })).rejects.toThrow();
-        expect(await gmAs.query(api.play.spell, { sessionId })).toBeNull();
+        expect(await gmAs.query(api.passing.spell, { sessionId })).toBeNull();
     });
 
     test('a player\'s ruler is shared as before', async () =>
     {
         const { aliceAs, bobAs, sessionId } = await table();
 
-        await aliceAs.mutation(api.play.mark, { sessionId, mark: from(325) });
-        expect(await bobAs.query(api.play.marks, { sessionId })).toHaveLength(1);
+        await aliceAs.mutation(api.passing.mark, { sessionId, mark: from(325) });
+        expect(await bobAs.query(api.passing.marks, { sessionId })).toHaveLength(1);
     });
 });
 
@@ -1148,7 +1162,7 @@ describe('deleting a session', () =>
         const { storageId } = (await response.json()) as { storageId: Id<'_storage'> };
 
         await aliceAs.mutation(api.chat.send, { sessionId, text: '', storageId });
-        await aliceAs.mutation(api.play.mark, { sessionId, mark: { kind: 'ruler', from: { x: 125, y: 125 }, to: { x: 225, y: 125 } } });
+        await aliceAs.mutation(api.passing.mark, { sessionId, mark: { kind: 'ruler', from: { x: 125, y: 125 }, to: { x: 225, y: 125 } } });
         await gmAs.mutation(api.play.readNote, { sessionId, noteId: 'trap' });
         await gmAs.mutation(api.sessions.remove, { sessionId });
 
@@ -1376,18 +1390,18 @@ describe('calling everyone', () =>
     test('the GM\'s call goes through right after a ping, a player\'s is refused', async () =>
     {
         const { gmAs, aliceAs, strangerAs, sessionId } = await table();
-        const heard = () => aliceAs.query(api.play.ping, { sessionId });
+        const heard = () => aliceAs.query(api.passing.ping, { sessionId });
 
-        await gmAs.mutation(api.play.sendPing, { sessionId, x: 100, y: 100 });
-        await gmAs.mutation(api.play.sendPing, { sessionId, x: 200, y: 100 });
+        await gmAs.mutation(api.passing.sendPing, { sessionId, x: 100, y: 100 });
+        await gmAs.mutation(api.passing.sendPing, { sessionId, x: 200, y: 100 });
         expect(await heard()).toMatchObject({ x: 100, y: 100 });
         expect((await heard())?.call).toBeUndefined();
 
-        await gmAs.mutation(api.play.sendPing, { sessionId, x: 300, y: 100, call: true });
+        await gmAs.mutation(api.passing.sendPing, { sessionId, x: 300, y: 100, call: true });
         expect(await heard()).toMatchObject({ x: 300, y: 100, call: true });
 
-        await expect(aliceAs.mutation(api.play.sendPing, { sessionId, x: 50, y: 50, call: true })).rejects.toThrow(/Only the GM/);
-        await expect(strangerAs.mutation(api.play.sendPing, { sessionId, x: 50, y: 50, call: true })).rejects.toThrow(/Join the session/);
+        await expect(aliceAs.mutation(api.passing.sendPing, { sessionId, x: 50, y: 50, call: true })).rejects.toThrow(/Only the GM/);
+        await expect(strangerAs.mutation(api.passing.sendPing, { sessionId, x: 50, y: 50, call: true })).rejects.toThrow(/Join the session/);
         expect(await heard()).toMatchObject({ x: 300, y: 100 });
     });
 });
@@ -2078,10 +2092,10 @@ describe('joining again after Continue', () =>
 
         expect(await aliceAs.query(api.play.status, { sessionId: sessionId as string })).toMatchObject({ live: true, mine: null, characterId: null, playerCheck: null });
 
-        for (const query of [api.play.tokens, api.play.scenario, api.play.fog, api.play.ping, api.play.spell, api.play.lastHit, api.loot.list])
+        for (const query of [api.play.tokens, api.play.scenario, api.play.fog, api.passing.ping, api.passing.spell, api.play.lastHit, api.loot.list])
             expect(await aliceAs.query(query, at)).toBeNull();
 
-        for (const query of [api.play.decals, api.play.drafts, api.play.marks, api.play.drawings, api.chat.list, api.chat.people, api.dice.list, api.summons.mine])
+        for (const query of [api.play.decals, api.passing.drafts, api.passing.marks, api.passing.drawings, api.chat.list, api.chat.people, api.dice.list, api.summons.mine])
             expect(await aliceAs.query(query, at)).toEqual([]);
 
         const before = await tokenAt(aliceToken);
@@ -2094,10 +2108,10 @@ describe('joining again after Continue', () =>
             () => aliceAs.mutation(api.play.setSize, { tokenId: aliceToken, size: 'large' }),
             () => aliceAs.mutation(api.play.setLook, { ...at, name: 'Eve', color: '#000000', size: 'medium' }),
             () => aliceAs.mutation(api.play.hit, { ...at, tokenIds: [goblin], kind: 'heal', amount: 5 }),
-            () => aliceAs.mutation(api.play.cast, { ...at, kind: 'area', from: point, to: point, element: 'fire' }),
-            () => aliceAs.mutation(api.play.sendPing, { ...at, ...point }),
+            () => aliceAs.mutation(api.passing.cast, { ...at, kind: 'area', from: point, to: point, element: 'fire' }),
+            () => aliceAs.mutation(api.passing.sendPing, { ...at, ...point }),
             () => aliceAs.mutation(api.play.rest, at),
-            () => aliceAs.mutation(api.play.drawLine, { ...at, key: 'line', points: [point], pen: { width: 4 } }),
+            () => aliceAs.mutation(api.passing.drawLine, { ...at, key: 'line', points: [point], pen: { width: 4 } }),
             () => aliceAs.mutation(api.play.rollInitiative, { ...at, roll: 10 }),
             () => aliceAs.mutation(api.play.rollCheck, { ...at, roll: 10 }),
             () => aliceAs.mutation(api.dice.roll, { ...at, sides: 20, count: 1, modifier: 0 }),
@@ -2114,11 +2128,11 @@ describe('joining again after Continue', () =>
             await expect(attempt()).rejects.toThrow();
 
         // These say nothing, and do nothing.
-        await aliceAs.mutation(api.play.mark, { ...at, mark: { kind: 'line', from: point, to: point } });
+        await aliceAs.mutation(api.passing.mark, { ...at, mark: { kind: 'line', from: point, to: point } });
         await aliceAs.mutation(api.play.endTurn, at);
         await aliceAs.mutation(api.play.leave, at);
 
-        expect(await gmAs.query(api.play.marks, at)).toEqual([]);
+        expect(await gmAs.query(api.passing.marks, at)).toEqual([]);
         expect(await t.mutation(internal.chat.allowPicture, { ...at, userId: alice })).toBe('not joined');
         expect(await tokenAt(aliceToken)).toEqual(before);
     });

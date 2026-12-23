@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import type { ChatMessage, Decal, DiceRoll, Drawing, FogSettings, GameSystem, GroupCheck, Initiative, Live, LoggedHit, Loot, Ping, Point, Preset, Scenario, SharedHit, Sound, Spell, Token, Track } from '../types';
+import type { ChatMessage, Decal, DiceRoll, Drawing, GroupCheck, Initiative, Live, LoggedHit, Loot, Ping, Point, Preset, Scenario, SharedHit, Sound, Spell, Token, Track } from '../types';
 
 import { cleanConditions } from '../content/conditions';
 import { byName, listName, tokenName } from '../content/limits';
@@ -8,10 +8,10 @@ import { changedLoot } from '../content/loot';
 import { videoId } from '../content/music';
 import { demoTokens } from '../content/scenarios';
 import { demoOgrePreset } from '../content/statBlocks';
-import { defaultAccent, ringColours } from '../map/colours';
+import { tableSettings } from '../content/tableSettings';
+import { ringColours } from '../map/colours';
 import { rollDice } from '../map/dice';
-import { defaultFogSettings } from '../map/fog';
-import { cleanStats, conditionsAt, defaultBlood, downedPool, hitOn, restedOn, undoneOn, type HitStats } from '../map/health';
+import { cleanStats, conditionsAt, downedPool, hitOn, restedOn, undoneOn, type HitStats } from '../map/health';
 import { monsterFrom } from '../map/presets';
 import { cleanAura } from '../map/size';
 import { regridSpots, resizedSpot, spawnSpots } from '../map/spawn';
@@ -92,20 +92,13 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
     const [loot, setLoot] = useState<Loot>({ gold: 0, things: [] });
     // Each on the map it was drawn on.
     const [drawings, setDrawings] = useState<(Drawing & { scenarioId: string })[]>([]);
-    const [fogLook, setFogLook] = useState<FogSettings>(defaultFogSettings);
-    const [blood, setBlood] = useState(defaultBlood);
-    const [secretSaves, setSecretSaves] = useState(false);
-    const [gmColor, setGmColor] = useState(defaultAccent);
-    const [privateWhispers, setPrivateWhispers] = useState(false);
-    const [system, setSystem] = useState<GameSystem>('5e');
-    const [upNext, setUpNext] = useState(false);
+    const [settings, setSettings] = useState(tableSettings);
     // Starting with the ogre on the demo's map.
     const [presets, setPresets] = useState<Preset[]>(() => [demoOgrePreset]);
     const [tracks, setTracks] = useState<Track[]>([]);
     const [sounds, setSounds] = useState<Sound[]>([]);
 
-    const gm = session ? session.gmColor : gmColor;
-    const rules = session ? session.system : system;
+    const { gmColor: gm, system: rules } = (session ?? { settings }).settings;
     const players = tokens.filter((token) => token.kind === 'player');
     // While the session is live its players are real, so the test players stay off every map.
     const standing = session ? [...(session.live ? [] : players), ...others] : tokens.filter((token) => token.tray !== true);
@@ -305,50 +298,15 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
 
             return done();
         },
-        fogLook,
-        setFogLook: (look) =>
+        settings,
+        setSettings: (change) =>
         {
-            setFogLook(look);
-
-            return done();
-        },
-        blood,
-        setBlood: (next) =>
-        {
-            setBlood(next);
-
-            return done();
-        },
-        secretSaves,
-        setSecretSaves: (secret) =>
-        {
-            setSecretSaves(secret);
-
-            return done();
-        },
-        gmColor,
-        setGmColor: (color) =>
-        {
-            setGmColor(color);
-
-            return done();
-        },
-        privateWhispers,
-        setPrivateWhispers: (secret) =>
-        {
-            setPrivateWhispers(secret);
+            setSettings((current) => ({ ...current, ...change }));
 
             return done();
         },
         notesRead: [],
         readNote: done,
-        system,
-        setSystem: (next) =>
-        {
-            setSystem(next);
-
-            return done();
-        },
         initiative: fight,
         setInitiative: (next) =>
         {
@@ -408,13 +366,6 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
 
             if (said)
                 setChat((current) => [...current, { id: crypto.randomUUID(), name: 'GM', color: gm, byGm: true, text: said, handout: false, mine: true, loot: true }].slice(-50));
-
-            return done();
-        },
-        upNext,
-        setUpNext: (on) =>
-        {
-            setUpNext(on);
 
             return done();
         },

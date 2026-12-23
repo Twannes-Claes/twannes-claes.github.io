@@ -223,7 +223,7 @@ export interface Condition
 
 /**
  * A ruler or an area of effect being dragged out, shown live on every screen at the table, see
- * marks in convex/play.ts. A ruler only measures from one point to the other; a line is one
+ * marks in convex/passing.ts. A ruler only measures from one point to the other; a line is one
  * cell wide between them; an area is a circle around from, out to to; a cone spreads from from
  * towards to, shaped by the game system, see drawMark.
  */
@@ -241,7 +241,7 @@ export type SpellElement = 'fire' | 'frost' | 'lightning' | 'acid' | 'radiant';
 
 /**
  * A spell effect playing in a ruler's shape on every screen for a few seconds, see casts in
- * convex/play.ts. at is when, by the server's clock, and tells one cast from the next, like Ping.
+ * convex/passing.ts. at is when, by the server's clock, and tells one cast from the next, like Ping.
  */
 export interface Spell extends Mark
 {
@@ -258,7 +258,7 @@ export interface SharedMark extends Mark
 
 /**
  * A line drawn freehand on the map being played, seen on every screen at the table and gone when
- * the table closes, see drawings in convex/play.ts and map/drawings.ts.
+ * the table closes, see drawings in convex/passing.ts and map/drawings.ts.
  */
 export interface Drawing
 {
@@ -386,6 +386,24 @@ export interface MapPick
     scenarioIds: string[];
 }
 
+/** What the GM sets for the whole table, kept with the session, see content/tableSettings.ts. */
+export interface TableSettings
+{
+    /** How the fog looks on every screen, null until the game master changes it. */
+    fogLook: FogSettings | null;
+    /** Which blood every screen shows. */
+    blood: BloodSettings;
+    /** Death saves only the game master sees, see isSave in content/conditions.ts. */
+    secretSaves: boolean;
+    /** The GM's colour on every screen: their chat, pings, rulers and lines. */
+    gmColor: string;
+    /** Players' whispers to each other stay between them. */
+    privateWhispers: boolean;
+    system: GameSystem;
+    /** Whoever comes after the current turn hears so, see Initiative in PLAN.md. */
+    upNext: boolean;
+}
+
 /**
  * A saved session being played, handed to the editor by components/SessionEditor.tsx, see
  * convex/play.ts. The demo, and a map off the live one, answer the same from the tab, see
@@ -488,26 +506,12 @@ export interface Live
     /** Starts the game master's line with this key, or gives it its points so far. */
     drawLine: (key: string, points: Point[], pen: Pen) => Promise<void>;
     eraseDrawings: (ids: string[]) => Promise<void>;
-    /** How the fog looks on every screen, null until the game master changes it. */
-    fogLook: FogSettings | null;
-    setFogLook: (look: FogSettings) => Promise<void>;
-    /** Which blood every screen shows, null until the game master changes it. */
-    blood: BloodSettings | null;
-    setBlood: (blood: BloodSettings) => Promise<void>;
-    /** Death saves only the game master sees, see isSave in content/conditions.ts. */
-    secretSaves: boolean;
-    setSecretSaves: (secret: boolean) => Promise<void>;
-    /** The GM's colour on every screen, see gmColorOf in convex/play.ts. */
-    gmColor: string;
-    setGmColor: (color: string) => Promise<void>;
-    /** Players' whispers to each other stay between them. */
-    privateWhispers: boolean;
-    setPrivateWhispers: (secret: boolean) => Promise<void>;
+    settings: TableSettings;
+    /** Changes only the settings given. */
+    setSettings: (change: Partial<TableSettings>) => Promise<void>;
     /** The notes the GM opened this session, drawn paler, see readNote in convex/play.ts. */
     notesRead: string[];
     readNote: (noteId: string) => Promise<void>;
-    system: GameSystem;
-    setSystem: (system: GameSystem) => Promise<void>;
     /** The fight on the map being played, null while there is none. */
     initiative: Initiative | null;
     /** Sends the fight whole, see map/initiative.ts. Null ends it. */
@@ -529,9 +533,6 @@ export interface Live
     /** The session's loot, also before it starts. Null until it has loaded. */
     loot: Loot | null;
     changeLoot: (change: LootChange) => Promise<void>;
-    /** Whoever comes after the current turn hears so. */
-    upNext: boolean;
-    setUpNext: (on: boolean) => Promise<void>;
     /** The game master's monster presets, by name. */
     presets: Preset[];
     /** Adds a preset, or with an id changes that one, with a new picture or null. Gives its id. */
@@ -558,7 +559,7 @@ export type MusicControls = Pick<Live, 'tracks' | 'saveTrack' | 'removeTrack' | 
  */
 export type MonsterControls = Pick<
     Live,
-    'system' | 'presets' | 'savePreset' | 'removePreset' | 'placeMonster' | 'setMonster' | 'hide' | 'stage' | 'removeMonster' | 'setStats' | 'setConditions' | 'setAura' | 'setSize'
+    'settings' | 'presets' | 'savePreset' | 'removePreset' | 'placeMonster' | 'setMonster' | 'hide' | 'stage' | 'removeMonster' | 'setStats' | 'setConditions' | 'setAura' | 'setSize'
 >;
 
 /**
@@ -772,7 +773,7 @@ export interface SharedFog
 }
 
 /**
- * A spot someone at the table flashed on every screen, see convex/play.ts. at is when, by the
+ * A spot someone at the table flashed on every screen, see convex/passing.ts. at is when, by the
  * server's clock, and tells one ping from the next.
  */
 export interface Ping
@@ -788,7 +789,7 @@ export interface Ping
 
 /**
  * A player's path while it is drawn on another screen, and until it is walked or dropped, so the
- * table sees where they mean to go, see drafts in convex/play.ts.
+ * table sees where they mean to go, see drafts in convex/passing.ts.
  */
 export interface Draft
 {

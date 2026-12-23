@@ -85,3 +85,6 @@ export function useHistory<T>(initial: () => T)
         canRedo: history.future.length > 0,
     };
 }
+
+/** What useHistory gives, for a hook that works on it. */
+export type Undoable<T> = ReturnType<typeof useHistory<T>>;

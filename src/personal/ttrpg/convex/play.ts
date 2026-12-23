@@ -1,18 +1,18 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 
-import type { Decal, Draft, Drawing, Grid, Initiative, PlayerFight, Point, Scenario, SharedHit, SharedMark, Spell, Token } from '../types';
+import type { Decal, Grid, Initiative, PlayerFight, Scenario, SharedHit, Token } from '../types';
 import { cleanConditions, isSave } from '../content/conditions';
 import { capitalised, listName, maxPlayers, maxSummons, tokenName } from '../content/limits';
-import { colourPattern, defaultAccent } from '../map/colours';
+import { tableSettings } from '../content/tableSettings';
+import { colourPattern } from '../map/colours';
 import { cleanCutOut } from '../map/cutOut';
-import { maxDrawingPoints, maxDrawings, penWidths } from '../map/drawings';
-import { distance } from '../map/geometry';
+import { clamp, distance } from '../map/geometry';
 import { cleanStats, conditionsAt, downedPool, hitOn, mayHurt, restedOn, withoutNumbers, withoutSaves } from '../map/health';
 import { cleanFight, cleanRoll, hasRolled, nextTurn, upNext, withRoll } from '../map/initiative';
 import { pathBlocked } from '../map/path';
 import { monsterFrom } from '../map/presets';
-import { cellsAcross, cleanAura, ridesOn } from '../map/size';
+import { cleanAura, ridesOn } from '../map/size';
 import { arrivalSpots, regridSpots, resizedSpot, spawnSpots } from '../map/spawn';
 import { startWalk } from '../map/walk';
 
@@ -22,16 +22,17 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { changeSession, requireHost, requireSession, requireUser, touch } from './access';
 import { changeCharacter, changePicture, saveCharacter } from './characters';
 import { copyMaps } from './copies';
-import { clearRolls } from './dice';
 import { clearHitLog, logHit, standing } from './hitLog';
-import { limit, spend } from './limits';
+import { limit } from './limits';
 import { claimLoot, releaseLoot } from './loot';
-import { bloodSettingsValidator, conditionValidator, cutOutValidator, fogSettingsValidator, initiativeValidator, markKindValidator, sizeValidator } from './schema';
+import { clearPassing, dropDraftOf, effectLife, playSpell, spellOf } from './passing';
+import { storedPicture } from './pictures';
+import { conditionValidator, cutOutValidator, initiativeValidator, sizeValidator, spellFields, tableSettingsValidator } from './schema';
 import { dropSession } from './sessions';
 import { refreshSight, shownTo, tokensOf, tokensOn } from './sight';
 import { bringCompanions, controllerOf, dropSummonsOf, summonsOf } from './summons';
+import { belongsTo, fightOf, gmColorOf, keptToken, maxPathPoints, memberOf, onScenario, ownToken, requireTurn, scenarioOf, sessionOf, setState, stateOf, turnTokenOf, waitsTurn } from './table';
 import { dropFile, dropShared } from './usage';
-import { storedPicture } from './pictures';
 
 /*
  * A session being played, see "Playing a session" in PLAN.md. The host starts it with a
@@ -40,9 +41,6 @@ import { storedPicture } from './pictures';
  * never get the same cell.
  */
 
-/** A walk longer than this is not something anyone drew by hand. */
-const maxPathPoints = 1000;
-
 /** Monsters and NPCs in one session, on all its maps. With the players it stays under tokensOf's 200. */
 export const maxMonsters = 150;
 
@@ -50,153 +48,6 @@ export const maxMonsters = 150;
 export const maxAvatarBytes = 512 * 1024;
 /** A 400 by 300 cell map at two samples per cell, eight samples to a byte, see packSeen in map/fog.ts. */
 const maxFogBytes = 64 * 1024;
-
-/**
- * Whether a point is on the scenario, give or take two cells: a big creature's middle can stand
- * past a ragged edge of the grid. Also false for NaN and Infinity, which validators let through.
- */
-function onScenario({ width, height, grid }: Scenario, { x, y }: Point): boolean
-{
-    const margin = grid.size * 2;
-
-    return x >= -margin && y >= -margin && x <= width + margin && y <= height + margin;
-}
-
-export async function sessionOf(ctx: QueryCtx, sessionId: Id<'sessions'>): Promise<Doc<'sessions'>>
-{
-    const session = await ctx.db.get('sessions', sessionId);
-
-    if (!session)
-        throw new ConvexError('That session does not exist.');
-
-    return session;
-}
-
-/**
- * Whether a ruler, area or spell starting or ending at these points lands on a token its maker
- * gets and the other players do not, so sharing it would give the token away, see marks and spell.
- * maker is a player's own token, or null for the GM, who gets every token.
- */
-async function givesAway(ctx: QueryCtx, sessionId: Id<'sessions'>, scenarioId: string, points: Point[], maker: Id<'tokens'> | null): Promise<boolean>
-{
-    const unseen = (await tokensOn(ctx, sessionId, scenarioId)).filter((token) => !shownTo(token, null) && (maker === null || shownTo(token, maker)));
-    // The map is big, and a ruler asks with every cell, so it is only read when it matters.
-    const scenario = unseen.length > 0 ? await scenarioOf(ctx, sessionId, scenarioId) : null;
-
-    return scenario !== null && !scenario.noSpawn && unseen.some((token) => points.some((point) => distance(point, token) <= (scenario.grid.size * cellsAcross(token.size)) / 2));
-}
-
-/**
- * What changes often at a live table: the fight, the group check and the notes read. Kept off the
- * session, which every query at the table reads, so a turn ending only reruns status.
- */
-function stateOf(ctx: QueryCtx, sessionId: Id<'sessions'>)
-{
-    return ctx.db
-        .query('tableState')
-        .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
-        .unique();
-}
-
-/** The fight on the map being played, if there is one. */
-export async function fightOf(ctx: QueryCtx, sessionId: Id<'sessions'>): Promise<Initiative | undefined>
-{
-    return (await stateOf(ctx, sessionId))?.initiative;
-}
-
-/** Changes the table's state, see stateOf. An undefined field is cleared. */
-export async function setState(ctx: MutationCtx, sessionId: Id<'sessions'>, change: Partial<Pick<Doc<'tableState'>, 'initiative' | 'check' | 'notesRead'>>)
-{
-    const doc = await stateOf(ctx, sessionId);
-
-    if (doc)
-        await ctx.db.patch('tableState', doc._id, change);
-    else
-        await ctx.db.insert('tableState', { sessionId, ...change });
-
-}
-
-/** The token whose turn it is, also one off the map. */
-function turnTokenOf(ctx: QueryCtx, fight: Initiative)
-{
-    const turnId = fight.turn ? ctx.db.normalizeId('tokens', fight.turn) : null;
-
-    return turnId ? ctx.db.get('tokens', turnId) : null;
-}
-
-/** Whether a token is a player's own or one of their companions. */
-function belongsTo(token: Doc<'tokens'> | null | undefined, ownerId: Id<'tokens'>): boolean
-{
-    return token?._id === ownerId || token?.summonOf === ownerId;
-}
-
-/**
- * A player held by the fight: everyone while the rolls come in, then all but whose turn it is. On
- * their companion's turn they play all their tokens too, see Summons and companions in PLAN.md.
- */
-async function waitsTurn(ctx: QueryCtx, fight: Initiative | undefined, ownerId: Id<'tokens'>): Promise<boolean>
-{
-    if (!fight?.begun)
-        return fight !== undefined;
-
-    // Without a roll by Begin, a player sits the fight out and moves freely.
-    return hasRolled(fight, ownerId) && !belongsTo(await turnTokenOf(ctx, fight), ownerId);
-}
-
-/**
- * Refuses a player's token moving while the GM pauses the table or it is not their turn: moves,
- * and summons called or sent off in summons.ts, which are moves too. Those, with calling, may also
- * go before the turns begin, once the player's own roll is in for the companion to take.
- */
-export async function requireTurn(ctx: QueryCtx, session: Doc<'sessions'>, ownerId: Id<'tokens'>, calling = false)
-{
-    if (session.live !== true || session.frozen === true)
-        throw new ConvexError('Movement is paused by the GM.');
-
-    const fight = await fightOf(ctx, session._id);
-
-    if (calling && fight?.begun === false && hasRolled(fight, ownerId))
-        return;
-
-    if (await waitsTurn(ctx, fight, ownerId))
-        throw new ConvexError('Wait for your turn.');
-
-}
-
-/** The token kept for a player, also while they are away. Only for coming back, see ownToken. */
-function keptToken(ctx: QueryCtx, sessionId: Id<'sessions'>, userId: Id<'users'>)
-{
-    return ctx.db
-        .query('tokens')
-        .withIndex('by_sessionId_and_userId', (q) => q.eq('sessionId', sessionId).eq('userId', userId))
-        .unique();
-}
-
-/**
- * The token of a player at the table, which every call of theirs asks for. Null while the table is
- * closed, and after Continue until they give the password again, so they reach nothing of it.
- */
-export async function ownToken(ctx: QueryCtx, sessionId: Id<'sessions'>, userId: Id<'users'>)
-{
-    if ((await ctx.db.get('sessions', sessionId))?.live !== true)
-        return null;
-
-    const token = await keptToken(ctx, sessionId, userId);
-
-    return token?.away === true ? null : token;
-}
-
-export async function scenarioOf(ctx: QueryCtx, sessionId: Id<'sessions'>, scenarioId: string): Promise<Scenario | null>
-{
-    const doc = await ctx.db
-        .query('scenarios')
-        .withIndex('by_sessionId_and_scenario_id', (q) =>
-            q.eq('sessionId', sessionId).eq('scenario.id', scenarioId),
-        )
-        .unique();
-
-    return doc ? doc.scenario : null;
-}
 
 function fogOf(ctx: QueryCtx, sessionId: Id<'sessions'>, scenarioId: string)
 {
@@ -210,21 +61,6 @@ function fogOf(ctx: QueryCtx, sessionId: Id<'sessions'>, scenarioId: string)
 function forgetFog(ctx: MutationCtx, doc: Doc<'fog'>)
 {
     return ctx.db.patch('fog', doc._id, { epoch: doc.epoch + 1, seen: new ArrayBuffer(doc.seen.byteLength) });
-}
-
-/**
- * The session, for its host or, while the table is open, a player who joined it. Null for anyone
- * else, and for a session that is gone: the pages follow these queries live, so they show a message rather than fail.
- */
-export async function memberOf(ctx: QueryCtx, sessionId: Id<'sessions'>): Promise<Doc<'sessions'> | null>
-{
-    const userId = await getAuthUserId(ctx);
-    const session = await ctx.db.get('sessions', sessionId);
-
-    if (!userId || !session)
-        return null;
-
-    return session.ownerId === userId || (await ownToken(ctx, sessionId, userId)) ? session : null;
 }
 
 /** Maps a token remembers where it stood on, the last ones it left. A session holds no more, see sessions.ts. */
@@ -365,13 +201,7 @@ export const status = query({
             // Only a saved one, for its notes, see notes.ts.
             characterId: mine?.characterId ?? null,
             kicked: session.kicked?.includes(userId) === true,
-            fogLook: session.fogLook ?? null,
-            blood: session.blood ?? null,
-            secretSaves: session.secretSaves === true,
-            gmColor: gmColorOf(session),
-            privateWhispers: session.privateWhispers === true,
-            system: session.system ?? '5e',
-            upNext: session.upNext === true,
+            settings: tableSettings(session),
             // The whole fight only for the GM view; everyone else hears only what concerns them.
             initiative: host ? (state?.initiative ?? null) : null,
             fight: await fightFor(ctx, session, state?.initiative, mine?._id ?? null),
@@ -1139,8 +969,10 @@ export const start = mutation({
         if (session.played === true)
             throw new ConvexError('This game is already started. Continue it instead.');
 
-        const { ownerId, name, fogLook, blood, secretSaves, system, upNext, gmColor, privateWhispers } = session;
+        const { ownerId, name } = session;
         const gameId = await ctx.db.insert('sessions', {
+            ...tableSettings(session),
+            fogLook: session.fogLook,
             ownerId,
             // A long name makes room for the date.
             name: `${listName(name).slice(0, 58 - day.length)}, ${day}`,
@@ -1149,13 +981,6 @@ export const start = mutation({
             played: true,
             live: true,
             password: cleanPassword(password),
-            fogLook,
-            blood,
-            secretSaves,
-            system,
-            upNext,
-            gmColor,
-            privateWhispers,
         });
         const copies = await copyMaps(ctx, session, gameId, session.order);
         const first = copies.get(scenarioId);
@@ -1516,49 +1341,28 @@ export const resetFog = mutation({
     },
 });
 
-/** A number kept between two others, and a number at all: NaN becomes the lowest. */
-function clamp(value: number, low: number, high: number): number
-{
-    return Number.isFinite(value) ? Math.min(high, Math.max(low, value)) : low;
-}
-
-/** The host sets how the fog looks, for every screen at the table. */
-export const setFogLook = mutation({
-    args: { sessionId: v.id('sessions'), look: fogSettingsValidator },
-    handler: async (ctx, { sessionId, look }) =>
+/** The host changes settings of the table, on every screen, only the ones given. */
+export const setSettings = mutation({
+    args: { sessionId: v.id('sessions'), change: tableSettingsValidator },
+    handler: async (ctx, { sessionId, change }) =>
     {
-        await changeSession(ctx, sessionId);
-        await ctx.db.patch('sessions', sessionId, {
-            fogLook: {
-                fade: clamp(look.fade, 0, 3000),
-                softness: clamp(look.softness, 0, 1),
-                memory: clamp(look.memory, 0, 1),
-                haze: clamp(look.haze, 0, 1),
-                smoke: clamp(look.smoke, 0, 1),
-            },
-        });
+        const { fogLook, gmColor } = change;
 
-        return null;
-    },
-});
-
-/** The GM's colour on every screen, as players have their ring, see gmColor in the schema. */
-export function gmColorOf(session: Doc<'sessions'>)
-{
-    return session.gmColor ?? defaultAccent;
-}
-
-/** The host picks their colour at the table. */
-export const setGmColor = mutation({
-    args: { sessionId: v.id('sessions'), color: v.string() },
-    handler: async (ctx, { sessionId, color }) =>
-    {
         await changeSession(ctx, sessionId);
 
-        if (!colourPattern.test(color))
+        if (gmColor !== undefined && !colourPattern.test(gmColor))
             throw new ConvexError('That is not a colour.');
 
-        await ctx.db.patch('sessions', sessionId, { gmColor: color });
+        const cleanLook = fogLook && {
+            fade: clamp(fogLook.fade, 0, 3000),
+            softness: clamp(fogLook.softness, 0, 1),
+            memory: clamp(fogLook.memory, 0, 1),
+            haze: clamp(fogLook.haze, 0, 1),
+            smoke: clamp(fogLook.smoke, 0, 1),
+        };
+
+        // Without a look given the key stays out, as undefined would take the kept one away.
+        await ctx.db.patch('sessions', sessionId, cleanLook ? { ...change, fogLook: cleanLook } : change);
 
         return null;
     },
@@ -1578,54 +1382,6 @@ export const readNote = mutation({
         // ponytail: past 500 notes opened in one game the rest stay at full strength.
         if (session.live === true && !read.includes(noteId) && read.length < 500 && noteId.length <= 64)
             await setState(ctx, sessionId, { notesRead: [...read, noteId] });
-
-        return null;
-    },
-});
-
-/** The host leaves players' whispers to each other between them, or sees them again. */
-export const setPrivateWhispers = mutation({
-    args: { sessionId: v.id('sessions'), secret: v.boolean() },
-    handler: async (ctx, { sessionId, secret }) =>
-    {
-        await changeSession(ctx, sessionId);
-        await ctx.db.patch('sessions', sessionId, { privateWhispers: secret });
-
-        return null;
-    },
-});
-
-/** The host keeps death saves off the players' screens, or shows them again. */
-export const setSecretSaves = mutation({
-    args: { sessionId: v.id('sessions'), secret: v.boolean() },
-    handler: async (ctx, { sessionId, secret }) =>
-    {
-        await changeSession(ctx, sessionId);
-        await ctx.db.patch('sessions', sessionId, { secretSaves: secret });
-
-        return null;
-    },
-});
-
-/** The host sets which blood every screen at the table shows. */
-export const setBlood = mutation({
-    args: { sessionId: v.id('sessions'), blood: bloodSettingsValidator },
-    handler: async (ctx, { sessionId, blood }) =>
-    {
-        await changeSession(ctx, sessionId);
-        await ctx.db.patch('sessions', sessionId, { blood });
-
-        return null;
-    },
-});
-
-/** The host turns Up next on or off, see Initiative in PLAN.md. */
-export const setUpNext = mutation({
-    args: { sessionId: v.id('sessions'), upNext: v.boolean() },
-    handler: async (ctx, { sessionId, upNext: on }) =>
-    {
-        await changeSession(ctx, sessionId);
-        await ctx.db.patch('sessions', sessionId, { upNext: on });
 
         return null;
     },
@@ -1850,195 +1606,6 @@ export const open = mutation({
         const session = await requireSession(ctx, sessionId);
 
         await respawn(ctx, session, scenarioId);
-
-        return null;
-    },
-});
-
-/** How soon after one ping the next is taken, so a held finger or a stuck key cannot flood screens. */
-const pingGap = 500;
-
-/**
- * How long a ping, spell or hit stays, enough for every screen to play it once. Gone after that, so
- * a screen that joins or wakes up later never takes an old one for new, whatever its clock says.
- */
-const effectLife = 5000;
-
-/** Drops a ping, spell or hit that had its time, unless a newer one took its place. */
-export const dropEffect = internalMutation({
-    args: { table: v.union(v.literal('pings'), v.literal('casts'), v.literal('hits')), sessionId: v.id('sessions'), at: v.number() },
-    handler: async (ctx, { table, sessionId, at }) =>
-    {
-        const doc = await ctx.db
-            .query(table)
-            .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
-            .unique();
-
-        if (doc?.at === at)
-            await ctx.db.delete(table, doc._id);
-
-        return null;
-    },
-});
-
-/**
- * The last ping on the map being played, for the host and the players. Every screen flashes one
- * when it changes, never the one already there when the page opens, so the clock stays out of
- * this query.
- */
-export const ping = query({
-    args: { sessionId: v.id('sessions') },
-    handler: async (ctx, { sessionId }) =>
-    {
-        const session = await memberOf(ctx, sessionId);
-        const doc = session
-            ? await ctx.db
-                .query('pings')
-                .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
-                .unique()
-            : null;
-
-        if (!session || !doc || !session.live || doc.scenarioId !== session.activeScenarioId)
-            return null;
-
-        return { x: doc.x, y: doc.y, color: doc.color, at: doc.at, call: doc.call };
-    },
-});
-
-/**
- * The host or a player at the table flashes a spot on the map being played, on every screen. With
- * call, the host's alone, every phone and the table screen moves there too.
- */
-export const sendPing = mutation({
-    args: { sessionId: v.id('sessions'), x: v.number(), y: v.number(), call: v.optional(v.boolean()) },
-    handler: async (ctx, { sessionId, x, y, call }) =>
-    {
-        const userId = await requireUser(ctx);
-        const session = await sessionOf(ctx, sessionId);
-        const scenarioId = session.activeScenarioId;
-        const mine = session.ownerId === userId ? null : await ownToken(ctx, sessionId, userId);
-
-        if (session.ownerId !== userId && !mine)
-            throw new ConvexError('Join the session to ping.');
-
-        if (call && mine)
-            throw new ConvexError('Only the GM can call everyone.');
-
-        const scenario = scenarioId && session.live ? await scenarioOf(ctx, sessionId, scenarioId) : null;
-
-        if (!scenarioId || !scenario || !onScenario(scenario, { x, y }))
-            return null;
-
-        const doc = await ctx.db
-            .query('pings')
-            .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
-            .unique();
-        const at = Date.now();
-        const ping = { sessionId, scenarioId, x, y, at, color: mine ? mine.color : gmColorOf(session), call };
-
-        // A call always goes through, also right after someone's ping.
-        if (doc && !call && at - doc.at < pingGap)
-            return null;
-
-        if (doc)
-            await ctx.db.replace('pings', doc._id, ping);
-        else
-            await ctx.db.insert('pings', ping);
-
-        await ctx.scheduler.runAfter(effectLife, internal.play.dropEffect, { table: 'pings', sessionId, at });
-
-        return null;
-    },
-});
-
-/** The last spell effect on the map being played, played like a ping, see Spell in types.ts. */
-export const spell = query({
-    args: { sessionId: v.id('sessions'), asPlayer: v.optional(v.boolean()) },
-    handler: async (ctx, { sessionId, asPlayer }): Promise<Spell | null> =>
-    {
-        const session = await memberOf(ctx, sessionId);
-        const userId = await getAuthUserId(ctx);
-        const doc = session
-            ? await ctx.db
-                .query('casts')
-                .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
-                .unique()
-            : null;
-
-        if (!session || !doc || !session.live || doc.scenarioId !== session.activeScenarioId)
-            return null;
-
-        if (doc.secret === true && (session.ownerId !== userId || asPlayer === true))
-            return null;
-
-        return { kind: doc.kind, from: doc.from, to: doc.to, element: doc.element, at: doc.at };
-    },
-});
-
-const spellFields = {
-    kind: markKindValidator,
-    from: v.object({ x: v.number(), y: v.number() }),
-    to: v.object({ x: v.number(), y: v.number() }),
-    element: v.union(v.literal('fire'), v.literal('frost'), v.literal('lightning'), v.literal('acid'), v.literal('radiant')),
-};
-
-/**
- * A spell effect ready to play, or null off the map. Apart from playing it, as a hit has to ask
- * what it would give away before it takes the dead off the map.
- */
-async function spellOf(ctx: QueryCtx, session: Doc<'sessions'>, userId: Id<'users'>, shape: Omit<Spell, 'at' | 'rise'>): Promise<Omit<Doc<'casts'>, '_id' | '_creationTime'> | null>
-{
-    const sessionId = session._id;
-    const scenarioId = session.activeScenarioId;
-    const scenario = scenarioId && session.live ? await scenarioOf(ctx, sessionId, scenarioId) : null;
-
-    if (!scenarioId || !scenario || !onScenario(scenario, shape.from) || ![shape.to.x, shape.to.y].every(Number.isFinite))
-        return null;
-
-    const secret = session.ownerId === userId && (await givesAway(ctx, sessionId, scenarioId, [shape.from, shape.to], null));
-
-    return { sessionId, scenarioId, ...shape, secret: secret || undefined, at: Date.now() };
-}
-
-async function playSpell(ctx: MutationCtx, row: NonNullable<Awaited<ReturnType<typeof spellOf>>>)
-{
-    const doc = await ctx.db
-        .query('casts')
-        .withIndex('by_sessionId', (q) => q.eq('sessionId', row.sessionId))
-        .unique();
-
-    if (doc)
-        await ctx.db.replace('casts', doc._id, row);
-    else
-        await ctx.db.insert('casts', row);
-
-    await ctx.scheduler.runAfter(effectLife, internal.play.dropEffect, { table: 'casts', sessionId: row.sessionId, at: row.at });
-}
-
-/**
- * The host or a player at the table plays a spell effect in the shape of the ruler they drew, on
- * every screen. Anyone who may measure may cast, as it is only a picture.
- */
-export const cast = mutation({
-    args: {
-        sessionId: v.id('sessions'),
-        ...spellFields,
-    },
-    handler: async (ctx, { sessionId, ...shape }) =>
-    {
-        const userId = await requireUser(ctx);
-        const session = await sessionOf(ctx, sessionId);
-
-        if (session.ownerId !== userId && !(await ownToken(ctx, sessionId, userId)))
-            throw new ConvexError('Join the session to cast.');
-
-        const played = await spellOf(ctx, session, userId, shape);
-
-        if (!played)
-            return null;
-
-        await limit(ctx, userId, 'cast');
-        await playSpell(ctx, played);
 
         return null;
     },
@@ -2297,31 +1864,11 @@ export const hit = mutation({
         else
             await ctx.db.insert('hits', row);
 
-        await ctx.scheduler.runAfter(effectLife, internal.play.dropEffect, { table: 'hits', sessionId, at: row.at });
+        await ctx.scheduler.runAfter(effectLife, internal.passing.dropEffect, { table: 'hits', sessionId, at: row.at });
 
         return null;
     },
 });
-
-/** How long a path drawn but not walked shows without a change, so one left behind still goes. */
-const draftLife = 5 * 60 * 1000;
-
-function draftOf(ctx: QueryCtx, tokenId: Id<'tokens'>)
-{
-    return ctx.db
-        .query('drafts')
-        .withIndex('by_tokenId', (q) => q.eq('tokenId', tokenId))
-        .unique();
-}
-
-export async function dropDraftOf(ctx: MutationCtx, tokenId: Id<'tokens'>)
-{
-    const doc = await draftOf(ctx, tokenId);
-
-    if (doc)
-        await ctx.db.delete('drafts', doc._id);
-
-}
 
 /**
  * Takes a token off the table with its own picture, unless a copy of it still shows it. A saved
@@ -2340,408 +1887,3 @@ export async function dropToken(ctx: MutationCtx, token: Doc<'tokens'>)
         await dropShared(ctx, token.avatarId);
 
 }
-
-/**
- * The paths players are drawing on the map being played, or waiting to walk, for everyone at the
- * table but whoever draws each one, whose own screen shows it already. Only players' paths are
- * shared: a monster's is the GM's plan, and only the GM view shows it. A path starts at its
- * token, so one of a token a player does not get stays off their phone. With asPlayer the host
- * gets the ones they draw too: the Player view on the table screen runs as the host, but does
- * not show what the GM view draws, see PlayerView.tsx.
- */
-export const drafts = query({
-    args: { sessionId: v.id('sessions'), asPlayer: v.optional(v.boolean()) },
-    handler: async (ctx, { sessionId, asPlayer }): Promise<Draft[]> =>
-    {
-        const session = await memberOf(ctx, sessionId);
-        const userId = await getAuthUserId(ctx);
-
-        if (!userId || !session || !session.live)
-            return [];
-
-        const docs = await ctx.db
-            .query('drafts')
-            .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
-            .take(maxPlayers * 2);
-
-        const host = session.ownerId === userId && asPlayer !== true;
-        const mine = await ownToken(ctx, sessionId, userId);
-        const shared: Draft[] = [];
-
-        for (const { scenarioId, userId: drawnBy, tokenId, points, feet } of docs)
-        {
-            if (scenarioId !== session.activeScenarioId || (asPlayer !== true && drawnBy === userId))
-                continue;
-
-            const token = host ? null : await ctx.db.get('tokens', tokenId);
-
-            if (host || (token && shownTo(token, mine?._id ?? null)))
-                shared.push({ id: tokenId, points, feet });
-
-        }
-
-        return shared;
-    },
-});
-
-/**
- * A player's path as it is drawn, or null once it is walked or dropped. The host draws for any
- * player, a player only for their own token, while the session is live and not frozen.
- */
-export const draw = mutation({
-    args: {
-        tokenId: v.id('tokens'),
-        points: v.union(v.array(v.object({ x: v.number(), y: v.number() })), v.null()),
-        feet: v.number(),
-    },
-    handler: async (ctx, { tokenId, points, feet }) =>
-    {
-        const userId = await requireUser(ctx);
-        const token = await ctx.db.get('tokens', tokenId);
-
-        if (!token || token.kind !== 'player' || token.away)
-            return null;
-
-        const session = await sessionOf(ctx, token.sessionId);
-        const host = session.ownerId === userId;
-
-        const owner = host ? null : await controllerOf(ctx, token, userId);
-
-        if (!host && !owner)
-            throw new ConvexError('That is not your token.');
-
-        const allowed = session.live === true && token.scenarioId === session.activeScenarioId && (host || (session.frozen !== true && !(await waitsTurn(ctx, await fightOf(ctx, token.sessionId), owner?._id ?? tokenId))));
-        const scenario = points && allowed ? await scenarioOf(ctx, token.sessionId, token.scenarioId) : null;
-
-        if (!points || !scenario)
-        {
-            await dropDraftOf(ctx, tokenId);
-
-            return null;
-        }
-
-        if (points.length > maxPathPoints)
-            throw new ConvexError('That path is too long.');
-
-        // Over the rate the path only shows a moment late, so nothing is said.
-        if (!(await spend(ctx, userId, 'drag')))
-            return null;
-
-        if (!points.every((point) => onScenario(scenario, point)))
-            throw new ConvexError('That is off the map.');
-
-        const doc = await draftOf(ctx, tokenId);
-        const draft = {
-            sessionId: token.sessionId,
-            scenarioId: token.scenarioId,
-            tokenId,
-            userId,
-            points,
-            feet: Math.round(clamp(feet, 0, 100000)),
-            at: Date.now(),
-        };
-
-        if (doc)
-        {
-            await ctx.db.replace('drafts', doc._id, draft);
-
-            return null;
-        }
-
-        const draftId = await ctx.db.insert('drafts', draft);
-
-        await ctx.scheduler.runAfter(draftLife, internal.play.dropDraft, { draftId });
-
-        return null;
-    },
-});
-
-/** Drops a path nobody has changed in a while, or checks again when it last changed. */
-export const dropDraft = internalMutation({
-    args: { draftId: v.id('drafts') },
-    handler: async (ctx, { draftId }) =>
-    {
-        const doc = await ctx.db.get('drafts', draftId);
-
-        if (!doc)
-            return null;
-
-        const left = doc.at + draftLife - Date.now();
-
-        if (left > 0)
-            await ctx.scheduler.runAfter(left, internal.play.dropDraft, { draftId });
-        else
-            await ctx.db.delete('drafts', draftId);
-
-        return null;
-    },
-});
-
-/** How long a ruler or area shows without a change, so one left by a closed phone still goes. */
-const markLife = 60 * 1000;
-
-/**
- * The rulers and areas of effect being dragged out on the map being played, for everyone at the
- * table but whoever drags each one, whose own screen draws it. With asPlayer the host gets their
- * own too, for the Player view on the table screen, like drafts.
- */
-export const marks = query({
-    args: { sessionId: v.id('sessions'), asPlayer: v.optional(v.boolean()) },
-    handler: async (ctx, { sessionId, asPlayer }): Promise<SharedMark[]> =>
-    {
-        const session = await memberOf(ctx, sessionId);
-        const userId = await getAuthUserId(ctx);
-
-        if (!session || !session.live)
-            return [];
-
-        const docs = await ctx.db
-            .query('marks')
-            .withIndex('by_sessionId_and_userId', (q) => q.eq('sessionId', sessionId))
-            .take(maxPlayers + 1);
-        const host = session.ownerId === userId && asPlayer !== true;
-
-        return docs
-            .filter((doc) => doc.scenarioId === session.activeScenarioId && (asPlayer === true || doc.userId !== userId) && (host || doc.secret !== true))
-            .map(({ _id, kind, from, to, rise, color }) => ({ id: _id, kind, from, to, rise, color }));
-    },
-});
-
-/**
- * Someone at the table drags out a ruler or an area, or lets go of it with null. The host and
- * players who joined, on the map being played, while the session is live. Frozen or not: measuring
- * is talking, not moving.
- */
-export const mark = mutation({
-    args: {
-        sessionId: v.id('sessions'),
-        mark: v.union(
-            v.object({
-                kind: markKindValidator,
-                from: v.object({ x: v.number(), y: v.number() }),
-                to: v.object({ x: v.number(), y: v.number() }),
-                rise: v.optional(v.number()),
-            }),
-            v.null(),
-        ),
-    },
-    handler: async (ctx, { sessionId, mark }) =>
-    {
-        const userId = await requireUser(ctx);
-        const session = await sessionOf(ctx, sessionId);
-        const token = session.ownerId === userId ? null : await ownToken(ctx, sessionId, userId);
-        const doc = await ctx.db
-            .query('marks')
-            .withIndex('by_sessionId_and_userId', (q) => q.eq('sessionId', sessionId).eq('userId', userId))
-            .unique();
-        const finite = mark !== null && [mark.from.x, mark.from.y, mark.to.x, mark.to.y].every(Number.isFinite);
-        const atTable = session.ownerId === userId || token !== null;
-
-        if (!mark || !finite || !atTable || session.live !== true || !session.activeScenarioId)
-        {
-            if (doc)
-                await ctx.db.delete('marks', doc._id);
-
-            return null;
-        }
-
-        if (!(await spend(ctx, userId, 'drag')))
-            return null;
-
-        const secret = await givesAway(ctx, sessionId, session.activeScenarioId, [mark.from, mark.to], token?._id ?? null);
-        const row = {
-            sessionId,
-            scenarioId: session.activeScenarioId,
-            userId,
-            ...mark,
-            secret: secret || undefined,
-            rise: mark.rise === undefined || !Number.isFinite(mark.rise) ? undefined : Math.min(9999, Math.abs(Math.round(mark.rise))),
-            color: token?.color ?? gmColorOf(session),
-            at: Date.now(),
-        };
-
-        if (doc)
-        {
-            await ctx.db.replace('marks', doc._id, row);
-
-            return null;
-        }
-
-        const markId = await ctx.db.insert('marks', row);
-
-        await ctx.scheduler.runAfter(markLife, internal.play.dropMark, { markId });
-
-        return null;
-    },
-});
-
-/** Every line drawn in a session, on any map, oldest first. */
-async function drawingsOf(ctx: QueryCtx, sessionId: Id<'sessions'>): Promise<Doc<'drawings'>[]>
-{
-    const docs = await ctx.db
-        .query('drawings')
-        .withIndex('by_sessionId_and_key', (q) => q.eq('sessionId', sessionId))
-        .take(maxDrawings * (maxPlayers + 1));
-
-    return docs.sort((a, b) => a._creationTime - b._creationTime);
-}
-
-/**
- * Clears what only lasts a moment at the table, when it closes or the session is deleted: pings,
- * spells and hits, which would play again once it opens, paths and rulers half drawn, the lines
- * drawn and the dice log.
- */
-export async function clearPassing(ctx: MutationCtx, sessionId: Id<'sessions'>)
-{
-    for (const table of ['pings', 'casts', 'hits'] as const)
-    {
-        const doc = await ctx.db
-            .query(table)
-            .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
-            .unique();
-
-        if (doc)
-            await ctx.db.delete(table, doc._id);
-
-    }
-
-    const drafts = await ctx.db
-        .query('drafts')
-        .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
-        .take(100);
-
-    for (const draft of drafts)
-        await ctx.db.delete('drafts', draft._id);
-
-    const marks = await ctx.db
-        .query('marks')
-        .withIndex('by_sessionId_and_userId', (q) => q.eq('sessionId', sessionId))
-        .take(100);
-
-    for (const mark of marks)
-        await ctx.db.delete('marks', mark._id);
-
-    for (const drawing of await drawingsOf(ctx, sessionId))
-        await ctx.db.delete('drawings', drawing._id);
-
-    await clearRolls(ctx, sessionId);
-}
-
-/**
- * The lines drawn on the map being played, for the host and the players, the drawer's own too:
- * once let go, only this shows it. Each says whether the asker may erase it.
- */
-export const drawings = query({
-    args: { sessionId: v.id('sessions') },
-    handler: async (ctx, { sessionId }): Promise<Drawing[]> =>
-    {
-        const session = await memberOf(ctx, sessionId);
-        const userId = await getAuthUserId(ctx);
-
-        if (!session || !session.live)
-            return [];
-
-        const host = session.ownerId === userId;
-
-        return (await drawingsOf(ctx, sessionId))
-            .filter((doc) => doc.scenarioId === session.activeScenarioId)
-            .map((doc) => ({ id: doc._id, points: doc.points, color: doc.color, width: doc.width, erasable: host || doc.userId === userId }));
-    },
-});
-
-/**
- * Someone at the table starts a line with a key their screen made up, or sends its points so far.
- * The host and players who joined, on the map being played, while the session is live. Frozen or
- * not, like a ruler. The pen counts only for a new line: one keeps how it started.
- */
-export const drawLine = mutation({
-    args: {
-        sessionId: v.id('sessions'),
-        key: v.string(),
-        points: v.array(v.object({ x: v.number(), y: v.number() })),
-        pen: v.object({ color: v.optional(v.string()), width: v.number() }),
-    },
-    handler: async (ctx, { sessionId, key, points, pen }) =>
-    {
-        const userId = await requireUser(ctx);
-        const session = await sessionOf(ctx, sessionId);
-        const token = session.ownerId === userId ? null : await ownToken(ctx, sessionId, userId);
-        const atTable = session.ownerId === userId || token !== null;
-        const fine = key.length > 0 && key.length <= 64 && points.length > 0 && points.length <= maxDrawingPoints && points.every((point) => Number.isFinite(point.x) && Number.isFinite(point.y));
-
-        // Refused out loud, so the drawer's screen drops the line it still shows, see drawTool.
-        if (!fine || !atTable || session.live !== true || !session.activeScenarioId)
-            throw new ConvexError('That line could not be drawn.');
-
-        await limit(ctx, userId, 'drag');
-
-        const doc = await ctx.db
-            .query('drawings')
-            .withIndex('by_sessionId_and_key', (q) => q.eq('sessionId', sessionId).eq('key', key))
-            .unique();
-
-        if (doc)
-        {
-            if (doc.userId !== userId)
-                throw new ConvexError('That line could not be drawn.');
-
-            await ctx.db.patch('drawings', doc._id, { points });
-
-            return null;
-        }
-
-        // Past the limit the oldest go, so drawing never just stops working.
-        const own = (await drawingsOf(ctx, sessionId)).filter((other) => other.userId === userId);
-
-        for (const old of own.slice(0, Math.max(0, own.length - maxDrawings + 1)))
-            await ctx.db.delete('drawings', old._id);
-
-        const color = pen.color !== undefined && colourPattern.test(pen.color) ? pen.color : (token?.color ?? gmColorOf(session));
-        const width = Number.isFinite(pen.width) ? Math.min(Math.max(pen.width, penWidths.min), penWidths.max) : penWidths.start;
-
-        await ctx.db.insert('drawings', { sessionId, scenarioId: session.activeScenarioId, userId, key, color, width, points });
-
-        return null;
-    },
-});
-
-/** Erases lines: a player only their own, the host any. */
-export const eraseDrawings = mutation({
-    args: { sessionId: v.id('sessions'), drawingIds: v.array(v.id('drawings')) },
-    handler: async (ctx, { sessionId, drawingIds }) =>
-    {
-        const userId = await requireUser(ctx);
-        const session = await sessionOf(ctx, sessionId);
-
-        for (const drawingId of drawingIds.slice(0, maxDrawings * (maxPlayers + 1)))
-        {
-            const doc = await ctx.db.get('drawings', drawingId);
-
-            if (doc && doc.sessionId === sessionId && (doc.userId === userId || session.ownerId === userId))
-                await ctx.db.delete('drawings', drawingId);
-        }
-
-        return null;
-    },
-});
-
-/** Drops a ruler or area that has not changed for markLife, or looks again once it would have. */
-export const dropMark = internalMutation({
-    args: { markId: v.id('marks') },
-    handler: async (ctx, { markId }) =>
-    {
-        const doc = await ctx.db.get('marks', markId);
-
-        if (!doc)
-            return null;
-
-        const left = doc.at + markLife - Date.now();
-
-        if (left > 0)
-            await ctx.scheduler.runAfter(left, internal.play.dropMark, { markId });
-        else
-            await ctx.db.delete('marks', markId);
-
-        return null;
-    },
-});

@@ -19,7 +19,7 @@ interface PropLibraryProps
     placing: PropPicture | null;
     onPick: (picture: PropPicture | null) => void;
     onUpload: (files: File[]) => void;
-    /** Deletes a picture and its placed copies, after asking, see removePicture in MapEditor.tsx. */
+    /** Deletes a picture and its placed copies, after asking, see removePicture in useUploads.ts. */
     onRemove: (picture: PropPicture) => void;
     /** The size of every stored file besides the props, see load in convex/sessions.ts. */
     otherBytes: number;

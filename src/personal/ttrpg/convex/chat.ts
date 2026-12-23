@@ -11,8 +11,8 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { requireUser, touch } from './access';
 import { limit, spend } from './limits';
 import { storedPicture, sweepDelay } from './pictures';
-import { gmColorOf, ownToken } from './play';
 import { tokensOf } from './sight';
+import { gmColorOf, ownToken } from './table';
 import { dropFile } from './usage';
 
 /*

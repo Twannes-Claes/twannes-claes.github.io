@@ -23,6 +23,7 @@ import type * as limits from "../limits.js";
 import type * as loot from "../loot.js";
 import type * as music from "../music.js";
 import type * as notes from "../notes.js";
+import type * as passing from "../passing.js";
 import type * as pictures from "../pictures.js";
 import type * as play from "../play.js";
 import type * as presets from "../presets.js";
@@ -30,6 +31,7 @@ import type * as sessions from "../sessions.js";
 import type * as sight from "../sight.js";
 import type * as sounds from "../sounds.js";
 import type * as summons from "../summons.js";
+import type * as table from "../table.js";
 import type * as usage from "../usage.js";
 
 import type {
@@ -54,6 +56,7 @@ declare const fullApi: ApiFromModules<{
   loot: typeof loot;
   music: typeof music;
   notes: typeof notes;
+  passing: typeof passing;
   pictures: typeof pictures;
   play: typeof play;
   presets: typeof presets;
@@ -61,6 +64,7 @@ declare const fullApi: ApiFromModules<{
   sight: typeof sight;
   sounds: typeof sounds;
   summons: typeof summons;
+  table: typeof table;
   usage: typeof usage;
 }>;
 

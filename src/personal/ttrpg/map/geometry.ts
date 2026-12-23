@@ -20,6 +20,12 @@ function between(a: Point, b: Point, point: Point): boolean
     );
 }
 
+/** A number kept between two others, and a number at all: NaN becomes the lowest. */
+export function clamp(value: number, low: number, high: number): number
+{
+    return Number.isFinite(value) ? Math.min(high, Math.max(low, value)) : low;
+}
+
 /**
  * Whether segment a b crosses or touches segment c d. Touching counts, so a step that passes
  * exactly over the end of a wall, like cutting the corner of a doorway, is blocked.

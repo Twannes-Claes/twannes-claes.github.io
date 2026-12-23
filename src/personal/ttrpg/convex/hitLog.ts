@@ -8,9 +8,9 @@ import { undoneOn } from '../map/health';
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { requireSession } from './access';
-import { fightOf, scenarioOf, setState } from './play';
 import { tokenValidator } from './schema';
 import { refreshSight } from './sight';
+import { fightOf, scenarioOf, setState } from './table';
 
 /*
  * The GM's log of the fight's hits, and undo for the last one, for a mistyped number, see Hit log

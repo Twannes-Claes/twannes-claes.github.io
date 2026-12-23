@@ -10,7 +10,7 @@ interface Rule { max: number; window: number; pool?: number }
 /**
  * How often one player may do each thing, as tries per window, well above what a table does. They
  * keep a script from eating the free plan's quota. Pings and wrong passwords have their own, see
- * pingGap and tryPassword in play.ts.
+ * pingGap in passing.ts and tryPassword in play.ts.
  */
 const rates = {
     /** Joining, making characters and companions, calling summons, music links. */

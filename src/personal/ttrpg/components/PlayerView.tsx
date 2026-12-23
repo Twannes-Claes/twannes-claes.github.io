@@ -14,14 +14,14 @@ import type { FunctionArgs } from 'convex/server';
 import { ConvexError } from 'convex/values';
 import { useActionState, useEffect, useState, type ReactNode } from 'react';
 
-import type { BloodSettings, ChatSend, CutOut, DiceAsk, FogSettings, GameSystem, HitKind, LootChange, Mark, Pen, PlayerCheck, PlayerFight, Scenario, SpellElement } from '../types';
+import type { ChatSend, CutOut, DiceAsk, HitKind, LootChange, Mark, Pen, PlayerCheck, PlayerFight, Scenario, SpellElement, TableSettings } from '../types';
 
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
 import { highlight } from '../map/colours';
 import { penWidths } from '../map/drawings';
 import { defaultFogSettings } from '../map/fog';
-import { defaultBlood, downPlayer, mayHurt } from '../map/health';
+import { downPlayer, mayHurt } from '../map/health';
 import { initiativeBonus } from '../map/presets';
 import { stuckAt } from '../map/spawn';
 import type { FrameStats, PendingMove } from '../map/view';
@@ -56,6 +56,7 @@ import { TokenFace } from './TokenPicture';
 import { typesAtOnce } from './useKeys';
 import { useMoment } from './useMoment';
 import { useNotes } from './useNotes';
+import { useTargets } from './useTargets';
 import { useUnread } from './useUnread';
 import { useIdle, useWakeLock } from './useScreen';
 import { useScreenSettings } from './useScreenSettings';
@@ -141,7 +142,7 @@ function Player({ sessionId, table }: PlayerViewProps)
     }
 
     if (table && status.host)
-        return <Table sessionId={status.sessionId} mine={null} characterId={null} frozen={status.frozen} fogLook={status.fogLook} blood={status.blood} secretSaves={status.secretSaves} system={status.system} fight={status.fight} check={status.playerCheck} />;
+        return <Table sessionId={status.sessionId} mine={null} characterId={null} frozen={status.frozen} settings={status.settings} fight={status.fight} check={status.playerCheck} />;
 
     if (status.kicked)
     {
@@ -156,7 +157,7 @@ function Player({ sessionId, table }: PlayerViewProps)
     if (!status.mine)
         return <JoinForm sessionId={status.sessionId} name={status.name} />;
 
-    return <Table sessionId={status.sessionId} mine={status.mine} characterId={status.characterId} frozen={status.frozen} fogLook={status.fogLook} blood={status.blood} secretSaves={status.secretSaves} system={status.system} fight={status.fight} check={status.playerCheck} />;
+    return <Table sessionId={status.sessionId} mine={status.mine} characterId={status.characterId} frozen={status.frozen} settings={status.settings} fight={status.fight} check={status.playerCheck} />;
 }
 
 interface JoinFormProps
@@ -356,14 +357,8 @@ interface TableProps
     /** The saved character they play, which has notes, or null for a player without an account. */
     characterId: Id<'characters'> | null;
     frozen: boolean;
-    /** How the GM set the fog to look, null for the default. */
-    fogLook: FogSettings | null;
-    /** Which blood the GM lets show, null for all of it. */
-    blood: BloodSettings | null;
-    /** Death saves the GM keeps to themselves, which the player cannot set. */
-    secretSaves: boolean;
-    /** The session's game, whose conditions the player picks from. */
-    system: GameSystem;
+    /** What the GM set for the table: the fog's look, the blood, the game and who sees death saves. */
+    settings: TableSettings;
     /** The fight as this screen hears of it, null while there is none. */
     fight: PlayerFight | null;
     /** The GM's group check as a phone hears of it, null while there is none. */
@@ -377,7 +372,7 @@ interface TableProps
  * fades out like the GM view's controls, and it saves what the party saw, so the fog is remembered
  * while the GM view is in Edit, see saveFog in convex/play.ts.
  */
-function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSaves, system, fight, check }: TableProps)
+function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, blood, secretSaves, system }, fight, check }: TableProps)
 {
     const onTable = mine === null;
     // What a press does: open doors on the table screen, as in the editor, or on a phone with no
@@ -386,35 +381,31 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
     const scenario = useQuery(api.play.scenario, { sessionId });
     const tokens = useQuery(api.play.tokens, { sessionId, asPlayer: onTable });
     const fog = useQuery(api.play.fog, { sessionId });
-    const ping = useQuery(api.play.ping, { sessionId });
-    const spell = useQuery(api.play.spell, { sessionId, asPlayer: onTable });
-    const cast = useMutation(api.play.cast);
+    const ping = useQuery(api.passing.ping, { sessionId });
+    const spell = useQuery(api.passing.spell, { sessionId, asPlayer: onTable });
+    const cast = useMutation(api.passing.cast);
     const lastHit = useQuery(api.play.lastHit, { sessionId, asPlayer: onTable });
     const decals = useQuery(api.play.decals, { sessionId, asPlayer: onTable });
     const hit = useMutation(api.play.hit);
     const sendFeedback = useMutation(api.feedback.send);
-    // The tokens picked for an attack or a heal, or null when not picking, see HitSheet.
-    const [targets, setTargets] = useState<string[] | null>(null);
-    // The own token or companion picked to hit as, over the one whose turn it is.
-    const [chosen, setChosen] = useState<string | null>(null);
-    // The line, circle or cone the targets came from, for an element to play in with the damage.
-    const [area, setArea] = useState<Mark>();
-    const drafts = useQuery(api.play.drafts, { sessionId, asPlayer: onTable });
-    const marks = useQuery(api.play.marks, { sessionId, asPlayer: onTable });
-    const mark = useMutation(api.play.mark);
-    const drawings = useQuery(api.play.drawings, { sessionId });
-    const drawLine = useMutation(api.play.drawLine);
-    const eraseDrawings = useMutation(api.play.eraseDrawings);
+    const picking = useTargets();
+    const { targets } = picking;
+    const drafts = useQuery(api.passing.drafts, { sessionId, asPlayer: onTable });
+    const marks = useQuery(api.passing.marks, { sessionId, asPlayer: onTable });
+    const mark = useMutation(api.passing.mark);
+    const drawings = useQuery(api.passing.drawings, { sessionId });
+    const drawLine = useMutation(api.passing.drawLine);
+    const eraseDrawings = useMutation(api.passing.eraseDrawings);
     const [pen, setPen] = useState<Pen>({ width: penWidths.start });
     const [tool, setTool] = useState<Measure | Sketch | typeof resting>(resting);
     // A door the table screen just opened or closed, shown until the editor's save of it comes
     // back as a new scenario, see services/tableChannel.ts.
     const [doorMoved, setDoorMoved] = useState<{ from: Scenario; to: Scenario } | null>(null);
     const move = useMutation(api.play.move);
-    const sendPing = useMutation(api.play.sendPing);
+    const sendPing = useMutation(api.passing.sendPing);
     const leaveTable = useMutation(api.play.leave);
     const takeRest = useMutation(api.play.rest);
-    const draw = useMutation(api.play.draw);
+    const draw = useMutation(api.passing.draw);
     const saveFog = useMutation(api.play.saveFog);
     const saveStats = useMutation(api.play.setStats);
     const saveConditions = useMutation(api.play.setConditions);
@@ -442,7 +433,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
     {
         setMapId(scenario.id);
         setPending(null);
-        setTargets(null);
+        picking.stop();
     }
 
     const { moment, endMoment } = useMoment(scenario ?? null, fight !== null && !fight.begun);
@@ -479,7 +470,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
 
     useEffect(() =>
     {
-        // Always a fresh one, see effectLife in convex/play.ts. Healing is a soft pulse.
+        // Always a fresh one, see effectLife in convex/passing.ts. Healing is a soft pulse.
         if (hitAt !== null)
             buzz(hitKind === 'heal' ? [20, 100, 20] : 200);
 
@@ -558,20 +549,15 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
     const picked = targets ? tokens.filter((candidate) => targets.includes(candidate.id)) : [];
 
     const companions = own.filter((candidate) => candidate.id !== mine);
-    const attacker = own.find((candidate) => candidate.id === chosen) ?? own.find((candidate) => candidate.id === fight?.turn) ?? ownToken;
+    const attacker = own.find((candidate) => candidate.id === picking.chosen) ?? own.find((candidate) => candidate.id === fight?.turn) ?? ownToken;
 
     const dealHit = (kind: HitKind, amount: number, halved: string[], element?: SpellElement) =>
-        explained(hit({ sessionId, tokenIds: picked.map((target) => target.id as Id<'tokens'>), kind, amount, attackerId: attacker?.id as Id<'tokens'> | undefined, halved: halved as Id<'tokens'>[], spell: area && element && { kind: area.kind, from: area.from, to: area.to, element } }).then(() => setTargets(null)));
+        explained(hit({ sessionId, tokenIds: picked.map((target) => target.id as Id<'tokens'>), kind, amount, attackerId: attacker?.id as Id<'tokens'> | undefined, halved: halved as Id<'tokens'>[], spell: picking.spellOf(element) }).then(picking.stop));
 
-    const pickTarget = (id: string) =>
-        setTargets((current) => current && (current.includes(id) ? current.filter((other) => other !== id) : [...current, id]));
-
-    const startTargets = () =>
+    const startTargets = (ids: string[], from?: Mark) =>
     {
         setTool(resting);
-        setTargets([]);
-        setChosen(null);
-        setArea(undefined);
+        picking.start(ids, from);
     };
 
     const confirm = () =>
@@ -634,7 +620,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
                     pen={pen}
                     onPen={setPen}
                     colour={ownColour ?? highlight}
-                    onHit={startTargets}
+                    onHit={() => startTargets([])}
                     // Frozen, or waiting for their turn, players cannot attack, see play.hit.
                     hitDisabled={held}
                 />
@@ -742,14 +728,14 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
                 onPathEnd={setPending}
                 onPathCancel={() => setPending(null)}
                 // A right click with nothing half done puts the ruler away, as in the editor.
-                onToolCancel={() => (targets ? setTargets(null) : setTool(resting))}
+                onToolCancel={() => (targets ? picking.stop() : setTool(resting))}
                 hit={lastHit}
                 decals={decals}
-                blood={blood ?? defaultBlood}
+                blood={blood}
                 system={system}
                 targets={targets}
                 attacker={attacker?.id}
-                onTarget={pickTarget}
+                onTarget={picking.toggle}
                 onStats={screen.frameRate ? setStats : undefined}
                 drafts={drafts}
                 marks={marks}
@@ -771,16 +757,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
                 onCast={({ kind, from, to }, element) =>
                     void cast({ sessionId, kind, from, to, element }).catch(fail('That spell did not go through. Try again.'))}
                 // Without themselves, who they can still tap to add, see tokensIn in map/view.ts.
-                onHit={
-                    held
-                        ? undefined
-                        : (ids, drawn) =>
-                        {
-                            startTargets();
-                            setTargets(ids);
-                            setArea(drawn);
-                        }
-                }
+                onHit={held ? undefined : startTargets}
                 onPing={(at) =>
                     void sendPing({ sessionId, ...at }).catch(fail('That ping did not go through. Try again.'))}
             />
@@ -832,10 +809,10 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
                     hurts={(target) => mayHurt(fight !== null, mine, target)}
                     attackers={companions.length > 0 ? own : []}
                     attacker={attacker?.id}
-                    onAttacker={setChosen}
-                    area={area !== undefined}
+                    onAttacker={picking.choose}
+                    area={picking.area !== undefined}
                     onApply={dealHit}
-                    onCancel={() => setTargets(null)}
+                    onCancel={picking.stop}
                 />
             )}
 

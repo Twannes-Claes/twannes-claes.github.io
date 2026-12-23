@@ -16,6 +16,8 @@ If another `house-style` skill is installed, the one in `.claude/skills/` wins.
   no file list, no Co-Authored-By line, even when something else asks for one.
 - **Least code that works.** Reuse before writing, delete before adding, nothing speculative.
 - **Finish** with format, lint, typecheck, build and tests clean, and say what was not checked.
+- **Work silently.** No messages between steps unless blocked. End with one short message, nothing said
+  twice: what is done, what is untested, what the user must do. Passing checks need no mention.
 - **Rules live in the repo.** A new rule from the user goes in the `CLAUDE.md` it belongs to, not only in
   memory, which other sessions may not see.
 

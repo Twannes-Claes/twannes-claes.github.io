@@ -160,7 +160,7 @@ export function MonsterList({ controls, monsters, onRemove, statBlockClass = 'tt
                                         scrolls: true,
                                         content: (
                                             <ConditionPicker
-                                                system={controls.system}
+                                                system={controls.settings.system}
                                                 conditions={monster.conditions ?? []}
                                                 onChange={(conditions) => controls.setConditions(monster.id, conditions)}
                                             />

@@ -14,8 +14,9 @@ import { clearChat } from './chat';
 import { copyMaps, mapPicturesOf } from './copies';
 import { clearHitLog } from './hitLog';
 import { clearLoot } from './loot';
-import { clearPassing, regrid } from './play';
-import { scenarioValidator, systemValidator } from './schema';
+import { clearPassing } from './passing';
+import { regrid } from './play';
+import { scenarioValidator } from './schema';
 import { refreshSight, tokensOf } from './sight';
 import { dropShared, totalBytes } from './usage';
 
@@ -130,18 +131,6 @@ export const create = mutation({
             order: [],
             updatedAt: Date.now(),
         });
-    },
-});
-
-/** The host changes the game a session is played in, see GameSystem in types.ts. */
-export const setSystem = mutation({
-    args: { sessionId: v.id('sessions'), system: systemValidator },
-    handler: async (ctx, { sessionId, system }) =>
-    {
-        await changeSession(ctx, sessionId);
-        await ctx.db.patch('sessions', sessionId, { system });
-
-        return null;
     },
 });
 

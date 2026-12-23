@@ -105,13 +105,13 @@ function Session({ sessionId, debug }: SessionEditorProps)
     const status = useQuery(api.play.status, hosting ? { sessionId } : 'skip');
     const tokens = useQuery(api.play.tokens, hosting ? { sessionId: id } : 'skip');
     const fog = useQuery(api.play.fog, hosting ? { sessionId: id } : 'skip');
-    const ping = useQuery(api.play.ping, hosting ? { sessionId: id } : 'skip');
-    const spell = useQuery(api.play.spell, hosting ? { sessionId: id } : 'skip');
+    const ping = useQuery(api.passing.ping, hosting ? { sessionId: id } : 'skip');
+    const spell = useQuery(api.passing.spell, hosting ? { sessionId: id } : 'skip');
     const lastHit = useQuery(api.play.lastHit, hosting ? { sessionId: id } : 'skip');
     const decals = useQuery(api.play.decals, hosting ? { sessionId: id } : 'skip');
-    const drafts = useQuery(api.play.drafts, hosting ? { sessionId: id } : 'skip');
-    const marks = useQuery(api.play.marks, hosting ? { sessionId: id } : 'skip');
-    const drawings = useQuery(api.play.drawings, hosting ? { sessionId: id } : 'skip');
+    const drafts = useQuery(api.passing.drafts, hosting ? { sessionId: id } : 'skip');
+    const marks = useQuery(api.passing.marks, hosting ? { sessionId: id } : 'skip');
+    const drawings = useQuery(api.passing.drawings, hosting ? { sessionId: id } : 'skip');
     const presets = useQuery(api.presets.list, hosting ? {} : 'skip');
     const monsters = useQuery(api.play.monsters, hosting ? { sessionId: id } : 'skip');
     const placeMonster = useMutation(api.play.placeMonster);
@@ -128,15 +128,9 @@ function Session({ sessionId, debug }: SessionEditorProps)
     const removeSound = useMutation(api.sounds.remove);
     const saveFog = useMutation(api.play.saveFog);
     const resetFog = useMutation(api.play.resetFog);
-    const setFogLook = useMutation(api.play.setFogLook);
-    const setBlood = useMutation(api.play.setBlood);
-    const setSecretSaves = useMutation(api.play.setSecretSaves);
-    const setGmColor = useMutation(api.play.setGmColor);
-    const setPrivateWhispers = useMutation(api.play.setPrivateWhispers);
+    const setSettings = useMutation(api.play.setSettings);
     const readNote = useMutation(api.play.readNote);
-    const setSystem = useMutation(api.sessions.setSystem);
     const setInitiative = useMutation(api.play.setInitiative);
-    const setUpNext = useMutation(api.play.setUpNext);
     const setCheck = useMutation(api.play.setCheck);
     const rolls = useQuery(api.dice.list, hosting ? { sessionId: id } : 'skip');
     const hitLog = useQuery(api.hitLog.list, hosting ? { sessionId: id } : 'skip');
@@ -164,12 +158,12 @@ function Session({ sessionId, debug }: SessionEditorProps)
     const hit = useMutation(api.play.hit);
     const clearDecals = useMutation(api.play.clearDecals);
     const rest = useMutation(api.play.rest);
-    const sendPing = useMutation(api.play.sendPing);
-    const castSpell = useMutation(api.play.cast);
-    const draw = useMutation(api.play.draw);
-    const mark = useMutation(api.play.mark);
-    const drawLine = useMutation(api.play.drawLine);
-    const eraseDrawings = useMutation(api.play.eraseDrawings);
+    const sendPing = useMutation(api.passing.sendPing);
+    const castSpell = useMutation(api.passing.cast);
+    const draw = useMutation(api.passing.draw);
+    const mark = useMutation(api.passing.mark);
+    const drawLine = useMutation(api.passing.drawLine);
+    const eraseDrawings = useMutation(api.passing.eraseDrawings);
     const unheard = [tracks, sounds].find((list) => list.status === 'error')?.error;
 
     useEffect(() =>
@@ -276,20 +270,11 @@ function Session({ sessionId, debug }: SessionEditorProps)
             drawings: drawings ?? noDrawings,
             drawLine: (key, points, pen) => friendly(drawLine({ sessionId: id, key, points, pen })),
             eraseDrawings: (ids) => friendly(eraseDrawings({ sessionId: id, drawingIds: ids as Id<'drawings'>[] })),
-            fogLook: status.fogLook,
-            setFogLook: (look) => friendly(setFogLook({ sessionId: id, look })),
-            blood: status.blood,
-            setBlood: (blood) => friendly(setBlood({ sessionId: id, blood })),
-            secretSaves: status.secretSaves,
-            setSecretSaves: (secret) => friendly(setSecretSaves({ sessionId: id, secret })),
-            gmColor: status.gmColor,
-            setGmColor: (color) => friendly(setGmColor({ sessionId: id, color })),
-            privateWhispers: status.privateWhispers,
-            setPrivateWhispers: (secret) => friendly(setPrivateWhispers({ sessionId: id, secret })),
+            settings: status.settings,
+            // The look is only ever set, never taken back to null.
+            setSettings: ({ fogLook, ...change }) => friendly(setSettings({ sessionId: id, change: { ...change, fogLook: fogLook ?? undefined } })),
             notesRead: status.notesRead,
             readNote: (noteId) => friendly(readNote({ sessionId: id, noteId })),
-            system: status.system,
-            setSystem: (system) => friendly(setSystem({ sessionId: id, system })),
             initiative: status.initiative,
             setInitiative: (fight) => friendly(setInitiative({ sessionId: id, initiative: fight })),
             check: status.check,
@@ -311,8 +296,6 @@ function Session({ sessionId, debug }: SessionEditorProps)
                 ),
             loot: loot ?? null,
             changeLoot: (change) => friendly(changeLoot({ sessionId: id, change: change as FunctionArgs<typeof api.loot.change>['change'] })),
-            upNext: status.upNext,
-            setUpNext: (on) => friendly(setUpNext({ sessionId: id, upNext: on })),
             presets: presets ?? noPresets,
             savePreset: (preset, picture, presetId) =>
                 explained(

@@ -8,12 +8,6 @@ number: 115.
 
 ## Before prod
 
-**114. A code check.** Before the speed check, go through the whole app as a senior engineer would:
-duplicates, dead code, parts that do too much and places where a small change touches many files.
-Start with the biggest files: the stylesheet, `convex/play.ts`, `map/view.ts`, `map/tools.ts` and
-`MapEditor.tsx`. First a short list of findings for the user to pick from, then the fixes, in small
-steps. Split a file only where it makes a change simpler. Nothing looks or works differently after.
-
 **104. A full speed check.** Before going live, measure the whole app on a phone and a laptop:
 loading, the menus, panels and the map at a table. Tavrn feels heavier than Modern, so find what in
 its look costs most and make it cheaper without changing how it looks. The paper and its edges

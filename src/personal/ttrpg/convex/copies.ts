@@ -6,8 +6,9 @@ import { restedOn } from '../map/health';
 import type { Doc, Id } from './_generated/dataModel';
 import type { MutationCtx, QueryCtx } from './_generated/server';
 import { standing } from './hitLog';
-import { maxMonsters, scenarioOf } from './play';
+import { maxMonsters } from './play';
 import { tokensOf } from './sight';
+import { scenarioOf } from './table';
 
 /*
  * Copying maps from one session into another, for Start and for Add maps, see Played sessions in

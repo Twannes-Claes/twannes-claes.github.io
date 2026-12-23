@@ -1,32 +1,26 @@
-import { faBell, faCheck, faDiceD20, faDroplet, faHatWizard, faHeartCrack, faPalette, faPen, faSkull, faSnowflake, faTriangleExclamation, faTv, faUserSecret } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useEffect, useEffectEvent, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react';
+import { faDiceD20, faSnowflake, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons';
+import { useEffect, useEffectEvent, useRef, useState, type DragEvent, type ReactNode } from 'react';
 
-import type { BloodSettings, ChatSend, DiceAsk, FogSettings, GameSystem, HitKind, Initiative, Live, MapPick, Mark, PictureBytes, Pen, Point, PropPicture, Scenario, SpellElement, Store, Token, Track } from '../types';
+import type { ChatSend, DiceAsk, FogSettings, HitKind, Initiative, Live, MapPick, Mark, PictureBytes, Pen, Point, PropPicture, Scenario, SpellElement, Store, Token } from '../types';
 
 import { isConcealed } from '../content/conditions';
 import { maxPlayers } from '../content/limits';
-import { defaultVolume } from '../content/music';
 import { blankScenario } from '../content/scenarios';
-import { gameSystems } from '../content/systems';
 import { penWidths } from '../map/drawings';
 import { defaultFogSettings, mistColors, type MistLook } from '../map/fog';
-import { defaultBlood, mayHurt, withoutNumbers, withoutSaves } from '../map/health';
+import { mayHurt, withoutNumbers, withoutSaves } from '../map/health';
 import { nextTurn } from '../map/initiative';
 import { newProp } from '../map/props';
 import { landingAt } from '../map/size';
 import { sameCells } from '../map/grid';
 import { regridSpawn, regridSpots, roomAt, stuckAt } from '../map/spawn';
 import { toggleDoor, type ToolId } from '../map/tools';
-import { scenarioFromUvtt } from '../map/uvtt';
 import type { FrameStats, PendingMove } from '../map/view';
-import { pictureSrc } from '../services/config';
 import { confirmAction, kickPlayer } from '../services/confirm';
 import { fail, notify } from '../services/notify';
-import { baseName } from '../services/images';
 import { listenForDoors, type DoorChange } from '../services/tableChannel';
 
-import { Spinner, Toast, Toasts } from './Feedback';
+import { Toast, Toasts } from './Feedback';
 import { FogPanel } from './FogPanel';
 import { FullscreenCorner } from './FullscreenCorner';
 import { gmAttacker, HitSheet } from './HitSheet';
@@ -38,6 +32,7 @@ import { InitiativePanel } from './InitiativePanel';
 import { LiveControls, Players } from './LiveControls';
 import { LootList } from './LootList';
 import { MapCanvas } from './MapCanvas';
+import { ModeSwitch, type Mode } from './ModeSwitch';
 import { MonsterList, Monsters } from './Monsters';
 import { MoveSheet } from './MoveSheet';
 import { MusicPanel } from './MusicPanel';
@@ -45,12 +40,13 @@ import { PlayDock, type PlayTool } from './PlayDock';
 import { Popover } from './Popover';
 import { PresetLibrary } from './PresetLibrary';
 import { PropLibrary } from './PropLibrary';
+import { SaveState } from './SaveState';
 import { ScenarioList } from './ScenarioList';
 import { Settings } from './Settings';
 import { StatBlock } from './StatBlock';
 import { TabBar } from './TabBar';
 import { SelectPanel } from './SelectPanel';
-import { SettingGroup, SettingRow, SwitchRow } from './SettingGroup';
+import { TableRules } from './TableRules';
 import { TitleMoment } from './TitleMoment';
 import { PropMenu, TokenMenu } from './TokenMenu';
 import { Tray } from './Tray';
@@ -58,20 +54,16 @@ import { ToolRail } from './ToolRail';
 import { useHistory } from './useHistory';
 import { useLocalTable } from './useLocalTable';
 import { useMoment } from './useMoment';
+import { useSaving } from './useSaving';
+import { useTableMusic } from './useTableMusic';
+import { useTargets } from './useTargets';
 import { useUnread } from './useUnread';
+import { useUploads } from './useUploads';
 import { useScreenSettings } from './useScreenSettings';
 import { useIdle, useWakeLock } from './useScreen';
 import { WallPanel, type WallKind } from './WallPanel';
-import { RingPicker } from './RingPicker';
 import { MistPanel } from './MistPanel';
 import { NotePins } from './NotePins';
-
-/**
- * Both play modes show the map in play. The GM view dims the fog and shows every monster, with
- * the GM's controls; the Player view shows only what the players may see, see GM view
- * and Player view in PLAN.md.
- */
-type Mode = 'edit' | 'gm' | 'players';
 
 /** The map tool behind each kind of the walls tool, see WallPanel. */
 const wallTools: Record<WallKind, ToolId> = { wall: 'walls', ring: 'rings', change: 'doors' };
@@ -107,38 +99,6 @@ function regridded<T extends Token>(scenario: Scenario, tokens: T[], savedGrid: 
     return tokens.map((token, at) => ({ ...token, ...spots[at] }));
 }
 
-/** How long the editor waits after the last change before it saves. */
-const saveDelay = 1000;
-const pictureFailed = 'That picture did not upload. Is it a PNG, WebP or JPEG?';
-
-/**
- * Whether the editor's changes are stored, quietly in the bottom right: a spinner while they
- * wait, a tick once saved, and a warning that stays when the last save failed.
- */
-function SaveState({ unsaved, failed }: { unsaved: boolean; failed: boolean })
-{
-    if (failed)
-    {
-        return (
-            <p
-                className="ttrpg-panel ttrpg-saved ttrpg-saved--failed"
-                role="alert"
-                title="Saves again on your next change"
-            >
-                <FontAwesomeIcon icon={faTriangleExclamation} />
-                Not saved
-            </p>
-        );
-    }
-
-    return (
-        <p className="ttrpg-panel ttrpg-saved" role="status">
-            {unsaved ? <Spinner /> : <FontAwesomeIcon icon={faCheck} />}
-            {unsaved ? 'Saving' : 'Saved'}
-        </p>
-    );
-}
-
 interface MapEditorProps
 {
     /** The scenarios it opens with. Empty starts with one blank map. */
@@ -170,20 +130,20 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
 {
     const history = useHistory(() => (initial.length > 0 ? initial : [blankScenario('Map 1')]));
     const scenarios = history.present;
-    // What the server has, to tell what changed. An empty session saves its blank map at once.
-    const [saved, setSaved] = useState(initial);
+
+    // By id, so an upload that finishes after another map opened still lands on its own map.
+    const updateScenario = (id: string, update: (scenario: Scenario) => Scenario, merge = false) =>
+        history.commit(
+            (current) => current.map((scenario) => (scenario.id === id ? update(scenario) : scenario)),
+            merge,
+        );
+
     // A game opens on the map its table is on, and an open table in the GM view.
     const [activeId, setActiveId] = useState((live?.played && live.activeScenarioId) || scenarios[0].id);
     const [mode, setMode] = useState<Mode>(live?.live ? 'gm' : 'edit');
     const [addingMaps, setAddingMaps] = useState(false);
     const [tool, setTool] = useState<ToolId>('select');
     const [fogEpoch, setFogEpoch] = useState(0);
-    // An upload or import on its way, shown with a spinner until it lands.
-    const [busy, setBusy] = useState<string | null>(null);
-    const [saveFailed, setSaveFailed] = useState(false);
-    // For the background button's tip, see ScenarioList, by picture address.
-    const [pictureBytes, setPictureBytes] = useState(() => new Map(backgrounds.map(({ src, bytes }) => [src, bytes])));
-    const [library, setLibrary] = useState(initialLibrary);
     const [placing, setPlacing] = useState<PropPicture | null>(null);
     const [wallSnap, setWallSnap] = useState(1);
     const [wallKind, setWallKind] = useState<WallKind>('wall');
@@ -195,21 +155,9 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const [playTool, setPlayTool] = useState<PlayTool>('open-doors');
     // The one panel open above the play dock.
     const [panel, setPanel] = useState<'monsters' | 'fog' | 'initiative' | 'check' | 'music' | 'dice' | 'chat' | null>(null);
-    // The music panel stays once opened, or once a map with music is played, so it plays on in Edit
-    // and while closed.
-    const [musicOpened, setMusicOpened] = useState(false);
-    /** The track this tab started the fight with, until it ends. */
-    const [fightTrack, setFightTrack] = useState<Track | null>(null);
-    const [fighting, setFighting] = useState(false);
-    // A map's music volume while its slider is dragged, saved once it is let go, so undo takes one step.
-    const [volumeDraft, setVolumeDraft] = useState<{ id: string; volume: number } | null>(null);
     const [pen, setPen] = useState<Pen>({ width: penWidths.start });
-    // The tokens picked for an attack or a heal, or null when not picking, see HitSheet.
-    const [targets, setTargets] = useState<string[] | null>(null);
-    // The line, circle or cone the targets came from, for an element to play in with the damage.
-    const [area, setArea] = useState<Mark>();
-    // The token the GM picked to hit as, or gmAttacker, over the one whose turn it is.
-    const [chosen, setChosen] = useState<string | null>(null);
+    const picking = useTargets();
+    const { targets } = picking;
     // Whether the next token tapped while picking becomes the attacker, see HitSheet.
     const [choosing, setChoosing] = useState(false);
     // The token right-clicked in the GM view, with where, and the preset whose stat block it opened.
@@ -227,49 +175,9 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     // screen's settings say, unless a move is waiting on its sheet.
     const idle = useIdle(screen.hideAfter, playing && !pending && screen.hideAfter > 0);
     const showStats = debug || screen.frameRate;
-    const unsaved = Boolean(store.save) && scenarios !== saved;
+    const saving = useSaving(store, history, initial);
 
     useWakeLock(playing);
-
-    // Sends only the scenarios that changed. Undo and every edit make new objects, so comparing them
-    // by identity is enough. Also run at once before the session is copied, opened or closed.
-    const saveChanges = (): Promise<void> =>
-    {
-        if (!store.save || !unsaved)
-            return Promise.resolve();
-
-        const changed = scenarios.filter((scenario) => !saved.includes(scenario));
-        // The backgrounds undo and redo can still bring back, so the save keeps their pictures.
-        const held = [...new Set(history.states.flatMap((state) => state.flatMap((scenario) => scenario.background ?? [])))];
-
-        return store.save(scenarios, changed, held).then(
-            () =>
-            {
-                setSaved(scenarios);
-                setSaveFailed(false);
-            },
-            () =>
-            {
-                setSaveFailed(true);
-
-                throw new Error('Your last changes did not save. Check the connection and try again.');
-            },
-        );
-    };
-
-    // SaveState says when it failed. An effect event, so a render alone never delays it.
-    const autosave = useEffectEvent(() => void saveChanges().catch(() => undefined));
-
-    // Saves a moment after the last change.
-    useEffect(() =>
-    {
-        if (!store.save || scenarios === saved)
-            return;
-
-        const timer = window.setTimeout(() => autosave(), saveDelay);
-
-        return () => window.clearTimeout(timer);
-    }, [scenarios, saved, store]);
 
     // A door opened or closed on the table screen's Player view, which leaves saving the map to
     // this editor, see services/tableChannel.ts. Kept like a click here, undo and autosave alike.
@@ -291,23 +199,6 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
 
     useEffect(() => (sessionId ? listenForDoors(sessionId, doorFromTable) : undefined), [sessionId]);
 
-    // Leaving the editor drops its undo, so the map pictures only undo still held are freed now, see
-    // release in convex/sessions.ts. A failure only leaves them for the next save.
-    useEffect(() => () => void store.release?.().catch(() => undefined), [store]);
-
-    // Closing the tab with changes still waiting asks first.
-    useEffect(() =>
-    {
-        if (!unsaved)
-            return;
-
-        const leaving = (event: BeforeUnloadEvent) => event.preventDefault();
-
-        window.addEventListener('beforeunload', leaving);
-
-        return () => window.removeEventListener('beforeunload', leaving);
-    }, [unsaved]);
-
     // Another tool puts the picked picture down, so coming back to Props starts with editing.
     const pickTool = (next: ToolId) =>
     {
@@ -316,62 +207,6 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         setMenu(null);
         setSelected([]);
     };
-
-    // Shows label with a spinner while the work runs.
-    function track<T>(label: string, work: Promise<T>): Promise<T>
-    {
-        setBusy(label);
-
-        return work.finally(() => setBusy(null));
-    }
-
-    const upload = (files: File[]) =>
-    {
-        if (files.length === 0)
-            return;
-
-        const count = files.length === 1 ? 'the picture' : `${files.length} pictures`;
-
-        track(`Uploading ${count}`, Promise.all(files.map(store.uploadProp)))
-            .then((pictures) =>
-            {
-                // A picture already in the library comes back as that one, see uploadProp in
-                // services/backend.ts, so it is placed but not listed twice.
-                const known = new Set(library.map((picture) => picture.id));
-                const added = pictures.filter((picture, at) => !known.has(picture.id) && pictures.findIndex((other) => other.id === picture.id) === at);
-                const what = added.length === 1 ? 'the picture' : `${added.length} pictures`;
-
-                setLibrary((current) => [...current, ...added]);
-                setPlacing(pictures[0] ?? null);
-                notify(added.length === 0 ? 'Already in your props. Click the map to place it.' : `Added ${what} to your props. Click the map to place it.`, 'done');
-            })
-            .catch(fail('One of those pictures did not upload. Is it a PNG, WebP or JPEG?'));
-    };
-
-    // Its placed copies go with it, on these maps here and on the others in convex/pictures.ts.
-    // Only the maps that had one change, so the autosave sends just those.
-    const removePicture = (picture: PropPicture) =>
-        void confirmAction(`Delete ${picture.name} from your props? Every copy placed on your maps goes with it.`, 'Delete')
-            .then((yes) =>
-            {
-                if (!yes)
-                    return;
-
-                return track(`Deleting ${picture.name}`, store.removeProp(picture)).then(() =>
-                {
-                    setLibrary((current) => current.filter((other) => other.id !== picture.id));
-                    setPlacing((current) => (current?.id === picture.id ? null : current));
-                    history.commit((current) =>
-                        current.map((scenario) =>
-                            scenario.props.some((prop) => prop.src === picture.src)
-                                ? { ...scenario, props: scenario.props.filter((prop) => prop.src !== picture.src) }
-                                : scenario,
-                        ),
-                    );
-                    notify(`Deleted ${picture.name}.`, 'done');
-                });
-            })
-            .catch(fail(`${picture.name} was not deleted. Check the connection and try again.`));
 
     // Undo can take away the open scenario, then the first one shows.
     const active = scenarios.find((scenario) => scenario.id === activeId) ?? scenarios[0];
@@ -382,7 +217,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     // players, see placeMonster in convex/play.ts. The demo's are in this tab with the players.
     // The ones on the map's tray are off it, see Tray.tsx; the live map's tokens never hold them.
     const sessionMonsters = live ? live.monsters.filter((monster) => monster.scenarioId === active.id) : [];
-    const savedGrid = saved.find((scenario) => scenario.id === active.id)?.grid;
+    const savedGrid = saving.saved.find((scenario) => scenario.id === active.id)?.grid;
     const fromServer = live ? regridded(active, liveMap ? liveMap.tokens : sessionMonsters.filter((monster) => monster.tray !== true), savedGrid) : [];
     // This tab's table, the demo's or the test players' off the live map, see useLocalTable.ts. The
     // map's things come from the live map when there is one, the session's from the saved session.
@@ -413,38 +248,17 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     // so there it is the one open in play mode.
     const playedMap = live ? scenarios.find((scenario) => live.live && scenario.id === live.activeScenarioId) : playing ? active : undefined;
 
-    if (!musicOpened && session.tracks.some((track) => track.id === playedMap?.music))
-        setMusicOpened(true);
-
     // The map and the fight the table is at, whichever map is open in Edit. Off a live session, the
     // one tried out in play mode.
     const fightAtTable = (live?.live ? live : local).initiative;
 
-    if (fighting !== (fightAtTable !== null))
-    {
-        setFighting(!fighting);
-
-        if (fighting)
-            setFightTrack(null);
-
-    }
-
+    const music = useTableMusic(playedMap, session.tracks, fightAtTable !== null, updateScenario);
     const tableMap = playing ? active : playedMap;
     // None while a game's table is closed, so Continue does not play the fight it was left in.
     const momentMap = live?.played && !live.live ? null : tableMap;
     const { moment, endMoment } = useMoment(momentMap ?? null, fightAtTable !== null && !fightAtTable.begun);
 
     const report = (promise: Promise<void>) => void promise.catch(fail());
-    // The music panel plays it, so it is there from now on, unseen if it was never opened.
-    const startFightMusic = (track: Track | null) =>
-    {
-        setFightTrack(track);
-
-        if (track)
-            setMusicOpened(true);
-
-    };
-
     const monsterControls = session;
     const playerControls = table;
     const testCount = local.tokens.filter((token) => token.kind === 'player').length;
@@ -583,19 +397,11 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     // No message when a send fails: the map drops a refused line, see drawTool in map/tools.ts.
     const drawLine = (key: string, points: Point[], used: Pen) => table.drawLine(key, points, used);
     const eraseDrawings = (ids: string[]) => report(table.eraseDrawings(ids));
-    const blood = session.blood ?? defaultBlood;
-    const secretSaves = session.secretSaves;
-    const setSecretSaves = (secret: boolean) => report(session.setSecretSaves(secret));
-    const gmColor = session.gmColor;
-    const setGmColor = (color: string) => report(session.setGmColor(color));
-    const privateWhispers = session.privateWhispers;
+    const { settings } = session;
+    const { blood, gmColor, system } = settings;
     // Read only means seen at the table: opened in the GM view of a live session, see readNote in convex/play.ts.
     const notesRead = live && live.live ? live.notesRead : [];
     const showNotes = (shown: boolean) => setScreen((current) => ({ ...current, notes: shown }));
-    const setPrivateWhispers = (secret: boolean) => report(session.setPrivateWhispers(secret));
-    const setBlood = (change: Partial<BloodSettings>) => report(session.setBlood({ ...blood, ...change }));
-    const system = session.system;
-    const setSystem = (next: GameSystem) => report(session.setSystem(next));
     const fight = table.initiative;
     const setFight = (next: Initiative | null) => report(table.setInitiative(next));
     const hitLog = table.hitLog;
@@ -613,8 +419,6 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const deleteChat = (id: string) => report(chatting.deleteChat(id));
     // So are the players for them, never this tab's test players while its table is closed.
     const chatPlayers = (live?.live ? live.tokens : live?.played ? [] : standing).filter((token) => token.kind === 'player' && !token.summonOf);
-    const upNext = session.upNext;
-    const setUpNext = (on: boolean) => report(session.setUpNext(on));
     const clearDecals = () => report(table.clearDecals());
     const rest = () => void confirmAction('Rest? Every player gets full HP and loses temp HP and conditions.', 'Rest').then((yes) => yes && report(table.rest()));
 
@@ -625,24 +429,23 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     // The Player view hits as the table does, without one.
     const attackers = mode === 'gm' ? shown.filter((token) => token.tray !== true) : [];
     // A pick only counts while its sheet is open.
-    const from = targets && chosen;
+    const from = targets && picking.chosen;
     const attacker = from === gmAttacker ? undefined : (attackers.find((token) => token.id === from) ?? attackers.find((token) => token.id === fight?.turn));
     // Never the attacker as well, such as the token whose turn it is targeted from its menu.
     const aimed = targets && targets.filter((id) => id !== attacker?.id);
 
     const chooseAttacker = (id: string) =>
     {
-        setChosen(id);
+        picking.choose(id);
+        picking.drop(id);
         setChoosing(false);
-        setTargets((picked) => picked && picked.filter((other) => other !== id));
     };
 
     const dealHit = (kind: HitKind, amount: number, halved: string[], element?: SpellElement) =>
     {
         const ids = shown.filter((token) => aimed?.includes(token.id) && (kind === 'heal' || hurts(token))).map((token) => token.id);
 
-        return table.hit(ids, kind, amount, halved, attacker?.id, area && element && { kind: area.kind, from: area.from, to: area.to, element }).then(() => setTargets(null));
-
+        return table.hit(ids, kind, amount, halved, attacker?.id, picking.spellOf(element)).then(picking.stop);
     };
 
     // Taps pick targets, never the attacker. After HitSheet's crosshairs, a tap picks the attacker.
@@ -651,26 +454,17 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         if (choosing && attackers.some((token) => token.id === id))
             chooseAttacker(id);
         else if (id !== attacker?.id)
-            setTargets((picked) => picked && (picked.includes(id) ? picked.filter((other) => other !== id) : [...picked, id]));
+            picking.toggle(id);
 
     };
 
     // The Hit / Heal sheet opens over the dock like a panel, so it puts the open one away.
-    const startTargets = () =>
+    const startTargets = (ids: string[], from?: Mark) =>
     {
         setPlayTool('open-doors');
         setPanel(null);
-        setChosen(null);
         setChoosing(false);
-        setTargets([]);
-        setArea(undefined);
-    };
-
-    const startTargetsOn = (ids: string[], from?: Mark) =>
-    {
-        startTargets();
-        setTargets(ids);
-        setArea(from);
+        picking.start(ids, from);
     };
 
     // A right click with nothing half done: stop picking targets or placing a picture, or go back
@@ -678,7 +472,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const putToolAway = () =>
     {
         if (targets)
-            setTargets(null);
+            picking.stop();
         else if (playing)
             setPlayTool('open-doors');
         else if (placing)
@@ -719,7 +513,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         if (panel !== next)
         {
             setPlayTool('open-doors');
-            setTargets(null);
+            picking.stop();
         }
 
         setPanel((open) => (open === next ? null : next));
@@ -731,7 +525,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     {
         setPanel(null);
         setPlayTool('open-doors');
-        setTargets(null);
+        picking.stop();
     };
 
     const pickPlayTool = (next: PlayTool) =>
@@ -742,10 +536,10 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             return;
 
         setPanel(null);
-        setTargets(null);
+        picking.stop();
     };
 
-    const fogSettings = fogDraft ?? session.fogLook ?? defaultFogSettings;
+    const fogSettings = fogDraft ?? settings.fogLook ?? defaultFogSettings;
 
     // Saved for the session, and the draft dropped once the saved look has come back.
     const saveFog = (look: FogSettings | null) =>
@@ -753,7 +547,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         if (!look)
             return;
 
-        report(session.setFogLook(look).finally(() => setFogDraft(null)));
+        report(session.setSettings({ fogLook: look }).finally(() => setFogDraft(null)));
     };
 
     // Live, everyone forgets: the phones and every reload, not just this screen.
@@ -771,7 +565,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     {
         setMode(next);
         setPending(null);
-        setTargets(null);
+        picking.stop();
         setMenu(null);
         // A GM tool like Reveal has no button in the Player view to put it away with.
         setPlayTool('open-doors');
@@ -786,39 +580,6 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
 
     };
 
-    // A plain click shows the Player view here. Ctrl, Shift or the middle button leave the link to
-    // the browser, which opens it in a tab or window of its own, for the table screen.
-    const showPlayerView = (event: MouseEvent) =>
-    {
-        if (event.ctrlKey || event.metaKey || event.shiftKey)
-            return;
-
-        event.preventDefault();
-        switchMode('players');
-    };
-
-    // By id, so an upload that finishes after another map opened still lands on its own map.
-    const updateScenario = (id: string, update: (scenario: Scenario) => Scenario, merge = false) =>
-        history.commit(
-            (current) => current.map((scenario) => (scenario.id === id ? update(scenario) : scenario)),
-            merge,
-        );
-
-    const musicVolume = (scenario: Scenario) => (volumeDraft?.id === scenario.id ? volumeDraft.volume : (scenario.musicVolume ?? defaultVolume));
-
-    // Moving the slider unmutes.
-    const musicMuted = (scenario: Scenario) => scenario.musicMuted === true && volumeDraft?.id !== scenario.id;
-    const muteMusic = (id: string, muted: boolean) => updateScenario(id, (scenario) => ({ ...scenario, musicMuted: muted || undefined }));
-
-    const saveMusicVolume = () =>
-    {
-        if (!volumeDraft)
-            return;
-
-        updateScenario(volumeDraft.id, (scenario) => ({ ...scenario, musicVolume: volumeDraft.volume, musicMuted: undefined }));
-        setVolumeDraft(null);
-    };
-
     const changeScenario = (next: Scenario, merge = false) => updateScenario(next.id, () => next, merge);
 
     // The players go along, back where they stood on it before, see reset in useLocalTable.ts and
@@ -828,7 +589,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         setActiveId(scenario.id);
         local.reset(scenario);
         setPending(null);
-        setTargets(null);
+        picking.stop();
 
         if (playing && live && live.live)
             report(live.open(scenario.id));
@@ -855,7 +616,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     // The copies are on the server already. Not counted as saved here, so an autosave that crossed
     // them without knowing them is put right by the next.
     const addMaps = (picks: MapPick[]) =>
-        saveChanges()
+        saving.save()
             .then(() => store.addMaps?.(picks) ?? [])
             .then((added) =>
             {
@@ -912,80 +673,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
 
     };
 
-    const uploadMap = async (picture: Blob) =>
-    {
-        const stored = await store.uploadMap(picture);
-        const { src, bytes } = stored;
-
-        if (bytes !== undefined)
-            setPictureBytes((sizes) => new Map(sizes).set(src, bytes));
-
-        return stored;
-    };
-
-    // The file's picture is stored first, so the scenario only keeps its address.
-    const load = (file: File) =>
-    {
-        const imported = file.text()
-            .then((text) => scenarioFromUvtt(text, crypto.randomUUID(), baseName(file)))
-            .then(async (scenario) =>
-            {
-                if (!scenario.background)
-                    return scenario;
-
-                const picture = await fetch(pictureSrc(scenario.background)).then((response) => response.blob());
-                const { src } = await uploadMap(picture);
-
-                return { ...scenario, background: src };
-            });
-
-        track(`Importing ${file.name}`, imported)
-            .then((scenario) =>
-            {
-                add(scenario);
-                notify(`Imported ${scenario.name}, with ${scenario.walls.length} walls.`, 'done');
-            })
-            .catch(fail());
-    };
-
-    // A map from a plain picture, sized to it. The grid is lined up by hand with the G tool.
-    const loadPicture = (file: File) =>
-    {
-        track('Uploading the map picture', uploadMap(file))
-            .then(({ src, width, height }) =>
-            {
-                add({
-                    ...blankScenario(baseName(file)),
-                    width,
-                    height,
-                    background: src,
-                    spawn: { x: width / 2, y: height / 2 },
-                });
-                notify('New map made. Line the grid up with the Grid tool (G).', 'done');
-            })
-            .catch(() => notify(pictureFailed));
-    };
-
-    // A picture behind the open map. The map takes the picture's size, and walls, props and the
-    // spawn point keep their places; the spawn is pulled inside if the map got smaller.
-    const setBackground = (file: File) =>
-    {
-        const { id } = active;
-
-        track('Uploading the background', uploadMap(file))
-            .then(({ src, width, height }) =>
-            {
-                updateScenario(id, (scenario) => ({
-                    ...scenario,
-                    background: src,
-                    width,
-                    height,
-                    spawn: { x: Math.min(scenario.spawn.x, width), y: Math.min(scenario.spawn.y, height) },
-                }));
-                notify('Background set.', 'done');
-            })
-            .catch(() => notify(pictureFailed));
-    };
+    const uploads = useUploads({ store, library: initialLibrary, backgrounds, history, updateScenario, onAdd: add, setPlacing });
+    const { busy, library } = uploads;
 
     const removeBackground = () =>
     {
@@ -1001,9 +690,9 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         const file = event.dataTransfer.files[0];
 
         if (file?.type.startsWith('image/'))
-            loadPicture(file);
+            uploads.loadPicture(file);
         else if (file)
-            load(file);
+            uploads.load(file);
 
     };
 
@@ -1028,7 +717,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             <MapCanvas
                 scenario={active}
                 // The Player view shows how hurt everyone looks, not the numbers.
-                tokens={mode === 'players' ? shown.map((token) => (secretSaves ? withoutSaves(withoutNumbers(token)) : withoutNumbers(token))) : shown}
+                tokens={mode === 'players' ? shown.map((token) => (settings.secretSaves ? withoutSaves(withoutNumbers(token)) : withoutNumbers(token))) : shown}
                 mode={playing ? 'play' : 'edit'}
                 tool={playing ? playTool : editTool}
                 placing={playing ? null : placing}
@@ -1058,7 +747,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 follow={mode === 'players'}
                 spell={table.spell}
                 onCast={(drawn, element) => report(table.cast(drawn, element))}
-                onHit={startTargetsOn}
+                onHit={startTargets}
                 drafts={liveMap ? liveMap.drafts : undefined}
                 onDraft={liveMap ? (id, points, feet) => report(liveMap.draw(id, points, feet)) : undefined}
                 marks={liveMap ? liveMap.marks : undefined}
@@ -1113,56 +802,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 // Its buttons only, not what happens inside a pop-out of theirs.
                 onClickCapture={(event) => !(event.target as Element).closest('.ttrpg-popover') && putDockAway()}
             >
-                {live && live.live && (
-                    <span className="ttrpg-live" role="status" title="Players can join and move">
-                        Live
-                    </span>
-                )}
-                <button
-                    type="button"
-                    className="ttrpg-segment"
-                    aria-pressed={mode === 'edit'}
-                    title="Build the map"
-                    onClick={() => switchMode('edit')}
-                >
-                    <FontAwesomeIcon icon={faPen} />
-                    Edit
-                </button>
-                <button
-                    type="button"
-                    className="ttrpg-segment"
-                    aria-pressed={mode === 'gm'}
-                    title={live?.live ? 'Run the live map' : 'Run with test players'}
-                    onClick={() => switchMode('gm')}
-                >
-                    <FontAwesomeIcon icon={faHatWizard} />
-                    GM view
-                </button>
-                {/* A link for a saved session, so Ctrl+click opens it for the table screen. The
-                    demo lives in this tab only, so it has nothing to open there. */}
-                {live ? (
-                    <a
-                        href={`${live.joinPath}&table`}
-                        className="ttrpg-segment"
-                        aria-current={mode === 'players' ? 'true' : undefined}
-                        title="Ctrl+click for its own window"
-                        onClick={showPlayerView}
-                    >
-                        <FontAwesomeIcon icon={faTv} />
-                        Player view
-                    </a>
-                ) : (
-                    <button
-                        type="button"
-                        className="ttrpg-segment"
-                        aria-pressed={mode === 'players'}
-                        title="What the players will see"
-                        onClick={() => switchMode('players')}
-                    >
-                        <FontAwesomeIcon icon={faTv} />
-                        Player view
-                    </button>
-                )}
+                <ModeSwitch mode={mode} onMode={switchMode} live={live} />
                 {/* Before going live, the test players' numbers, to try how hurt tokens look. */}
                 {!(live && live.live) && (
                     <Players
@@ -1185,7 +825,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         live={live}
                         scenarioId={active.id}
                         grid={active.grid}
-                        onSave={saveChanges}
+                        onSave={saving.save}
                         onContinued={showTable}
                         hidden={idle}
                     />
@@ -1195,39 +835,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     onChange={setScreen}
                     hidden={idle}
                     feedback={feedback}
-                    table={
-                        <>
-                            <SettingGroup title="Rules">
-                                <SettingRow label="Game system" icon={faDiceD20} hint="Its conditions and rules" stacked>
-                                    <div className="ttrpg-settings__choices">
-                                        {gameSystems.map((choice) => (
-                                            <button
-                                                key={choice.id}
-                                                type="button"
-                                                className="ttrpg-segment"
-                                                aria-pressed={system === choice.id}
-                                                onClick={() => setSystem(choice.id)}
-                                            >
-                                                {choice.name}
-                                            </button>
-                                        ))}
-                                    </div>
-                                </SettingRow>
-                                <SwitchRow label="Warn who is up next" icon={faBell} hint="A heads-up for the next player" on={upNext} onChange={setUpNext} />
-                                <SwitchRow label="Players see death saves" icon={faSkull} hint="Shown on every screen" on={!secretSaves} onChange={(shown) => setSecretSaves(!shown)} />
-                            </SettingGroup>
-                            <SettingGroup title="Blood">
-                                <SwitchRow label="On the ground" icon={faDroplet} hint="Trails and pools" on={blood.ground} onChange={(ground) => setBlood({ ground })} />
-                                <SwitchRow label="On tokens" icon={faHeartCrack} hint="Red on hurt tokens" on={blood.wounds} onChange={(wounds) => setBlood({ wounds })} />
-                            </SettingGroup>
-                            <SettingGroup title="Chat">
-                                <SwitchRow label="Read players' whispers" icon={faUserSecret} hint="Between players, in your chat" on={!privateWhispers} onChange={(seen) => setPrivateWhispers(!seen)} />
-                                <SettingRow label="GM colour" icon={faPalette} hint="Your chat, pings and lines" stacked>
-                                    <RingPicker value={gmColor} onChange={setGmColor} label="GM colour" />
-                                </SettingRow>
-                            </SettingGroup>
-                        </>
-                    }
+                    table={<TableRules settings={settings} onChange={(change) => report(session.setSettings(change))} />}
                 />
             </div>
 
@@ -1273,9 +881,9 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     onAttacker={chooseAttacker}
                     choosing={choosing}
                     onChoose={() => setChoosing((on) => !on)}
-                    area={area !== undefined}
+                    area={picking.area !== undefined}
                     onApply={dealHit}
-                    onCancel={() => setTargets(null)}
+                    onCancel={picking.stop}
                 />
             )}
 
@@ -1320,8 +928,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                             pictures={library}
                             placing={placing}
                             onPick={setPlacing}
-                            onUpload={upload}
-                            onRemove={removePicture}
+                            onUpload={uploads.upload}
+                            onRemove={uploads.removePicture}
                             otherBytes={otherBytes}
                         />
                     )}
@@ -1354,11 +962,11 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         onDuplicate={duplicate}
                         onDelete={remove}
                         onNew={() => add(blankScenario('New map'))}
-                        onImport={load}
-                        onPicture={loadPicture}
+                        onImport={uploads.load}
+                        onPicture={uploads.loadPicture}
                         onAddMaps={mapSources && (() => setAddingMaps((open) => !open))}
                         addingMaps={addingMaps}
-                        onBackground={setBackground}
+                        onBackground={(file) => uploads.setBackground(active.id, file)}
                         onRemoveBackground={removeBackground}
                         onOutside={(colour) => updateScenario(active.id, (scenario) => ({ ...scenario, outside: colour }))}
                         onFogOff={(off) => updateScenario(active.id, (scenario) => ({ ...scenario, fogOff: off || undefined }))}
@@ -1368,10 +976,10 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         onIntensity={(weatherIntensity, merge) => updateScenario(active.id, (scenario) => ({ ...scenario, weatherIntensity }), merge)}
                         tracks={session.tracks}
                         onMusic={(music) => updateScenario(active.id, (scenario) => ({ ...scenario, music }))}
-                        backgroundBytes={active.background ? pictureBytes.get(active.background) : undefined}
+                        backgroundBytes={active.background ? uploads.pictureBytes.get(active.background) : undefined}
                     />
                     {addingMaps && mapSources?.(addMaps, () => setAddingMaps(false))}
-                    {store.save && <SaveState unsaved={unsaved} failed={saveFailed} />}
+                    {store.save && <SaveState unsaved={saving.unsaved} failed={saving.failed} />}
                 </>
             ) : (
                 mode === 'gm' && !pending && !targets && (
@@ -1392,7 +1000,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         notesShown={screen.notes}
                         onNotesShown={showNotes}
                         fogOpen={panel === 'fog'}
-                        onHit={startTargets}
+                        onHit={() => startTargets([])}
                         onClearDecals={blood.ground && decals.length > 0 ? clearDecals : undefined}
                         onRest={rest}
                         onInitiative={() => togglePanel('initiative')}
@@ -1407,7 +1015,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         chatUnread={chatUnread}
                         onMusic={() =>
                         {
-                            setMusicOpened(true);
+                            music.open();
                             togglePanel('music');
                         }}
                         musicOpen={panel === 'music'}
@@ -1428,7 +1036,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     pen={pen}
                     onPen={setPen}
                     colour={gmColor}
-                    onHit={startTargets}
+                    onHit={() => startTargets([])}
                 />
             )}
 
@@ -1444,7 +1052,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             )}
 
             {mode === 'gm' && !pending && !idle && panel === 'initiative' && (
-                <InitiativePanel fight={fight} tokens={shown} system={system} presets={monsterControls.presets} rolls={rolls} onRoll={roll} onChange={setFight} tracks={session.tracks} onMusic={startFightMusic} hits={hitLog} onUndo={undoHit} onClose={() => setPanel(null)} />
+                <InitiativePanel fight={fight} tokens={shown} system={system} presets={monsterControls.presets} rolls={rolls} onRoll={roll} onChange={setFight} tracks={session.tracks} onMusic={music.startFight} hits={hitLog} onUndo={undoHit} onClose={() => setPanel(null)} />
             )}
 
             {/* In the Player view without the hidden rolls. */}
@@ -1475,16 +1083,16 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 <CheckPanel check={check} players={standing.filter((token) => token.kind === 'player' && !token.summonOf)} onSend={setCheck} onClose={() => setPanel(null)} />
             )}
 
-            {musicOpened && (
+            {music.opened && (
                 <MusicPanel
                     controls={session}
                     map={playedMap ?? null}
-                    mapVolume={playedMap ? musicVolume(playedMap) : defaultVolume}
-                    onMapVolume={(volume) => playedMap && setVolumeDraft({ id: playedMap.id, volume })}
-                    onMapVolumeDone={saveMusicVolume}
-                    mapMuted={playedMap ? musicMuted(playedMap) : false}
-                    onMapMuted={(muted) => playedMap && muteMusic(playedMap.id, muted)}
-                    fightTrack={fighting ? fightTrack : null}
+                    mapVolume={music.volume}
+                    onMapVolume={music.setVolume}
+                    onMapVolumeDone={music.saveVolume}
+                    mapMuted={music.muted}
+                    onMapMuted={music.setMuted}
+                    fightTrack={music.fightTrack}
                     shown={mode === 'gm' && !pending && !idle && panel === 'music'}
                     onClose={() => setPanel(null)}
                 />
@@ -1530,7 +1138,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         playing && !menuOnTray
                             ? () =>
                             {
-                                startTargetsOn([menuToken.id]);
+                                startTargets([menuToken.id]);
                                 setMenu(null);
                             }
                             : undefined

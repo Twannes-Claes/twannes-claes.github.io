@@ -9,8 +9,8 @@ import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/s
 import { requireUser, touch } from './access';
 import { say } from './chat';
 import { limit } from './limits';
-import { memberOf, ownToken } from './play';
 import { lootChangeValidator } from './schema';
+import { memberOf, ownToken } from './table';
 
 /*
  * The party's gold and things, see Loot in PLAN.md. One document per session, as it is short and

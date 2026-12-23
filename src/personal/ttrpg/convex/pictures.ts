@@ -196,7 +196,7 @@ export const addProp = mutation({
 /**
  * Takes a prop picture out of the host's library and deletes its file, which frees the storage.
  * Its placed copies on every map of the host go too, right after, see takeOff. The open
- * editor takes them off its own maps as well, see removePicture in MapEditor.tsx, because it
+ * editor takes them off its own maps as well, see removePicture in useUploads.ts, because it
  * saves a changed map back whole.
  */
 export const removeProp = mutation({

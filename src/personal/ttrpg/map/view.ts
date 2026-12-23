@@ -93,7 +93,7 @@ const arrivalSlack = 2000;
 const draftGap = 150;
 /**
  * At most this often a line being drawn goes to the server. Longer than draftGap, because every
- * send makes every screen read every line of the session again, see drawings in convex/play.ts.
+ * send makes every screen read every line of the session again, see drawings in convex/passing.ts.
  */
 const lineGap = 400;
 /**
@@ -915,7 +915,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
 
     /**
      * Hands a player's path on whenever it changes, so other screens show it being drawn, and
-     * null once it goes. A monster's path stays on this screen, see drafts in convex/play.ts.
+     * null once it goes. A monster's path stays on this screen, see drafts in convex/passing.ts.
      */
     const shareDraft = (path: Draft | null) =>
     {

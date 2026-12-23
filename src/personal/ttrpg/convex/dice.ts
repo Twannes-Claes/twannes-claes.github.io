@@ -10,7 +10,7 @@ import type { Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx } from './_generated/server';
 import { requireUser } from './access';
 import { limit } from './limits';
-import { ownToken } from './play';
+import { ownToken } from './table';
 
 /*
  * The dice roller, see Dice in PLAN.md. Rolled here, so nobody picks their own numbers, and kept

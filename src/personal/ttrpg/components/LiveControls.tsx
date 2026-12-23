@@ -321,7 +321,7 @@ export function LiveControls({ live, scenarioId, grid, onSave, onContinued, hidd
             <Players
                 tokens={live.tokens}
                 onSetStats={live.setStats}
-                system={live.system}
+                system={live.settings.system}
                 onSetConditions={live.setConditions}
                 onSetAura={live.setAura}
                 onSetSize={live.setSize}
