@@ -5,7 +5,7 @@
  * Convex dashboard, see README.md.
  */
 // Optional, since map/map.check.ts runs this under plain Node, which has no import.meta.env.
-export const convexUrl: string = import.meta.env?.VITE_CONVEX_URL || '';
+export const convexUrl: string = import.meta.env?.VITE_CONVEX_URL || 'https://diligent-dog-371.convex.cloud';
 
 /** Where the HTTP routes in convex/http.ts answer: the deployment's address on .site, not .cloud. */
 export const siteUrl: string = import.meta.env?.VITE_CONVEX_SITE_URL || convexUrl.replace(/\.cloud$/, '.site');

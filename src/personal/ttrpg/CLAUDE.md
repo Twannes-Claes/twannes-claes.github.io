@@ -104,5 +104,3 @@ into the shared piece, not beside it.
 - Senior engineer standard: one shared piece over duplicates, and a pattern only where it removes
   code or confusion. Simplicity and readability win over pattern count.
 - The repo's `CLAUDE.md` and the `house-style` skill apply too.
-- Only a dev Convex deployment exists, so no migrations or fallbacks for old data. Drop this line after
-  the first prod deploy.

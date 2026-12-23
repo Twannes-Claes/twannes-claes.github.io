@@ -89,10 +89,11 @@ Discord, and a player on http://127.0.0.1:5174. It starts empty.
 
 ### 4. Going live
 
+Done once, for the prod deployment `diligent-dog-371`. For another one:
+
 1. `npx convex deploy` makes the prod deployment and pushes the functions.
 2. `npx @convex-dev/auth --prod`, with `https://twannes-claes.github.io` as the site address.
-3. Add the prod `.convex.site` callback address to Discord next to the dev one, and set the same
-   two `AUTH_DISCORD_*` values with `npx convex env set --prod ...`.
-4. Paste the prod deployment's address (`https://<prod deployment>.convex.cloud`) into
-   `services/config.ts` in place of the empty string, and release the site.
+3. Add the prod `.convex.site` callback address to Discord next to the dev one, and the two
+   `AUTH_DISCORD_*` values in the dashboard, under Production, Environment Variables.
+4. Put the prod deployment's `.convex.cloud` address in `services/config.ts`, and release the site.
 5. Sign in on the live site, and set `OWNER_ID` with `--prod` to your prod user id, like in 3.
