@@ -17,6 +17,7 @@ import {
 import { cutOutBox } from '../services/images.ts';
 import { parseNotes } from '../services/notes.ts';
 import { bakedCutOut, cleanCutOut, fitOut, placed, tallest } from './cutOut.ts';
+import { centred, closest, shifted, squareOf } from './placing.ts';
 
 import { toScreen, toWorld, zoomAt } from './camera.ts';
 import { createExplored, fogIsOff, markSeen, packedFlag, packSeen, wasSeen } from './fog.ts';
@@ -1561,6 +1562,24 @@ assert.deepEqual(
     assert.deepEqual(cleanCutOut(undefined), {});
     assert.deepEqual(cleanCutOut(figure), { cutOut: figure });
     assert.deepEqual(cleanCutOut({ out: 99, width: NaN, height: -1, below: Infinity, aside: -99 }), { cutOut: { out: tallest, width: 0.001, height: 0.001, below: 1, aside: -10 } });
+}
+
+// A new picture starts at its middle, follows the finger, and never leaves a gap in the token.
+{
+    const photo = centred({ width: 400, height: 1000 });
+
+    assert.deepEqual(squareOf(photo), { left: 0, top: 300, side: 400 });
+    assert.deepEqual(squareOf(shifted(photo, { down: 0.5 })), { left: 0, top: 100, side: 400 });
+    assert.deepEqual(squareOf(shifted(photo, { closer: 2 })), { left: 100, top: 400, side: 200 });
+
+    for (const change of [{ right: 9, down: 9 }, { right: -9, down: -9 }, { closer: 99, right: 9 }, { closer: 0 }])
+    {
+        const placing = shifted(shifted(photo, { closer: 3, down: 2 }), change);
+        const { left, top, side } = squareOf(placing);
+
+        assert.ok(placing.zoom >= 1 && placing.zoom <= closest);
+        assert.ok(left > -1e-6 && top > -1e-6 && left + side < 400 + 1e-6 && top + side < 1000 + 1e-6);
+    }
 }
 
 // The changelog and roadmap: entries, parts, text and items going on over a line, an item with no part.

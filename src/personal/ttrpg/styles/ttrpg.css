@@ -1932,6 +1932,40 @@ li:not(.ttrpg-row--open) .ttrpg-segment--confirm:not(:hover, :focus-visible),
     pointer-events: none;
 }
 
+/* A new picture whole behind the hole, see PlacedPicture in TokenPicture.tsx. */
+.ttrpg-face__placed {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: 50%;
+    corner-shape: round;
+}
+
+.ttrpg-face__placed img {
+    border-radius: 0;
+}
+
+/* A new picture being placed, see PicturePlacer.tsx. Dragging it on a phone does not scroll. */
+.ttrpg-placing {
+    display: grid;
+    justify-self: center;
+    border-radius: 50%;
+    corner-shape: round;
+    cursor: var(--ttrpg-grab);
+    touch-action: none;
+    user-select: none;
+}
+
+.ttrpg-placing .ttrpg-face {
+    --ttrpg-face-band: 14px;
+
+    width: 200px;
+}
+
+.ttrpg-placing:active {
+    cursor: var(--ttrpg-grabbing);
+}
+
 /* Already cut to the round, see bakedCutOut in map/cutOut.ts. */
 .ttrpg-face--out img {
     left: -7%;

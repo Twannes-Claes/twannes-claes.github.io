@@ -2,15 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { CutOut } from '../types';
 
+import { shifted, type Placing } from '../map/placing';
 import { pictureSrc } from '../services/config';
-import { readCutOut, toAvatar } from '../services/images';
+import { readCutOut, toAvatar, type Avatar } from '../services/images';
 import { notify } from '../services/notify';
 
-interface Made
-{
-    blob: Blob;
-    cutOut: CutOut | null;
-}
+type Made = Pick<Avatar, 'blob' | 'cutOut'>;
 
 interface Picked
 {
@@ -20,14 +17,26 @@ interface Picked
     src: string;
 }
 
+/** A picture just picked, waiting to be placed in its token. */
+interface Asked
+{
+    file: File;
+    /** Cut to its middle, for when it is not moved. */
+    made: Avatar;
+    src: string;
+    placing: Placing;
+}
+
 /** A token's picture being changed: a new one picked, cut and shown before it is saved, or how far it sticks out. */
 export function usePicture({ avatar, cutOut: saved }: { avatar?: string; cutOut?: CutOut } = {})
 {
     const [picked, setPicked] = useState<Picked | null>(null);
     const [cutOut, setCutOut] = useState<CutOut | null>(saved ?? null);
     const [moved, setMoved] = useState(false);
+    const [asked, setAsked] = useState<Asked | null>(null);
     const making = useRef<Promise<Made | null>>(Promise.resolve(null));
     const src = picked?.src;
+    const askedSrc = asked?.src;
     const unread = avatar !== undefined && !saved && !picked;
 
     useEffect(() => () =>
@@ -36,6 +45,13 @@ export function usePicture({ avatar, cutOut: saved }: { avatar?: string; cutOut?
             URL.revokeObjectURL(src);
 
     }, [src]);
+
+    useEffect(() => () =>
+    {
+        if (askedSrc)
+            URL.revokeObjectURL(askedSrc);
+
+    }, [askedSrc]);
 
     // One saved before its figure was, so whether it can stick out is read from the picture itself.
     useEffect(() =>
@@ -66,15 +82,20 @@ export function usePicture({ avatar, cutOut: saved }: { avatar?: string; cutOut?
         making.current = Promise.resolve(null);
         setPicked(null);
         setCutOut(saved ?? null);
+        setAsked(null);
         setMoved(false);
     };
 
-    const pick = (file: File | undefined) =>
+    const finish = (file: File, { blob, cutOut: figure }: Avatar) =>
     {
-        if (!file)
-            return;
+        setPicked({ file, blob, src: URL.createObjectURL(blob) });
+        setCutOut(figure);
+    };
 
-        const made = toAvatar(file).catch(() => null);
+    /** Cuts a picture, and hands it on once it is ready. */
+    const cut = (file: File, onCut: (picture: Avatar) => void, placing?: Placing) =>
+    {
+        const made = toAvatar(file, placing).catch(() => null);
 
         making.current = made;
         void made.then((picture) =>
@@ -91,9 +112,48 @@ export function usePicture({ avatar, cutOut: saved }: { avatar?: string; cutOut?
                 return;
             }
 
-            setPicked({ file, blob: picture.blob, src: URL.createObjectURL(picture.blob) });
-            setCutOut(picture.cutOut);
+            onCut(picture);
         });
+    };
+
+    const pick = (file: File | undefined) =>
+    {
+        if (!file)
+            return;
+
+        cut(file, (made) =>
+        {
+            if (made.placing)
+                setAsked({ file, made, src: URL.createObjectURL(file), placing: made.placing });
+            else
+                finish(file, made);
+
+        });
+    };
+
+    const placer = asked && {
+        src: asked.src,
+        placing: asked.placing,
+        /** Drags or zooms it. */
+        move: (change: Parameters<typeof shifted>[1]) => setAsked((current) => current && { ...current, placing: shifted(current.placing, change) }),
+        use: () =>
+        {
+            const { file, made, placing } = asked;
+
+            setAsked(null);
+
+            if (placing === made.placing)
+                finish(file, made);
+            else
+                cut(file, (picture) => finish(file, picture), placing);
+
+        },
+        /** Back to the picture from before. */
+        cancel: () =>
+        {
+            making.current = Promise.resolve(picked && { blob: picked.blob, cutOut });
+            setAsked(null);
+        },
     };
 
     return {
@@ -104,6 +164,8 @@ export function usePicture({ avatar, cutOut: saved }: { avatar?: string; cutOut?
         src: src ?? avatar,
         /** The figure in it, or null when it cannot stick out. */
         cutOut,
+        /** While a new picture is being placed. */
+        placer,
         stickOut: (out: number) =>
         {
             if (!cutOut)
@@ -120,3 +182,4 @@ export function usePicture({ avatar, cutOut: saved }: { avatar?: string; cutOut?
 }
 
 export type TokenPicture = ReturnType<typeof usePicture>;
+export type Placer = NonNullable<TokenPicture['placer']>;

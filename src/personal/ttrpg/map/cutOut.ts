@@ -36,7 +36,7 @@ export function placed({ out, height, below, aside }: CutOut): { middle: number;
     return { middle: -aside * tall, top: 1 - tall * (1 - below), height: tall };
 }
 
-const within = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value || 0));
+export const within = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value || 0));
 
 /** Keeps what a browser sent drawable. Empty without one, so spreading it leaves the saved one be. */
 export function cleanCutOut(cutOut: CutOut | undefined): { cutOut?: CutOut }

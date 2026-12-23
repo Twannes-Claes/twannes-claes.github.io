@@ -534,6 +534,9 @@ Only the owner reads it.
   see-through background or from before this: not square, it was cut to stick out, and the form can still
   change it, but what was cut off at the bottom only comes back with the file. Pressing a token
   still goes by its circle, so a head never takes a press meant for what is behind it.
+- **Placing a picture** happens in a pop-up before it is cut, and only the square that shows is stored, so the map and
+  the database know nothing of it. Placing it again takes the file again. A see-through picture is not
+  placed: it is kept whole to stick out, and its figure already stands in the middle.
 - **Styles** are Tavrn, the default, and Modern, a plain modern app. Anything else a browser still has
   stored, like the style before Tavrn, is Tavrn.
 - **Tavrn is paper:** sheets cut by hand, lying on each other. A panel's cut edge is a border-image, grained like the sheet so it

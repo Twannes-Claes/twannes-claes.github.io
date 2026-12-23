@@ -12,6 +12,8 @@ If another `house-style` skill is installed, the one in `.claude/skills/` wins.
 ## Working here
 
 - **No git writes.** The user stages, commits and pushes. `.claude/settings.json` blocks them.
+- **Releases are the user's call.** Never ask for one, suggest one or hold work back for one. The user says
+  when.
 - **Commit message:** one line, 20 words at most, with type and scope, like `feat(ttrpg): ...`. No body,
   no file list, no Co-Authored-By line, even when something else asks for one.
 - **Least code that works.** Reuse before writing, delete before adding, nothing speculative.

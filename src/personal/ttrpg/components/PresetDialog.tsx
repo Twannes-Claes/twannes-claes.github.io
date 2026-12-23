@@ -11,7 +11,7 @@ import { explain, notify } from '../services/notify';
 
 import { RingPicker } from './RingPicker';
 import { StatBlock } from './StatBlock';
-import { StickOutRow, TokenFace } from './TokenPicture';
+import { PictureFace, StickOutRow } from './TokenPicture';
 import { typesAtOnce } from './useKeys';
 import { usePicture } from './usePicture';
 
@@ -113,11 +113,21 @@ export function PresetDialog({ preset, onSave, onRemove, onClose }: PresetDialog
                 </span>
             </header>
             <div className="ttrpg-preset__look">
-                <TokenFace name={name || '?'} color={color} avatar={picture.src} cutOut={picture.cutOut ?? undefined} />
+                <PictureFace name={name || '?'} color={color} picture={picture} />
                 <label className="ttrpg-segment">
                     <FontAwesomeIcon icon={faImage} />
                     <span>{picture.picked?.file.name ?? (preset.avatar ? 'Replace the picture' : 'Choose a picture')}</span>
-                    <input type="file" accept="image/*" className="ttrpg-hidden-input" onChange={(event) => void picture.pick(event.target.files?.[0])} />
+                    <input
+                        type="file"
+                        accept="image/*"
+                        className="ttrpg-hidden-input"
+                        onChange={(event) =>
+                        {
+                            picture.pick(event.target.files?.[0]);
+                            // So the same file can be picked again, to place it anew.
+                            event.target.value = '';
+                        }}
+                    />
                 </label>
                 <RingPicker value={color} onChange={setColor} />
                 <StickOutRow picture={picture} />

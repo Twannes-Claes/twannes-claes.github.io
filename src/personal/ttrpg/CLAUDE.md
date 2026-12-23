@@ -87,7 +87,8 @@ into the shared piece, not beside it.
 - **Asking first:** `confirmAction` in `services/confirm.ts`, shown by `ConfirmHost` in
   `components/Confirm.tsx`.
 - **A token in a panel or list:** `TokenFace` and `TokenName`, with a paw for a companion, in
-  `components/TokenPicture.tsx`, with `PicturePicker`, `StickOutRow` and `usePicture` to pick its picture.
+  `components/TokenPicture.tsx`, with `PicturePicker`, `StickOutRow` and `usePicture` to pick its picture
+  and `PicturePlacer`, the pop-up that places it.
 - **Colours:** `RingPicker` in `components/RingPicker.tsx`.
 - **Folding rows:** `RowEditor` in `components/RowEditor.tsx` with `useOpenRow` in
   `components/useOpenRow.ts`.

@@ -1,5 +1,6 @@
 import type { CutOut } from '../types';
 import { fitOut } from '../map/cutOut.ts';
+import { centred, squareOf, type Placing } from '../map/placing.ts';
 
 /** A file's name without its extension, as the name of a map or prop. */
 export function baseName(file: File): string
@@ -104,24 +105,35 @@ export async function readCutOut(picture: Blob): Promise<CutOut | null>
     return cutOut && { ...cutOut, out: square ? 0 : fitOut(cutOut) };
 }
 
+/** A token's picture, ready to upload. */
+export interface Avatar
+{
+    blob: Blob;
+    cutOut: CutOut | null;
+    /** The square it was cut to, or null for one kept whole. */
+    placing: Placing | null;
+}
+
 /**
  * A picture shrunk for a round token. One with a see-through background is kept whole, so it can
- * stick out of the token later, any other is cut to the square in its middle.
+ * stick out of the token later, any other is cut to the square it is placed in,
+ * its middle to begin with.
  */
-export async function toAvatar(picture: Blob): Promise<{ blob: Blob; cutOut: CutOut | null }>
+export async function toAvatar(picture: Blob, placing?: Placing): Promise<Avatar>
 {
     const bitmap = await createImageBitmap(picture);
     const cutOut = measured(bitmap);
-    const side = Math.min(bitmap.width, bitmap.height);
-    const [width, height] = cutOut ? [bitmap.width, bitmap.height] : [side, side];
+    const place = placing ?? centred(bitmap);
+    const { left, top, side } = squareOf(place);
+    const [x, y, width, height] = cutOut ? [0, 0, bitmap.width, bitmap.height] : [left, top, side, side];
     // The short side fills the hole, unless the long one gets out of hand.
-    const scale = cutOut ? Math.min(1, avatarSide / side, (avatarSide * 2) / Math.max(width, height)) : avatarSide / side;
+    const scale = cutOut ? Math.min(1, avatarSide / Math.min(width, height), (avatarSide * 2) / Math.max(width, height)) : avatarSide / side;
     const canvas = new OffscreenCanvas(Math.ceil(width * scale), Math.ceil(height * scale));
 
-    canvas.getContext('2d')?.drawImage(bitmap, (bitmap.width - width) / 2, (bitmap.height - height) / 2, width, height, 0, 0, canvas.width, canvas.height);
+    canvas.getContext('2d')?.drawImage(bitmap, x, y, width, height, 0, 0, canvas.width, canvas.height);
     bitmap.close();
 
-    return { blob: await canvas.convertToBlob({ type: 'image/webp', quality }), cutOut };
+    return { blob: await canvas.convertToBlob({ type: 'image/webp', quality }), cutOut, placing: cutOut ? null : place };
 }
 
 /** A file size in the largest unit that keeps it above 1, like 240 kB or 12.4 MB, kB at the least. */
