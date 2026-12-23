@@ -21,5 +21,7 @@ This session plans and reports. It builds nothing itself.
    was not checked, and the commit message. The user commits before the next item starts.
 5. **Write down** new ideas in `TODO.md` under the next free number, and raise that number. Adding an
    idea never starts it.
+6. **Release** in a session of its own, with `/release` as its brief, when the user types `/release` here. No
+   other session runs meanwhile, as it needs this folder.
 
 Never do git writes.
