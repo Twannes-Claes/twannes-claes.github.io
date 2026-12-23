@@ -62,6 +62,10 @@ into the shared piece, not beside it.
 - **A player's bar:** `TabBar` in `components/TabBar.tsx`, Map, Dice, Chat and Me, on a phone and
   in the Player view in the GM's own window. The map tool picked shows its own choices, and
   Map, which always says Map, brings the tools back. The table screen has none, only the map.
+- **Edit on a phone:** `ToolRail` is a bar at the bottom, and the map list or the tool's panel a sheet
+  above it. A new tool panel is a `ttrpg-properties`, which makes it one.
+- **Dragging by touch:** `useTouchDrag` in `components/useTouchDrag.ts` lets a finger drag every
+  `draggable` tile in the editor, so a new library only handles the browser's own drag events.
 - **Settings:** `SettingGroup`, `SettingRow` and `SwitchRow` in `components/SettingGroup.tsx`,
   named cards of rows, each with an icon and a short hint under its name rather than a tooltip.
   Every form and panel uses them, `field` for a text box and `Slider` in `FogPanel.tsx` for a

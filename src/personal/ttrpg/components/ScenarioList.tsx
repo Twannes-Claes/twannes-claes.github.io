@@ -36,6 +36,8 @@ import { RowLabel, SettingRow, SwitchRow } from './SettingGroup';
 
 interface ScenarioListProps
 {
+    /** On a phone, where the bar opens it and it never folds. */
+    sheet: boolean;
     scenarios: Scenario[];
     activeId: string;
     /** The map the players are on, null while the session is not live. */
@@ -131,7 +133,8 @@ const noChange = () => () => undefined;
  * music. Rename swaps the dropdown for the name, saved on Enter or a click away, and Esc keeps the old one. The last
  * map cannot be deleted. New map below folds open to its ways: blank, imported from Dungeondraft or
  * Dungeon Alchemist, from a picture, or copied from another session. The title folds it to the open
- * map's name, remembered in this browser.
+ * map's name, remembered in this browser. On a phone it is a sheet that the bar opens and shuts
+ * instead, see ToolRail.tsx.
  */
 export function ScenarioList({
     scenarios,
@@ -159,6 +162,7 @@ export function ScenarioList({
     tracks,
     onMusic,
     backgroundBytes,
+    sheet,
 }: ScenarioListProps)
 {
     const active = scenarios.find((scenario) => scenario.id === activeId) ?? scenarios[0];
@@ -199,8 +203,8 @@ export function ScenarioList({
     return (
         <aside className="ttrpg-panel ttrpg-scenarios" aria-label="Scenarios">
             {/* Folds to its title and the open map's name, to give the map more room. */}
-            <details open={!folded} onToggle={(event) => fold(!event.currentTarget.open)}>
-                <summary>
+            <details open={sheet || !folded} onToggle={(event) => !sheet && fold(!event.currentTarget.open)}>
+                <summary inert={sheet}>
                     <h2>Map</h2>
                     <span className="ttrpg-scenarios__current">{active.name}</span>
                     <FontAwesomeIcon icon={faChevronDown} className="ttrpg-scenarios__chevron" />

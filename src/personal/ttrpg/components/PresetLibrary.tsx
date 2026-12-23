@@ -26,6 +26,10 @@ interface PresetLibraryProps
     /** Adds a preset, or with an id changes that one. Fails with the message to show. */
     onSave: (preset: Omit<Preset, 'id' | 'avatar'>, picture: Blob | null, id?: string) => Promise<string>;
     onRemove: (preset: Preset) => Promise<void>;
+    /** A finger holds a preset to drag it, see useTouchDrag.ts. */
+    phone?: boolean;
+    /** The map's tray, on a phone, see Tray.tsx. */
+    tray?: ReactNode;
     /** Their rows, see MonsterList in Monsters.tsx. */
     children: ReactNode;
 }
@@ -36,7 +40,7 @@ interface PresetLibraryProps
  * to change; New starts from the template of the session's system, and .md files each become one.
  * The monsters already on the open map are listed under it.
  */
-export function PresetLibrary({ presets, system, monsters, onSave, onRemove, children }: PresetLibraryProps)
+export function PresetLibrary({ presets, system, monsters, onSave, onRemove, phone = false, tray, children }: PresetLibraryProps)
 {
     const [writing, setWriting] = useState<Preset | Omit<Preset, 'id'> | null>(null);
     const list = useRef<HTMLDivElement>(null);
@@ -83,6 +87,9 @@ export function PresetLibrary({ presets, system, monsters, onSave, onRemove, chi
         <section className="ttrpg-panel ttrpg-properties ttrpg-settings ttrpg-presets" aria-label="Monsters" onWheel={wheel}>
             <h2>Monsters</h2>
 
+            {tray}
+            {tray && <h3 className="ttrpg-subhead ttrpg-presets__head">Presets</h3>}
+
             {/* The presets stay put, so a long list of monsters under them never pushes them away. */}
             <div className="ttrpg-presets__top">
                 {presets.length === 0 ? (
@@ -114,6 +121,8 @@ export function PresetLibrary({ presets, system, monsters, onSave, onRemove, chi
                     </ul>
                 )}
 
+                {phone && presets.length > 0 && <p className="ttrpg-pop__hint">Hold one, then drag it onto the map. It starts hidden.</p>}
+
                 <div className="ttrpg-settings__pair">
                     <button
                         type="button"
@@ -136,9 +145,11 @@ export function PresetLibrary({ presets, system, monsters, onSave, onRemove, chi
             <div ref={list} className="ttrpg-popover__scroll">
                 {monsters.length > 0 && children}
 
-                <ul className="ttrpg-keys" aria-label="Keys">
-                    <li>Drag a preset onto the map, or onto the tray to keep it ready. It starts hidden.</li>
-                </ul>
+                {!phone && (
+                    <ul className="ttrpg-keys" aria-label="Keys">
+                        <li>Drag a preset onto the map, or onto the tray to keep it ready. It starts hidden.</li>
+                    </ul>
+                )}
             </div>
 
             {writing && (

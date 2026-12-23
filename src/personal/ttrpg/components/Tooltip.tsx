@@ -77,7 +77,8 @@ export function TooltipHost()
                 const x = box.left + box.width / 2;
                 const rail = target.closest('.ttrpg-rail')?.getBoundingClientRect();
 
-                if (rail)
+                // Not a phone's, which lies along the bottom.
+                if (rail && rail.height > rail.width)
                     setTip({ text, x: rail.right + 8, y: box.top + box.height / 2, side: 'right' });
                 else if (box.top < 48)
                     setTip({ text, x, y: box.bottom + 8, side: 'below' });

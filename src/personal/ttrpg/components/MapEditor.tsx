@@ -1,8 +1,9 @@
 import { faDiceD20, faSnowflake, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons';
-import { useEffect, useEffectEvent, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type DragEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 
 import type { ChatSend, DiceAsk, FogSettings, HitKind, Initiative, Live, MapPick, Mark, PictureBytes, Pen, Point, PropPicture, Scenario, SpellElement, Store, Token } from '../types';
 
+import { useMediaQuery } from '../../../shared/hooks/useMediaQuery';
 import { isConcealed } from '../content/conditions';
 import { maxPlayers } from '../content/limits';
 import { blankScenario } from '../content/scenarios';
@@ -14,12 +15,13 @@ import { newProp } from '../map/props';
 import { landingAt } from '../map/size';
 import { sameCells } from '../map/grid';
 import { regridSpawn, regridSpots, roomAt, stuckAt } from '../map/spawn';
-import { toggleDoor, type ToolId } from '../map/tools';
+import { sheetFor, toggleDoor, type Sheet, type ToolId } from '../map/tools';
 import type { FrameStats, PendingMove } from '../map/view';
 import { confirmAction, kickPlayer } from '../services/confirm';
 import { fail, notify } from '../services/notify';
 import { listenForDoors, type DoorChange } from '../services/tableChannel';
 
+import { carrying } from './carry';
 import { Toast, Toasts } from './Feedback';
 import { FogPanel } from './FogPanel';
 import { FullscreenCorner } from './FullscreenCorner';
@@ -57,6 +59,7 @@ import { useMoment } from './useMoment';
 import { useSaving } from './useSaving';
 import { useTableMusic } from './useTableMusic';
 import { useTargets } from './useTargets';
+import { useTouchDrag } from './useTouchDrag';
 import { useUnread } from './useUnread';
 import { useUploads } from './useUploads';
 import { useScreenSettings } from './useScreenSettings';
@@ -143,6 +146,16 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const [mode, setMode] = useState<Mode>(live?.live ? 'gm' : 'edit');
     const [addingMaps, setAddingMaps] = useState(false);
     const [tool, setTool] = useState<ToolId>('select');
+    const [openSheet, setSheet] = useState<Sheet | null>(null);
+    // As in the phone's layout of Edit in styles/ttrpg.css.
+    const phone = useMediaQuery('(width < 640px), (height < 480px)');
+    // The token being dragged or walked on the map, so the tray shows and lights up for a monster.
+    const [carried, setCarried] = useState<string | null>(null);
+    // A tile is being dragged from a panel, see carry.ts.
+    const [lifted, setLifted] = useState(false);
+    // On a phone the panels make way for the map and the tray while something is dragged.
+    const clear = phone && (lifted || carried !== null);
+    const sheet = phone && !clear ? sheetFor(openSheet, tool) : null;
     const [fogEpoch, setFogEpoch] = useState(0);
     const [placing, setPlacing] = useState<PropPicture | null>(null);
     const [wallSnap, setWallSnap] = useState(1);
@@ -173,11 +186,12 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const playing = mode !== 'edit';
     // The screen stays on, and the controls step aside once the mouse rests as long as this
     // screen's settings say, unless a move is waiting on its sheet.
-    const idle = useIdle(screen.hideAfter, playing && !pending && screen.hideAfter > 0);
+    const idle = useIdle(screen.hideAfter, playing && !pending && !lifted && screen.hideAfter > 0);
     const showStats = debug || screen.frameRate;
     const saving = useSaving(store, history, initial);
 
     useWakeLock(playing);
+    useTouchDrag();
 
     // A door opened or closed on the table screen's Player view, which leaves saving the map to
     // this editor, see services/tableChannel.ts. Kept like a click here, undo and autosave alike.
@@ -203,6 +217,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const pickTool = (next: ToolId) =>
     {
         setTool(next);
+        setSheet('tool');
         setPlacing(null);
         setMenu(null);
         setSelected([]);
@@ -287,7 +302,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const ontoTray = (id: string) =>
     {
         const at = letGo.current;
-        const box = document.querySelector('.ttrpg-tray:not(.ttrpg-hidden, .ttrpg-leaving)')?.getBoundingClientRect();
+        // Not the one in the Monsters panel on a phone.
+        const box = document.querySelector('.ttrpg-editor > .ttrpg-tray:not(.ttrpg-hidden, .ttrpg-leaving)')?.getBoundingClientRect();
 
         if (!at || !box || at.x < box.left || at.x > box.right || at.y < box.top || at.y > box.bottom)
             return false;
@@ -312,8 +328,6 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         return taken;
     };
 
-    // The token being dragged or walked on the map, so the tray shows and lights up for a monster.
-    const [carried, setCarried] = useState<string | null>(null);
     const carryingMonster = carried !== null && monstersHere.some((monster) => monster.id === carried);
 
     // Dragged freely, or walked along a path: to the server for the live map's tokens and a saved
@@ -709,11 +723,44 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     // The walls and mist tools each draw in more than one way, picked in their panel.
     const editTool: ToolId = tool === 'walls' ? wallTools[wallKind] : tool === 'mist' && mistCircle ? 'mist-circle' : tool;
 
+    // On a phone a press on the map clears the sheet off it. Select's stays, as its buttons act on what
+    // is picked there.
+    const pressed = (event: ReactPointerEvent) =>
+    {
+        if (event.target instanceof HTMLCanvasElement && (sheet === 'map' || tool !== 'pick'))
+            setSheet(null);
+
+    };
+
     // Without this the browser opens a dropped file itself instead of handing it to the page.
     const draggedOver = (event: DragEvent) => event.preventDefault();
 
+    // On a phone it is in the Monsters panel, and over the map only while a monster is dragged.
+    const trayBox = (
+        <Tray
+            monsters={tray}
+            onPresetDrop={tool === 'monsters' ? (presetId) => report(monsterControls.placeMonster(presetId, active.id, null)) : undefined}
+            onMenu={(id, at) => setMenu({ id, at })}
+            carrying={carryingMonster}
+        />
+    );
+
+    const trayInPanel = phone && !active.noSpawn && tray.length > 0;
+    const trayOnMap = phone
+        ? carryingMonster || (lifted && mode === 'edit' && tool === 'monsters')
+        : mode === 'edit'
+            ? tool === 'monsters' || tool === 'select' || tool === 'pick'
+            : tray.length > 0 || carryingMonster;
+
     return (
-        <main className={`ttrpg-editor ttrpg-editor--${mode}`} onDrop={dropped} onDragOver={draggedOver}>
+        <main
+            className={`ttrpg-editor ttrpg-editor--${mode}${sheet ? ` ttrpg-editor--sheet-${sheet}` : ''}${clear ? ' ttrpg-editor--clear' : ''}`}
+            onPointerDownCapture={pressed}
+            onDrop={dropped}
+            onDragOver={draggedOver}
+            onDragStart={() => setLifted(carrying() !== null)}
+            onDragEnd={() => setLifted(false)}
+        >
             <MapCanvas
                 scenario={active}
                 // The Player view shows how hurt everyone looks, not the numbers.
@@ -834,6 +881,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     settings={screen}
                     onChange={setScreen}
                     hidden={idle}
+                    fullscreen={phone}
                     feedback={feedback}
                     table={<TableRules settings={settings} onChange={(change) => report(session.setSettings(change))} />}
                 />
@@ -896,12 +944,16 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         canRedo={history.canRedo}
                         onUndo={history.undo}
                         onRedo={history.redo}
+                        sheet={sheet}
+                        onSheet={setSheet}
                     />
                     {tool === 'monsters' && (
                         <PresetLibrary
                             presets={monsterControls.presets}
                             system={system}
                             monsters={monstersHere}
+                            phone={phone}
+                            tray={trayInPanel && trayBox}
                             onSave={monsterControls.savePreset}
                             onRemove={(preset) => monsterControls.removePreset(preset.id).then(() => notify(`Deleted ${preset.name}.`, 'done'))}
                         >
@@ -952,6 +1004,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         />
                     )}
                     <ScenarioList
+                        sheet={phone}
                         scenarios={scenarios}
                         activeId={active.id}
                         playersOn={live?.live ? live.activeScenarioId : null}
@@ -996,6 +1049,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         hidden={idle}
                         onMonsters={() => togglePanel('monsters')}
                         monstersOpen={panel === 'monsters'}
+                        waiting={trayInPanel ? tray.length : 0}
                         onFog={() => togglePanel('fog')}
                         notesShown={screen.notes}
                         onNotesShown={showNotes}
@@ -1102,6 +1156,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 <Monsters
                     controls={monsterControls}
                     monsters={monstersHere}
+                    tray={trayInPanel && trayBox}
                     onClose={() => setPanel(null)}
                     onRemove={eraseMonster}
                 />
@@ -1111,16 +1166,9 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 empty. In the GM view while it holds any, to drag one in mid-fight, still hidden, or
                 while a monster is dragged, to put it there. Not hidden when idle like the dock: a
                 drag from it moves no mouse, and would lose its tile. */}
-            {((mode === 'edit' && (tool === 'monsters' || tool === 'select' || tool === 'pick')) || (mode === 'gm' && !active.noSpawn && (tray.length > 0 || carryingMonster))) && (
-                <Tray
-                    monsters={tray}
-                    onPresetDrop={tool === 'monsters' ? (presetId) => report(monsterControls.placeMonster(presetId, active.id, null)) : undefined}
-                    onMenu={(id, at) => setMenu({ id, at })}
-                    carrying={carryingMonster}
-                />
-            )}
+            {(mode === 'edit' || (mode === 'gm' && !active.noSpawn)) && trayOnMap && trayBox}
 
-            {!pending && !targets && <FullscreenCorner hidden={idle} />}
+            {!phone && !pending && !targets && <FullscreenCorner hidden={idle} />}
 
             {menuToken && (
                 <TokenMenu

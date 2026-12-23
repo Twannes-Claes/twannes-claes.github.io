@@ -47,6 +47,18 @@ export type ToolId =
     | 'draw'
     | 'rub-out';
 
+/** The tools that need no panel. */
+const bare: ToolId[] = ['select', 'erase', 'spawn'];
+
+/** What stands above the bar on a phone: the map list or the open tool's panel. */
+export type Sheet = 'map' | 'tool';
+
+/** The sheet in sight, none for a tool without a panel. */
+export function sheetFor(sheet: Sheet | null, tool: ToolId): Sheet | null
+{
+    return sheet === 'tool' && bare.includes(tool) ? null : sheet;
+}
+
 /**
  * Hands a changed scenario back. A drag passes final false while it moves, which only shows
  * the change, and final true once on release, which keeps it as one step to undo.

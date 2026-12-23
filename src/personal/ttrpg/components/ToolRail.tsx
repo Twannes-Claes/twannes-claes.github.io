@@ -5,6 +5,7 @@ import {
     faDrawPolygon,
     faEraser,
     faLocationDot,
+    faMap,
     faNoteSticky,
     faPlus,
     faRotateLeft,
@@ -17,7 +18,7 @@ import {
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useState } from 'react';
 
-import type { ToolId } from '../map/tools';
+import type { Sheet, ToolId } from '../map/tools';
 
 import { Drawer } from './Drawer';
 import { typing, useKeydown } from './useKeys';
@@ -53,14 +54,18 @@ interface ToolRailProps
     canRedo: boolean;
     onUndo: () => void;
     onRedo: () => void;
+    /** The sheet open on a phone, null on a wider screen. */
+    sheet: Sheet | null;
+    onSheet: (sheet: Sheet | null) => void;
 }
 
 /**
  * The slim column of edit tools on the left: three drawers of tools and Grid, with undo and redo as
  * one stacked control below. A drawer shows the tool picked in it, or else its own icon or
- * its first tool's.
+ * its first tool's. On a phone it is a bar at the bottom, with a button for the map list. A
+ * button pressed again there shuts the sheet it opened and keeps its tool.
  */
-export function ToolRail({ tool, onTool, canUndo, canRedo, onUndo, onRedo }: ToolRailProps)
+export function ToolRail({ tool, onTool, canUndo, canRedo, onUndo, onRedo, sheet, onSheet }: ToolRailProps)
 {
     const [open, setOpen] = useState<string | null>(null);
 
@@ -95,6 +100,16 @@ export function ToolRail({ tool, onTool, canUndo, canRedo, onUndo, onRedo }: Too
 
     return (
         <nav className="ttrpg-panel ttrpg-rail" aria-label="Tools">
+            <button
+                type="button"
+                className="ttrpg-icon-button ttrpg-rail__sheet"
+                aria-expanded={sheet === 'map'}
+                aria-label="Map"
+                title="Map"
+                onClick={() => onSheet(sheet === 'map' ? null : 'map')}
+            >
+                <FontAwesomeIcon icon={faMap} />
+            </button>
             {groups.map((group) =>
             {
                 const inGroup = tools.filter((entry) => group.tools.includes(entry.id));
@@ -107,7 +122,14 @@ export function ToolRail({ tool, onTool, canUndo, canRedo, onUndo, onRedo }: Too
                         label={group.name}
                         side
                         open={open === group.name}
-                        onOpen={(next) => setOpen(next ? group.name : null)}
+                        onOpen={(next) =>
+                        {
+                            // On a phone the sheet it opened shuts first, or the map list makes way.
+                            setOpen(next && !(sheet === 'tool' && picked) ? group.name : null);
+
+                            if (next)
+                                onSheet(null);
+                        }}
                         pressed={Boolean(picked)}
                     >
                         {inGroup.map((entry) => (
@@ -132,7 +154,7 @@ export function ToolRail({ tool, onTool, canUndo, canRedo, onUndo, onRedo }: Too
                 aria-pressed={tool === grid.id}
                 aria-label={grid.label}
                 title={`${grid.label} (G)`}
-                onClick={() => pick(grid.id)}
+                onClick={() => (sheet === 'tool' && tool === grid.id ? onSheet(null) : pick(grid.id))}
             >
                 <FontAwesomeIcon icon={grid.icon} />
             </button>

@@ -1,4 +1,4 @@
-import { faEyeSlash, faGaugeHigh, faGear, faUpRightAndDownLeftFromCenter } from '@fortawesome/free-solid-svg-icons';
+import { faExpand, faEyeSlash, faGaugeHigh, faGear, faUpRightAndDownLeftFromCenter } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 
@@ -6,6 +6,7 @@ import { Fold } from './Fold';
 import { LookSettings } from './LookSettings';
 import { Popover } from './Popover';
 import { SettingGroup, SettingRow, SwitchRow } from './SettingGroup';
+import { useFullscreen } from './useScreen';
 import { largestScale, smallestScale, type ScreenSettings } from './useScreenSettings';
 
 /** How long player view waits without the mouse before it hides its controls. */
@@ -82,6 +83,8 @@ interface SettingsProps
     phone?: boolean;
     /** Settings of the page's own, above the screen's, like a player's picture. */
     children?: ReactNode;
+    /** Has a switch for full screen, where the corner button has no room, see FullscreenCorner.tsx. */
+    fullscreen?: boolean;
     /** The game master's settings for every screen at the table, in a tab beside this screen's. */
     table?: ReactNode;
     /** The bar the gear is on has faded out, see useIdle: the panel steps aside with it. */
@@ -98,8 +101,9 @@ interface SettingsProps
  * every shortcut under Keys, or on a phone every gesture. With table, a Table tab
  * beside them for the whole table, whose cards the caller gives.
  */
-export function Settings({ settings, onChange, phone = false, children, table, hidden = false, open: openFromOutside, onOpen, feedback }: SettingsProps)
+export function Settings({ settings, onChange, phone = false, fullscreen = false, children, table, hidden = false, open: openFromOutside, onOpen, feedback }: SettingsProps)
 {
+    const full = useFullscreen();
     const [ownOpen, setOwnOpen] = useState(false);
     const open = openFromOutside ?? ownOpen;
     const setOpen = onOpen ?? setOwnOpen;
@@ -205,6 +209,10 @@ export function Settings({ settings, onChange, phone = false, children, table, h
                                                 ))}
                                             </div>
                                         </SettingRow>
+                                    )}
+                                    {/* An iPhone has none for pages. */}
+                                    {fullscreen && document.fullscreenEnabled && (
+                                        <SwitchRow label="Full screen" icon={faExpand} on={full.fullscreen} onChange={full.toggle} />
                                     )}
                                     <SwitchRow label="Show frame rate" icon={faGaugeHigh} hint="Frames per second, in a corner" on={settings.frameRate} onChange={(frameRate) => set({ frameRate })} />
                                 </SettingGroup>

@@ -63,6 +63,8 @@ interface PlayDockProps
     /** Opens or closes the monsters, see Monsters.tsx. Only while a saved session is live. */
     onMonsters?: () => void;
     monstersOpen?: boolean;
+    /** How many monsters wait on the tray in that panel, on a phone. */
+    waiting?: number;
     /** Opens or closes the fog: how it looks, and resetting it, see FogPanel.tsx. */
     onFog: () => void;
     fogOpen: boolean;
@@ -118,6 +120,7 @@ export function PlayDock({
     hidden,
     onMonsters,
     monstersOpen = false,
+    waiting = 0,
     onFog,
     fogOpen,
     notesShown,
@@ -276,6 +279,7 @@ export function PlayDock({
                     <button type="button" className="ttrpg-segment" aria-pressed={monstersOpen} title="Add, hide or remove monsters" onClick={thenShut(onMonsters)}>
                         <FontAwesomeIcon icon={faDragon} />
                         Monsters
+                        {waiting > 0 && <span className="ttrpg-tray__count">{waiting}</span>}
                     </button>
                 )}
                 <Drawer
