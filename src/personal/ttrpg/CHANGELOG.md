@@ -1,3 +1,10 @@
+# v1.2.0 | 2026-12-23
+
+## New
+
+- **Shared links:** a link to Tavrn sent in a chat shows a card with its name and picture, and a
+  join link says you are invited to a table.
+
 # v1.1.0 | 2026-12-23
 
 Fixes from the first test, and a picture that sits right in its token.
