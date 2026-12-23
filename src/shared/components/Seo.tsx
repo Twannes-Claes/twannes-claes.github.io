@@ -1,6 +1,7 @@
 import { Head } from 'vite-react-ssg';
 
 import { site } from '../site';
+import { LinkPreview } from './LinkPreview';
 
 interface SeoProps
 {
@@ -23,24 +24,15 @@ export function Seo({
 }: SeoProps)
 {
     return (
-        <Head>
-            <title>{title}</title>
-            <meta name="description" content={description} />
-            <link rel="canonical" href={url} />
-            <link rel="icon" href="/favicon.ico" sizes="any" />
+        <>
+            <Head>
+                <title>{title}</title>
+                <meta name="description" content={description} />
+                <link rel="canonical" href={url} />
+                <link rel="icon" href="/favicon.ico" sizes="any" />
+            </Head>
 
-            <meta property="og:title" content={title} />
-            <meta property="og:description" content={description} />
-            <meta property="og:image" content={image} />
-            <meta property="og:image:width" content="1200" />
-            <meta property="og:image:height" content="630" />
-            <meta property="og:type" content={type} />
-            <meta property="og:url" content={url} />
-
-            <meta name="twitter:card" content="summary_large_image" />
-            <meta name="twitter:title" content={title} />
-            <meta name="twitter:description" content={description} />
-            <meta name="twitter:image" content={image} />
-        </Head>
+            <LinkPreview title={title} description={description} image={image} url={url} type={type} />
+        </>
     );
 }

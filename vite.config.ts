@@ -24,11 +24,11 @@ function keepLatinFontPreloads(html: string): string
 
 /**
  * Drops the preloads of what only some visits need: Tavrn's 3D dice, which load once a tray opens,
- * and the paper of its light theme.
+ * the paper of its light theme, and the picture only a chat app fetches.
  */
 function dropRarePreloads(html: string): string
 {
-    return html.replace(/<link\b[^>]*\bhref="[^"]*(?:dice-box|paper-light)[^>]*>/g, '');
+    return html.replace(/<link\b[^>]*\bhref="[^"]*(?:dice-box|paper-light|link-preview)[^>]*>/g, '');
 }
 
 /**

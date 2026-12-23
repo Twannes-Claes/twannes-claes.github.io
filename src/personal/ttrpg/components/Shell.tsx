@@ -6,7 +6,10 @@ import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject }
 import { Link, useNavigation, type Location } from 'react-router-dom';
 import { Head } from 'vite-react-ssg';
 
+import { LinkPreview } from '../../../shared/components/LinkPreview';
+import { site } from '../../../shared/site';
 import homeScreenIcon from '../icon/home-screen.png';
+import previewPicture from '../icon/link-preview.jpg';
 import tabIcon from '../icon/tavrn.svg?no-inline';
 import { ConfirmHost } from './Confirm';
 import { Loading, ToastHost } from './Feedback';
@@ -30,6 +33,9 @@ const barColours = {
     tavrn: { dark: '#271611', light: '#f0e3c4' },
     modern: { dark: '#1e1d1f', light: '#fcf8ec' },
 };
+
+/** The card of a shared link, for a page without words of its own. */
+const appPreview = { title: 'Tavrn', description: 'Battle maps for the table.' };
 
 /** What pops in, each with an animation of its own in styles/ttrpg.css. */
 const popsIn = [
@@ -141,6 +147,8 @@ interface ShellProps
     title: string;
     /** The sessions page itself, which has no house button, as that leads there. */
     home?: boolean;
+    /** What a link to the page says in a chat, where the app's own name and line do not fit. */
+    preview?: { title: string; description: string };
     children: ReactNode;
 }
 
@@ -151,7 +159,7 @@ interface ShellProps
  * cover over this one says so. The app is not linked from the portfolio and is private, so search
  * engines are kept out.
  */
-export function Shell({ title, home = false, children }: ShellProps)
+export function Shell({ title, home = false, preview = appPreview, children }: ShellProps)
 {
     const root = useRef<HTMLDivElement>(null);
 
@@ -196,6 +204,8 @@ export function Shell({ title, home = false, children }: ShellProps)
                 <link rel="icon" type="image/svg+xml" href={tabIcon} sizes="any" />
                 <link rel="apple-touch-icon" href={homeScreenIcon} />
             </Head>
+            {/* No url, as some sites link to that instead, which drops the session from a join link. */}
+            <LinkPreview {...preview} image={site.url + previewPicture} />
 
             {opening && (
                 <div className="ttrpg-placeholder ttrpg-placeholder--still ttrpg-opening">

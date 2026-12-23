@@ -23,14 +23,15 @@ export default function Notes()
 {
     const isRoadmap = useLocation().pathname.includes('roadmap');
     const title = isRoadmap ? 'Roadmap' : 'Changelog';
+    const description = isRoadmap ? 'What is planned next.' : 'What changed with each update.';
     const entries = parseNotes(isRoadmap ? roadmap : changelog);
 
     return (
-        <Shell title={title}>
+        <Shell title={title} preview={{ title: `${title} | Tavrn`, description }}>
             <main className="ttrpg-dashboard">
                 <header className="ttrpg-dashboard__header">
                     <h1>{title}</h1>
-                    <p>{isRoadmap ? 'What is planned next.' : 'What changed with each update.'}</p>
+                    <p>{description}</p>
                 </header>
 
                 {!entries.length && <p className="ttrpg-dashboard__note">Nothing here yet.</p>}

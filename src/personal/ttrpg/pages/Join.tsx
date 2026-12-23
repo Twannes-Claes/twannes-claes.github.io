@@ -16,6 +16,9 @@ function loadPlayer()
     return import('../components/PlayerView');
 }
 
+/** Never names the session, as the prerendered page cannot see the address. */
+const invite = { title: 'You are invited to a table', description: 'Join the session on Tavrn.' };
+
 /**
  * Where the QR code leads: players type the password, make their character and move it from
  * their phone. Phones load this page, so it never imports the editor. The session id is in ?s=,
@@ -36,14 +39,14 @@ export default function Join()
     if (session && loaded)
     {
         return (
-            <Shell title={title}>
+            <Shell title={title} preview={invite}>
                 <loaded.PlayerView key={session} sessionId={session} table={table} />
             </Shell>
         );
     }
 
     return (
-        <Shell title={title}>
+        <Shell title={title} preview={invite}>
             <main className="ttrpg-placeholder">
                 <img src={mark} alt="" className="ttrpg-mark" />
                 <h1>Join a session</h1>

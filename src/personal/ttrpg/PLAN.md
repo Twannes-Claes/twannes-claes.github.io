@@ -523,6 +523,8 @@ Only the owner reads it.
 - **The icon** is a hand-cut tankard in the red, cream and ink of the fight banner. The PNGs in `icon/`
   are made from its SVG, `discord.png` for the Discord application. Every page names its own icon in
   its `Head`, never `index.html`, as a browser shows the portfolio's when it finds both.
+- **A shared link's picture**, `icon/link-preview.jpg`, is the icon and the name on cut paper, in the
+  middle as some chats crop it to a square. No map art, as that is someone else's.
 - **Tokens** are cut paper in Tavrn and clean and round in Modern. An
   edge, then the colour, then the picture: the edge is cream paper, or in Modern white in the light
   theme and dark grey in the dark one.
