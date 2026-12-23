@@ -1,3 +1,25 @@
+# v1.1.0 | 2026-12-23
+
+Fixes from the first test, and a picture that sits right in its token.
+
+## New
+
+- **Place a picture:** drag and zoom a new token picture to choose what shows in its ring. For
+  characters, companions and monsters.
+
+## Better
+
+- **Home page:** everything appears at once and stands still, with your sessions on top.
+- **Session names:** easier to read.
+- **Feedback:** Send is a clear button, and says when your note was sent.
+- **Storage:** says that every host shares it.
+- **Loading a map:** the whole page fades in as one.
+
+## Fixed
+
+- **House button:** no longer on the home page, where it led out of Tavrn.
+- **Demo, editor and join pages:** no more error while they load.
+
 # v1.0.0 | 2026-12-21
 
 The first release. Battle maps for a real table: the map on a big screen, and every player's phone
