@@ -7,6 +7,7 @@ import { Loading } from '../components/Feedback';
 import { MapEditor } from '../components/MapEditor';
 import { Shell } from '../components/Shell';
 import { useModule } from '../components/useModule';
+import { usePrerendered } from '../components/usePrerendered';
 import { demoScenario } from '../content/scenarios';
 import { convexUrl } from '../services/config';
 import { demoStore } from '../services/demo';
@@ -27,14 +28,15 @@ function loadSession()
 export default function Editor()
 {
     const [search] = useSearchParams();
+    const prerendered = usePrerendered();
     const session = search.get('s');
     const demo = search.has('demo');
     const debug = search.has('debug');
     // The prerendered page cannot see the address, so it waits, see Join.tsx.
-    const waiting = session || typeof window === 'undefined';
+    const waiting = session || prerendered;
     const loaded = useModule(loadSession, !demo && Boolean(session && convexUrl));
 
-    if (demo)
+    if (demo && !prerendered)
     {
         return (
             <Shell title="Demo">

@@ -7,6 +7,7 @@ import mark from '../icon/tavrn.svg?no-inline';
 import { Loading } from '../components/Feedback';
 import { Shell } from '../components/Shell';
 import { useModule } from '../components/useModule';
+import { usePrerendered } from '../components/usePrerendered';
 import { convexUrl } from '../services/config';
 
 /** Loaded on demand with Convex, see components/useModule.ts. */
@@ -24,11 +25,12 @@ function loadPlayer()
 export default function Join()
 {
     const [search] = useSearchParams();
+    const prerendered = usePrerendered();
     const session = search.get('s');
     const table = search.has('table');
     const title = table ? 'Player view' : 'Join';
     // The prerendered page cannot see the address, so it waits rather than asking for a scan.
-    const waiting = session || typeof window === 'undefined';
+    const waiting = session || prerendered;
     const loaded = useModule(loadPlayer, Boolean(session && convexUrl));
 
     if (session && loaded)
