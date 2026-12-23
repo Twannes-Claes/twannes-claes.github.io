@@ -1,4 +1,5 @@
 import '../styles/ttrpg.css';
+import '../styles/tavrn.css';
 
 import { useLocation } from 'react-router-dom';
 

@@ -29,7 +29,7 @@ import { confirmAction } from '../services/confirm';
 import { buzz } from '../services/haptics';
 import { uploadChatPicture } from '../services/backend';
 import { sendDoor } from '../services/tableChannel';
-import { dismiss, explain, fail, notify } from '../services/notify';
+import { dismiss, explained, fail, notify } from '../services/notify';
 
 import { Backend } from './Backend';
 import { CharacterList, PieceForm } from './CharacterList';
@@ -526,49 +526,34 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
             })
             .catch(fail());
 
+    const rollFailed = 'That roll did not go through. Try again.';
+
     const sendRoll = (roll: number, others: Record<string, number>) =>
-        rollInitiative({ sessionId, roll, companions: Object.entries(others).map(([id, other]) => ({ tokenId: id as Id<'tokens'>, roll: other })) }).then(
-            () => undefined,
-            (reason: unknown) =>
-            {
-                throw new Error(explain(reason, 'That roll did not go through. Try again.'));
-            },
+        explained(
+            rollInitiative({ sessionId, roll, companions: Object.entries(others).map(([id, other]) => ({ tokenId: id as Id<'tokens'>, roll: other })) }).then(() => undefined),
+            rollFailed,
         );
 
-    const sendDice = (ask: DiceAsk) =>
-        rollDice({ sessionId, ...ask }).catch((reason: unknown) =>
-        {
-            throw new Error(explain(reason, 'That roll did not go through. Try again.'));
-        });
+    const sendDice = (ask: DiceAsk) => explained(rollDice({ sessionId, ...ask }), rollFailed);
 
     // A player's picture is uploaded first, then sent like a line. Never a handout, see convex/chat.ts.
     const sendMessage = ({ text, to, toGm, picture }: ChatSend) =>
-        (picture ? uploadChatPicture(sessionId, picture, authToken) : Promise.resolve(undefined))
-            .then((storageId) => sendChat({ sessionId, text, to: to as Id<'tokens'> | undefined, toGm, storageId }))
-            .then((sent) =>
-            {
-                if (!sent)
-                    throw new ConvexError('That file is not a picture, or it is too big.');
-            })
-            .then(
-                () => undefined,
-                (reason: unknown) =>
+        explained(
+            (picture ? uploadChatPicture(sessionId, picture, authToken) : Promise.resolve(undefined))
+                .then((storageId) => sendChat({ sessionId, text, to: to as Id<'tokens'> | undefined, toGm, storageId }))
+                .then((sent) =>
                 {
-                    throw new Error(explain(reason, 'That message did not go through. Try again.'));
-                },
-            );
+                    if (!sent)
+                        throw new ConvexError('That file is not a picture, or it is too big.');
+
+                }),
+            'That message did not go through. Try again.',
+        );
 
     // The panel only names this player's own token, see LootList.tsx.
     const sendLoot = (change: LootChange) => changeLoot({ sessionId, change: change as FunctionArgs<typeof api.loot.change>['change'] }).then(() => undefined);
 
-    const sendCheck = (roll: number) =>
-        rollCheck({ sessionId, roll }).then(
-            () => undefined,
-            (reason: unknown) =>
-            {
-                throw new Error(explain(reason, 'That roll did not go through. Try again.'));
-            },
-        );
+    const sendCheck = (roll: number) => explained(rollCheck({ sessionId, roll }).then(() => undefined), rollFailed);
 
     const picked = targets ? tokens.filter((candidate) => targets.includes(candidate.id)) : [];
 
@@ -576,13 +561,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
     const attacker = own.find((candidate) => candidate.id === chosen) ?? own.find((candidate) => candidate.id === fight?.turn) ?? ownToken;
 
     const dealHit = (kind: HitKind, amount: number, halved: string[], element?: SpellElement) =>
-        hit({ sessionId, tokenIds: picked.map((target) => target.id as Id<'tokens'>), kind, amount, attackerId: attacker?.id as Id<'tokens'> | undefined, halved: halved as Id<'tokens'>[], spell: area && element && { kind: area.kind, from: area.from, to: area.to, element } }).then(
-            () => setTargets(null),
-            (reason: unknown) =>
-            {
-                throw new Error(explain(reason, 'That did not go through. Try again.'));
-            },
-        );
+        explained(hit({ sessionId, tokenIds: picked.map((target) => target.id as Id<'tokens'>), kind, amount, attackerId: attacker?.id as Id<'tokens'> | undefined, halved: halved as Id<'tokens'>[], spell: area && element && { kind: area.kind, from: area.from, to: area.to, element } }).then(() => setTargets(null)));
 
     const pickTarget = (id: string) =>
         setTargets((current) => current && (current.includes(id) ? current.filter((other) => other !== id) : [...current, id]));
@@ -696,12 +675,9 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
                             <StatsForm
                                 token={token}
                                 onSave={(stats) =>
-                                    saveStats({ tokenId: mine, ...stats }).then(
-                                        () => notify('Your numbers are saved.', 'done'),
-                                        (reason: unknown) =>
-                                        {
-                                            throw new Error(explain(reason, 'That did not save. Check the connection and try again.'));
-                                        },
+                                    explained(
+                                        saveStats({ tokenId: mine, ...stats }).then(() => notify('Your numbers are saved.', 'done')),
+                                        'That did not save. Check the connection and try again.',
                                     )}
                             />
                         </SettingGroup>
@@ -716,12 +692,9 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
                                 down={downPlayer(token)}
                                 saves={!secretSaves}
                                 onChange={(conditions) =>
-                                    saveConditions({ tokenId: mine, conditions }).then(
-                                        () => undefined,
-                                        (reason: unknown) =>
-                                        {
-                                            throw new Error(explain(reason, 'That did not save. Check the connection and try again.'));
-                                        },
+                                    explained(
+                                        saveConditions({ tokenId: mine, conditions }).then(() => undefined),
+                                        'That did not save. Check the connection and try again.',
                                     )}
                             />
                         </SettingGroup>

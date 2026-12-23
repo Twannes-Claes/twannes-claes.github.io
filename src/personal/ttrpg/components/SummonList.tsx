@@ -9,7 +9,7 @@ import { conditionKind } from '../content/conditions';
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
 import { confirmAction } from '../services/confirm';
-import { explain, fail } from '../services/notify';
+import { explained, fail } from '../services/notify';
 
 import { AuraPicker } from './AuraPicker';
 import { PieceForm } from './CharacterList';
@@ -62,12 +62,9 @@ export function SummonList({ sessionId, system, color }: SummonListProps)
     const toggle = (id: string, part: 'conditions' | 'aura') => setOpened(isOpen(id, part) ? null : { id, part });
 
     const changeConditions = (id: string, conditions: Condition[]) =>
-        saveConditions({ tokenId: id as Id<'tokens'>, conditions }).then(
-            () => undefined,
-            (reason: unknown) =>
-            {
-                throw new Error(explain(reason, 'That did not save. Check the connection and try again.'));
-            },
+        explained(
+            saveConditions({ tokenId: id as Id<'tokens'>, conditions }).then(() => undefined),
+            'That did not save. Check the connection and try again.',
         );
 
     // Asked first, as it heals it whole and moves it beside the player, wherever it was.

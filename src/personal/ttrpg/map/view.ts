@@ -138,8 +138,6 @@ export interface MapViewOptions
     onScenarioChange?: (scenario: Scenario) => void;
     /** Twice a second while frames are drawn, for the ?debug display. */
     onStats?: (stats: FrameStats) => void;
-    /** Every frame drawn: the world point in the middle of the screen, where monsters are added. */
-    onView?: (center: Point) => void;
     /** Every frame drawn: where the map sits, for what the page lays over it, like the note pins. */
     onCamera?: (camera: Camera) => void;
     /** A press with the notes tool, where a note would be pinned, see noteTool in map/tools.ts. */
@@ -1240,7 +1238,6 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         };
 
         render(context, scene, camera, viewport);
-        options.onView?.(toWorld(camera, { x: viewport.width / 2, y: viewport.height / 2 }));
         options.onCamera?.(camera);
 
         const scale = viewport.dpr * camera.zoom;

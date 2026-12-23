@@ -18,8 +18,9 @@ Every feature, fix or quality-of-life change follows these, without being asked.
 - **Nested corners.** In Modern, a rounded thing tight inside another: outer radius = inner radius + padding +
   border, the inner one 8px or more.
 - **Cut paper.** Tavrn's corners, cards, fields and headings come from the tokens at the top of
-  `styles/ttrpg.css`. A radius is `calc(12px * var(--ttrpg-round))`, a pill `var(--ttrpg-pill)`, and a
-  circle also says `corner-shape: round`. A card or tile takes `--ttrpg-card` and its shadow, a field
+  `styles/ttrpg.css`, with their Tavrn values in `styles/tavrn.css`. A radius is
+  `calc(12px * var(--ttrpg-round))`, a pill `var(--ttrpg-pill)`, and a circle also says
+  `corner-shape: round`. A card or tile takes `--ttrpg-card` and its shadow, a field
   `--ttrpg-well` and `--ttrpg-sunk`. The heading font never takes an outline, also not in a big title.
 - **Centred.** Icons, text, badges and controls sit on one middle line in every button, row, chip
   and input.

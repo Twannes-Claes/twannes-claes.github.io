@@ -10,7 +10,7 @@ import { defaultFogSettings, type MistLook } from '../map/fog';
 import { defaultBlood } from '../map/health';
 import { newProp } from '../map/props';
 import type { ToolId } from '../map/tools';
-import { createMapView, type FrameStats, type MapView, type PendingMove } from '../map/view';
+import { createMapView, type MapView, type MapViewOptions, type PendingMove } from '../map/view';
 import { createWeather, type WeatherView } from '../map/weather';
 
 import { carrying } from './carry';
@@ -23,7 +23,8 @@ const noDrawings: Drawing[] = [];
 const defaultPen: Pen = { width: penWidths.start };
 const noDecals: Decal[] = [];
 
-interface MapCanvasProps
+/** The view's own events, see MapViewOptions, but for the few MapCanvas answers itself. */
+interface MapCanvasProps extends Omit<MapViewOptions, 'onCamera' | 'onDrawn' | 'callColor' | 'gmColor' | 'onTokenMenu' | 'onPropMenu'>
 {
     scenario: Scenario;
     tokens: Token[];
@@ -46,55 +47,21 @@ interface MapCanvasProps
     peek: boolean;
     /** On a player's phone, their token, the only one they can move, see setOwn in map/view.ts. */
     own?: string | null;
-    /** Hears where a token dragged freely lands: anything in edit mode, monsters in play. */
-    onTokenMove?: (id: string, to: Point) => void;
-    /** Hears the monsters the erase tool took, already asked about. */
-    onMonstersErase?: (ids: string[]) => void;
-    /** Hears a path a player let go of; true when it took it, see onPathEnd in map/view.ts. */
-    onPathEnd?: (move: PendingMove) => boolean | void;
-    /** Hears which token is being dragged or walked, and null once it is let go. */
-    onCarry?: (id: string | null) => void;
-    /** Hears every change a tool makes to the scenario. */
-    onScenarioChange?: (scenario: Scenario) => void;
-    /** Hears how the drawing keeps up, for the ?debug display. */
-    onStats?: (stats: FrameStats) => void;
-    /** Hears the world point in the middle of the screen, every frame. */
-    onView?: (center: Point) => void;
-    /** Hears a right click with nothing half done, to put the tool away. */
-    onToolCancel?: () => void;
-    /** Hears the path waiting for its Move or Cancel being dropped. */
-    onPathCancel?: () => void;
     /** What the party has seen, from the server, see SharedFog. */
     shared?: SharedFog | null;
-    /**
-     * Hears what this screen has seen, to share, with forget when the game master hid some. Only
-     * the GM view and the Player view on the table screen listen, never a phone.
-     */
-    onExplored?: (fog: SharedFog, forget?: boolean) => void;
     /**
      * The last ping on this map. Each new one flashes; undefined while it loads, so the one already
      * there when the page opens never does.
      */
     ping?: Ping | null;
-    /** A long press on an empty spot in play mode, to ping it. */
-    onPing?: (at: Point) => void;
-    /**
-     * The same press held longer, to call everyone there. Only the GM's own screen has it, where
-     * the ping waits for letting go.
-     */
-    onCall?: (at: Point) => void;
-    /** The GM's colour, for the glow of that press and their ruler. */
+    /** The GM's colour, for the glow of the press that calls everyone and their ruler. */
     gmColor?: string;
     /** Whether this screen moves to a spot the GM calls everyone to: every one but the GM view. */
     follow?: boolean;
     /** Other screens' paths, see Draft. */
     drafts?: Draft[];
-    /** Hears this screen's path as it is drawn, to share, see onDraft in map/view.ts. */
-    onDraft?: (id: string, points: Point[] | null, feet: number) => void;
     /** Other screens' rulers and areas, see Mark. */
     marks?: SharedMark[];
-    /** Hears this screen's ruler or area as it is dragged, to share, see onMark in map/view.ts. */
-    onMark?: (mark: Mark | null) => void;
     /** The last spell effect on this map. Each new one plays, like a ping, see Spell. */
     spell?: Spell | null;
     /** A spell effect picked for this screen's area once let go, see SpellPicker.tsx. */
@@ -103,12 +70,8 @@ interface MapCanvasProps
     onHit?: (ids: string[], area: Mark) => void;
     /** The lines drawn on the map, see Drawing. */
     drawings?: Drawing[];
-    /** Hears this screen's line as it is drawn, see onDrawLine in map/view.ts. */
-    onDrawLine?: (key: string, points: Point[], pen: Pen) => Promise<void> | void;
     /** How this screen's next line looks, see Pen. */
     pen?: Pen;
-    /** Hears the lines the eraser went over. */
-    onEraseDrawings?: (ids: string[]) => void;
     /** How the fog looks, see FogSettings. */
     fogSettings?: FogSettings;
     /** Whose fog this is, see setFogSource in map/view.ts. A phone is always live. */
@@ -121,12 +84,8 @@ interface MapCanvasProps
     targets?: string[] | null;
     /** Who attacks while picking targets, to show each target's feet from, see setTargets. */
     attacker?: string | null;
-    /** Hears a token pressed while picking targets. */
-    onTarget?: (id: string) => void;
     /** The tokens picked with the Select tool in Edit, or null without it, see setSelection. */
     selection?: string[] | null;
-    /** Hears what the Select tool picks now. */
-    onSelect?: (ids: string[]) => void;
     /** What killed monsters left on the map, see Decal. */
     decals?: Decal[];
     /** Which blood shows, see BloodSettings. */
@@ -148,8 +107,6 @@ interface MapCanvasProps
     onTrayDrop?: (tokenId: string, at: Point, stack: boolean) => void;
     /** Hears a prop picture dragged from the library and let go over the map, and whether Alt was held to place it freely. */
     onPropDrop?: (pictureId: string, at: Point, free: boolean) => void;
-    /** Hears a press with the notes tool, where a note would be pinned. */
-    onNote?: (at: Point) => void;
     /** What lies over the map and moves with it, like the note pins, see .ttrpg-pins. */
     overlay?: ReactNode;
 }
@@ -179,42 +136,25 @@ export function MapCanvas({
     frozen,
     peek,
     own = null,
-    onTokenMove,
-    onMonstersErase,
-    onPathEnd,
-    onCarry,
-    onScenarioChange,
-    onStats,
-    onView,
-    onToolCancel,
-    onPathCancel,
     shared = null,
-    onExplored,
     ping,
-    onPing,
     onCall,
     gmColor,
     follow = false,
     drafts = noDrafts,
-    onDraft,
     marks = noMarks,
-    onMark,
     spell,
     onCast,
     onHit,
     drawings = noDrawings,
-    onDrawLine,
     pen = defaultPen,
-    onEraseDrawings,
     fogSettings = defaultFogSettings,
     fogSource = 'live',
     credit = false,
     hit,
     targets = null,
     attacker = null,
-    onTarget,
     selection = null,
-    onSelect,
     decals = noDecals,
     blood = defaultBlood,
     system = '5e',
@@ -224,8 +164,8 @@ export function MapCanvas({
     onPropDrop,
     onTokenMenu,
     onPropMenu,
-    onNote,
     overlay,
+    ...handlers
 }: MapCanvasProps)
 {
     const canvas = useRef<HTMLCanvasElement>(null);
@@ -240,18 +180,7 @@ export function MapCanvas({
     const hasWeather = weather !== undefined || sky !== 0;
     const intensity = cleanIntensity(scenario.weatherIntensity);
     // The view is made once, so it calls the latest handlers through these rather than the first.
-    const tokenMoved = useEffectEvent((id: string, to: Point) => onTokenMove?.(id, to));
-    const monstersErased = useEffectEvent((ids: string[]) => onMonstersErase?.(ids));
-    const scenarioChanged = useEffectEvent((next: Scenario) => onScenarioChange?.(next));
-    const pathEnded = useEffectEvent((move: PendingMove) => onPathEnd?.(move));
-    const carryChanged = useEffectEvent((id: string | null) => onCarry?.(id));
-    const measured = useEffectEvent((stats: FrameStats) => onStats?.(stats));
-    const viewed = useEffectEvent((center: Point) => onView?.(center));
-    const noted = useEffectEvent((at: Point) => onNote?.(at));
-    const toolCancelled = useEffectEvent(() => onToolCancel?.());
-    const pathCancelled = useEffectEvent(() => onPathCancel?.());
-    const explored = useEffectEvent((fog: SharedFog, forget?: boolean) => onExplored?.(fog, forget));
-    const pinged = useEffectEvent((at: Point) => onPing?.(at));
+    const latest = useEffectEvent(() => handlers);
     const callColor = useEffectEvent(() => (onCall && gmColor) || null);
     const gmRing = useEffectEvent(() => gmColor);
     const called = useEffectEvent((at: Point) => onCall?.(at));
@@ -263,12 +192,6 @@ export function MapCanvas({
             view.current?.ping(next, next.color);
 
     });
-    const drafted = useEffectEvent((id: string, points: Point[] | null, feet: number) => onDraft?.(id, points, feet));
-    const markedOut = useEffectEvent((mark: Mark | null) => onMark?.(mark));
-    const lineDrawn = useEffectEvent((key: string, points: Point[], used: Pen) => onDrawLine?.(key, points, used));
-    const drawingsErased = useEffectEvent((ids: string[]) => onEraseDrawings?.(ids));
-    const targeted = useEffectEvent((id: string) => onTarget?.(id));
-    const selected = useEffectEvent((ids: string[]) => onSelect?.(ids));
     const menuOpened = useEffectEvent((id: string, client: Point) =>
     {
         onTokenMenu?.(id, client);
@@ -294,13 +217,12 @@ export function MapCanvas({
             return;
 
         const created = createMapView(canvas.current, {
-            onTokenMove: (id, to) => tokenMoved(id, to),
-            onMonstersErase: (ids) => monstersErased(ids),
-            onScenarioChange: (next) => scenarioChanged(next),
-            onPathEnd: (move) => pathEnded(move),
-            onCarry: (id) => carryChanged(id),
-            onStats: (stats) => measured(stats),
-            onView: (center) => viewed(center),
+            onTokenMove: (id, to) => latest().onTokenMove?.(id, to),
+            onMonstersErase: (ids) => latest().onMonstersErase?.(ids),
+            onScenarioChange: (next) => latest().onScenarioChange?.(next),
+            onPathEnd: (move) => latest().onPathEnd?.(move),
+            onCarry: (id) => latest().onCarry?.(id),
+            onStats: (stats) => latest().onStats?.(stats),
             // Straight onto the layer, as a render every frame would be far too slow.
             onCamera: (camera) =>
             {
@@ -309,21 +231,21 @@ export function MapCanvas({
                 layer.current?.style.setProperty('--map-zoom', String(camera.zoom));
                 weatherView.current?.follow(camera);
             },
-            onNote: (at) => noted(at),
-            onToolCancel: () => toolCancelled(),
-            onPathCancel: () => pathCancelled(),
-            onExplored: (fog, forget) => explored(fog, forget),
-            onPing: (at) => pinged(at),
+            onNote: (at) => latest().onNote?.(at),
+            onToolCancel: () => latest().onToolCancel?.(),
+            onPathCancel: () => latest().onPathCancel?.(),
+            onExplored: (fog, forget) => latest().onExplored?.(fog, forget),
+            onPing: (at) => latest().onPing?.(at),
             callColor: () => callColor(),
             gmColor: () => gmRing(),
             onCall: (at) => called(at),
-            onDraft: (id, points, feet) => drafted(id, points, feet),
-            onMark: (mark) => markedOut(mark),
+            onDraft: (id, points, feet) => latest().onDraft?.(id, points, feet),
+            onMark: (mark) => latest().onMark?.(mark),
             onDrawn: (mark) => setDrawn(mark),
-            onDrawLine: (key, points, used) => lineDrawn(key, points, used),
-            onEraseDrawings: (ids) => drawingsErased(ids),
-            onTarget: (id) => targeted(id),
-            onSelect: (ids) => selected(ids),
+            onDrawLine: (key, points, used) => latest().onDrawLine?.(key, points, used),
+            onEraseDrawings: (ids) => latest().onEraseDrawings?.(ids),
+            onTarget: (id) => latest().onTarget?.(id),
+            onSelect: (ids) => latest().onSelect?.(ids),
             onTokenMenu: (id, client) => menuOpened(id, client),
             onPropMenu: (id, client) => propMenuOpened(id, client),
         });

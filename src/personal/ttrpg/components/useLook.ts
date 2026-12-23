@@ -5,11 +5,11 @@ import { colourPattern, defaultAccent, paintAccent, paintTokens, tavrnAccent } f
 /*
  * How the app looks on this screen, dark or light, the style and the accent colour, picked by
  * each person for their own phone or screen and kept in their browser, never on the server. Shell.tsx
- * puts it on the app's root and styles/ttrpg.css does the rest. Changed in LookSettings.tsx.
+ * puts it on the app's root and the stylesheets do the rest. Changed in LookSettings.tsx.
  */
 
 export type Theme = 'dark' | 'light';
-/** Tavrn is the default. Another style is one more block in styles/ttrpg.css. */
+/** Tavrn is the default. Another style is one more stylesheet beside styles/tavrn.css. */
 export type Style = 'tavrn' | 'modern';
 
 const themeKey = 'ttrpg-theme';

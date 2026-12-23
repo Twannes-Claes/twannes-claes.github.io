@@ -11,7 +11,7 @@ import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
 import { sessionStore, upload } from '../services/backend';
 import { baseName, toWebp } from '../services/images';
-import { explain, notify } from '../services/notify';
+import { explain, explained, notify } from '../services/notify';
 import { checkSound } from '../services/sounds';
 
 import { AddMaps } from './AddMaps';
@@ -36,19 +36,12 @@ interface Opened
     backgrounds: PictureBytes[];
 }
 
-/** What a call gives, or its failure as a message the editor can show. */
-function explained<T>(call: Promise<T>): Promise<T>
-{
-    return call.catch((reason: unknown) =>
-    {
-        throw new Error(explain(reason, 'That did not work. Check the connection and try again.'));
-    });
-}
+const callFailed = 'That did not work. Check the connection and try again.';
 
 /** explained for a call that gives nothing back. */
 function friendly(call: Promise<unknown>): Promise<void>
 {
-    return explained(call).then(() => undefined);
+    return explained(call, callFailed).then(() => undefined);
 }
 
 /** The day in a game's name, as the list of sessions writes it. */
@@ -244,6 +237,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
 
                         return result;
                     }),
+                    callFailed,
                 ),
             freeze: (frozen) => friendly(freezeSession({ sessionId: id, frozen })),
             open: (scenarioId) => friendly(openScenario({ sessionId: id, scenarioId })),
@@ -301,7 +295,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
             check: status.check,
             setCheck: (check) => friendly(setCheck({ sessionId: id, check })),
             rolls: rolls ?? noRolls,
-            roll: (ask) => explained(roll({ sessionId: id, ...ask })),
+            roll: (ask) => explained(roll({ sessionId: id, ...ask }), callFailed),
             chat,
             deleteChat: (messageId) => friendly(removeChat({ messageId: messageId as Id<'messages'> })),
             sendChat: ({ text, to, handout, picture }: ChatSend) =>
@@ -321,19 +315,18 @@ function Session({ sessionId, debug }: SessionEditorProps)
             setUpNext: (on) => friendly(setUpNext({ sessionId: id, upNext: on })),
             presets: presets ?? noPresets,
             savePreset: (preset, picture, presetId) =>
-                (picture ? upload(picture) : Promise.resolve(undefined))
-                    .then((storageId) => savePreset({ ...preset, storageId, presetId: presetId as Id<'presets'> | undefined }))
-                    .then((saved) =>
-                    {
-                        if (!saved)
-                            throw new ConvexError('That picture was refused. Pick another one.');
+                explained(
+                    (picture ? upload(picture) : Promise.resolve(undefined))
+                        .then((storageId) => savePreset({ ...preset, storageId, presetId: presetId as Id<'presets'> | undefined }))
+                        .then((saved) =>
+                        {
+                            if (!saved)
+                                throw new ConvexError('That picture was refused. Pick another one.');
 
-                        return saved;
-                    })
-                    .catch((reason: unknown) =>
-                    {
-                        throw new Error(explain(reason, 'That preset did not save. Try again.'));
-                    }),
+                            return saved;
+                        }),
+                    'That preset did not save. Try again.',
+                ),
             removePreset: (presetId) => friendly(removePreset({ presetId: presetId as Id<'presets'> })),
             tracks: tracks.status === 'success' ? tracks.data : noTracks,
             saveTrack: (track, trackId) => friendly(saveTrack({ ...track, trackId: trackId as Id<'music'> | undefined })),

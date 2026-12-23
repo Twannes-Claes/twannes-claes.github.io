@@ -1,4 +1,5 @@
 import '../styles/ttrpg.css';
+import '../styles/tavrn.css';
 
 import { faMap, faRoute, faScroll } from '@fortawesome/free-solid-svg-icons';
 import { Link } from 'react-router-dom';

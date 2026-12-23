@@ -51,7 +51,7 @@ function OldMap()
 /**
  * A big title over the screen for a moment, see useMoment.ts. Going to another map it covers
  * everything, and stays a little longer for a picture still loading. Starting a fight it is a
- * banner across the map with a die, in each style its own, see styles/ttrpg.css, and presses go
+ * banner across the map with a die, in each style its own, see styles/tavrn.css, and presses go
  * through it. It fades out with useLeaving in Shell.tsx. Put it right after the map, keyed on the
  * moment.
  */

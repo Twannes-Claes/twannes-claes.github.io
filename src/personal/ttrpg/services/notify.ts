@@ -82,6 +82,15 @@ export function fail(fallback?: string)
     return (reason: unknown) => notify(explain(reason, fallback));
 }
 
+/** What a call gives, or its failure as a message the page can show, see explain. */
+export function explained<T>(call: Promise<T>, fallback?: string): Promise<T>
+{
+    return call.catch((reason: unknown) =>
+    {
+        throw new Error(explain(reason, fallback));
+    });
+}
+
 /** Whether a promise nobody caught failed on the server, which ToastHost then shows. */
 export function fromConvex(reason: unknown)
 {

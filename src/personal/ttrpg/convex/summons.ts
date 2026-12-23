@@ -32,6 +32,19 @@ export async function controllerOf(ctx: QueryCtx, token: Doc<'tokens'>, userId: 
     return own && (own._id === token._id || own._id === token.summonOf) ? own : null;
 }
 
+/** The caller's own summon with the token it answers to, refused for anyone else's. */
+async function requireSummon(ctx: MutationCtx, tokenId: Id<'tokens'>)
+{
+    const userId = await requireUser(ctx);
+    const summon = await ctx.db.get('tokens', tokenId);
+    const owner = summon?.summonOf ? await controllerOf(ctx, summon, userId) : null;
+
+    if (!summon || !owner)
+        throw new ConvexError('That is not your companion.');
+
+    return { summon, owner };
+}
+
 export function summonsOf(ctx: QueryCtx, ownerId: Id<'tokens'>)
 {
     return ctx.db
@@ -173,13 +186,7 @@ export const setOn = mutation({
     args: { tokenId: v.id('tokens'), on: v.boolean() },
     handler: async (ctx, { tokenId, on }) =>
     {
-        const userId = await requireUser(ctx);
-        const summon = await ctx.db.get('tokens', tokenId);
-        const owner = summon?.summonOf ? await controllerOf(ctx, summon, userId) : null;
-
-        if (!summon || !owner)
-            throw new ConvexError('That is not your companion.');
-
+        const { summon, owner } = await requireSummon(ctx, tokenId);
         const session = await sessionOf(ctx, owner.sessionId);
 
         await requireTurn(ctx, session, owner._id, true);
@@ -214,13 +221,7 @@ export const resummon = mutation({
     args: { tokenId: v.id('tokens') },
     handler: async (ctx, { tokenId }) =>
     {
-        const userId = await requireUser(ctx);
-        const summon = await ctx.db.get('tokens', tokenId);
-        const owner = summon?.summonOf ? await controllerOf(ctx, summon, userId) : null;
-
-        if (!summon || !owner)
-            throw new ConvexError('That is not your companion.');
-
+        const { summon, owner } = await requireSummon(ctx, tokenId);
         const session = await sessionOf(ctx, owner.sessionId);
 
         await requireTurn(ctx, session, owner._id, true);
@@ -252,13 +253,8 @@ export const edit = mutation({
     args: { tokenId: v.id('tokens'), name: v.string(), size: sizeValidator, maxHp: v.number(), ac: v.number(), cutOut: v.optional(cutOutValidator) },
     handler: async (ctx, { tokenId, name, size, maxHp, ac, cutOut }) =>
     {
-        const userId = await requireUser(ctx);
-        const summon = await ctx.db.get('tokens', tokenId);
-        const owner = summon?.summonOf ? await controllerOf(ctx, summon, userId) : null;
+        const { summon } = await requireSummon(ctx, tokenId);
         const renamed = tokenName(name);
-
-        if (!summon || !owner)
-            throw new ConvexError('That is not your companion.');
 
         if (!renamed)
             throw new ConvexError('Your companion needs a name.');
@@ -285,13 +281,7 @@ export const remove = mutation({
     args: { tokenId: v.id('tokens') },
     handler: async (ctx, { tokenId }) =>
     {
-        const userId = await requireUser(ctx);
-        const summon = await ctx.db.get('tokens', tokenId);
-        const owner = summon?.summonOf ? await controllerOf(ctx, summon, userId) : null;
-
-        if (!summon || !owner)
-            throw new ConvexError('That is not your companion.');
-
+        const { summon, owner } = await requireSummon(ctx, tokenId);
         const companion = summon.companionId ? await ctx.db.get('companions', summon.companionId) : null;
 
         if (companion)
