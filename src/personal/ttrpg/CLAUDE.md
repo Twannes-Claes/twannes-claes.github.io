@@ -34,11 +34,14 @@ Every feature, fix or quality-of-life change follows these, without being asked.
   the name is not enough, and its control on the right or under it. Icons are plain glyphs in the
   muted ink, never coloured tiles. A mode pick, like Draw or Eraser, sits above the card. Cards do
   not stack: in an opened row they go flat.
+- **One solid button.** A panel has one, `ttrpg-segment--confirm`, for what the panel is for, like Roll
+  or Save. A picked tab takes `--ttrpg-tab`, never the accent, so it does not compete.
 - **Everything fits.** No horizontal scroll, ever. Nothing squeezed, clipped or cut: a row too
   narrow for its control stacks it under the name, and a hover never lifts out of a scrolling
   panel. A list that drops open, like `Dropdown`, floats over the panel and never moves or grows
   it. Check a phone at 375px wide too.
-- **Every style and theme.** Check Tavrn and Modern, Dark and Light.
+- **Every style and theme.** Check Tavrn and Modern, Dark and Light. What needs signing in or a
+  live table is tried with `npm run test:tavrn`, never with the user's own account, see `README.md`.
 
 ## Shared pieces
 

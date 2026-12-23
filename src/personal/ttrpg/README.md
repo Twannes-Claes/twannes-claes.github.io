@@ -81,6 +81,12 @@ Phones need no setup. If they still cannot connect, Windows may be treating the 
 network, whose firewall blocks them: set it to private in Windows' Wi-Fi settings. The GM page needs localhost because the browser only gives some features
 (like `crypto.randomUUID`) to localhost and https pages.
 
+### Trying what needs signing in
+
+`npm run test:tavrn` starts Tavrn on a throwaway Convex backend that only this laptop can reach, apart
+from dev and prod. The GM is on http://localhost:5174/tavrn, where **Test sign-in** signs in without
+Discord, and a player on http://127.0.0.1:5174. It starts empty.
+
 ### 4. Going live
 
 1. `npx convex deploy` makes the prod deployment and pushes the functions.

@@ -57,7 +57,7 @@ export default function Dashboard()
             <main className="ttrpg-dashboard">
                 <header className="ttrpg-dashboard__header">
                     <h1>
-                        <img src={mark} alt="" className="ttrpg-dashboard__mark" />
+                        <img src={mark} alt="" className="ttrpg-mark" />
                         Tavrn
                     </h1>
                     <p>Battle maps for the table.</p>

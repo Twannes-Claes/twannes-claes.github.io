@@ -6,6 +6,7 @@
     "scripts": {
         "dev": "vite",
         "dev:tavrn": "node scripts/dev-tavrn.ts",
+        "test:tavrn": "node scripts/test-tavrn.ts",
         "build": "vite-react-ssg build",
         "preview": "vite preview",
         "typecheck": "tsc --noEmit",

@@ -1,11 +1,12 @@
 import { faDiscord } from '@fortawesome/free-brands-svg-icons';
-import { faArrowUpRightFromSquare, faHandPointUp, faHourglassHalf, faRightFromBracket } from '@fortawesome/free-solid-svg-icons';
+import { faArrowUpRightFromSquare, faFlask, faHandPointUp, faHourglassHalf, faRightFromBracket } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useAuthActions, useConvexAuth } from '@convex-dev/auth/react';
 import { useMutation, useQuery } from 'convex/react';
 import { useActionState, useState, type ReactNode } from 'react';
 
 import { api } from '../convex/_generated/api';
+import { convexUrl } from '../services/config';
 import { fileSize } from '../services/images';
 import { fail } from '../services/notify';
 
@@ -252,6 +253,12 @@ function SignIn()
                     <RowLabel label={leaving ? 'Opening Discord' : 'Sign in with Discord'} icon={faDiscord} hint="GMs build and run sessions. Players join with the QR code." />
                     {leaving && <Spinner />}
                 </button>
+                {/* Only against the backend of `npm run test:tavrn`, see onTestBackend in convex/auth.ts. */}
+                {import.meta.env.DEV && convexUrl.startsWith('http://127.0.0.1:') && (
+                    <button type="button" className="ttrpg-group__row ttrpg-group__row--action" onClick={() => void signIn('test')}>
+                        <RowLabel label="Test sign-in" icon={faFlask} hint="Only on this laptop." />
+                    </button>
+                )}
             </div>
         </section>
     );

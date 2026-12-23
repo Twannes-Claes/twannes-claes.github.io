@@ -18,6 +18,7 @@ import type { ChatSend, CutOut, DiceAsk, HitKind, LootChange, Mark, Pen, PlayerC
 
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
+import mark from '../icon/tavrn.svg?no-inline';
 import { highlight } from '../map/colours';
 import { penWidths } from '../map/drawings';
 import { defaultFogSettings } from '../map/fog';
@@ -258,7 +259,10 @@ function JoinForm({ sessionId, name }: JoinFormProps)
         return (
             <main className="ttrpg-dashboard ttrpg-player">
                 <header className="ttrpg-dashboard__header">
-                    <h1>{name}</h1>
+                    <h1>
+                        <img src={mark} alt="" className="ttrpg-mark" />
+                        {name}
+                    </h1>
                     <p>Join the table.</p>
                 </header>
                 <form action={check} className="ttrpg-panel ttrpg-card">
@@ -654,7 +658,28 @@ function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, bloo
             {check && checking && !pending && !targets && <RollSheet key={check.text} title={check.text} rolls={rolls ?? []} system={system} onDice={sendDice} onSend={sendCheck} />}
 
             {!onTable && !pending && !targets && (
-                <Settings settings={screen} onChange={setScreen} phone open={tab === 'me'} onOpen={(open) => setTab(open ? 'me' : 'map')} feedback={<ReportGroup onSend={sendFeedback} as={ownToken?.name} />}>
+                <Settings
+                    settings={screen}
+                    onChange={setScreen}
+                    phone
+                    // Steps aside for a roll, and is back once it is sent.
+                    open={tab === 'me' && !rolling && !checking}
+                    onOpen={(open) => setTab(open ? 'me' : 'map')}
+                    feedback={
+                        <>
+                            <ReportGroup onSend={sendFeedback} as={ownToken?.name} />
+                            {/* On its own at the end, so nobody presses it on the way to something else. */}
+                            <div className="ttrpg-group__card">
+                                <button type="button" className="ttrpg-group__row ttrpg-group__row--action ttrpg-group__row--danger" onClick={leave}>
+                                    <span className="ttrpg-group__label">
+                                        <FontAwesomeIcon icon={faRightFromBracket} />
+                                        Leave table
+                                    </span>
+                                </button>
+                            </div>
+                        </>
+                    }
+                >
                     {/* Only the numbers open at first, so someone new is not met by everything at once. */}
                     {token && mine && (
                         <SettingGroup title="Your numbers" folds="open">
@@ -666,6 +691,12 @@ function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, bloo
                                         'That did not save. Check the connection and try again.',
                                     )}
                             />
+                            <button type="button" className="ttrpg-group__row ttrpg-group__row--action" onClick={rest}>
+                                <span className="ttrpg-group__label">
+                                    <FontAwesomeIcon icon={faBed} />
+                                    Rest
+                                </span>
+                            </button>
                         </SettingGroup>
                     )}
                     {notes && <NotesGroup notes={notes} />}
@@ -686,20 +717,6 @@ function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, bloo
                         </SettingGroup>
                     )}
                     {token && <YourCharacter sessionId={sessionId} token={token} system={system} />}
-                    <SettingGroup title="At the table" folds="shut">
-                        <button type="button" className="ttrpg-group__row ttrpg-group__row--action" onClick={rest}>
-                            <span className="ttrpg-group__label">
-                                <FontAwesomeIcon icon={faBed} />
-                                Rest
-                            </span>
-                        </button>
-                        <button type="button" className="ttrpg-group__row ttrpg-group__row--action ttrpg-group__row--danger" onClick={leave}>
-                            <span className="ttrpg-group__label">
-                                <FontAwesomeIcon icon={faRightFromBracket} />
-                                Leave table
-                            </span>
-                        </button>
-                    </SettingGroup>
                 </Settings>
             )}
 

@@ -3,6 +3,7 @@ import '../styles/tavrn.css';
 
 import { useSearchParams } from 'react-router-dom';
 
+import mark from '../icon/tavrn.svg?no-inline';
 import { Loading } from '../components/Feedback';
 import { Shell } from '../components/Shell';
 import { useModule } from '../components/useModule';
@@ -42,6 +43,7 @@ export default function Join()
     return (
         <Shell title={title}>
             <main className="ttrpg-placeholder">
+                <img src={mark} alt="" className="ttrpg-mark" />
                 <h1>Join a session</h1>
                 {waiting ? <Loading>Connecting</Loading> : <p>Scan the QR code on the table to join.</p>}
             </main>

@@ -89,7 +89,7 @@ interface SettingsProps
     /** Opened from outside rather than by its own gear, like the Me tab, see TabBar.tsx. */
     open?: boolean;
     onOpen?: (open: boolean) => void;
-    /** Last, under the keys: a way to send a bug or an idea, see Report.tsx. Not in the demo. */
+    /** Last, under the keys: a way to send a bug or an idea, see Report.tsx, and a player's Leave table. */
     feedback?: ReactNode;
 }
 

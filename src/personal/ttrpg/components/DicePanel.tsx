@@ -8,7 +8,7 @@ import type { DiceAsk, DiceRoll, GameSystem } from '../types';
 import { diceIcons } from '../content/diceIcons';
 import { diceName, diceSides, maxDice } from '../map/dice';
 import { inColour, lift } from '../map/colours';
-import { colourSet, diceAssets, letterDice, loadDiceBox, notationOf, scaleOf, spreadThrows } from '../services/diceBox';
+import { closeBox, colourSet, diceAssets, followSize, letterDice, loadDiceBox, notationOf, scaleOf, spreadThrows } from '../services/diceBox';
 import { fail } from '../services/notify';
 import { useMediaQuery } from '../../../shared/hooks/useMediaQuery';
 
@@ -232,6 +232,7 @@ function Tray3D({ roll, color, scale, onLanded }: { roll: DiceRoll; color: strin
     {
         let alive = true;
         let made: DiceBox | null = null;
+        let unfollow: (() => void) | undefined;
 
         loadDiceBox()
             .then(async ({ default: Box }) =>
@@ -242,22 +243,29 @@ function Tray3D({ roll, color, scale, onLanded }: { roll: DiceRoll; color: strin
                 // Physics steps twice a frame for smoother motion, thrown softer so a die rarely
                 // ends up leaning on the tray's wall.
                 made = new Box('#ttrpg-dice-box', { assetPath: diceAssets, sounds: false, shadows: true, framerate: 1 / 120, strength: 0.7, light_intensity: 0.9, baseScale: scale, gravity_multiplier: 500 });
+                // In place of the library's own, see followSize.
+                made.resizeWorld = () => undefined;
                 await made.initialize();
                 spreadThrows(made);
                 // The library draws at the page's size, blurry on a sharp screen without this.
                 made.renderer.setPixelRatio(window.devicePixelRatio);
 
-                if (alive)
-                    setBox(made);
+                if (!alive)
+                    return;
 
+                unfollow = followSize(made);
+                setBox(made);
             })
             .catch(() => alive && setFailed(true));
 
         return () =>
         {
             alive = false;
-            made?.renderer.dispose();
-            made?.renderer.forceContextLoss();
+            unfollow?.();
+
+            if (made)
+                closeBox(made);
+
         };
     }, [scale]);
 

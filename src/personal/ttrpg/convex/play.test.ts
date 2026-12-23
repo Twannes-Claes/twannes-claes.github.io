@@ -2421,3 +2421,25 @@ describe('Add maps', () =>
         expect([await whole(sessionId), await whole(otherId)]).toEqual(before);
     });
 });
+
+describe('the test sign-in', () =>
+{
+    test.each([undefined, 'https://some-name-123.convex.site', 'https://127.0.0.1:3211.example.com', 'http://127.0.0.1:3211.example.com'])('is refused on a backend at %s', async (address) =>
+    {
+        vi.stubEnv('CONVEX_SITE_URL', address);
+
+        await expect(convexTest(schema, modules).mutation(internal.auth.testUser, {})).rejects.toThrow('Only the local test backend');
+
+        vi.unstubAllEnvs();
+    });
+
+    test('is one and the same user on the local one', async () =>
+    {
+        vi.stubEnv('CONVEX_SITE_URL', 'http://127.0.0.1:3211');
+        const t = convexTest(schema, modules);
+
+        expect(await t.mutation(internal.auth.testUser, {})).toBe(await t.mutation(internal.auth.testUser, {}));
+
+        vi.unstubAllEnvs();
+    });
+});

@@ -1,9 +1,11 @@
 import Discord from '@auth/core/providers/discord';
 import { Anonymous } from '@convex-dev/auth/providers/Anonymous';
+import { ConvexCredentials } from '@convex-dev/auth/providers/ConvexCredentials';
 import { convexAuth } from '@convex-dev/auth/server';
 import { v } from 'convex/values';
 
 import { internal } from './_generated/api';
+import type { Id } from './_generated/dataModel';
 import { internalMutation } from './_generated/server';
 
 /**
@@ -22,6 +24,35 @@ function allowed(target: URL, site: URL): boolean
 }
 
 /**
+ * Whether this is the throwaway backend of `npm run test:tavrn`. Convex sets the address itself,
+ * and a cloud deployment's is always https on convex.site, so dev and prod can never have it.
+ */
+function onTestBackend(): boolean
+{
+    return /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.CONVEX_SITE_URL ?? '');
+}
+
+/** Signs in as one test user without a password. Not even there on dev and prod, see providers. */
+const Test = ConvexCredentials({
+    id: 'test',
+    authorize: async (_, ctx): Promise<{ userId: Id<'users'> }> => ({ userId: await ctx.runMutation(internal.auth.testUser) }),
+});
+
+/** The test user, made the first time. scripts/test-tavrn.ts makes it the owner. */
+export const testUser = internalMutation({
+    args: {},
+    handler: async (ctx): Promise<Id<'users'>> =>
+    {
+        if (!onTestBackend())
+            throw new Error('Only the local test backend has a test user.');
+
+        const user = await ctx.db.query('users').withIndex('email', (q) => q.eq('email', 'test@tavrn.test')).unique();
+
+        return user?._id ?? await ctx.db.insert('users', { name: 'Test GM', email: 'test@tavrn.test' });
+    },
+});
+
+/**
  * Game masters sign in with Discord, run by Convex itself. Players sign in anonymously when they
  * join, which keeps them the same user on that phone, or with Discord to keep their characters.
  * The Discord client id and secret are environment variables of the deployment (AUTH_DISCORD_ID,
@@ -29,7 +60,7 @@ function allowed(target: URL, site: URL): boolean
  */
 export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
     // Discord sends an "iss" back with the sign in, which must match, or the callback fails.
-    providers: [Discord({ issuer: 'https://discord.com' }), Anonymous],
+    providers: [Discord({ issuer: 'https://discord.com' }), Anonymous, ...(onTestBackend() ? [Test] : [])],
     callbacks: {
         async redirect({ redirectTo })
         {

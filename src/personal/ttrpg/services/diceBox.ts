@@ -98,6 +98,31 @@ export async function letterDice(box: DiceBox, paper: boolean)
 
 }
 
+/**
+ * Has the scene follow the window's size, and gives back what ends it. The library's own listener
+ * never stops, which kept every closed scene in memory and drew on it at each resize.
+ */
+export function followSize(box: DiceBox)
+{
+    const resize = () => box.setDimensions({ x: box.container.clientWidth, y: box.container.clientHeight });
+
+    window.addEventListener('resize', resize);
+
+    return () => window.removeEventListener('resize', resize);
+}
+
+/**
+ * Ends a scene and frees its graphics memory. The library has no stop: a throw still going would
+ * draw on what is gone, an error, so it draws nothing more and never lands.
+ */
+export function closeBox(box: DiceBox)
+{
+    box.animateThrow = () => undefined;
+    box.renderer.render = () => undefined;
+    box.renderer.dispose();
+    box.renderer.forceContextLoss();
+}
+
 /** Where the library finds its textures, of which only paper is copied in, see colourSet. */
 export const diceAssets = '/assets/ttrpg/dice/';
 

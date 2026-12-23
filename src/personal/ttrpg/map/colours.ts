@@ -118,10 +118,11 @@ export function faded(colour: string, alpha: number): string
 
 /**
  * A name in its token's ring colour instead of a swatch beside it, a quarter mixed with the ink, so
- * a dark ring still reads on the dark theme and a pale one on the light.
+ * a dark ring still reads on the dark theme and a pale one on the light. A row can name another
+ * with --ttrpg-name, see whose turn it is in styles/tavrn.css.
  */
 export function inColour(color: string)
 {
-    return { color: `color-mix(in srgb, ${color} 75%, var(--ttrpg-ink))` };
+    return { color: `var(--ttrpg-name, color-mix(in srgb, ${color} 75%, var(--ttrpg-ink)))` };
 }
 

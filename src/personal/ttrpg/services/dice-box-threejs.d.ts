@@ -9,7 +9,14 @@ declare module '@3d-dice/dice-box-threejs'
         /** Resolves once the dice have come to rest. */
         roll(notation: string): Promise<unknown>;
         updateConfig(config: object): Promise<void>;
-        renderer: { dispose(): void; forceContextLoss(): void; setPixelRatio(ratio: number): void };
+        /** Draws the throw frame by frame, asking for the next itself, see closeBox. */
+        animateThrow(...args: unknown[]): void;
+        /** Listens for the window's size, see followSize. */
+        resizeWorld(): void;
+        /** Fits the scene to the size of its element. */
+        setDimensions(size: { x: number; y: number }): void;
+        container: HTMLElement;
+        renderer: { render(...args: unknown[]): void; dispose(): void; forceContextLoss(): void; setPixelRatio(ratio: number): void };
         /** Half the scene's size, the walls the dice stay within. */
         display: { containerWidth: number; containerHeight: number };
         /** Makes each kind of die, with the font its numbers are written in. */

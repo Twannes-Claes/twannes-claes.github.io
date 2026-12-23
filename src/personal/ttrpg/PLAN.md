@@ -369,7 +369,8 @@ block holds and advantage on the dice.
 - **HP and AC** under a token never get wider than the cells it stands on. Zoomed out they shrink
   whole with the map, too small to read, rather than cover a neighbour or change shape.
 - **Rest** gives full HP, no temp HP and no conditions: the GM's for every player or one, a player's
-  for themselves.
+  for themselves, under their numbers in the Me tab as those are what it changes. Leave table stands
+  alone at the end there.
 - **Auras** count from a token's edge, as both systems do. They are drawn under the tokens and the
   fog, so one never shows where its token does not. A label only: nothing follows from it.
 
@@ -547,6 +548,10 @@ Only the owner reads it.
 - **The accent** colours what is picked, on or says yes, and in Tavrn also the sheet under every panel
   and card on the map, the ribbon and the fight banner. Until someone picks an accent it is the
   style's: red in Tavrn, purple in Modern.
+- **Modern** lifts its cards off the panel, with a hint of the accent in both, and its headings are in
+  the text's own ink. Small grey capitals were the faintest thing in a panel.
+- **Whose turn it is** lies on a ribbon in Tavrn and a tint in Modern, with the name in one colour, as a
+  ring colour on the accent is hard to read.
 - **The fight start** is a torn banner in Tavrn and a plain band in Modern.
 - **The cursor** is an arrow in the accent in Modern, with the system's hands. Tavrn inks its own arrow,
   and its hands as a cut-leather gauntlet: straight cuts, the outline and the cuff seam only, as more
