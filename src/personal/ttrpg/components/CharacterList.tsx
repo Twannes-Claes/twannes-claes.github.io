@@ -25,7 +25,7 @@ import { StatBox } from './StatBox';
 import { Swap } from './Swap';
 import { PicturePicker, StickOutRow, TokenFace } from './TokenPicture';
 import { typesAtOnce } from './useKeys';
-import { usePicture } from './usePicture';
+import { usePicture, type TokenPicture } from './usePicture';
 
 /** What the form starts from. A character has a ring colour and Perception, a summon neither. */
 interface Piece
@@ -55,13 +55,25 @@ interface Fields
     cutOut?: CutOut;
 }
 
+/** Where a picture goes, see uploadAvatar in backend.ts. */
+type PictureOwner = Parameters<typeof uploadAvatar>[0];
+
 /** A companion made with a new character, saved once the character exists. */
-export interface CompanionDraft
+interface CompanionDraft
 {
     name: string;
     size: CreatureSize;
     maxHp: number;
     ac: number;
+}
+
+/** One added to the list, with its picture to upload and to show there. */
+interface AddedCompanion
+{
+    fields: CompanionDraft;
+    ready: ReturnType<TokenPicture['ready']>;
+    avatar?: string;
+    cutOut?: CutOut;
 }
 
 const emptyDraft = { name: '', size: 'medium' as CreatureSize, maxHp: '', ac: '' };
@@ -74,8 +86,11 @@ interface PieceFormProps
     character: boolean;
     /** The ring a summon shows, its character's. */
     ring?: string;
-    /** Saves the fields and gives where the picture goes, see uploadAvatar in backend.ts. */
-    onSave: (fields: Fields, companions: CompanionDraft[]) => Promise<Parameters<typeof uploadAvatar>[0]>;
+    /**
+     * Saves the fields and gives where the picture goes. A new character's companions are saved with
+     * saveCompanions, which hears how to save one and uploads its picture.
+     */
+    onSave: (fields: Fields, saveCompanions: (save: (companion: CompanionDraft) => Promise<PictureOwner>) => Promise<void>) => Promise<PictureOwner>;
     onDone: () => void;
     /** Joining a table as an anonymous player, which saves nothing and has no way back. */
     joining?: boolean;
@@ -103,27 +118,34 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
     const [step, setStep] = useState(0);
     const panes = useRef<HTMLDivElement>(null);
     const last = !stepped || step === steps.length - 1;
-    const [companions, setCompanions] = useState<CompanionDraft[]>([]);
+    const [companions, setCompanions] = useState<AddedCompanion[]>([]);
     const [draft, setDraft] = useState(emptyDraft);
+    const draftPicture = usePicture();
     // The companion's fields stay folded behind a button until one is wanted.
     const [drafting, setDrafting] = useState(false);
     const drafted = draft.name.trim() !== '' && draft.maxHp !== '' && draft.ac !== '';
-    const asCompanion = () => ({ name: draft.name.trim(), size: draft.size, maxHp: Number(draft.maxHp), ac: Number(draft.ac) });
+    const asCompanion = (): AddedCompanion => ({
+        fields: { name: draft.name.trim(), size: draft.size, maxHp: Number(draft.maxHp), ac: Number(draft.ac) },
+        ready: draftPicture.ready(),
+    });
+
+    const stopDrafting = () =>
+    {
+        setDraft(emptyDraft);
+        draftPicture.clear();
+        setDrafting(false);
+    };
 
     const addCompanion = () =>
     {
         if (!drafted)
             return notify('Give the companion a name, Max HP and AC.');
 
-        setCompanions([...companions, asCompanion()]);
-        setDraft(emptyDraft);
-        setDrafting(false);
-    };
+        const { picked, cutOut } = draftPicture;
 
-    const stopDrafting = () =>
-    {
-        setDraft(emptyDraft);
-        setDrafting(false);
+        // An address of its own, as the draft's goes with it. The few there are go with the page.
+        setCompanions([...companions, { ...asCompanion(), avatar: picked ? URL.createObjectURL(picked.blob) : undefined, cutOut: cutOut ?? undefined }]);
+        stopDrafting();
     };
 
     // Before the last step, sending the form checks this step's fields and moves on instead.
@@ -155,10 +177,26 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
             ...(picture.changed && { cutOut: picture.changed }),
         };
 
+        // One filled in but not added yet goes along too, as Join was meant for it as well.
+        const added = drafting && drafted ? [...companions, asCompanion()] : companions;
+
+        const saveCompanions = async (saveOne: (companion: CompanionDraft) => Promise<PictureOwner>) =>
+        {
+            // One at a time, so they keep their order. A picture that fails leaves its initial.
+            for (const { fields: companion, ready } of added)
+            {
+                const to = await saveOne(companion);
+                const made = await ready;
+
+                if (made && !(await uploadAvatar(to, made, authToken).catch(() => false)))
+                    notify(`${companion.name}'s picture did not upload. Pick it again.`);
+
+            }
+        };
+
         return picture.ready().then(
             (made) =>
-                // One filled in but not added yet goes along too, as Join was meant for it as well.
-                onSave(fields, drafting && drafted ? [...companions, asCompanion()] : companions)
+                onSave(fields, saveCompanions)
                     .then(async (to) =>
                     {
                         if (made && !(await uploadAvatar(to, made, authToken)))
@@ -217,8 +255,9 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
             <p className="ttrpg-pop__hint">A pet, familiar or summon. Skip this if there is none.</p>
             {companions.length > 0 && (
                 <ul className="ttrpg-piece-form__drafts">
-                    {companions.map((companion, index) => (
+                    {companions.map(({ fields: companion, avatar, cutOut }, index) => (
                         <li key={index} className="ttrpg-glides">
+                            <TokenFace name={companion.name} color={color} avatar={avatar} cutOut={cutOut} small />
                             <span className="ttrpg-row__text">
                                 <span className="ttrpg-row__name">{companion.name}</span>
                                 <span className="ttrpg-row__detail">
@@ -254,6 +293,9 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
                         addCompanion();
                     }}
                 >
+                    <div className="ttrpg-piece-form__portrait">
+                        <PicturePicker name={draft.name} color={color} picture={draftPicture} />
+                    </div>
                     <div className="ttrpg-group__card">
                         <SettingRow label="Name" icon={faSignature} field>
                             <input maxLength={30} autoComplete="off" autoFocus={typesAtOnce} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
@@ -261,6 +303,7 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
                         <SettingRow label="Size" icon={faUpRightAndDownLeftFromCenter}>
                             <SizePicker size={draft.size} onChange={(size) => setDraft({ ...draft, size })} />
                         </SettingRow>
+                        <StickOutRow picture={draftPicture} />
                     </div>
                     <div className="ttrpg-stat-boxes">
                         <StatBox icon={faHeart} label="Max HP">
@@ -532,11 +575,10 @@ export function CharacterList({ onJoin }: { onJoin?: (character: Character) => P
                         title="New character"
                         start={{}}
                         character
-                        onSave={(fields, drafts) =>
+                        onSave={(fields, saveCompanions) =>
                             saveCharacter(fields).then(async (id) =>
                             {
-                                for (const companion of drafts)
-                                    await saveCompanion({ characterId: id, ...companion });
+                                await saveCompanions((companion) => saveCompanion({ characterId: id, ...companion }).then((companionId) => ({ companion: companionId })));
 
                                 return { character: id };
                             })}

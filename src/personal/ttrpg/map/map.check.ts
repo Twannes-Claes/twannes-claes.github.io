@@ -1152,7 +1152,7 @@ const kinds: Record<string, Token['kind']> = {
     orc: 'npc',
     imp: 'npc',
 };
-const kindOf = (id: string) => kinds[id];
+const here = Object.entries(kinds).map(([id, kind]) => ({ id, kind }));
 const roll = (system: 'pf2e' | '5e') =>
     [
         { id: 'orc', roll: 12 },
@@ -1161,7 +1161,7 @@ const roll = (system: 'pf2e' | '5e') =>
         { id: 'imp', roll: 3 },
     ].reduce(
         (fight, { id, roll: value }) =>
-            withRoll(fight, { id, kind: kinds[id] }, value, kindOf, system),
+            withRoll(fight, { id, kind: kinds[id] }, value, here, system),
         newFight,
     );
 const order = (fight: typeof newFight) => fight.order.map((entry) => entry.tokenId);
@@ -1191,13 +1191,33 @@ const wrapped = nextTurn({ ...fight, turn: 'imp' }, everyone);
 assert.deepEqual([order(orcGone), orcGone.turn], [['bo', 'ann', 'imp'], 'imp']);
 assert.deepEqual([wrapped.round, wrapped.turn], [2, 'bo']);
 assert.equal(withoutRoll(fight, 'bo', everyone).turn, 'ann');
-assert.deepEqual(order(withRoll(fight, { id: 'cy', kind: 'player' }, 15, kindOf, '5e')), [
+assert.deepEqual(order(withRoll(fight, { id: 'cy', kind: 'player' }, 15, here, '5e')), [
     'bo',
     'cy',
     'ann',
     'orc',
     'imp',
 ]);
+
+// A companion takes its player's roll, right after them, and keeps its own once it has one.
+{
+    const ann = { id: 'ann', kind: 'player' as const };
+    const wolf = { id: 'wolf', kind: 'player' as const, summonOf: 'ann' };
+    const all = [...here, wolf];
+    const both = withRoll(newFight, ann, 12, all, '5e');
+    const apart = withRoll(withRoll(both, wolf, 5, all, '5e'), ann, 20, all, '5e');
+
+    assert.deepEqual(both.order, [{ tokenId: 'ann', roll: 12 }, { tokenId: 'wolf', roll: 12 }]);
+    assert.deepEqual(apart.order, [{ tokenId: 'ann', roll: 20 }, { tokenId: 'wolf', roll: 5 }]);
+
+    // On its player's number it is right after them, also called late or when they come to its number.
+    const owl = { ...wolf, id: 'owl' };
+    const late = withRoll(withRoll(both, { id: 'bo', kind: 'player' }, 12, all, '5e'), owl, 12, [...all, owl], '5e');
+    const met = withRoll(withRoll(apart, { id: 'bo', kind: 'player' }, 5, all, '5e'), ann, 5, all, '5e');
+
+    assert.deepEqual(order(late), ['ann', 'wolf', 'owl', 'bo']);
+    assert.deepEqual(order(met), ['bo', 'ann', 'wolf']);
+}
 
 // A stat block gives a token its numbers in either system, and shows as the blocks it is written in.
 assert.deepEqual(statsOf(statBlockTemplates['5e']), {

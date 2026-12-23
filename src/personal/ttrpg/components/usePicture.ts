@@ -60,6 +60,15 @@ export function usePicture({ avatar, cutOut: saved }: { avatar?: string; cutOut?
         };
     }, [avatar, unread]);
 
+    /** Back to the picture it has. */
+    const clear = () =>
+    {
+        making.current = Promise.resolve(null);
+        setPicked(null);
+        setCutOut(saved ?? null);
+        setMoved(false);
+    };
+
     const pick = (file: File | undefined) =>
     {
         if (!file)
@@ -76,10 +85,7 @@ export function usePicture({ avatar, cutOut: saved }: { avatar?: string; cutOut?
 
             if (!picture)
             {
-                making.current = Promise.resolve(null);
-                setPicked(null);
-                setCutOut(saved ?? null);
-                setMoved(false);
+                clear();
                 notify('That picture could not be read. Pick another one.');
 
                 return;
@@ -93,6 +99,7 @@ export function usePicture({ avatar, cutOut: saved }: { avatar?: string; cutOut?
     return {
         picked,
         pick,
+        clear,
         /** What to show: the one picked, or the one it has. */
         src: src ?? avatar,
         /** The figure in it, or null when it cannot stick out. */

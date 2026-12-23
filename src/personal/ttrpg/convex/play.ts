@@ -3,7 +3,7 @@ import { ConvexError, v } from 'convex/values';
 
 import type { Decal, Draft, Drawing, Grid, Initiative, PlayerFight, Point, Scenario, SharedHit, SharedMark, Spell, Token } from '../types';
 import { cleanConditions, isSave } from '../content/conditions';
-import { capitalised, listName, maxPlayers, tokenName } from '../content/limits';
+import { capitalised, listName, maxPlayers, maxSummons, tokenName } from '../content/limits';
 import { colourPattern, defaultAccent } from '../map/colours';
 import { cleanCutOut } from '../map/cutOut';
 import { maxDrawingPoints, maxDrawings, penWidths } from '../map/drawings';
@@ -116,23 +116,49 @@ export async function setState(ctx: MutationCtx, sessionId: Id<'sessions'>, chan
 
 }
 
-/** A player held by the fight: everyone while the rolls come in, then all but whose turn it is. */
-function waitsTurn(fight: Initiative | undefined, tokenId: Id<'tokens'>): boolean
+/** The token whose turn it is, also one off the map. */
+function turnTokenOf(ctx: QueryCtx, fight: Initiative)
 {
+    const turnId = fight.turn ? ctx.db.normalizeId('tokens', fight.turn) : null;
+
+    return turnId ? ctx.db.get('tokens', turnId) : null;
+}
+
+/** Whether a token is a player's own or one of their companions. */
+function belongsTo(token: Doc<'tokens'> | null | undefined, ownerId: Id<'tokens'>): boolean
+{
+    return token?._id === ownerId || token?.summonOf === ownerId;
+}
+
+/**
+ * A player held by the fight: everyone while the rolls come in, then all but whose turn it is. On
+ * their companion's turn they play all their tokens too, see Summons and companions in PLAN.md.
+ */
+async function waitsTurn(ctx: QueryCtx, fight: Initiative | undefined, ownerId: Id<'tokens'>): Promise<boolean>
+{
+    if (!fight?.begun)
+        return fight !== undefined;
+
     // Without a roll by Begin, a player sits the fight out and moves freely.
-    return fight !== undefined && (!fight.begun || (hasRolled(fight, tokenId) && fight.turn !== tokenId));
+    return hasRolled(fight, ownerId) && !belongsTo(await turnTokenOf(ctx, fight), ownerId);
 }
 
 /**
  * Refuses a player's token moving while the GM pauses the table or it is not their turn: moves,
- * and summons called or sent off in summons.ts, which are moves too.
+ * and summons called or sent off in summons.ts, which are moves too. Those, with calling, may also
+ * go before the turns begin, once the player's own roll is in for the companion to take.
  */
-export async function requireTurn(ctx: QueryCtx, session: Doc<'sessions'>, ownerId: Id<'tokens'>)
+export async function requireTurn(ctx: QueryCtx, session: Doc<'sessions'>, ownerId: Id<'tokens'>, calling = false)
 {
     if (session.live !== true || session.frozen === true)
         throw new ConvexError('Movement is paused by the GM.');
 
-    if (waitsTurn(await fightOf(ctx, session._id), ownerId))
+    const fight = await fightOf(ctx, session._id);
+
+    if (calling && fight?.begun === false && hasRolled(fight, ownerId))
+        return;
+
+    if (await waitsTurn(ctx, fight, ownerId))
         throw new ConvexError('Wait for your turn.');
 
 }
@@ -291,17 +317,17 @@ async function fightFor(ctx: QueryCtx, session: Doc<'sessions'>, fight: Initiati
         return null;
 
     // Only the token whose turn it is, so a move elsewhere does not rerun this on every screen.
-    const turnId = fight.turn ? ctx.db.normalizeId('tokens', fight.turn) : null;
-    const turnToken = turnId ? await ctx.db.get('tokens', turnId) : null;
+    const turnToken = await turnTokenOf(ctx, fight);
     const current = turnToken && turnToken.sessionId === session._id && turnToken.scenarioId === session.activeScenarioId && turnToken.tray !== true && turnToken.away !== true ? turnToken : null;
     const here = mine !== null && session.upNext === true ? await tokensOn(ctx, session._id, session.activeScenarioId) : [];
-    const alive = (id: string) => here.some((token) => token._id === id);
+    const next = upNext(fight, (id) => here.some((token) => token._id === id));
 
     return {
         begun: fight.begun,
         rolled: mine !== null && hasRolled(fight, mine),
         turn: current ? (shownTo(current, mine) ? current._id : 'enemy') : null,
-        upNext: here.length > 0 && upNext(fight, alive) === mine,
+        yours: mine !== null && belongsTo(turnToken, mine),
+        upNext: mine !== null && next !== null && belongsTo(here.find((token) => token._id === next), mine),
     };
 }
 
@@ -710,7 +736,7 @@ async function comeBack(ctx: MutationCtx, session: Doc<'sessions'>, token: Doc<'
     const fight = await fightOf(ctx, session._id);
 
     if (fight)
-        await setState(ctx, session._id, { initiative: { ...fight, order: fight.order.map((entry) => (entry.tokenId === token._id ? { ...entry, away: undefined } : entry)) } });
+        await setState(ctx, session._id, { initiative: { ...fight, order: fight.order.map((entry) => (back.some((other) => other._id === entry.tokenId) ? { ...entry, away: undefined } : entry)) } });
 
     await refreshSight(ctx, session._id, scenario);
 }
@@ -1624,21 +1650,33 @@ export const setInitiative = mutation({
     },
 });
 
-/** Each token on the map being played by id, with its kind, for ties and who is still here. */
-async function kindsOn(ctx: QueryCtx, session: Doc<'sessions'>): Promise<Map<string, Token['kind']>>
+/** The tokens on the map being played, for ties, companions and who is still here. */
+async function fighters(ctx: QueryCtx, session: Doc<'sessions'>): Promise<Pick<Token, 'id' | 'kind' | 'summonOf'>[]>
 {
     const here = session.activeScenarioId ? await tokensOn(ctx, session._id, session.activeScenarioId) : [];
 
-    return new Map(here.map((token) => [token._id as string, token.kind]));
+    return here.map(({ _id, kind, summonOf }) => ({ id: _id, kind, summonOf }));
+}
+
+/** A companion called during a fight takes its player's roll, unless it still has its place. */
+export async function joinFight(ctx: MutationCtx, session: Doc<'sessions'>, ownerId: Id<'tokens'>, tokenId: Id<'tokens'>)
+{
+    const fight = await fightOf(ctx, session._id);
+    const roll = fight?.order.find((entry) => entry.tokenId === ownerId)?.roll;
+
+    if (fight && roll !== undefined && !hasRolled(fight, tokenId))
+        await setState(ctx, session._id, { initiative: withRoll(fight, { id: tokenId, kind: 'player', summonOf: ownerId }, roll, await fighters(ctx, session), session.system ?? '5e') });
+
 }
 
 /**
- * A player's roll for their own token, slotted into the order. A second roll is left to the GM, and
- * so is a late one once the turns have begun.
+ * A player's roll for their own token, slotted into the order, and for any companion that got
+ * another than theirs. A second roll is left to the GM, and so is a late one once the turns have
+ * begun.
  */
 export const rollInitiative = mutation({
-    args: { sessionId: v.id('sessions'), roll: v.number() },
-    handler: async (ctx, { sessionId, roll }) =>
+    args: { sessionId: v.id('sessions'), roll: v.number(), companions: v.optional(v.array(v.object({ tokenId: v.id('tokens'), roll: v.number() }))) },
+    handler: async (ctx, { sessionId, roll, companions = [] }) =>
     {
         const userId = await requireUser(ctx);
         const session = await sessionOf(ctx, sessionId);
@@ -1658,16 +1696,29 @@ export const rollInitiative = mutation({
         if (hasRolled(fight, own._id))
             return null;
 
-        const kinds = await kindsOn(ctx, session);
+        const here = await fighters(ctx, session);
+        const system = session.system ?? '5e';
+        let rolled = withRoll(fight, { id: own._id, kind: own.kind }, value, here, system);
 
-        await setState(ctx, sessionId, { initiative: withRoll(fight, { id: own._id, kind: own.kind }, value, (id) => kinds.get(id), session.system ?? '5e') });
+        for (const companion of companions.slice(0, maxSummons))
+        {
+            const token = here.find((other) => other.id === companion.tokenId && other.summonOf === own._id);
+            const other = cleanRoll(companion.roll);
+
+            // One sent off or fallen since is left out.
+            if (token && other !== null)
+                rolled = withRoll(rolled, token, other, here, system);
+
+        }
+
+        await setState(ctx, sessionId, { initiative: rolled });
 
         return null;
     },
 });
 
 /**
- * A player ends their own turn. Quietly nothing when it is not theirs, like a second press. False
+ * A player ends their own turn, or their companion's. Quietly nothing when it is not theirs, like a second press. False
  * when the turn came straight back, as nobody else is in the order, which their screen says.
  */
 export const endTurn = mutation({
@@ -1679,11 +1730,11 @@ export const endTurn = mutation({
         const own = await ownToken(ctx, sessionId, userId);
         const fight = await fightOf(ctx, sessionId);
 
-        if (!own || !fight || fight.turn !== own._id)
+        if (!own || !fight || !belongsTo(await turnTokenOf(ctx, fight), own._id))
             return null;
 
-        const kinds = await kindsOn(ctx, session);
-        const next = nextTurn(fight, (id) => kinds.has(id));
+        const here = await fighters(ctx, session);
+        const next = nextTurn(fight, (id) => here.some((token) => token.id === id));
 
         await setState(ctx, sessionId, { initiative: next });
 
@@ -2117,8 +2168,9 @@ export const lastHit = query({
  * damages them only in a fight, else only themselves and their summons, see mayHurt in
  * map/health.ts, and does nothing while the table is frozen. A monster brought to 0
  * dies and leaves the map, and a decal where it fell; a player is down and stays, in a pool. A
- * token without numbers takes nothing, but still shows the hit. The GM hits as attackerId, a token on
- * the map being played, whose name and colour go in the hit log. Those in halved take half the
+ * token without numbers takes nothing, but still shows the hit. attackerId is who it comes from, a
+ * token on the map being played, for a player their own or a companion, whose name and colour go in
+ * the hit log. Those in halved take half the
  * damage, see hitOn in map/health.ts. A spell plays along with the damage, as cast plays it.
  */
 export const hit = mutation({
@@ -2154,16 +2206,16 @@ export const hit = mutation({
         if (!host && session.frozen === true)
             throw new ConvexError('The GM froze the table.');
 
-        if (own && waitsTurn(fight, own._id))
+        if (own && (await waitsTurn(ctx, fight, own._id)))
             throw new ConvexError('Wait for your turn.');
-
-        if (attackerId && !host)
-            throw new ConvexError('Only the GM hits as another token.');
 
         const attacker = attackerId ? await ctx.db.get('tokens', attackerId) : null;
 
         if (attackerId && (!attacker || attacker.sessionId !== sessionId || attacker.scenarioId !== scenarioId || attacker.tray === true || attacker.away === true))
             throw new ConvexError('That token is not on the map.');
+
+        if (own && attacker && !belongsTo(attacker, own._id))
+            throw new ConvexError('That is not your token.');
 
         const by = attacker ?? own;
         const played = spell ? await spellOf(ctx, session, userId, spell) : null;
@@ -2358,7 +2410,7 @@ export const draw = mutation({
         if (!host && !owner)
             throw new ConvexError('That is not your token.');
 
-        const allowed = session.live === true && token.scenarioId === session.activeScenarioId && (host || (session.frozen !== true && !waitsTurn(await fightOf(ctx, token.sessionId), owner?._id ?? tokenId)));
+        const allowed = session.live === true && token.scenarioId === session.activeScenarioId && (host || (session.frozen !== true && !(await waitsTurn(ctx, await fightOf(ctx, token.sessionId), owner?._id ?? tokenId))));
         const scenario = points && allowed ? await scenarioOf(ctx, token.sessionId, token.scenarioId) : null;
 
         if (!points || !scenario)

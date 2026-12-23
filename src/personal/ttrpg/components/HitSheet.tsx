@@ -46,12 +46,12 @@ interface HitSheetProps
     targets: Token[];
     /** Whether a token may take damage, see mayHurt in map/health.ts. The GM hurts anyone. */
     hurts?: (token: Token) => boolean;
-    /** The tokens the GM can hit as, see hit in convex/play.ts. Players hit as their own token. */
+    /** The tokens to hit as: any for the GM, a player's own and companions, see hit in convex/play.ts. */
     attackers?: Token[];
     /** The token it comes from, gmAttacker for the GM, the default. */
     attacker?: string;
     onAttacker?: (id: string) => void;
-    /** Whether the next token tapped on the map becomes the attacker, turned on by onChoose. */
+    /** Whether the next token tapped on the map becomes the attacker, turned on by onChoose, for the GM only. */
     choosing?: boolean;
     onChoose?: () => void;
     /** Whether the targets come from an area, which an element can then play in, damage or heal. */
@@ -65,7 +65,7 @@ interface HitSheetProps
  * While picking targets, at the bottom where a thumb reaches like the move sheet: who is picked,
  * how much, and Damage or Heal for all of them at once. Each has a ½ for who saved.
  * Enter deals damage, or heals once no target may take damage, and Esc stops picking. With
- * attackers, the GM hits as one of them or as the GM.
+ * attackers it comes from one of them, or from the GM.
  */
 export function HitSheet({ targets, hurts = () => true, attackers = [], attacker = gmAttacker, onAttacker, choosing = false, onChoose, area = false, onApply, onCancel }: HitSheetProps)
 {
@@ -111,21 +111,23 @@ export function HitSheet({ targets, hurts = () => true, attackers = [], attacker
                             label="From"
                             value={attacker}
                             options={[
-                                { value: gmAttacker, label: 'GM' },
+                                ...(onChoose ? [{ value: gmAttacker, label: 'GM' }] : []),
                                 ...[...attackers.filter((token) => token.kind === 'player'), ...attackers.filter((token) => token.kind === 'npc')].map((token) => ({ value: token.id, label: token.name, color: token.color })),
                             ]}
                             onChange={(next) => onAttacker?.(next)}
                         />
                     </div>
-                    <button
-                        type="button"
-                        className="ttrpg-segment"
-                        title="Tap who it comes from"
-                        aria-pressed={choosing}
-                        onClick={onChoose}
-                    >
-                        <FontAwesomeIcon icon={faCrosshairs} />
-                    </button>
+                    {onChoose && (
+                        <button
+                            type="button"
+                            className="ttrpg-segment"
+                            title="Tap who it comes from"
+                            aria-pressed={choosing}
+                            onClick={onChoose}
+                        >
+                            <FontAwesomeIcon icon={faCrosshairs} />
+                        </button>
+                    )}
                 </div>
             )}
             {choosing && <p className="ttrpg-hit__hint">Tap who it comes from.</p>}

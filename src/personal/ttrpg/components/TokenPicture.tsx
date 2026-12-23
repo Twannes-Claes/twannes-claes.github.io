@@ -1,9 +1,10 @@
-import { faCamera, faTextHeight, faUpLong } from '@fortawesome/free-solid-svg-icons';
+import { faCamera, faPaw, faTextHeight, faUpLong } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useId, useState, type CSSProperties } from 'react';
 
-import type { CutOut } from '../types';
+import type { CutOut, Token } from '../types';
 
+import { inColour } from '../map/colours';
 import { fitOut, outline, placed, tallest } from '../map/cutOut';
 import { pictureSrc } from '../services/config';
 
@@ -58,6 +59,17 @@ export function TokenFace({ name, color, avatar, cutOut, small }: TokenFaceProps
     );
 }
 
+/** A token's name in a row, in its ring colour. A companion has its player's, so a paw tells it apart. */
+export function TokenName({ token }: { token: Token })
+{
+    return (
+        <span className="ttrpg-row__who">
+            <span className="ttrpg-row__name" style={inColour(token.color)}>{token.name}</span>
+            {token.summonOf && <FontAwesomeIcon icon={faPaw} className="ttrpg-row__companion" title="Companion" />}
+        </span>
+    );
+}
+
 /** Whether a token's picture sticks out of it and how far, greyed out for one that cannot. */
 export function StickOutRow({ picture: { cutOut, stickOut } }: { picture: TokenPicture })
 {
@@ -108,7 +120,18 @@ export function PicturePicker({ name, color, picture }: PicturePickerProps)
             <span className="ttrpg-piece-form__camera" aria-hidden="true">
                 <FontAwesomeIcon icon={faCamera} />
             </span>
-            <input type="file" accept="image/*" className="ttrpg-hidden-input" aria-label="Picture" onChange={(event) => picture.pick(event.target.files?.[0])} />
+            <input
+                type="file"
+                accept="image/*"
+                className="ttrpg-hidden-input"
+                aria-label="Picture"
+                onChange={(event) =>
+                {
+                    picture.pick(event.target.files?.[0]);
+                    // So the same file can be picked again, for another companion.
+                    event.target.value = '';
+                }}
+            />
         </label>
     );
 }

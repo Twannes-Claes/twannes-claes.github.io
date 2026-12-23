@@ -8,12 +8,6 @@ number: 113.
 
 ## Before prod
 
-**109. Companions in initiative and the hit log.** A companion has no turn of its own and hits as its
-owner, so the log says the player hit the enemy when it was their companion. Give companions a place
-in initiative: the player's own roll fills in for their companion too, and can still be changed for
-the companion alone. Let the player say which of their tokens attacks, so the hit log names the
-companion. This changes "not in initiative" under Summons and companions in PLAN.md.
-
 **104. A full speed check.** Before going live, measure the whole app on a phone and a laptop:
 loading, the menus, panels and the map at a table. Tavrn feels heavier than Modern, so find what in
 its look costs most and make it cheaper without changing how it looks. The paper and its edges

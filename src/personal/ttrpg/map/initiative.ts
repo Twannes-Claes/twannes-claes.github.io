@@ -28,19 +28,33 @@ function winsTie(kind: Token['kind'], other: Token['kind'], system: GameSystem):
     return kind !== other && kind === (system === 'pf2e' ? 'npc' : 'player');
 }
 
-/** The fight with a token's roll in it, or its new roll, slotted in by the roll and the ties. */
-export function withRoll(fight: Initiative, token: Pick<Token, 'id' | 'kind'>, roll: number, kindOf: (id: string) => Token['kind'] | undefined, system: GameSystem): Initiative
+/**
+ * The fight with a token's roll in it, or its new roll, slotted in by the roll and the ties. A
+ * player's companions on the map without a roll of their own yet take the same one. One with its
+ * player's number always goes right after them, before anyone else with it.
+ */
+export function withRoll(fight: Initiative, token: Pick<Token, 'id' | 'kind' | 'summonOf'>, roll: number, here: Pick<Token, 'id' | 'kind' | 'summonOf'>[], system: GameSystem): Initiative
 {
     const order = fight.order.filter((entry) => entry.tokenId !== token.id);
-    const at = order.findIndex((entry) =>
+    const companionOf = (id: string, ownerId: string | undefined) => ownerId !== undefined && here.some((other) => other.id === id && other.summonOf === ownerId);
+    const owner = order.findIndex((entry) => entry.tokenId === token.summonOf && entry.roll === roll);
+    const at = order.findIndex((entry, index) =>
     {
-        const kind = entry.away ? 'player' : kindOf(entry.tokenId);
+        // Past its player, and their other companions with the same number.
+        if (owner !== -1)
+            return index > owner && !(entry.roll === roll && companionOf(entry.tokenId, token.summonOf));
+
+        const kind = entry.away ? 'player' : here.find((other) => other.id === entry.tokenId)?.kind;
 
         return entry.roll < roll || (entry.roll === roll && kind !== undefined && winsTie(token.kind, kind, system));
     });
     const entry = { tokenId: token.id, roll };
 
-    return { ...fight, order: at === -1 ? [...order, entry] : [...order.slice(0, at), entry, ...order.slice(at)] };
+    const rolled = { ...fight, order: at === -1 ? [...order, entry] : [...order.slice(0, at), entry, ...order.slice(at)] };
+
+    return here
+        .filter((other) => other.summonOf === token.id && (rolled.order.find((entry) => entry.tokenId === other.id)?.roll ?? roll) === roll)
+        .reduce((current, companion) => withRoll(current, companion, roll, here, system), rolled);
 }
 
 /** The fight without a token. If it was their turn, the turn goes on to the next. */

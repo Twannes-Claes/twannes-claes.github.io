@@ -391,6 +391,81 @@ describe('moves', () =>
 
 describe('turns', () =>
 {
+    test('a companion takes its player\'s roll or its own, and a player plays both on either turn', async () =>
+    {
+        const { aliceAs, bobAs, gmAs, sessionId, aliceToken, bobToken, goblin, tokenAt } = await table();
+        const add = (name: string) => aliceAs.mutation(api.summons.add, { sessionId, name, size: 'medium', maxHp: 10, ac: 12 });
+        const owl = await add('Owl');
+        const wolf = await add('Wolf');
+        const status = (as: typeof gmAs) => as.query(api.play.status, { sessionId: sessionId as string });
+        const fight = async () => (await status(gmAs))!.initiative!;
+
+        await gmAs.mutation(api.play.setInitiative, { sessionId, initiative: { begun: false, round: 1, order: [], turn: null } });
+        // Another player's token is left out.
+        await aliceAs.mutation(api.play.rollInitiative, { sessionId, roll: 18, companions: [{ tokenId: wolf, roll: 9 }, { tokenId: bobToken, roll: 30 }] });
+        await bobAs.mutation(api.play.rollInitiative, { sessionId, roll: 12 });
+        expect((await fight()).order).toEqual([{ tokenId: aliceToken, roll: 18 }, { tokenId: owl, roll: 18 }, { tokenId: bobToken, roll: 12 }, { tokenId: wolf, roll: 9 }]);
+
+        await gmAs.mutation(api.play.setInitiative, { sessionId, initiative: { ...(await fight()), begun: true, turn: wolf } });
+        expect((await status(aliceAs))?.fight).toMatchObject({ turn: wolf, yours: true });
+        expect((await status(bobAs))?.fight).toMatchObject({ turn: wolf, yours: false });
+        await aliceAs.mutation(api.play.move, await stepRight(tokenAt, aliceToken));
+
+        await aliceAs.mutation(api.play.hit, { sessionId, tokenIds: [goblin], kind: 'attack', amount: 1, attackerId: wolf });
+        expect((await gmAs.query(api.hitLog.list, { sessionId }))[0].by).toBe('Wolf');
+        await expect(aliceAs.mutation(api.play.hit, { sessionId, tokenIds: [goblin], kind: 'attack', amount: 1, attackerId: bobToken })).rejects.toThrow(/not your token/);
+
+        // Sent off on its own turn, its player still ends it, and it leaves the order.
+        await aliceAs.mutation(api.summons.setOn, { tokenId: wolf, on: false });
+        expect((await status(aliceAs))?.fight).toMatchObject({ turn: null, yours: true });
+        await bobAs.mutation(api.play.endTurn, { sessionId });
+        expect((await fight()).turn).toBe(wolf);
+        await aliceAs.mutation(api.play.endTurn, { sessionId });
+        expect((await fight()).order.map((entry) => entry.tokenId)).toEqual([aliceToken, owl, bobToken]);
+
+        // Called back during the fight, it takes its player's roll.
+        await aliceAs.mutation(api.summons.setOn, { tokenId: wolf, on: true });
+        expect((await fight()).order).toContainEqual({ tokenId: wolf, roll: 18 });
+
+        // After Continue the companions come back into the order with their player.
+        await gmAs.mutation(api.play.end, { sessionId, discard: false });
+        await gmAs.mutation(api.play.resume, { sessionId, scenarioId: cave.id });
+        await aliceAs.mutation(api.play.check, { sessionId, password });
+        expect((await fight()).order.filter((entry) => entry.away).map((entry) => entry.tokenId)).toEqual([bobToken]);
+    });
+
+    test('once their roll is in, a player calls a companion before the turns begin, but does not move yet', async () =>
+    {
+        const { aliceAs, gmAs, sessionId, aliceToken, tokenAt } = await table();
+        const wolf = await aliceAs.mutation(api.summons.add, { sessionId, name: 'Wolf', size: 'medium', maxHp: 10, ac: 12 });
+
+        await aliceAs.mutation(api.summons.setOn, { tokenId: wolf, on: false });
+        await gmAs.mutation(api.play.setInitiative, { sessionId, initiative: { begun: false, round: 0, order: [], turn: null } });
+        await expect(aliceAs.mutation(api.summons.setOn, { tokenId: wolf, on: true })).rejects.toThrow(/Wait for your turn/);
+
+        await aliceAs.mutation(api.play.rollInitiative, { sessionId, roll: 18 });
+        await aliceAs.mutation(api.summons.setOn, { tokenId: wolf, on: true });
+
+        const owl = await aliceAs.mutation(api.summons.add, { sessionId, name: 'Owl', size: 'tiny', maxHp: 1, ac: 11 });
+
+        expect((await gmAs.query(api.play.status, { sessionId: sessionId as string }))?.initiative?.order).toEqual([aliceToken, wolf, owl].map((tokenId) => ({ tokenId, roll: 18 })));
+        await expect(aliceAs.mutation(api.play.move, await stepRight(tokenAt, wolf))).rejects.toThrow(/Wait for your turn/);
+    });
+
+    test('a companion made on joining waits off the map, also while the rolls come in', async () =>
+    {
+        const { aliceAs, gmAs, sessionId, tokenAt } = await table();
+
+        await gmAs.mutation(api.play.setInitiative, { sessionId, initiative: { begun: false, round: 0, order: [], turn: null } });
+
+        const wolf = await aliceAs.mutation(api.summons.add, { sessionId, name: 'Wolf', size: 'medium', maxHp: 10, ac: 12, off: true });
+
+        expect((await tokenAt(wolf))?.tray).toBe(true);
+        await aliceAs.mutation(api.play.rollInitiative, { sessionId, roll: 18 });
+        await aliceAs.mutation(api.summons.setOn, { tokenId: wolf, on: true });
+        expect((await gmAs.query(api.play.status, { sessionId: sessionId as string }))?.initiative?.order).toContainEqual({ tokenId: wolf, roll: 18 });
+    });
+
     test('rolls first, then only whose turn it is moves, and only they end it', async () =>
     {
         const { aliceAs, bobAs, gmAs, sessionId, aliceToken, bobToken, tokenAt } = await table();
@@ -547,7 +622,7 @@ describe('hits', () =>
 
         expect((await tokenAt(bobToken))?.hp).toBe(15);
         expect((await gmAs.query(api.hitLog.list, { sessionId }))[0].by).toBe('Ogre');
-        await expect(aliceAs.mutation(api.play.hit, { sessionId, tokenIds: [bobToken], kind: 'attack', amount: 5, attackerId: ogre })).rejects.toThrow(/Only the GM/);
+        await expect(aliceAs.mutation(api.play.hit, { sessionId, tokenIds: [bobToken], kind: 'attack', amount: 5, attackerId: ogre })).rejects.toThrow(/not your token/);
 
         await gmAs.mutation(api.play.stage, { tokenId: ogre, at: null, hidden: true });
         await expect(gmAs.mutation(api.play.hit, { sessionId, tokenIds: [bobToken], kind: 'attack', amount: 5, attackerId: ogre })).rejects.toThrow(/not on the map/);

@@ -179,7 +179,7 @@ interface Character
 /**
  * Joining in short steps: the password the game master says out loud, then the character, made
  * here or, signed in, one of the saved ones, see CharacterList.tsx. The token appears at the spawn
- * point when it is done, with the companions made in the last step beside it. Someone
+ * point when it is done, and the companions made in the last step wait to be called. Someone
  * coming back whose phone forgot them picks their character instead, see rejoin in convex/play.ts.
  */
 function JoinForm({ sessionId, name }: JoinFormProps)
@@ -305,14 +305,12 @@ function JoinForm({ sessionId, name }: JoinFormProps)
                         start={{}}
                         character
                         joining
-                        onSave={(fields, companions) =>
+                        onSave={(fields, saveCompanions) =>
                             join({ sessionId, password: password ?? '', ...fields }).then(async (tokenId) =>
                             {
                                 const to = joined(tokenId);
 
-                                // One at a time, so each finds its own spot beside the new token.
-                                for (const companion of companions)
-                                    await addSummon({ sessionId, ...companion });
+                                await saveCompanions((companion) => addSummon({ sessionId, ...companion, off: true }).then((token) => ({ session: sessionId, token })));
 
                                 return to;
                             })}
@@ -397,6 +395,8 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
     const sendFeedback = useMutation(api.feedback.send);
     // The tokens picked for an attack or a heal, or null when not picking, see HitSheet.
     const [targets, setTargets] = useState<string[] | null>(null);
+    // The own token or companion picked to hit as, over the one whose turn it is.
+    const [chosen, setChosen] = useState<string | null>(null);
     // The line, circle or cone the targets came from, for an element to play in with the damage.
     const [area, setArea] = useState<Mark>();
     const drafts = useQuery(api.play.drafts, { sessionId, asPlayer: onTable });
@@ -455,7 +455,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
     // Haptics on a phone, for what asks for the player while they may be looking away: a roll to
     // send, their turn, and their own token or summons being hit or healed, found by where they stood.
     const asked = onTable ? null : fight && !fight.begun && !fight.rolled && mine ? 'initiative' : check && !check.rolled ? check.text : null;
-    const yourTurn = !onTable && fight?.begun === true && fight.turn === mine;
+    const yourTurn = !onTable && fight?.begun === true && fight.yours;
     const own = mine ? (tokens ?? []).filter((candidate) => candidate.id === mine || candidate.summonOf === mine) : [];
     const touched = !onTable && lastHit?.targets.some((target) => own.some((token) => token.x === target.x && token.y === target.y));
     const hitAt = touched && lastHit ? lastHit.at : null;
@@ -503,7 +503,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
 
     // In a fight a phone waits for its turn to move or attack; it rolls first, see Initiative.
     // Without a roll by Begin it sits the fight out, free to move, and only the GM can add it.
-    const myTurn = fight?.begun === true && fight.turn === mine;
+    const myTurn = fight?.begun === true && fight.yours;
     const sitsOut = fight?.begun === true && !fight.rolled;
     const held = frozen || (!onTable && fight !== null && !myTurn && !sitsOut);
     const rolling = !onTable && mine !== null && fight !== null && !fight.begun && !fight.rolled;
@@ -526,8 +526,8 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
             })
             .catch(fail());
 
-    const sendRoll = (roll: number) =>
-        rollInitiative({ sessionId, roll }).then(
+    const sendRoll = (roll: number, others: Record<string, number>) =>
+        rollInitiative({ sessionId, roll, companions: Object.entries(others).map(([id, other]) => ({ tokenId: id as Id<'tokens'>, roll: other })) }).then(
             () => undefined,
             (reason: unknown) =>
             {
@@ -572,8 +572,11 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
 
     const picked = targets ? tokens.filter((candidate) => targets.includes(candidate.id)) : [];
 
+    const companions = own.filter((candidate) => candidate.id !== mine);
+    const attacker = own.find((candidate) => candidate.id === chosen) ?? own.find((candidate) => candidate.id === fight?.turn) ?? ownToken;
+
     const dealHit = (kind: HitKind, amount: number, halved: string[], element?: SpellElement) =>
-        hit({ sessionId, tokenIds: picked.map((target) => target.id as Id<'tokens'>), kind, amount, halved: halved as Id<'tokens'>[], spell: area && element && { kind: area.kind, from: area.from, to: area.to, element } }).then(
+        hit({ sessionId, tokenIds: picked.map((target) => target.id as Id<'tokens'>), kind, amount, attackerId: attacker?.id as Id<'tokens'> | undefined, halved: halved as Id<'tokens'>[], spell: area && element && { kind: area.kind, from: area.from, to: area.to, element } }).then(
             () => setTargets(null),
             (reason: unknown) =>
             {
@@ -588,6 +591,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
     {
         setTool(resting);
         setTargets([]);
+        setChosen(null);
         setArea(undefined);
     };
 
@@ -661,7 +665,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
 
             {/* After the title that says so, see TitleMoment.tsx. */}
             {rolling && moment?.kind !== 'fight' && !pending && !targets && (
-                <RollSheet title="Roll initiative" note={system === 'pf2e' ? 'Usually your Perception' : undefined} rolls={rolls ?? []} system={system} bonus={ownBonus} onDice={sendDice} onSend={sendRoll} />
+                <RollSheet title="Roll initiative" note={system === 'pf2e' ? 'Usually your Perception' : undefined} rolls={rolls ?? []} system={system} bonus={ownBonus} companions={companions} onDice={sendDice} onSend={sendRoll} />
             )}
 
             {/* Once loaded, or the last roll would count as new and be thrown again. */}
@@ -771,7 +775,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
                 blood={blood ?? defaultBlood}
                 system={system}
                 targets={targets}
-                attacker={mine}
+                attacker={attacker?.id}
                 onTarget={pickTarget}
                 onStats={screen.frameRate ? setStats : undefined}
                 drafts={drafts}
@@ -822,7 +826,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
                         Rolling for initiative
                     </Toast>
                 )}
-                {fight?.begun && turnName && (
+                {fight?.begun && (myTurn || turnName) && (
                     <Toast
                         kind="info"
                         icon={faDiceD20}
@@ -832,7 +836,7 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
                             </button>
                         )}
                     >
-                        {myTurn ? 'Your turn' : `${turnName}'s turn`}
+                        {myTurn && (fight.turn === mine || !turnName) ? 'Your turn' : `${turnName}'s turn`}
                     </Toast>
                 )}
                 {fight?.upNext && !myTurn && (
@@ -853,6 +857,9 @@ function Table({ sessionId, mine, characterId, frozen, fogLook, blood, secretSav
                 <HitSheet
                     targets={picked}
                     hurts={(target) => mayHurt(fight !== null, mine, target)}
+                    attackers={companions.length > 0 ? own : []}
+                    attacker={attacker?.id}
+                    onAttacker={setChosen}
                     area={area !== undefined}
                     onApply={dealHit}
                     onCancel={() => setTargets(null)}

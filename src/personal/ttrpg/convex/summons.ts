@@ -12,14 +12,14 @@ import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/s
 import { requireUser } from './access';
 import { dropCompanion } from './characters';
 import { limit } from './limits';
-import { dropDraftOf, dropToken, ownToken, requireTurn, scenarioOf, sessionOf, showLook, tokenOf } from './play';
+import { dropDraftOf, dropToken, joinFight, ownToken, requireTurn, scenarioOf, sessionOf, showLook, tokenOf } from './play';
 import { cutOutValidator, sizeValidator } from './schema';
 import { refreshSight, tokensOn } from './sight';
 
 /*
  * A player's summons and companions, see "Summons and companions" in PLAN.md: tokens of kind player
  * that belong to the player's own token through summonOf. So they see through the fog and walk like
- * players, on their owner's turn in a fight; they stay out of initiative and group checks. At 0 HP
+ * players, on their owner's turn in a fight or their own; they stay out of group checks. At 0 HP
  * one vanishes onto the tray, off the map like a monster, until its player summons it again. Signed in with Discord, they
  * are kept with the character as companions and come along, off, to the next table.
  */
@@ -111,12 +111,12 @@ export const mine = query({
 });
 
 /**
- * A player calls a new summon beside their token. Signed in with Discord, it is kept with their
- * character for next time. Gives its id, for its picture to follow.
+ * A player calls a new summon beside their token, or with off, as on joining, has it wait off the
+ * map until they call it. Signed in with Discord, it is kept with their character for next time. Gives its id, for its picture to follow.
  */
 export const add = mutation({
-    args: { sessionId: v.id('sessions'), name: v.string(), size: sizeValidator, maxHp: v.number(), ac: v.number() },
-    handler: async (ctx, { sessionId, name, size, maxHp, ac }) =>
+    args: { sessionId: v.id('sessions'), name: v.string(), size: sizeValidator, maxHp: v.number(), ac: v.number(), off: v.optional(v.boolean()) },
+    handler: async (ctx, { sessionId, name, size, maxHp, ac, off }) =>
     {
         const userId = await requireUser(ctx);
         const own = await ownToken(ctx, sessionId, userId);
@@ -128,7 +128,10 @@ export const add = mutation({
         if (!summon)
             throw new ConvexError('Your companion needs a name.');
 
-        await requireTurn(ctx, await sessionOf(ctx, sessionId), own._id);
+        const session = await sessionOf(ctx, sessionId);
+
+        if (!off)
+            await requireTurn(ctx, session, own._id, true);
 
         if ((await summonsOf(ctx, own._id)).length >= maxSummons)
             throw new ConvexError(`You can have ${maxSummons} companions at most.`);
@@ -136,7 +139,7 @@ export const add = mutation({
         await limit(ctx, userId, 'make');
 
         const stats = summonStats(maxHp, ac);
-        const { scenario, spot } = await besideOwner(ctx, own, size);
+        const beside = off ? null : await besideOwner(ctx, own, size);
         const companionId = own.characterId
             ? await ctx.db.insert('companions', { characterId: own.characterId, name: summon, size, maxHp: stats.maxHp, ac: stats.ac })
             : undefined;
@@ -149,13 +152,17 @@ export const add = mutation({
             size,
             speed: 30,
             scenarioId: own.scenarioId,
-            ...spot,
+            ...(beside?.spot ?? { x: own.x, y: own.y, tray: true }),
             summonOf: own._id,
             companionId,
             ...stats,
         });
 
-        await refreshSight(ctx, sessionId, scenario);
+        if (beside)
+        {
+            await joinFight(ctx, session, own._id, tokenId);
+            await refreshSight(ctx, sessionId, beside.scenario);
+        }
 
         return tokenId;
     },
@@ -173,7 +180,9 @@ export const setOn = mutation({
         if (!summon || !owner)
             throw new ConvexError('That is not your companion.');
 
-        await requireTurn(ctx, await sessionOf(ctx, owner.sessionId), owner._id);
+        const session = await sessionOf(ctx, owner.sessionId);
+
+        await requireTurn(ctx, session, owner._id, true);
 
         if (!on)
         {
@@ -185,6 +194,7 @@ export const setOn = mutation({
             const { spot } = await besideOwner(ctx, owner, summon.size);
 
             await ctx.db.patch('tokens', tokenId, { tray: undefined, scenarioId: owner.scenarioId, ...spot, path: undefined, movedAt: undefined });
+            await joinFight(ctx, session, owner._id, tokenId);
         }
 
         const scenario = await scenarioOf(ctx, owner.sessionId, owner.scenarioId);
@@ -211,7 +221,9 @@ export const resummon = mutation({
         if (!summon || !owner)
             throw new ConvexError('That is not your companion.');
 
-        await requireTurn(ctx, await sessionOf(ctx, owner.sessionId), owner._id);
+        const session = await sessionOf(ctx, owner.sessionId);
+
+        await requireTurn(ctx, session, owner._id, true);
 
         const { scenario, spot } = await besideOwner(ctx, owner, summon.size);
 
@@ -225,6 +237,7 @@ export const resummon = mutation({
             path: undefined,
             movedAt: undefined,
         });
+        await joinFight(ctx, session, owner._id, tokenId);
         await refreshSight(ctx, owner.sessionId, scenario);
 
         return null;

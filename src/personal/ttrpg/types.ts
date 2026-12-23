@@ -171,7 +171,7 @@ export interface Token
     presetId?: string;
     /**
      * A summon or companion: the player's token it belongs to. It sees and moves like that player,
-     * stays out of initiative and group checks, and at 0 HP vanishes off the map until summoned
+     * stays out of group checks, and at 0 HP vanishes off the map until summoned
      * again, see convex/summons.ts.
      */
     summonOf?: string;
@@ -589,7 +589,9 @@ export interface PlayerFight
     begun: boolean;
     rolled: boolean;
     turn: string | 'enemy' | null;
-    /** The own token comes after the current turn, when the GM turned Up next on. */
+    /** The turn is the own token's or a companion's, also one that left the map during it. */
+    yours: boolean;
+    /** The own token or a companion comes after the current turn, when the GM turned Up next on. */
     upNext: boolean;
 }
 

@@ -16,7 +16,6 @@ import { createPortal } from 'react-dom';
 
 import type { Condition, CreatureSize, GameSystem, Grid, Live, Stats, Token } from '../types';
 
-import { inColour } from '../map/colours';
 import { downPlayer } from '../map/health';
 import { confirmAction, kickPlayer } from '../services/confirm';
 import { fail, notify } from '../services/notify';
@@ -30,6 +29,7 @@ import { RowEditor } from './RowEditor';
 import { RowLabel, SettingRow } from './SettingGroup';
 import { useOpenRow } from './useOpenRow';
 import { StatChips, StatsForm } from './StatsForm';
+import { TokenName } from './TokenPicture';
 import { typesAtOnce, useKeydown } from './useKeys';
 
 /** The QR code maker, loaded when the code is first shown. */
@@ -138,10 +138,7 @@ export function Players({ tokens, onSetStats, system, onSetConditions, onSetAura
                                     >
                                         {/* The name, with the numbers under it. */}
                                         <span className="ttrpg-row__text">
-                                            <span className="ttrpg-row__name" style={inColour(player.color)}>
-                                                {player.name}
-                                                {player.summonOf && <span className="ttrpg-tag">Companion</span>}
-                                            </span>
+                                            <TokenName token={player} />
                                             <StatChips token={player} />
                                         </span>
                                     </button>

@@ -15,6 +15,7 @@ import { glide, morph, place, readMs, type Placed } from './morph';
 import { Popover } from './Popover';
 import { SettingRow } from './SettingGroup';
 import { StatChips } from './StatsForm';
+import { TokenName } from './TokenPicture';
 import { explain, notify } from '../services/notify';
 
 interface InitiativePanelProps
@@ -101,7 +102,6 @@ export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll,
     };
 
     const alive = (id: string) => tokens.some((token) => token.id === id);
-    const kindOf = (id: string) => tokens.find((token) => token.id === id)?.kind;
     const bonusOf = (token: Token) => initiativeBonus(token, presets, system);
 
     const swap = (next: Throw | null) =>
@@ -120,7 +120,7 @@ export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll,
         if (!latest.current || entries.length === 0)
             return;
 
-        const next = entries.reduce((current, { token, roll }) => withRoll(current, token, roll, kindOf, system), latest.current);
+        const next = entries.reduce((current, { token, roll }) => withRoll(current, token, roll, tokens, system), latest.current);
 
         latest.current = next;
         change(next);
@@ -286,7 +286,7 @@ export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll,
         if (roll === (was ?? null))
             return;
 
-        change(roll === null ? withoutRoll(fight, token.id, alive) : withRoll(fight, token, roll, kindOf, system));
+        change(roll === null ? withoutRoll(fight, token.id, alive) : withRoll(fight, token, roll, tokens, system));
     };
 
     const ordered = fight.order.flatMap((entry) =>
@@ -295,8 +295,7 @@ export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll,
 
         return token ? [{ token, roll: entry.roll }] : [];
     });
-    // Summons stay out of the fight, see Token.
-    const waiting = tokens.filter((token) => !hasRolled(fight, token.id) && !token.summonOf);
+    const waiting = tokens.filter((token) => !hasRolled(fight, token.id));
     const players = waiting.filter((token) => token.kind === 'player');
     const monsters = waiting.filter((token) => token.kind === 'npc');
     const rollable = monsters.filter((token) => bonusOf(token) !== undefined);
@@ -331,7 +330,7 @@ export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll,
                 {rollField(token)}
                 <span className="ttrpg-row__main">
                     <span className="ttrpg-row__text">
-                        <span className="ttrpg-row__name" style={inColour(token.color)}>{token.name}</span>
+                        <TokenName token={token} />
                         <span className="ttrpg-row__detail">{token.kind === 'player' && !fight.begun ? 'No roll yet' : 'Sits out without a roll'}</span>
                     </span>
                 </span>
@@ -364,7 +363,7 @@ export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll,
                             <span className="ttrpg-row__main">
                                 {/* The name with its HP and AC under it, as in the Monsters panel. */}
                                 <span className="ttrpg-row__text">
-                                    <span className="ttrpg-row__name" style={inColour(token.color)}>{token.name}</span>
+                                    <TokenName token={token} />
                                     <StatChips token={token} brief />
                                 </span>
                             </span>

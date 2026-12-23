@@ -1,8 +1,8 @@
-import { faDice, faDiceD20 } from '@fortawesome/free-solid-svg-icons';
+import { faDice, faDiceD20, faPaw } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useState, type FormEvent } from 'react';
 
-import type { DiceAsk, DiceRoll, GameSystem } from '../types';
+import type { DiceAsk, DiceRoll, GameSystem, Token } from '../types';
 
 import { diceName } from '../map/dice';
 
@@ -31,8 +31,10 @@ interface RollSheetProps
     bonus?: number | null;
     /** Rolls with the app's dice, giving the total. Fails with the message to show. */
     onDice: (ask: DiceAsk) => Promise<{ total: number }>;
-    /** Fails with the message to show. */
-    onSend: (roll: number) => Promise<void>;
+    /** The player's companions, who take the same roll unless another is typed for them. */
+    companions?: Token[];
+    /** Hears the companions' own rolls too, by id. Fails with the message to show. */
+    onSend: (roll: number, others: Record<string, number>) => Promise<void>;
 }
 
 /**
@@ -42,9 +44,11 @@ interface RollSheetProps
  * the field and the sheet comes back. Both sit at the bottom of the screen, so only one shows at a
  * time.
  */
-export function RollSheet({ title, note, rolls, system, bonus, onDice, onSend }: RollSheetProps)
+export function RollSheet({ title, note, rolls, system, bonus, companions = [], onDice, onSend }: RollSheetProps)
 {
     const [typed, setTyped] = useState('');
+    // What was typed for a companion, over the player's own roll.
+    const [others, setOthers] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState(false);
     const [diceOpen, setDiceOpen] = useState(false);
     const roll = Number(typed);
@@ -58,7 +62,8 @@ export function RollSheet({ title, note, rolls, system, bonus, onDice, onSend }:
             return;
 
         setBusy(true);
-        onSend(roll)
+        // An emptied field is the player's roll again.
+        onSend(roll, Object.fromEntries(Object.entries(others).flatMap(([id, other]) => (other === '' ? [] : [[id, Number(other)]]))))
             .catch(fail())
             .finally(() => setBusy(false));
     };
@@ -111,6 +116,11 @@ export function RollSheet({ title, note, rolls, system, bonus, onDice, onSend }:
                 <SettingRow label="You rolled" icon={faDiceD20} field>
                     <NumberField min={-99} max={99} value={typed} autoFocus={typesAtOnce && typed === ''} onChange={(event) => setTyped(event.target.value)} />
                 </SettingRow>
+                {companions.map(({ id, name }) => (
+                    <SettingRow key={id} label={name} icon={faPaw} field>
+                        <NumberField min={-99} max={99} value={others[id] ?? typed} onChange={(event) => setOthers((current) => ({ ...current, [id]: event.target.value }))} />
+                    </SettingRow>
+                ))}
             </div>
             <div className="ttrpg-popover__foot">
                 {/* Not disabled without a bonus, which would keep the pointer and so the tip off it. */}

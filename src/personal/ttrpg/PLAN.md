@@ -448,9 +448,15 @@ and shows the rest as written. Deleting a preset leaves its monsters.
 ### Summons and companions
 
 - A player token that belongs to another, so it sees through the fog and is seen like a player. It
-  moves and acts on its owner's turn, under the same Freeze. It is not in initiative or group
-  checks, and does not count towards the table's players.
-- Off, or at 0 HP, it waits off the map until its player calls it again. One may share its owner's
+  moves and acts under the same Freeze. It is not in group checks, and does not count towards the
+  table's players.
+- In initiative it has its own place. It takes its player's roll, unless the player or the GM types
+  another for it. Called during a fight, or before Begin once its player rolled, it takes that roll
+  too. On the same number it goes right after its player, before anyone else.
+- On either's turn the player plays all their tokens, as in some games a companion acts on its
+  player's command. **Hit / Heal** comes from the one whose turn it is, unless they pick another,
+  and is logged under that name.
+- Made on joining, sent off, or at 0 HP, it waits off the map until its player calls it. One may share its owner's
   space, like a mount and its rider.
 - It wears its owner's ring colour, also when that changes.
 - With Discord each is kept with the character as a companion, and comes along, off, to the next

@@ -6004,6 +6004,20 @@ button.ttrpg-row__main {
     font-weight: 600;
 }
 
+/* A name with the paw of a companion after it, which a long name never cuts off. */
+.ttrpg-row__who {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    min-width: 0;
+}
+
+.ttrpg-row__companion {
+    flex: none;
+    color: var(--ttrpg-muted);
+    font-size: 0.8em;
+}
+
 /* Swapping and taking out together on the right, inset like the roll on the left, plain icons
    without a background that only darken when hovered. One that cannot move, up on the first row or
    down on the last, keeps its place but does not show, rather than greyed out. */
