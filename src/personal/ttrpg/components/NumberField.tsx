@@ -1,15 +1,24 @@
 import { faMinus, faPlus } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useEffect, useRef, type ComponentProps } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
+
+interface NumberFieldProps extends ComponentProps<'input'>
+{
+    /** A bonus, which shows a plus from 0 up. */
+    signed?: boolean;
+}
 
 /**
  * A whole number to type, with a minus and a plus in it on a touch screen, so a small change
  * needs no keyboard. A mouse has the browser's own arrows.
  */
-export function NumberField(props: ComponentProps<'input'>)
+export function NumberField({ signed = false, ...props }: NumberFieldProps)
 {
     const input = useRef<HTMLInputElement>(null);
     const held = useRef(0);
+    const [typed, setTyped] = useState<string>();
+    const shown = String(props.value ?? typed ?? props.defaultValue ?? '');
+    const plus = signed && shown !== '' && !shown.startsWith('-');
 
     const step = (up: boolean) =>
     {
@@ -36,6 +45,17 @@ export function NumberField(props: ComponentProps<'input'>)
 
     useEffect(() => release, []);
 
+    // A form with an action resets itself once sent, which fires no input event.
+    useEffect(() =>
+    {
+        const form = input.current?.form;
+        const forget = () => setTyped(undefined);
+
+        form?.addEventListener('reset', forget);
+
+        return () => form?.removeEventListener('reset', forget);
+    }, []);
+
     // After the field, as a label around them belongs to the first control in it. Out of a screen
     // reader's way, which changes the field itself.
     const end = (up: boolean) => (
@@ -57,8 +77,23 @@ export function NumberField(props: ComponentProps<'input'>)
     );
 
     return (
-        <span className="ttrpg-number">
-            <input ref={input} type="number" inputMode="numeric" {...props} />
+        <span className={`ttrpg-number${plus ? ' ttrpg-number--plus' : ''}`} onInput={() => setTyped(input.current?.value)}>
+            <input
+                ref={input}
+                type="number"
+                inputMode="numeric"
+                placeholder={signed ? '+0' : undefined}
+                // The plus is already there, and typed as well it would make the number invalid.
+                onBeforeInput={(event) => signed && event.data === '+' && event.preventDefault()}
+                {...props}
+            />
+            {/* A number input drops a plus, so it lies over it, placed by the same figures unseen. */}
+            {plus && (
+                <span className="ttrpg-number__sign" aria-hidden="true">
+                    <span>+</span>
+                    <span>{shown}</span>
+                </span>
+            )}
             {end(false)}
             {end(true)}
         </span>

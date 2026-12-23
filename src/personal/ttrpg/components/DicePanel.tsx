@@ -392,7 +392,7 @@ export function DicePanel({ rolls, onRoll, system, host = false, phone = false, 
                     </label>
                     <label className="ttrpg-field">
                         Add
-                        <NumberField min={-99} max={99} value={modifierText} onChange={(event) => setModifierText(event.target.value)} onBlur={() => setModifierText(String(modifier))} />
+                        <NumberField signed min={-99} max={99} value={modifierText} onChange={(event) => setModifierText(event.target.value)} onBlur={() => setModifierText(String(modifier))} />
                     </label>
                 </div>
                 <div className="ttrpg-picks">

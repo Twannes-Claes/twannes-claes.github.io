@@ -244,7 +244,7 @@ export function PieceForm({ title, start, character, ring, onSave, onDone, joini
             )}
             {character && (
                 <StatBox icon={faBolt} label="Initiative" title="Added to initiative rolls">
-                    <NumberField name="initiative" min={-20} max={30} placeholder="+0" defaultValue={start.initiative} />
+                    <NumberField name="initiative" signed min={-20} max={30} defaultValue={start.initiative} />
                 </StatBox>
             )}
         </div>

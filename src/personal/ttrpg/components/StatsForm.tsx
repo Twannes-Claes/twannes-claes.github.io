@@ -105,7 +105,7 @@ export function StatsForm({ token, onSave }: StatsFormProps)
                 </StatBox>
                 {token.kind === 'player' && (
                     <StatBox icon={faBolt} label="Initiative" title="Added to initiative rolls">
-                        <NumberField name="initiative" min={-20} max={30} placeholder="+0" defaultValue={token.initiative} />
+                        <NumberField name="initiative" signed min={-20} max={30} defaultValue={token.initiative} />
                     </StatBox>
                 )}
                 <StatBox icon={faArrowUp} label="Elevation" title="Feet off the ground">

@@ -73,7 +73,7 @@ into the shared piece, not beside it.
   list cannot take the app's look.
 - **Numbers:** `StatBox` in `components/StatBox.tsx`, a number as a box on a sheet, in
   `ttrpg-stat-boxes`, for a character's and a token's numbers. Every whole number is typed in a
-  `NumberField`, which has a minus and a plus on a touch screen.
+  `NumberField`, which has a minus and a plus on a touch screen. A bonus is `signed`, to read as +3.
 - **Tabs and folding parts:** `Fold` in `components/Fold.tsx`, one per tab or per part that comes
   and goes. Tabs that must keep one height crossfade in `ttrpg-panes`, as `RowEditor` does.
 - **A form in place of a row or button:** `Swap` in `components/Swap.tsx`.

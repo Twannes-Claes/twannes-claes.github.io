@@ -1540,11 +1540,52 @@ html:has(.ttrpg[data-theme='light']) {
     display: none;
 }
 
+/* The plus of a bonus. The figures make room for it, and it copies the field's size and place. */
+.ttrpg .ttrpg-number--plus > input {
+    text-indent: 1ch;
+}
+
+.ttrpg-number__sign {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    padding-inline: calc(0.75rem + 1px);
+    color: var(--ttrpg-ink);
+    font-family: var(--ttrpg-mono);
+    font-size: 0.875rem;
+    pointer-events: none;
+}
+
+.ttrpg-number__sign > :first-child {
+    width: 1ch;
+    text-align: center;
+}
+
+.ttrpg-number__sign > :last-child {
+    visibility: hidden;
+}
+
+.ttrpg-stat-box .ttrpg-number__sign {
+    justify-content: center;
+    padding: 0;
+    font-size: max(1.2rem, var(--ttrpg-field-size));
+}
+
+.ttrpg-stat-boxes--small .ttrpg-number__sign {
+    font-size: var(--ttrpg-field-size);
+}
+
 @media (pointer: coarse) {
     .ttrpg .ttrpg-number > input {
         padding-inline: var(--ttrpg-step);
         text-align: center;
         appearance: textfield;
+    }
+
+    .ttrpg-field .ttrpg-number__sign {
+        justify-content: center;
+        font-size: var(--ttrpg-field-size);
     }
 
     /* Room for four digits between them, or only for its own number where the browser can. */
