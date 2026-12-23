@@ -603,3 +603,9 @@ Asked for or built once, and not to be built again without a new reason.
 - **Cube areas.** Line, Circle and Cone are enough.
 - **Lights.** Did not feel right, see [TODO.md](TODO.md).
 - **Peek.** The GM view's dimmed fog replaced it.
+- **Effects as flat, inked art.** Spells and winds drawn like the map, in flat colours with outlines.
+  Too stylized next to the ones we have, which stay.
+- **Fire that burns out from the middle.** Tried with sparks drifting up, so tokens show sooner. The hole
+  and the sparks both looked off. Nor flames that all rise up the screen, with dark red between them.
+- **Other kinds of wind.** Fine streaks, clouds of dust, ripples over the ground and curling wisps. The
+  soft streaks with leaves in them won.

@@ -145,18 +145,6 @@ float ragged(vec2 p)
     return sum;
 }
 
-// Cracks in ice at p: the seams between scattered cells, bent and splintered so none runs straight,
-// each thinning out to nothing in places.
-float cracks(vec2 p, float wide, float thin)
-{
-    vec2 bent = p + (vec2(wiggle(p * 1.1 + u_seed), wiggle(p * 1.1 + u_seed + 7.7)) - 0.4375) * 0.9 + (vec2(noise(p * 7.0), noise(p * 7.0 + 31.0)) - 0.5) * 0.09;
-    vec2 id;
-    vec2 v = voronoi(bent, id);
-    float width = wide * smoothstep(0.25, 0.65, noise(p * 1.3 + u_seed + 3.0));
-
-    return (1.0 - smoothstep(width * 0.3, width + thin, v.y - v.x)) * smoothstep(0.0, wide * 0.4, width);
-}
-
 // Where a bolt is at x along it: jagged, wandering more the further out it goes, and crinkling all
 // the time.
 float zig(float x, float own, float fi, float full)
@@ -211,15 +199,15 @@ void main()
         // burst, crackling all the while.
         // The pattern swells by shrinking its coordinates, as flowing away from a point pinches it.
         vec2 q = p / (1.0 + t * 0.5) * 1.5 + u_seed;
-        vec2 warp = vec2(fbm(q + vec2(0.0, t * 1.1)), fbm(q + vec2(5.2, -t * 0.9)));
+        vec2 warp = vec2(wiggle(q + vec2(0.0, t * 1.1)), wiggle(q + vec2(5.2, -t * 0.9)));
         float n = 1.0 - ragged(q * 1.3 + warp * 1.6 - vec2(t * 0.5, t * 0.8)) * 2.1;
         // A second fire of finer, redder flames behind the first, so it fills the gaps with flames.
         float under = 1.15 - ragged(q * 1.9 + warp * 1.3 + vec2(t * 0.6, -t * 0.7) + 8.3) * 1.5;
         float burst = 1.0 - smoothstep(0.0, 0.5, t);
         // Patches flare up and drop, each on its own quick beat.
         float flare = noise(p * 1.7 + vec2(floor(t * 16.0) * 5.3, u_seed)) - 0.5;
-        // Tongues lick a little past the edge.
-        float heat = max(n * 1.5, under) + (1.0 - reach) * 0.3 + flare * 0.35 - 0.05 - t * 0.12 - max(0.0, d + 0.3) * 2.2;
+        // Tongues lick a little past the edge, and all of it thins out evenly as it burns down.
+        float heat = max(n * 1.5, under) + (1.0 - reach) * 0.3 + flare * 0.35 - 0.05 - t * 0.12 - smoothstep(0.5, 2.0, t) * 0.32 - max(0.0, d + 0.3) * 2.2;
 
         heat += burst * (exp(-reach * 2.0) * 1.2 + exp(-abs(reach - u_front) * 12.0) * 0.8) * inside;
         heat = clamp(heat * shown, 0.0, 1.6);
@@ -233,32 +221,40 @@ void main()
     else if (u_element == 1)
     {
         // Frost: a blast of cold as it lands, a white flash and a ring of frost rushing out with
-        // the ice right under them, then cracks running through it, deep ones first and hairlines
-        // splitting off between them, under a cold mist that keeps rolling over it.
+        // the ice right under them. It then clears to thin plates with faint seams, white with rime
+        // at the edge, under a cold mist that keeps rolling over it.
         float burst = 1.0 - smoothstep(0.0, 0.7, t);
-        // The ice lands with the flash, its cracks run through it right after.
+        // The ice lands with the flash, its seams run through it right after.
         float grow = 1.0 - pow(1.0 - min(1.0, t / 0.6), 3.0);
         float edge = reach + fbm(p * 2.0 + u_seed) * 0.35 - 0.15;
         float frozen = below(u_front * 1.35, 0.3, edge) * inside;
         float wave = exp(-abs(reach - u_front * 1.2) * 12.0) * burst * shown;
         float flash = exp(-reach * 2.0) * (1.0 - smoothstep(0.0, 0.35, t)) * inside * shown;
         float thin = length(fwidth(p)) * 1.5;
-        float deep = cracks(p * 0.9, 0.045, thin) * below(grow * 1.3, 0.1, edge);
-        float fine = cracks(p * 2.3 + 11.0, 0.04, thin * 2.3) * below(grow * 1.3 - 0.15, 0.2, edge);
-        float split = max(deep, fine * 0.5) * frozen;
+        // Seams between scattered cells, bent and splintered so none runs straight.
+        vec2 bent = p * 0.9 + (vec2(wiggle(p + u_seed), wiggle(p + u_seed + 7.7)) - 0.4375) * 0.9 + (vec2(noise(p * 6.0), noise(p * 6.0 + 31.0)) - 0.5) * 0.09;
+        vec2 id;
+        vec2 v = voronoi(bent, id);
+        float split = (1.0 - smoothstep(0.008, 0.03 + thin, v.y - v.x)) * below(grow * 1.3, 0.1, edge) * frozen;
+        // Each plate of ice catches the light a little differently.
+        float plate = hash(id + u_seed) - 0.5;
+        // Rime, thick and white at the edge, grown inwards in feathers.
+        float rime = smoothstep(-0.75, 0.05, d + (noise(p * 7.0 + u_seed) - 0.5) * 0.5 + (noise(p * 17.0) - 0.5) * 0.3) * frozen;
+        // Clears as the cold settles, so whoever stands in it shows.
+        float clear = smoothstep(0.3, 1.2, t) * 0.45;
         // Cold air curling over the ice the whole time, thickest as it lands, spilling a little
         // past the edge.
-        vec2 drift = vec2(fbm(p * 0.8 + vec2(t * 0.3, 0.0)), fbm(p * 0.8 + vec2(3.7, -t * 0.25)));
+        vec2 drift = vec2(wiggle(p * 0.8 + vec2(t * 0.3, 0.0)), wiggle(p * 0.8 + vec2(3.7, -t * 0.25)));
         float wisp = fbm(p * 0.8 + drift * 2.0 + vec2(t * 0.45, -t * 0.3) + u_seed);
         float mist = smoothstep(0.4, 0.75, wisp) * (0.45 + 0.55 * exp(-t * 1.2)) * below(0.2, 0.3, d + (wisp - 0.5) * 0.3) * shown;
-        float sheen = fbm(p * 1.5 + vec2(t * 0.15, 0.0));
+        float sheen = clamp(wiggle(p * 1.5 + vec2(t * 0.15, 0.0)) + plate * 0.35, 0.0, 1.0);
         vec3 ice = mix(vec3(0.2, 0.5, 0.95), vec3(0.85, 0.95, 1.0), sheen);
         vec3 white = vec3(0.9, 0.97, 1.0);
 
-        // The mist veils the cracks it passes over.
-        c = (ice * 0.5 + white * (1.0 - reach) * 0.15) * frozen + white * split * 0.5 * (1.0 - mist * 0.6);
-        c += vec3(0.7, 0.9, 1.0) * (rim * frozen * 0.7 + wave * 1.2) + white * flash * 1.2 + vec3(0.85, 0.93, 1.0) * mist * 0.8;
-        alpha = clamp(frozen * 0.55 + split * 0.4 + mist * 0.4 + wave * 0.3, 0.0, 1.0);
+        // The mist veils the ice it passes over.
+        c = ice * 0.5 * (1.0 - clear) * frozen + white * (split * 0.32 + rime * 0.45) * (1.0 - mist * 0.6);
+        c += vec3(0.7, 0.9, 1.0) * (rim * frozen * 0.7 + wave * 1.2) + white * flash * 1.2 + vec3(0.85, 0.93, 1.0) * mist * 0.6;
+        alpha = clamp(frozen * 0.55 * (1.0 - clear) + split * 0.2 + rime * 0.4 + mist * 0.3 + wave * 0.3, 0.0, 1.0);
     }
     else if (u_element == 2)
     {
@@ -362,9 +358,9 @@ void main()
         float bubble = (exp(-abs(v.x - size) * 45.0) + below(size, 0.1, v.x) * 0.2) * step(0.6, hash(id)) * (1.0 - smoothstep(0.85, 1.0, swell));
         float fizz = exp(-abs(d) * 14.0) * pow(noise(p * 10.0 + t * 5.0), 3.0) * shown;
 
-        c = vec3(0.3, 0.55, 0.04) * (0.22 + pool * 0.25) * filled;
-        c += (vec3(0.55, 0.85, 0.12) * (lip * 0.4 + bubble * 0.6) + vec3(0.9, 1.0, 0.6) * glint * 0.5) * filled + vec3(0.7, 0.95, 0.3) * fizz * 0.6;
-        alpha = (0.2 + pool * 0.16 + lip * 0.1) * filled;
+        c = vec3(0.3, 0.55, 0.04) * (0.3 + pool * 0.34) * filled;
+        c += (vec3(0.55, 0.85, 0.12) * (lip * 0.6 + bubble * 0.8) + vec3(0.9, 1.0, 0.6) * glint * 0.5) * filled + vec3(0.7, 0.95, 0.3) * fizz * 0.6;
+        alpha = (0.31 + pool * 0.2 + lip * 0.1) * filled;
     }
     else
     {
@@ -374,6 +370,11 @@ void main()
         float burst = 1.0 - smoothstep(0.0, 0.8, t);
         float flash = (1.0 - smoothstep(0.0, 0.3, t)) * (0.35 + 0.8 * exp(-reach * 2.0)) * inside;
         float heart = (u_kind == 2 ? exp(-abs(p.y) * 3.0) * 0.6 : exp(-r * 1.6)) * (1.15 + 0.35 * sin(t * 5.0));
+        // The glare dies down after the flash, so whoever stands in the light shows.
+        float settled = smoothstep(0.25, 1.1, t);
+
+        heart *= 1.0 - settled * 0.68;
+
         float rays = u_kind == 2 ? pow(fbm(vec2(p.x * 0.5 - t * 0.6, p.y * 5.0)), 1.5) : pow(0.5 + 0.5 * sin(a * 7.0 + t * 0.5), 3.0) * 0.5 + pow(0.5 + 0.5 * sin(a * 13.0 - t * 0.8 + 1.3), 5.0) * 0.4 + pow(0.5 + 0.5 * sin(a * 29.0 + t * 1.1), 8.0) * 0.3;
         // A soft, wide layer under the sharp rays, like light blooming round them.
         float bloom = u_kind == 2 ? rays : pow(0.5 + 0.5 * sin(a * 7.0 + t * 0.5), 1.5) * 0.25;
@@ -386,7 +387,7 @@ void main()
         vec3 gold = vec3(1.0, 0.82, 0.45);
         vec3 white = vec3(1.0, 0.97, 0.88);
 
-        rays *= (1.0 - reach * 0.5) * (0.75 + 0.25 * noise(vec2(r * 2.0 - t * 1.5, 0.5)));
+        rays *= (1.0 - reach * 0.5) * mix(1.0, 0.45 + 0.75 * smoothstep(0.05, 0.6, reach), settled) * (0.75 + 0.25 * noise(vec2(r * 2.0 - t * 1.5, 0.5)));
         c = (gold * (0.18 + rays * 0.9 + bloom) + white * (heart * 1.1 + wave * 1.1 + echo * 0.7 + motes * 1.3)) * body;
         c += gold * (rim * 0.5 + halo * 0.3) + white * flash * 0.75;
         alpha = clamp((0.1 + heart * 0.3) * body + flash * 0.2, 0.0, 1.0);

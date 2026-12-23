@@ -527,12 +527,12 @@ void main()
 
         // Its shade on the ground and its light above, so one of them shows on any map.
         c = over(c, vec3(0.1, 0.14, 0.08), gust * (1.0 - smoothstep(0.1, 0.6, strands)) * much * 0.8);
-        c = over(c, vec3(0.93, 0.94, 0.84), gust * (0.2 + smoothstep(0.3, 0.85, strands)) * much);
+        c = over(c, vec3(0.93, 0.94, 0.84), gust * (0.12 + 1.25 * smoothstep(0.35, 0.8, strands)) * much);
 
         for (int layer = 0; layer < u_count; layer++)
         {
             float scale = u_layers[layer].z;
-            float seen = flake(q, layer, 0.08 + u_amount * 0.62, from, r, s);
+            float seen = flake(q, layer, 0.08 + u_amount * (0.5 + 0.35 * gust), from, r, s);
 
             if (seen <= 0.0)
                 continue;
@@ -549,7 +549,7 @@ void main()
             float angle = r.y * 40.0 + u_time * (s.z - 0.5) * 2.4;
             // Seen from the side as it turns over.
             float flat_ = 0.25 + 0.75 * abs(cos(u_time * (0.7 + r.y * 1.2) + s.y * 30.0));
-            float size = (4.2 + 3.0 * s.z) * scale;
+            float size = (5.4 + 3.4 * s.z) * scale;
             // From dull green through straw to brown, as bright ones look painted on.
             vec3 tone = mix(mix(vec3(0.33, 0.37, 0.2), vec3(0.6, 0.49, 0.3), smoothstep(0.1, 0.55, s.x)), vec3(0.42, 0.29, 0.2), smoothstep(0.6, 0.95, s.x));
             vec2 blade = leaf(turned(from, angle), size, flat_, s.y);
@@ -561,19 +561,23 @@ void main()
     }
     else if (u_kind == 5)
     {
-        // A gale on a bare mountain: dust torn off the rock and racing over the ground, and grit in it.
-        // Grey and dull, or it looks like a snowstorm.
+        // A gale on a bare mountain: dust torn off the rock and racing over the ground, with grit and
+        // torn leaves in it. Dull, or it looks like a snowstorm.
         vec2 q = downwind(p);
 
         q.x += (noise(vec2(q.y / 420.0 - u_time * 1.4, q.x / 260.0), 6) - 0.5) * 60.0;
 
         float gust = smoothstep(0.33, 0.7, billows(q));
-        float strands = combed(q);
-        float much = 0.36 * thin + 0.24 * strong;
 
         // Its shade on the ground and its light above, so one of them shows on any map.
-        c = over(c, vec3(0.36, 0.32, 0.27), gust * (1.0 - smoothstep(0.15, 0.5, strands)) * much * 0.4);
-        c = over(c, vec3(0.86, 0.84, 0.79), gust * (0.08 + smoothstep(0.35, 0.8, strands)) * much);
+        if (gust > 0.0)
+        {
+            float strands = combed(q);
+            float much = 0.36 * thin + 0.24 * strong;
+
+            c = over(c, vec3(0.36, 0.32, 0.27), gust * (1.0 - smoothstep(0.15, 0.5, strands)) * much * 0.4);
+            c = over(c, vec3(0.87, 0.83, 0.75), gust * (0.05 + 1.25 * smoothstep(0.35, 0.8, strands)) * much);
+        }
 
         for (int layer = 0; layer < u_count; layer++)
         {
@@ -582,6 +586,19 @@ void main()
 
             if (seen <= 0.0)
                 continue;
+
+            // Now and then a leaf torn off, tumbling along.
+            if (r.z < 0.18 && layer > 0)
+            {
+                // Too far from it to touch this pixel.
+                if (dot(from, from) > 64.0 * scale * scale)
+                    continue;
+
+                vec2 blade = leaf(turned(from, r.y * 40.0 + u_time * (4.0 + 5.0 * s.z)), (4.5 + 2.5 * s.y) * scale, 0.3 + 0.7 * abs(cos(u_time * 5.0 + s.y * 30.0)), s.y);
+
+                c = over(c, mix(vec3(0.36, 0.33, 0.2), vec3(0.45, 0.31, 0.2), s.x) * (0.8 + 0.25 * blade.y), blade.x * seen * 0.88);
+                continue;
+            }
 
             // Drawn out by its speed.
             from.y /= 8.0 + 6.0 * u_amount;
