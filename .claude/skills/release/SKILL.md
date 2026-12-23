@@ -25,10 +25,11 @@ time, each in its own code block, and wait for the result. Never ask for a secre
     - Pages already open keep running the old site, so the new functions must still answer its calls.
       Removing a function or an argument waits for the release after.
     - List any new environment variable by name, for the user to set on Production.
-4. **Prepare.** Propose the next number for `version.txt`: the last digit for fixes, the middle one
-   for features, the first for a big change. Without a new number nothing is published. When people
-   using Tavrn will notice a change, add an entry on top of its `CHANGELOG.md`, which counts its own
-   versions, in the shape already there. Take what is done off `ROADMAP.md`. Run `format` and `build`
+4. **Prepare.** Propose the next number for `version.txt`: the last digit for fixes and anything minor,
+   like the metadata of a shared link, the middle one for real features, the first for a big change.
+   Without a new number nothing is published. When people using Tavrn will notice a change, add an
+   entry on top of its `CHANGELOG.md`, which counts its own versions by the same rule, in the shape
+   already there. Take what is done off `ROADMAP.md`. Run `format` and `build`
    again, then give the commit message.
 5. **Merge to `main`** and push, once committed. Wait until the checks on GitHub pass.
 6. **Deploy the backend**, only if step 3 applied. Ask first that nobody is playing. It pushes the

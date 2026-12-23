@@ -1,7 +1,7 @@
 import { faBug, faCheck, faLightbulb, faPaperPlane } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { FunctionArgs } from 'convex/server';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { api } from '../convex/_generated/api';
 
@@ -21,6 +21,9 @@ const kinds = [
     { kind: 'idea', label: 'Idea' },
 ] as const;
 
+/** How long the thanks stays, longer than the toast's moment. */
+const thanksMs = 5000;
+
 interface ReportFormProps
 {
     onSend: (report: Report) => Promise<unknown>;
@@ -39,8 +42,18 @@ export function ReportForm({ onSend, as }: ReportFormProps)
     const [kind, setKind] = useState<ReportKind>('bug');
     const [text, setText] = useState('');
     const [busy, setBusy] = useState(false);
-    /** Said under the button until the next note is typed, as the toast is short and far from it. */
+    /** Said under the button for a few seconds, as the toast is short and far from it. */
     const [sent, setSent] = useState(false);
+
+    useEffect(() =>
+    {
+        if (!sent)
+            return;
+
+        const timer = setTimeout(() => setSent(false), thanksMs);
+
+        return () => clearTimeout(timer);
+    }, [sent]);
 
     const send = () =>
     {

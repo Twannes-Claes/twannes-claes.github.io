@@ -1,6 +1,7 @@
 import {
     faArrowUpRightFromSquare,
     faBed,
+    faCopy,
     faKey,
     faPlay,
     faQrcode,
@@ -387,6 +388,13 @@ function QrCode({ path, password, onClose }: QrCodeProps)
 
     });
 
+    const copy = () =>
+    {
+        navigator.clipboard.writeText(url)
+            .then(() => notify('Link copied.', 'done'))
+            .catch(fail('The link did not copy. Try again.'));
+    };
+
     // One square per dark module, all in one path.
     const squares = modules?.flatMap((row, y) => row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : ''))).join('');
 
@@ -434,9 +442,13 @@ function QrCode({ path, password, onClose }: QrCodeProps)
                             ))}
                         </strong>
                     </SettingRow>
-                    {/* Opens the join page here too, to try it, without closing the code behind it. */}
+                    <button type="button" className="ttrpg-group__row ttrpg-group__row--action" onClick={copy}>
+                        <RowLabel label="Copy the join link" icon={faCopy} hint="To send in a chat" />
+                    </button>
+                    {/* Opens the join page here too, to try it, without closing the code behind it. The
+                        address is shown without the session id, to be easy to read. */}
                     <a className="ttrpg-group__row ttrpg-group__row--action" href={url} target="_blank" rel="noreferrer">
-                        <RowLabel label="Open the join page" icon={faArrowUpRightFromSquare} hint={url.replace(/^https?:\/\//, '')} />
+                        <RowLabel label="Open the join page" icon={faArrowUpRightFromSquare} hint={url.replace(/^https?:\/\/|\?.*$/g, '')} />
                     </a>
                 </div>
             </div>

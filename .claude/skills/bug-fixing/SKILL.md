@@ -26,12 +26,15 @@ This only sorts. It fixes and builds nothing: that is `/feature` with the number
       but may be an idea. Already fixed here but not live yet needs no item.
     - **An idea** is worth it when it helps most tables, fits the look and feel in
       `src/personal/ttrpg/CLAUDE.md` and is worth its upkeep. One under Dropped needs a new reason.
-    - **Unclear** when neither can be said. Do not guess, and do not add it.
-4. **Add** the real bugs and good ideas to `TODO.md`, bugs first, each under the next free number, and
+    - **Questionable** when neither can be said, or it could go either way. Do not guess.
+4. **Ask** about the questionable ones, if any: list them, one short line each with its first words and
+   the doubt, then go through them one yes or no question at a time, with your recommendation. The
+   user's answer decides.
+5. **Add** the real bugs and good ideas to `TODO.md`, bugs first, each under the next free number, and
    raise that number. The shape is `**121. Short title.**`, then a line or two in your own words: for a
    bug what goes wrong, where and the likely cause with its file, for an idea what it does and why. No
    names or addresses with a session in them, as the repo is public.
-5. **Report** one short line per note, with its first words so the user can find it: added with its
-   number, or not added and why. Put unclear ones last, with what is missing. Then the commit message.
+6. **Report** one short line per note, with its first words so the user can find it: added with its
+   number, or not added and why. The added ones come first. Then the commit message.
 
 The user ticks the notes off in the Admin card, so they do not come back next time. Never start an item.
