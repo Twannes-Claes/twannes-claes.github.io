@@ -4102,12 +4102,22 @@ li:not(.ttrpg-row--open) .ttrpg-segment--confirm:not(:hover, :focus-visible),
     animation: ttrpg-fade var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
-/* A screen coming in: a page waiting or asking, like joining and making a character, and the
-   editor's rail and map list. Each rises a beat after the one before; where sibling-index() is
-   missing they rise together. */
-.ttrpg-placeholder > *,
+/* A map's page fades in as one, once: a mode or a panel opened later keeps its own way in.
+   The softer ease, as the first frames drop while the map starts up. */
+.ttrpg-editor,
+.ttrpg-player:not(.ttrpg-dashboard) {
+    animation: ttrpg-fade var(--ttrpg-slow) var(--ttrpg-ease-both);
+}
+
+/* The editor's rail and map list, with the page and on coming back to edit. */
 .ttrpg-rail,
 .ttrpg-scenarios {
+    animation: ttrpg-enter var(--ttrpg-slow) var(--ttrpg-ease);
+}
+
+/* A page waiting or asking, like joining and making a character. Each part rises a beat after the
+   one before; where sibling-index() is missing they rise together. */
+.ttrpg-placeholder > * {
     animation: ttrpg-enter var(--ttrpg-slow) var(--ttrpg-ease) backwards;
     animation-delay: calc((sibling-index() - 1) * 50ms);
 }
