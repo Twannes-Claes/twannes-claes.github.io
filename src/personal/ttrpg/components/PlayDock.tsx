@@ -19,7 +19,7 @@ import {
     faSnowflake,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import type { Pen, Scenario } from '../types';
 
@@ -63,8 +63,8 @@ interface PlayDockProps
     /** Opens or closes the monsters, see Monsters.tsx. Only while a saved session is live. */
     onMonsters?: () => void;
     monstersOpen?: boolean;
-    /** How many monsters wait on the tray in that panel, on a phone. */
-    waiting?: number;
+    /** Opens the tray on a phone, see TrayButton in Tray.tsx. */
+    tray: ReactNode;
     /** Opens or closes the fog: how it looks, and resetting it, see FogPanel.tsx. */
     onFog: () => void;
     fogOpen: boolean;
@@ -120,7 +120,7 @@ export function PlayDock({
     hidden,
     onMonsters,
     monstersOpen = false,
-    waiting = 0,
+    tray,
     onFog,
     fogOpen,
     notesShown,
@@ -279,9 +279,9 @@ export function PlayDock({
                     <button type="button" className="ttrpg-segment" aria-pressed={monstersOpen} title="Add, hide or remove monsters" onClick={thenShut(onMonsters)}>
                         <FontAwesomeIcon icon={faDragon} />
                         Monsters
-                        {waiting > 0 && <span className="ttrpg-tray__count">{waiting}</span>}
                     </button>
                 )}
+                {tray}
                 <Drawer
                     icon={faDungeon}
                     label="Table"

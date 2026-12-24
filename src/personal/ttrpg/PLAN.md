@@ -443,9 +443,12 @@ and shows the rest as written. Deleting a preset leaves its monsters.
 
 - Monsters are placed in Edit, with the map, and always start hidden. The GM shows one when it is
   needed.
-- The **tray** holds monsters ready beside the map, off the grid, in Edit and the GM view. On a phone
-  it is in the Monsters panel, and over the map only while a monster is dragged. They are on
-  no map, so sight, turns, hits and the players' screens never see them.
+- The **tray** holds monsters ready beside the map, off the grid, in Edit and the GM view. They are on
+  no map, so sight, turns, hits and the players' screens never see them. It is one row of faces,
+  gone while empty until a monster is dragged. On a phone a button in the bar with their number opens
+  it, so nothing comes over the map by itself, and one can be let go on the button too. Monsters that
+  differ only in their number share a face with a count. One that was hurt, renamed or changed gets
+  its own.
 - A killed monster is gone from the game, and the prepared session still has it.
 
 ### Summons and companions

@@ -123,8 +123,11 @@ export interface PendingMove
 
 export interface MapViewOptions
 {
-    /** A token dragged freely, in edit mode or with Alt in play mode, landed here. */
-    onTokenMove?: (id: string, to: Point) => void;
+    /**
+     * A token dragged freely, in edit mode or with Alt in play mode, landed here. True when the page
+     * took it off the map instead, like a monster let go over the tray.
+     */
+    onTokenMove?: (id: string, to: Point) => boolean | void;
     /** Monsters the erase tool took, already asked about, to take off the map. */
     onMonstersErase?: (ids: string[]) => void;
     /**
@@ -1544,6 +1547,25 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
 
     /** Tokens just let go, by id: where they landed, kept until the parent's tokens say so too. */
     const landed = new Map<string, { to: Point; until: number }>();
+    /** Tokens the page just took off the map, not drawn while the parent's tokens still have them. */
+    const taken = new Set<string>();
+
+    /** Takes a dragged token off the map at once. A save that fails puts it back after landedFor. */
+    const takeOff = (token: Token) =>
+    {
+        taken.add(token.id);
+        tokens = tokens.filter((other) => other.id !== token.id);
+
+        window.setTimeout(() =>
+        {
+            if (!taken.delete(token.id))
+                return;
+
+            tokens = [...tokens, token];
+            refreshFog();
+            redraw();
+        }, landedFor);
+    };
 
     /** Whether a token is being dragged, on its own or with the ones picked. */
     const held = (id: string) => dragging?.group.some((member) => member.id === id) === true;
@@ -2102,14 +2124,25 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             stay.push({ ...token, ...to });
         }
 
-        glide(moved.map((token) => token.id));
-        moveTokens(landing);
-
-        for (const [id, to] of landing)
+        for (const token of moved)
         {
-            landed.set(id, { to, until: performance.now() + landedFor });
-            options.onTokenMove?.(id, to);
+            const to = landing.get(token.id);
+
+            if (!to)
+                continue;
+
+            if (options.onTokenMove?.(token.id, to) === true)
+            {
+                landing.delete(token.id);
+                takeOff({ ...token, ...group.find((member) => member.id === token.id)?.from });
+            }
+            else
+                landed.set(token.id, { to, until: performance.now() + landedFor });
+
         }
+
+        glide([...landing.keys()]);
+        moveTokens(landing);
     };
 
     /** A call that waited for a drag to end goes now. After up, which ends the drag. */
@@ -2357,10 +2390,17 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
 
             }
 
+            for (const id of taken)
+            {
+                if (!next.some((token) => token.id === id))
+                    taken.delete(id);
+
+            }
+
             const shown = (token: Token) => holding.get(token.id) ?? (landed.has(token.id) ? { ...token, ...landed.get(token.id)?.to } : token);
 
             // Bigger first, so a small token standing in a big one's space is drawn and picked on top.
-            tokens = next.map(shown).sort((a, b) => drawnAcross(b.size) - drawnAcross(a.size));
+            tokens = next.filter((token) => !taken.has(token.id)).map(shown).sort((a, b) => drawnAcross(b.size) - drawnAcross(a.size));
             focusOwn();
             // From where walking tokens are now: their end would light up first and jump back.
             refreshFog(tokensAt(performance.now()));

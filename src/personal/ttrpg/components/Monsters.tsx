@@ -1,6 +1,6 @@
 import { faBookOpen, faCheck, faEye, faEyeSlash, faHeartCrack, faPalette, faSignature, faSkull, faTrash } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useActionState, useState, type ReactNode } from 'react';
+import { useActionState, useState } from 'react';
 
 import type { MonsterControls, Token } from '../types';
 
@@ -24,8 +24,6 @@ interface MonstersProps
     controls: MonsterControls;
     /** The monsters on the open map, whether the session runs or not. */
     monsters: Token[];
-    /** The map's tray, on a phone, see Tray.tsx. */
-    tray?: ReactNode;
     onClose: () => void;
     /** Takes one off the map, after asking. */
     onRemove: (monster: Token) => void;
@@ -193,12 +191,11 @@ export function MonsterList({ controls, monsters, onRemove, statBlockClass = 'tt
  * runs or not, see MonsterList. They come onto the map from the presets in Edit, see
  * PresetLibrary.tsx.
  */
-export function Monsters({ controls, monsters, tray, onClose, onRemove }: MonstersProps)
+export function Monsters({ controls, monsters, onClose, onRemove }: MonstersProps)
 {
     return (
         <Popover title="Monsters" className="ttrpg-dock-panel ttrpg-monsters" onClose={onClose}>
             <div className="ttrpg-popover__body">
-                {tray}
                 {monsters.length === 0 ? (
                     <p className="ttrpg-empty">No monsters on this map.</p>
                 ) : (

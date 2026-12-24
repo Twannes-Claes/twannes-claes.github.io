@@ -16,7 +16,7 @@ import {
     type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import type { Sheet, ToolId } from '../map/tools';
 
@@ -57,6 +57,8 @@ interface ToolRailProps
     /** The sheet open on a phone, null on a wider screen. */
     sheet: Sheet | null;
     onSheet: (sheet: Sheet | null) => void;
+    /** Opens the tray on a phone, see TrayButton in Tray.tsx. */
+    tray: ReactNode;
 }
 
 /**
@@ -65,7 +67,7 @@ interface ToolRailProps
  * its first tool's. On a phone it is a bar at the bottom, with a button for the map list. A
  * button pressed again there shuts the sheet it opened and keeps its tool.
  */
-export function ToolRail({ tool, onTool, canUndo, canRedo, onUndo, onRedo, sheet, onSheet }: ToolRailProps)
+export function ToolRail({ tool, onTool, canUndo, canRedo, onUndo, onRedo, sheet, onSheet, tray }: ToolRailProps)
 {
     const [open, setOpen] = useState<string | null>(null);
 
@@ -158,6 +160,7 @@ export function ToolRail({ tool, onTool, canUndo, canRedo, onUndo, onRedo, sheet
             >
                 <FontAwesomeIcon icon={grid.icon} />
             </button>
+            {tray}
 
             <span className="ttrpg-rail__gap" />
 

@@ -50,8 +50,8 @@ export type ToolId =
 /** The tools that need no panel. */
 const bare: ToolId[] = ['select', 'erase', 'spawn'];
 
-/** What stands above the bar on a phone: the map list or the open tool's panel. */
-export type Sheet = 'map' | 'tool';
+/** What stands above the bar on a phone: the map list, the open tool's panel or the tray. */
+export type Sheet = 'map' | 'tool' | 'tray';
 
 /** The sheet in sight, none for a tool without a panel. */
 export function sheetFor(sheet: Sheet | null, tool: ToolId): Sheet | null

@@ -9,6 +9,14 @@ const slip = 10;
 /** How far above the finger a tile lands on the map, in pixels, so the finger does not cover the spot. */
 const above = 40;
 
+/** Whether a swipe lifts a tile at once: off the tray's row, which only scrolls sideways, and only when full. */
+function swipesOff(tile: Element, across: number, down: number): boolean
+{
+    const row = tile.closest('.ttrpg-tray__list');
+
+    return row !== null && (Math.abs(down) >= Math.abs(across) || row.scrollWidth <= row.clientWidth);
+}
+
 interface Drag
 {
     tile: Element;
@@ -26,7 +34,7 @@ interface Drag
 /**
  * Lets a finger drag every draggable tile on the page: hold, then move. Browsers leave their own
  * drag to the mouse or make it slow by touch, so this sends the same drag events, and the tiles and
- * what they drop on need nothing of their own.
+ * what they drop on need nothing of their own. On the tray a swipe is enough.
  */
 export function useTouchDrag()
 {
@@ -37,6 +45,16 @@ export function useTouchDrag()
         const send = (target: Element, type: string) =>
             target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: drag?.data, clientX: drag?.x, clientY: drag?.y }));
 
+        const lift = () =>
+        {
+            if (!drag)
+                return;
+
+            window.clearTimeout(drag.timer);
+            drag.data = new DataTransfer();
+            send(drag.tile, 'dragstart');
+        };
+
         const start = (event: TouchEvent) =>
         {
             const tile = event.target instanceof Element ? event.target.closest('[draggable="true"]') : null;
@@ -45,14 +63,7 @@ export function useTouchDrag()
                 return;
 
             const { clientX: x, clientY: y } = event.touches[0];
-            const timer = window.setTimeout(() =>
-            {
-                if (!drag)
-                    return;
-
-                drag.data = new DataTransfer();
-                send(tile, 'dragstart');
-            }, holdTime);
+            const timer = window.setTimeout(lift, holdTime);
 
             drag = { tile, x, y, timer, data: null, over: null, taken: false };
         };
@@ -66,10 +77,20 @@ export function useTouchDrag()
 
             if (!drag.data)
             {
-                if (Math.hypot(clientX - drag.x, clientY - drag.y) > slip)
+                const across = clientX - drag.x;
+                const down = clientY - drag.y;
+
+                if (Math.hypot(across, down) <= slip)
+                    return;
+
+                if (!swipesOff(drag.tile, across, down))
+                {
                     end();
 
-                return;
+                    return;
+                }
+
+                lift();
             }
 
             // Keeps the panel under it from scrolling along.

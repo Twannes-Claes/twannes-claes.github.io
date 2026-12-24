@@ -73,6 +73,7 @@ import {
     wallInBox,
     type ToolPointer,
 } from './tools.ts';
+import { stacksOf } from './tray.ts';
 import { scenarioFromUvtt } from './uvtt.ts';
 import { inSight, insidePolygon, sightSegments, visibilityPolygon } from './visibility.ts';
 import { startWalk, stopsAt, walkAt } from './walk.ts';
@@ -1590,4 +1591,21 @@ assert.deepEqual(
         { title: 'v1 | 2026', text: ['Intro goes on', 'New'], parts: [{ title: 'Map', items: ['**Fog:** first more', 'second'] }] },
         { title: 'Later', text: [], parts: [{ title: '', items: ['loose'] }] },
     ]);
+}
+
+// The tray: the same monsters stack whatever their number and place, a changed or renamed one does not.
+{
+    const ogre: Token = { id: 'a', kind: 'npc', name: 'Ogre', color: '#f00', size: 'large', speed: 40, x: 0, y: 0, hp: 59, maxHp: 59, tray: true };
+    const tray: Token[] = [
+        ogre,
+        { ...ogre, id: 'b', name: 'Ogre 2', x: 50, conditions: undefined },
+        { ...ogre, id: 'c', name: 'Ogre 3', hp: 12 },
+        { ...ogre, id: 'd', name: 'Boss' },
+        { ...ogre, id: 'e', name: 'Ogre 4' },
+    ];
+    const ids = (monsters: Token[]) => stacksOf(monsters).map((stack) => stack.monsters.map(({ id }) => id));
+
+    assert.deepEqual(ids(tray), [['a', 'b', 'e'], ['c'], ['d']]);
+    // Its key stays as the first one leaves, so its face does not fade and come back.
+    assert.equal(stacksOf(tray)[0].key, stacksOf(tray.slice(1))[0].key);
 }

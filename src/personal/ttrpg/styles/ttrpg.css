@@ -1781,17 +1781,24 @@ li:not(.ttrpg-row--open) .ttrpg-segment--confirm:not(:hover, :focus-visible),
 }
 
 /* The prop pictures, as a grid of tiles in the props panel. */
-/* The scrollbar keeps its place whether the list scrolls or not, out in the panel's padding, so
-   the tiles line up with the button under them and never touch the bar. */
+/* The scrollbar sits out in the panel's padding, and the tiles are sized by what holds the list, so
+   they line up with the button under them whatever room a browser's scrollbar takes. */
+:is(.ttrpg-properties, .ttrpg-presets__top):has(> .ttrpg-library) {
+    container-type: inline-size;
+}
+
 .ttrpg-library {
+    --across: 4;
+
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(
+        var(--across),
+        calc((100cqi - (var(--across) - 1) * 4px) / var(--across))
+    );
     gap: 4px;
     max-height: 40svh;
-    margin-right: -12px;
-    padding-right: 4px;
+    margin-right: -14px;
     overflow: hidden auto;
-    scrollbar-gutter: stable;
     scrollbar-width: thin;
 }
 
@@ -1870,7 +1877,7 @@ li:not(.ttrpg-row--open) .ttrpg-segment--confirm:not(:hover, :focus-visible),
 /* The monster presets, three to a row, each its token's look with the name under it, see
    PresetLibrary.tsx. Dragged onto the map, clicked to edit. */
 .ttrpg-library--presets {
-    grid-template-columns: repeat(3, 1fr);
+    --across: 3;
 }
 
 .ttrpg-preset-tile {
@@ -1999,45 +2006,23 @@ li:not(.ttrpg-row--open) .ttrpg-segment--confirm:not(:hover, :focus-visible),
     pointer-events: none;
 }
 
-/* The open map's tray of monsters made ready, bottom left on the editing side, see Tray.tsx. Its
-   tiles are the presets', three to a row. */
+/* The open map's tray of monsters made ready, one row bottom left on the editing side, no wider than
+   its faces, see Tray.tsx. */
 .ttrpg-tray {
     position: fixed;
-    left: max(16px, env(safe-area-inset-left));
+    right: 16px;
     bottom: max(16px, env(safe-area-inset-bottom));
+    left: max(16px, env(safe-area-inset-left));
     z-index: 10;
-    width: 17rem;
-    padding: 1rem;
+    width: fit-content;
+    max-width: 20rem;
+    padding: 5px;
     transition:
         box-shadow var(--ttrpg-quick) var(--ttrpg-ease),
         border-color var(--ttrpg-quick) var(--ttrpg-ease),
-        padding var(--ttrpg-swift) var(--ttrpg-ease),
         translate var(--ttrpg-quick) var(--ttrpg-ease),
         scale var(--ttrpg-quick) var(--ttrpg-ease);
     animation: ttrpg-drop var(--ttrpg-swift) var(--ttrpg-ease);
-}
-
-.ttrpg-tray .ttrpg-subhead {
-    padding-top: 0;
-    border-top: 0;
-}
-
-.ttrpg-tray__body {
-    display: grid;
-    gap: 0.5rem;
-    margin-top: 0.75rem;
-}
-
-/* How many monsters wait, small beside the title. */
-.ttrpg-tray__count {
-    min-width: 1.4rem;
-    padding: 0.1rem 0.4rem;
-    border-radius: var(--ttrpg-pill);
-    background: var(--ttrpg-tint);
-    color: var(--ttrpg-ink);
-    font-family: var(--ttrpg-mono);
-    font-size: 0.7rem;
-    text-align: center;
 }
 
 /* A preset or a monster held over it, which lifts it to meet the drop. */
@@ -2050,36 +2035,83 @@ li:not(.ttrpg-row--open) .ttrpg-segment--confirm:not(:hover, :focus-visible),
         0 12px 32px rgb(0 0 0 / 0.35);
 }
 
-/* Its scrollbar out in the panel's padding, like the prop library's. Three tiles to a row, so a
-   token is big enough to tell apart, and rows of a set height, so the list shows two whole rows
-   and no sliver of the next. */
+/* More than fit scroll sideways, the last one cut to show it. Its box reaches past the top, so a
+   picture that sticks out of its token is not cut. */
 .ttrpg-tray__list {
-    --row: 6rem;
-
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-auto-rows: var(--row);
-    gap: 6px;
-    max-height: calc(2 * var(--row) + 6px);
-    margin-right: -8px;
-    padding-right: 4px;
-    overflow: hidden auto;
-    scrollbar-gutter: stable;
-    scrollbar-width: thin;
+    position: relative;
+    display: flex;
+    gap: 2px;
+    margin-top: -12px;
+    padding-top: 12px;
+    overflow: auto hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
 }
 
-/* The face takes what the row leaves over the name, a row low enough that it is never wider than
-   its tile. */
-.ttrpg-tray .ttrpg-preset-tile {
-    grid-template-rows: minmax(0, 1fr) auto;
-    align-items: center;
-    height: 100%;
-    padding: 0.7rem 0.35rem 0.4rem;
+.ttrpg-tray__list li {
+    flex: none;
 }
 
-.ttrpg-tray .ttrpg-face {
-    width: auto;
-    height: calc(100% - 6px);
+.ttrpg-tray__tile {
+    position: relative;
+    display: block;
+    padding: 2px;
+    border-radius: calc(10px * var(--ttrpg-round));
+    cursor: var(--ttrpg-grab);
+    /* A swipe up lifts it, see useTouchDrag.ts, and one sideways scrolls the row. */
+    touch-action: pan-x;
+    transition: background-color var(--ttrpg-quick) var(--ttrpg-ease);
+}
+
+.ttrpg-tray__tile:is(:hover, :focus-visible) {
+    background: var(--ttrpg-tint);
+}
+
+.ttrpg-tray__tile:active {
+    cursor: var(--ttrpg-grabbing);
+}
+
+/* How many of the same wait, on the corner of their face, light on dark or dark on light so it stands
+   out on any ring. */
+.ttrpg-tray__count {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    min-width: 18px;
+    padding-inline: 4px;
+    border-radius: 9px;
+    corner-shape: round;
+    background: var(--ttrpg-ink);
+    color: var(--ttrpg-bg);
+    font-family: var(--ttrpg-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+}
+
+/* It lights while a monster is dragged, to show it can go there, and fills under one. */
+.ttrpg-tray__button {
+    position: relative;
+}
+
+/* In the dock its count is beside the icon, and it is as wide without one, so it stays put. */
+.ttrpg-dock .ttrpg-tray__button {
+    justify-content: center;
+    min-width: 3.75rem;
+}
+
+.ttrpg-dock .ttrpg-tray__count {
+    position: static;
+}
+
+.ttrpg-tray__button--ready {
+    box-shadow: inset 0 0 0 2px var(--ttrpg-accent);
+}
+
+.ttrpg-tray__button.ttrpg-tray__button--over {
+    background: var(--ttrpg-accent);
+    color: var(--ttrpg-on-accent);
 }
 
 /* A new group check, see CheckPanel.tsx: labels above their fields, unlike a settings form. */
@@ -3023,22 +3055,16 @@ li:not(.ttrpg-row--open) .ttrpg-segment--confirm:not(:hover, :focus-visible),
     }
 }
 
+/* As tall as a face, so the first one dropped does not make it jump. */
 .ttrpg-tray__empty {
-    display: grid;
-    justify-items: center;
-    gap: 0.4rem;
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    height: 54px;
     margin: 0;
-    padding: 1rem 0.75rem;
-    border: 1px dashed var(--ttrpg-edge);
-    border-radius: calc(12px * var(--ttrpg-round));
+    padding-inline: 0.75rem;
     color: var(--ttrpg-muted);
     font-size: 0.8125rem;
-    text-align: center;
-}
-
-.ttrpg-tray__empty svg {
-    font-size: 1.1rem;
-    opacity: 0.7;
 }
 
 /* How much of the plan's storage is used, under the props. The track is a slider's, the props
@@ -3102,49 +3128,6 @@ li:not(.ttrpg-row--open) .ttrpg-segment--confirm:not(:hover, :focus-visible),
 
 .ttrpg-storage__legend .ttrpg-storage__props::before {
     background: var(--ttrpg-accent);
-}
-
-/* The tray, folded to a line until opened. */
-.ttrpg-tray summary {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    min-height: calc(1lh + 1rem);
-    font-size: 0.875rem;
-    cursor: var(--ttrpg-pointer);
-    list-style: none;
-}
-
-.ttrpg-tray summary::-webkit-details-marker {
-    display: none;
-}
-
-.ttrpg-tray summary h2 {
-    margin: 0;
-}
-
-.ttrpg-usage__chevron {
-    color: var(--ttrpg-muted);
-    transition: rotate var(--ttrpg-quick) var(--ttrpg-ease);
-}
-
-/* The count sits by the title, the chevron at the far end. */
-.ttrpg-tray summary .ttrpg-usage__chevron {
-    margin-left: auto;
-}
-
-.ttrpg-tray summary:hover .ttrpg-usage__chevron {
-    color: var(--ttrpg-ink);
-}
-
-/* Folded, as tall as the GM dock: a dock button's height inside the dock's padding. */
-.ttrpg-tray:has(details:not([open])) {
-    padding-block: 4px;
-}
-
-/* The tray opens upward from the bottom, so its chevron points the other way. */
-.ttrpg-tray details:not([open]) .ttrpg-usage__chevron {
-    rotate: 180deg;
 }
 
 /* The free plan's other limits, under the storage bar, for the owner. */
@@ -4913,15 +4896,14 @@ details[open]::details-content {
         overflow: visible;
     }
 
-    /* There while a monster is dragged, to let it go on. */
+    /* Over the bar, from its left edge. */
     .ttrpg-editor--edit .ttrpg-tray {
         right: var(--ttrpg-side);
         bottom: var(--ttrpg-over-bar);
-        left: auto;
-        width: var(--ttrpg-column);
+        left: calc(100% - var(--ttrpg-side) - var(--ttrpg-column));
     }
 
-    /* While something is dragged only the map and the tray are left. */
+    /* While something is dragged only the map, the bar and an open tray are left. */
     .ttrpg-monsters {
         transition:
             opacity var(--ttrpg-swift) var(--ttrpg-ease),
@@ -4936,24 +4918,6 @@ details[open]::details-content {
     .ttrpg:has(.ttrpg-editor--clear) .ttrpg-monsters {
         visibility: hidden;
         opacity: 0;
-    }
-
-    /* In the Monsters panel it is a part of that, not a panel of its own. */
-    .ttrpg :is(.ttrpg-properties, .ttrpg-monsters) .ttrpg-tray {
-        position: static;
-        width: auto;
-        margin-block: 0.25rem 1rem;
-        padding: 0;
-        border: 0;
-        background: none;
-        box-shadow: none;
-        backdrop-filter: none;
-        animation: none;
-    }
-
-    :is(.ttrpg-properties, .ttrpg-monsters) .ttrpg-tray h2 {
-        margin-bottom: 0;
-        font-size: var(--ttrpg-heading-size);
     }
 
     /* Only a save that failed is worth a spot over the map, on top of a sheet too. */
@@ -4988,6 +4952,11 @@ details[open]::details-content {
         transition:
             opacity var(--ttrpg-swift) var(--ttrpg-ease),
             visibility var(--ttrpg-swift);
+    }
+
+    /* On top of the tray, which is 66px tall. */
+    .ttrpg-editor.ttrpg-editor--edit:has(.ttrpg-tray) :is(.ttrpg-credit, .ttrpg-saved) {
+        bottom: calc(var(--ttrpg-over-bar) + 66px + 6px);
     }
 
     .ttrpg-editor--edit:is(
@@ -7130,31 +7099,36 @@ button.ttrpg-row__main {
     anchor-name: --ttrpg-credit;
 }
 
-/* Beside the monster tray, which shares its corner. A phone has no room for both side by side,
-   so there the tray stands on it instead. */
-@media (width >= 560px) {
-    .ttrpg-editor--gm:has(.ttrpg-tray:not(.ttrpg-leaving)) .ttrpg-credit {
-        left: calc(16px + 17rem + 8px);
-    }
-}
-
-/* Editing, it leaves the tray's corner alone and sits left of full screen, see
+/* It leaves the monster tray's corner alone and sits left of full screen, see
    FullscreenCorner.tsx. */
-.ttrpg-editor--edit .ttrpg-credit {
+.ttrpg-editor--edit .ttrpg-credit,
+.ttrpg-editor--gm:has(.ttrpg-tray) .ttrpg-credit {
     right: calc(max(16px, env(safe-area-inset-right)) + 3rem + 8px);
     left: auto;
 }
 
 @media (width >= 560px) {
     .ttrpg-editor--edit .ttrpg-credit {
-        max-width: calc(100% - 17rem - 104px);
+        max-width: calc(100% - 20rem - 104px);
     }
 }
 
-/* Above the dock, until there is room for the tray beside it. */
-@media (width < 1500px) {
+/* Above the dock and in line with its left edge on a phone, until there is room for the tray beside
+   it. */
+.ttrpg-editor--gm .ttrpg-tray {
+    right: calc(anchor(--ttrpg-bar left, 4px) + 12px);
+}
+
+@media (width < 1360px) {
     .ttrpg-editor--gm .ttrpg-tray {
+        right: 16px;
         bottom: max(16px, env(safe-area-inset-bottom), calc(anchor(--ttrpg-bar top, 0px) + 12px));
+    }
+}
+
+@media (width < 640px), (height < 480px) {
+    .ttrpg-editor--gm .ttrpg-tray {
+        left: anchor(--ttrpg-bar left, 16px);
     }
 }
 
