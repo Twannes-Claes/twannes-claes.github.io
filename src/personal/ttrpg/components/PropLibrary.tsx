@@ -10,7 +10,7 @@ import { fileSize } from '../services/images';
 import { carry, readyCarry } from './carry';
 import { propDragType } from './MapCanvas';
 import { StorageMeter } from './StorageMeter';
-import { useKeydown } from './useKeys';
+import { useKeydown, useTouchScreen } from './useKeys';
 
 interface PropLibraryProps
 {
@@ -33,6 +33,8 @@ interface PropLibraryProps
  */
 export function PropLibrary({ pictures, placing, onPick, onUpload, onRemove, otherBytes }: PropLibraryProps)
 {
+    const touch = useTouchScreen();
+
     useKeydown((event) =>
     {
         if (event.key === 'Escape')
@@ -106,9 +108,17 @@ export function PropLibrary({ pictures, placing, onPick, onUpload, onRemove, oth
                 otherBytes={otherBytes}
             />
 
+            {touch && placing && (
+                <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={() => onPick(null)}>
+                    Stop placing
+                </button>
+            )}
+
             {/* Moving, scaling and turning need no words, the handles and cursor on the map show them. */}
-            <ul className="ttrpg-keys" aria-label="Keys">
-                {placing ? (
+            <ul className="ttrpg-keys" aria-label={touch ? 'Gestures' : 'Keys'}>
+                {touch ? (
+                    <li>{placing ? 'Tap the map to place it.' : 'Long press one on the map for its menu, then drag for no snap.'}</li>
+                ) : placing ? (
                     <li>
                         <kbd>Esc</kbd> Stop placing
                     </li>

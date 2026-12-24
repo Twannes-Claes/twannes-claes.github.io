@@ -20,6 +20,9 @@ function between(a: Point, b: Point, point: Point): boolean
     );
 }
 
+/** How far a finger may slip while it holds still, in screen pixels. */
+export const slip = 10;
+
 /** A number kept between two others, and a number at all: NaN becomes the lowest. */
 export function clamp(value: number, low: number, high: number): number
 {

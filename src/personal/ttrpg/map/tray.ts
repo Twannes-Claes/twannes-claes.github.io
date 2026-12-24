@@ -11,6 +11,9 @@ export interface Stack
     monsters: Token[];
 }
 
+/** Its name without its number. */
+export const kindOf = (monster: Token) => monster.name.replace(/ \d+$/, '');
+
 /** The same but for its number, so Ogre 2 and Ogre 3 stack and one renamed, hurt or changed does not. */
 function keyOf(monster: Token): string
 {
@@ -18,7 +21,7 @@ function keyOf(monster: Token): string
         .filter(([field, value]) => value !== undefined && !own.includes(field as keyof Token))
         .sort(([a], [b]) => a.localeCompare(b));
 
-    return JSON.stringify([monster.name.replace(/ \d+$/, ''), told]);
+    return JSON.stringify([kindOf(monster), told]);
 }
 
 /** The tray's monsters stacked, in the order they came onto it, see Tray.tsx. */

@@ -57,6 +57,8 @@ import { useHistory } from './useHistory';
 import { useLocalTable } from './useLocalTable';
 import { useMoment } from './useMoment';
 import { useSaving } from './useSaving';
+import { ShapeBar } from './ShapeBar';
+import { useTouchScreen } from './useKeys';
 import { useTableMusic } from './useTableMusic';
 import { useTargets } from './useTargets';
 import { useTouchDrag } from './useTouchDrag';
@@ -149,12 +151,15 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const [openSheet, setSheet] = useState<Sheet | null>(null);
     // As in the phone's layout of Edit in styles/ttrpg.css.
     const phone = useMediaQuery('(width < 640px), (height < 480px)');
+    const touch = useTouchScreen();
     // The token being dragged or walked on the map, so the tray shows and lights up for a monster.
     const [carried, setCarried] = useState<string | null>(null);
     // A tile is being dragged from a panel, see carry.ts.
     const [lifted, setLifted] = useState(false);
-    // On a phone the panels make way for the map while something is dragged.
-    const clear = phone && (lifted || carried !== null);
+    // The corners of a wall chain, a mist or a Reveal half drawn, see onDrawing in map/view.ts.
+    const [corners, setCorners] = useState(0);
+    // On a phone the panels make way for the map while something is dragged or drawn.
+    const clear = phone && (lifted || carried !== null || (corners > 0 && mode === 'edit'));
     const sheet = phone && !clear ? sheetFor(openSheet, tool) : null;
     const [fogEpoch, setFogEpoch] = useState(0);
     const [placing, setPlacing] = useState<PropPicture | null>(null);
@@ -726,12 +731,15 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
 
     // The walls and mist tools each draw in more than one way, picked in their panel.
     const editTool: ToolId = tool === 'walls' ? wallTools[wallKind] : tool === 'mist' && mistCircle ? 'mist-circle' : tool;
+    const mapTool = playing ? playTool : editTool;
+    const fingerDraws = (phone || touch) && corners > 0;
 
     // On a phone a press on the map clears the sheet off it. Select's stays, as its buttons act on what
-    // is picked there, and so does the tray, as a monster is dragged from the map onto it.
+    // is picked there, and so does the tray, as a monster is dragged from the map onto it. Walls' and
+    // Mist's come back once what is drawn is done, see clear.
     const pressed = (event: ReactPointerEvent) =>
     {
-        if (event.target instanceof HTMLCanvasElement && (sheet === 'map' || (sheet === 'tool' && tool !== 'pick')))
+        if (event.target instanceof HTMLCanvasElement && (sheet === 'map' || (sheet === 'tool' && !['pick', 'walls', 'mist'].includes(tool))))
             setSheet(null);
 
     };
@@ -744,10 +752,10 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     // In Edit with the tools that move monsters.
     const movesMonsters = tool === 'monsters' || tool === 'select' || tool === 'pick';
     const hasTray = mode === 'edit' || (mode === 'gm' && !active.noSpawn);
-    // On a phone its button opens it, and it stays while one is dragged off it. Elsewhere it is there
-    // while it holds any, or while one can go onto it.
+    // On a phone its button opens it, and it stays while one is dragged off it. Elsewhere it is always
+    // there in Edit, and in the GM view while it holds any or one can go onto it.
     const trayOpen = mode === 'edit' ? openSheet === 'tray' : panel === 'tray' && !idle && !pending && !targets;
-    const trayShown = hasTray && (phone ? trayOpen : (mode === 'gm' || movesMonsters) && (tray.length > 0 || trayReady));
+    const trayShown = hasTray && (phone ? trayOpen : mode === 'edit' ? movesMonsters : tray.length > 0 || trayReady);
     const dropOnTray = mode === 'edit' && tool === 'monsters' ? (presetId: string) => report(monsterControls.placeMonster(presetId, active.id, null)) : undefined;
 
     const toggleTray = () =>
@@ -791,7 +799,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 // The Player view shows how hurt everyone looks, not the numbers.
                 tokens={mode === 'players' ? shown.map((token) => (settings.secretSaves ? withoutSaves(withoutNumbers(token)) : withoutNumbers(token))) : shown}
                 mode={playing ? 'play' : 'edit'}
-                tool={playing ? playTool : editTool}
+                tool={mapTool}
                 placing={playing ? null : placing}
                 wallSnap={wallSnap}
                 mist={mistLook}
@@ -803,6 +811,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 onMonstersErase={removeMonsters}
                 onPathEnd={pathEnded}
                 onCarry={setCarried}
+                onDrawing={setCorners}
                 onPathCancel={() => setPending(null)}
                 onScenarioChange={changeScenario}
                 onStats={showStats ? setStats : undefined}
@@ -926,7 +935,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 )}
                 {mode === 'gm' && stuck.length > 0 && (
                     <Toast kind="info" icon={faTriangleExclamation}>
-                        {`${stuck.map((token) => token.name).join(', ')} ${stuck.length === 1 ? 'stands' : 'stand'} across a wall. Alt-drag them out.`}
+                        {`${stuck.map((token) => token.name).join(', ')} ${stuck.length === 1 ? 'stands' : 'stand'} across a wall. ${touch ? 'Long press, then drag' : 'Alt-drag'} them out.`}
                     </Toast>
                 )}
                 {mode === 'edit' && tool === 'spawn' && !active.noSpawn && !roomAt(active, active.spawn, 'large') && (
@@ -1017,11 +1026,11 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         <section className="ttrpg-panel ttrpg-properties ttrpg-settings" aria-label="Notes">
                             <h2>Notes</h2>
                             <ul className="ttrpg-keys" aria-label="Keys">
-                                <li>Click the map to pin a note. Only you see them, never the players.</li>
+                                <li>{touch ? 'Tap' : 'Click'} the map to pin a note. Only you see them, never the players.</li>
                             </ul>
                         </section>
                     )}
-                    {tool === 'mist' && <MistPanel circle={mistCircle} onCircle={setMistCircle} look={mistLook} onLook={setMistLook} />}
+                    {tool === 'mist' && <MistPanel circle={mistCircle} onCircle={setMistCircle} look={mistLook} onLook={setMistLook} snap={wallSnap} onSnap={setWallSnap} />}
                     {tool === 'align' && (
                         <GridPanel
                             grid={active.grid}
@@ -1071,7 +1080,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         scenarios={scenarios}
                         activeId={active.id}
                         onScenario={select}
-                        hidden={idle}
+                        hidden={idle || fingerDraws}
                         onMonsters={() => togglePanel('monsters')}
                         monstersOpen={panel === 'monsters'}
                         tray={trayButton}
@@ -1102,6 +1111,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     />
                 )
             )}
+
+            {fingerDraws && ['walls', 'mist', 'reveal', 'hide'].includes(mapTool) && <ShapeBar ready={mapTool === 'walls' || corners > 2} />}
 
             {/* The Player view has a phone's bar, without the Me tab, so it stays the map. */}
             {mode === 'players' && !pending && !targets && (
@@ -1189,6 +1200,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
             {/* On a laptop not hidden when idle like the dock: a drag from it moves no mouse, and would lose its tile. */}
             {trayShown && (
                 <Tray
+                    slim={phone}
                     monsters={tray}
                     onPresetDrop={dropOnTray}
                     onMenu={(id, at) => setMenu({ id, at })}

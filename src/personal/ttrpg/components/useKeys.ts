@@ -1,7 +1,12 @@
 import { useEffect, useEffectEvent, type RefObject } from 'react';
 
+import { useMediaQuery } from '../../../shared/hooks/useMediaQuery';
+
 /** Whether a field opens ready to type in. Not on a touch screen, where the keyboard would jump up. */
 export const typesAtOnce = typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches;
+
+/** Whether a finger is the main pointer, so hints name gestures rather than keys. */
+export const useTouchScreen = () => useMediaQuery('(pointer: coarse)');
 
 /** Whether a key went to a field, where it is text rather than a shortcut. */
 export function typing(event: KeyboardEvent): boolean

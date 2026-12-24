@@ -1,20 +1,32 @@
 import { useEffect } from 'react';
 
+import { slip } from '../map/geometry';
+
 /** How long a finger holds a tile before it lifts, in milliseconds. Shorter, a swipe scrolls. */
 const holdTime = 200;
-
-/** How far a finger may slip while it holds, in pixels. */
-const slip = 10;
 
 /** How far above the finger a tile lands on the map, in pixels, so the finger does not cover the spot. */
 const above = 40;
 
-/** Whether a swipe lifts a tile at once: off the tray's row, which only scrolls sideways, and only when full. */
+/** Whether a swipe lifts a tile at once: off the tray or a library, when nothing scrolls that way. */
 function swipesOff(tile: Element, across: number, down: number): boolean
 {
-    const row = tile.closest('.ttrpg-tray__list');
+    if (!tile.closest('.ttrpg-tray__list, .ttrpg-library'))
+        return false;
 
-    return row !== null && (Math.abs(down) >= Math.abs(across) || row.scrollWidth <= row.clientWidth);
+    const sideways = Math.abs(across) > Math.abs(down);
+
+    for (let box = tile.parentElement; box; box = box.parentElement)
+    {
+        const { overflowX, overflowY } = getComputedStyle(box);
+        const more = sideways ? box.scrollWidth - box.clientWidth : box.scrollHeight - box.clientHeight;
+
+        if (more > 1 && /auto|scroll/.test(sideways ? overflowX : overflowY))
+            return false;
+
+    }
+
+    return true;
 }
 
 interface Drag
@@ -34,7 +46,7 @@ interface Drag
 /**
  * Lets a finger drag every draggable tile on the page: hold, then move. Browsers leave their own
  * drag to the mouse or make it slow by touch, so this sends the same drag events, and the tiles and
- * what they drop on need nothing of their own. On the tray a swipe is enough.
+ * what they drop on need nothing of their own. On the tray and the libraries a swipe is enough.
  */
 export function useTouchDrag()
 {

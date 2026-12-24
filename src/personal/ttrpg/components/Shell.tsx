@@ -11,6 +11,8 @@ import { site } from '../../../shared/site';
 import homeScreenIcon from '../icon/home-screen.png';
 import previewPicture from '../icon/link-preview.jpg';
 import tabIcon from '../icon/tavrn.svg?no-inline';
+import '../services/randomId';
+
 import { ConfirmHost } from './Confirm';
 import { Loading, ToastHost } from './Feedback';
 import { TooltipHost } from './Tooltip';
@@ -44,6 +46,7 @@ const popsIn = [
     '.ttrpg-sheet',
     '.ttrpg-popover',
     '.ttrpg-properties',
+    '.ttrpg-shape',
     '.ttrpg-tip',
     '.ttrpg-confirm',
     '.ttrpg-tray',

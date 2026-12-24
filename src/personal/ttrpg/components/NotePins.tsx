@@ -161,6 +161,10 @@ export function NotePins({ notes, read, onRead, erasing, draft, onDraftDone, onC
     {
         const target = event.target instanceof Element ? event.target : null;
 
+        // A finger on the map may pan or zoom, and a tap there moves the note, see noteTool.
+        if (event.pointerType !== 'mouse' && target instanceof HTMLCanvasElement)
+            return;
+
         if (draft && target && !target.closest('.ttrpg-pin-at--open, dialog'))
             onDraftDone(draft);
 

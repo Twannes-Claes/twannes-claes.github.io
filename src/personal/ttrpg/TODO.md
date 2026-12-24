@@ -8,23 +8,24 @@ number: 131.
 
 ## Tavrn on a phone
 
-A GM can do everything on a phone, preparing and playing, with no tool left out. The laptop keeps
-working as it does. In this order, one session each.
+A GM can do everything on a phone, preparing and playing, with no tool left out. In this order, one session each.
 
-**124. Touch for what needs a mouse or a key.** A token's and a prop's menu is a right click, while a long
-press is a ping. Dragging from the tray and the libraries uses the browser's own drag, to try on a real
-phone. Free drag and no snapping are Alt, picking more is Shift, and cancelling and removing are Esc and
-Del. Each gets a touch way, and the gestures list in `components/Settings.tsx` names them. Decided: a long
-press on a token or prop opens its menu, and on empty map it stays a ping.
+**Mobile only.** 125, 126 and 127 change nothing on a laptop. Its editor, GM view and home page are well
+designed and stay as they are: same layout, panels, tray, hints, mouse and keys. A change in looks goes in the
+phone's media query, `(width < 640px), (height < 480px)`, one in behaviour behind `phone` or `touch`. Done
+means the laptop is checked at 1280 by 800 with a mouse, and looks and works as before. What seems better on
+a laptop too is asked first.
 
-**125. Precise tools with a finger.** Walls, round walls, doors, mist, props, notes and lining up the grid,
-where the finger hides the spot it sets. Panning and zooming halfway a wall keeps the chain.
+**125. Precise tools with a finger, mobile only.** Walls, round walls, doors, mist, props, notes and lining up the grid,
+where the finger hides the spot it sets.
 Upright, the Grid sheet covers the map it lines up, and turning the phone leaves the map half off screen.
+Still without a touch way: no snapping for the play rulers, areas and Reveal, and straight lines in Mist and
+Reveal.
 
-**126. The GM view.** The dock, its Table drawer, initiative, hits, fog and the tray on a phone, without
+**126. The GM view, mobile only.** The dock, its Table drawer, initiative, hits, fog and the tray on a phone, without
 covering the map, and quick enough to run a fight one-handed.
 
-**127. The main menu.** The home page at `/tavrn` as good on a phone as on a laptop: every card, form and
+**127. The main menu, mobile only.** The home page at `/tavrn` as good on a phone as on a laptop: every card, form and
 pop-up lined up, in reach of a thumb and nothing squeezed at 375px, for a host, a player and the owner.
 
 **128. Install Tavrn as an app.** From a phone's home screen or a laptop it opens full screen, with its own

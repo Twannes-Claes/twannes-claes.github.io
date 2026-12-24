@@ -149,6 +149,10 @@ export function fileSize(bytes: number): string
 /** The SHA-256 of a file in hex, the same for the same picture whatever its name. */
 export async function fingerprint(file: Blob): Promise<string>
 {
+    // Left out over plain http, like a phone on the dev server, where the same picture is kept twice.
+    if (!window.isSecureContext)
+        return crypto.randomUUID();
+
     const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
 
     return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');

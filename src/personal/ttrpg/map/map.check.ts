@@ -700,6 +700,15 @@ wallTool.down(click(298, 104));
 wallTool.down(click(305, 396));
 wallTool.down(click(305, 396));
 wallTool.down(click(500, 500));
+// A finger ends the chain near its last corner, with snapping off too.
+const freeWalls: Scenario[] = [];
+const fingerWall = createTool('walls', (next) => void freeWalls.push(next), null, undefined, 0);
+
+assert.ok(fingerWall);
+fingerWall.down({ ...click(100, 100), touch: true });
+fingerWall.down({ ...click(108, 100), touch: true });
+fingerWall.down({ ...click(300, 100), touch: true });
+assert.equal(freeWalls.length, 0);
 assert.deepEqual(
     edited.walls.map((made) => [made.x1, made.y1, made.x2, made.y2]),
     [

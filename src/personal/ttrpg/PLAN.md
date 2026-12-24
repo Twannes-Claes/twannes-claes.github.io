@@ -444,11 +444,11 @@ and shows the rest as written. Deleting a preset leaves its monsters.
 - Monsters are placed in Edit, with the map, and always start hidden. The GM shows one when it is
   needed.
 - The **tray** holds monsters ready beside the map, off the grid, in Edit and the GM view. They are on
-  no map, so sight, turns, hits and the players' screens never see them. It is one row of faces,
-  gone while empty until a monster is dragged. On a phone a button in the bar with their number opens
-  it, so nothing comes over the map by itself, and one can be let go on the button too. Monsters that
-  differ only in their number share a face with a count. One that was hurt, renamed or changed gets
-  its own.
+  no map, so sight, turns, hits and the players' screens never see them. On a laptop it is a
+  panel that folds to its title. On a phone it is one row of faces, which a button in the bar with
+  their number opens, so nothing comes over the map by itself, and one can be let go on the button
+  too. On both, monsters that differ only in their number share a tile with a count, so a swarm takes
+  one, and one that was hurt, renamed or changed gets its own.
 - A killed monster is gone from the game, and the prepared session still has it.
 
 ### Summons and companions
@@ -573,6 +573,12 @@ Only the owner reads it.
   default, as a table is often in dim light.
 - On a touch screen a small control takes presses a little outside itself, so it stays small to look at.
 - On a touch screen the keyboard opens only on a tap on a field, never with a panel. Renaming is that tap.
+- **A long press is a right click and Alt in one:** it opens a token's or prop's menu, and dragging on from
+  there closes it and moves freely. In play the rulers and areas still snap, as pausing before a drag is
+  common there. A second finger puts back what the first one drags. In Select a tap adds, as there is no Shift.
+- **A finger places on lifting:** only a tap sets a corner, a note or a spawn point. A drag pans and a pinch
+  zooms, also halfway a wall or with a note's form open. Walls' and Mist's panel makes way while a shape is
+  half drawn for a bar with Done, as a small first corner is hard to hit again, and then comes back.
 - Phones are held in one hand, so controls sit at the bottom. Haptics do nothing on iOS Safari,
   which has none.
 

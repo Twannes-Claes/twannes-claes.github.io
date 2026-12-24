@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 
 import type { Condition, CreatureSize, GameSystem, Grid, Point, Prop, Stats, Token } from '../types';
 
+import { distance, slip } from '../map/geometry';
 import { downPlayer } from '../map/health';
 
 import { SizeAndAura } from './AuraPicker';
@@ -112,17 +113,28 @@ function useMenuAt(at: Point, onClose: () => void)
 
     });
 
+    // So does the finger that held to open it, once it drags on, see longPress in map/view.ts.
+    const dragged = useEffectEvent((event: PointerEvent) =>
+    {
+        if (event.pointerType !== 'mouse' && event.target instanceof HTMLCanvasElement && distance({ x: event.clientX, y: event.clientY }, at) > slip)
+            onClose();
+
+    });
+
     useEffect(() =>
     {
         const press = (event: PointerEvent) => pressed(event);
+        const drag = (event: PointerEvent) => dragged(event);
         const wheel = (event: WheelEvent) => zoomed(event);
 
         document.addEventListener('pointerdown', press);
+        document.addEventListener('pointermove', drag);
         document.addEventListener('wheel', wheel, { passive: true });
 
         return () =>
         {
             document.removeEventListener('pointerdown', press);
+            document.removeEventListener('pointermove', drag);
             document.removeEventListener('wheel', wheel);
         };
     }, []);

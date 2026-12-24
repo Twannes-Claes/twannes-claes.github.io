@@ -6,6 +6,7 @@ import { Fold } from './Fold';
 import { LookSettings } from './LookSettings';
 import { Popover } from './Popover';
 import { SettingGroup, SettingRow, SwitchRow } from './SettingGroup';
+import { useTouchScreen } from './useKeys';
 import { useFullscreen } from './useScreen';
 import { largestScale, smallestScale, type ScreenSettings } from './useScreenSettings';
 
@@ -62,8 +63,8 @@ const shortcuts: { title: string; keys: [string, string][] }[] = [
     },
 ];
 
-/** On a phone: what a finger does on the map, in place of the keys. */
-const gestures: { title: string; keys: [string, string][] }[] = [
+/** On a player's phone: what a finger does on the map, in place of the keys. */
+const playerGestures: typeof shortcuts = [
     {
         title: 'On the map',
         keys: [
@@ -71,6 +72,38 @@ const gestures: { title: string; keys: [string, string][] }[] = [
             ['Drag', 'Look around'],
             ['Pinch', 'Zoom'],
             ['Long press', 'Ping a spot for everyone'],
+            ['Second finger', 'Cancel the path'],
+        ],
+    },
+];
+
+/** The same for the GM on a touch screen. */
+const gmGestures: typeof shortcuts = [
+    {
+        title: 'Any map',
+        keys: [
+            ['Drag', 'Look around'],
+            ['Pinch', 'Zoom'],
+            ['Long press', 'Menu of a token or prop'],
+            ['Long press, drag', 'Move it freely'],
+            ['Second finger', 'Cancel a drag'],
+        ],
+    },
+    {
+        title: 'Edit tools',
+        keys: [
+            ['Swipe or Hold', 'Drag from the tray or a library'],
+            ['Tap', 'Pick more with Select'],
+            ['Tap last corner', 'End a wall'],
+            ['Tap first corner', 'Close a mist'],
+        ],
+    },
+    {
+        title: 'GM view',
+        keys: [
+            ['Drag token', 'Draw its path'],
+            ['Long press', 'Ping an empty spot'],
+            ['Longer press', 'Call everyone to a spot'],
         ],
     },
 ];
@@ -98,12 +131,14 @@ interface SettingsProps
 
 /**
  * The gear beside the modes: this screen's settings in named cards, see useScreenSettings.ts, and
- * every shortcut under Keys, or on a phone every gesture. With table, a Table tab
+ * every shortcut under Keys, or on a touch screen every gesture. With table, a Table tab
  * beside them for the whole table, whose cards the caller gives.
  */
 export function Settings({ settings, onChange, phone = false, fullscreen = false, children, table, hidden = false, open: openFromOutside, onOpen, feedback }: SettingsProps)
 {
     const full = useFullscreen();
+    const touch = useTouchScreen();
+    const gestures = phone ? playerGestures : touch ? gmGestures : null;
     const [ownOpen, setOwnOpen] = useState(false);
     const open = openFromOutside ?? ownOpen;
     const setOpen = onOpen ?? setOwnOpen;
@@ -216,8 +251,8 @@ export function Settings({ settings, onChange, phone = false, fullscreen = false
                                     )}
                                     <SwitchRow label="Show frame rate" icon={faGaugeHigh} hint="Frames per second, in a corner" on={settings.frameRate} onChange={(frameRate) => set({ frameRate })} />
                                 </SettingGroup>
-                                <SettingGroup title={phone ? 'Gestures' : 'Keys'} folds="shut">
-                                    {(phone ? gestures : shortcuts).map((group) => (
+                                <SettingGroup title={gestures ? 'Gestures' : 'Keys'} folds="shut">
+                                    {(gestures ?? shortcuts).map((group) => (
                                         <section key={group.title} className="ttrpg-shortcuts" aria-label={group.title}>
                                             <h4 className="ttrpg-subhead">{group.title}</h4>
                                             <dl>

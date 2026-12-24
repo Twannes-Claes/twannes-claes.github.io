@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { Fold } from './Fold';
 import { SettingRow } from './SettingGroup';
+import { useTouchScreen } from './useKeys';
 
 /**
  * What the walls tool does: draw walls, drag round ones for trees and pillars, or step the wall
@@ -30,13 +31,41 @@ const snaps = [
     { steps: 0, label: 'Off', title: 'No snapping' },
 ];
 
-interface WallPanelProps
+interface SnapProps
 {
-    kind: WallKind;
-    onKind: (kind: WallKind) => void;
     /** Snap points per cell side, 0 for none. */
     snap: number;
     onSnap: (snap: number) => void;
+}
+
+/** How finely corners snap to the grid, for walls and mist alike. */
+export function SnapRow({ snap, onSnap }: SnapProps)
+{
+    return (
+        <SettingRow label="Snap" icon={faMagnet} stacked>
+            <div className="ttrpg-settings__choices">
+                {snaps.map((choice) => (
+                    <button
+                        key={choice.steps}
+                        type="button"
+                        className="ttrpg-segment"
+                        aria-pressed={snap === choice.steps}
+                        aria-label={choice.title}
+                        title={choice.title}
+                        onClick={() => onSnap(choice.steps)}
+                    >
+                        {choice.label}
+                    </button>
+                ))}
+            </div>
+        </SettingRow>
+    );
+}
+
+interface WallPanelProps extends SnapProps
+{
+    kind: WallKind;
+    onKind: (kind: WallKind) => void;
 }
 
 /**
@@ -45,6 +74,8 @@ interface WallPanelProps
  */
 export function WallPanel({ kind, onKind, snap, onSnap }: WallPanelProps)
 {
+    const touch = useTouchScreen();
+
     return (
         <section className="ttrpg-panel ttrpg-properties ttrpg-settings" aria-label="Walls and doors">
             <h2>Walls and doors</h2>
@@ -67,29 +98,15 @@ export function WallPanel({ kind, onKind, snap, onSnap }: WallPanelProps)
 
             <Fold open={kind !== 'change'}>
                 <div className="ttrpg-group__card">
-                    <SettingRow label="Snap" icon={faMagnet} stacked>
-                        <div className="ttrpg-settings__choices">
-                            {snaps.map((choice) => (
-                                <button
-                                    key={choice.steps}
-                                    type="button"
-                                    className="ttrpg-segment"
-                                    aria-pressed={snap === choice.steps}
-                                    aria-label={choice.title}
-                                    title={choice.title}
-                                    onClick={() => onSnap(choice.steps)}
-                                >
-                                    {choice.label}
-                                </button>
-                            ))}
-                        </div>
-                    </SettingRow>
+                    <SnapRow snap={snap} onSnap={onSnap} />
                 </div>
-                <ul className="ttrpg-keys" aria-label="Keys">
-                    <li>
-                        <kbd>Alt</kbd> No snap
-                    </li>
-                </ul>
+                {!touch && (
+                    <ul className="ttrpg-keys" aria-label="Keys">
+                        <li>
+                            <kbd>Alt</kbd> No snap
+                        </li>
+                    </ul>
+                )}
             </Fold>
         </section>
     );

@@ -1,7 +1,7 @@
 import { faEye, faEyeSlash, faInbox } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
-import { typing, useKeydown } from './useKeys';
+import { typing, useKeydown, useTouchScreen } from './useKeys';
 
 interface SelectPanelProps
 {
@@ -23,6 +23,8 @@ interface SelectPanelProps
  */
 export function SelectPanel({ picked, monsters, onHide, onTray, onAll, onClear }: SelectPanelProps)
 {
+    const touch = useTouchScreen();
+
     useKeydown((event) =>
     {
         if (typing(event))
@@ -56,9 +58,9 @@ export function SelectPanel({ picked, monsters, onHide, onTray, onAll, onClear }
                 </button>
             </div>
 
-            <ul className="ttrpg-keys" aria-label="Keys">
-                <li>Shift+click to add, drag a box for several.</li>
-                <li>Ctrl+A for all, Esc for none.</li>
+            <ul className="ttrpg-keys" aria-label={touch ? 'Gestures' : 'Keys'}>
+                <li>{touch ? 'Tap each one to pick, drag a box for several.' : 'Shift+click to add, drag a box for several.'}</li>
+                <li>{touch ? 'Tap the empty map for none.' : 'Ctrl+A for all, Esc for none.'}</li>
             </ul>
         </section>
     );

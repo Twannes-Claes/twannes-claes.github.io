@@ -1,8 +1,8 @@
-import { faInbox } from '@fortawesome/free-solid-svg-icons';
+import { faChevronDown, faInbox } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode, type RefObject } from 'react';
 
-import { stacksOf } from '../map/tray';
+import { kindOf, stacksOf } from '../map/tray';
 import type { Point, Token } from '../types';
 
 import { carry, readyCarry } from './carry';
@@ -11,6 +11,8 @@ import { TokenFace } from './TokenPicture';
 
 interface TrayProps
 {
+    /** On a phone: one slim row of faces. Elsewhere a panel of named tiles that folds. */
+    slim: boolean;
     /** The monsters waiting on the open map's tray. */
     monsters: Token[];
     /** Takes a preset let go over the tray, in Edit; missing where presets are not dragged. */
@@ -88,12 +90,12 @@ function useTrayDrop(box: RefObject<HTMLElement | null>, carrying: boolean, onPr
 
 /**
  * The open map's tray, bottom left in Edit and the GM view, and over the bar on a phone, where
- * TrayButton opens it: one row of monsters made ready off the grid, hidden, to drag onto the map
- * when they are needed, see Monster staging in PLAN.md. The same ones are one face with how many there are, and each drag
- * takes one. A monster dragged off the map and let go over it goes onto it, see ontoTray in
- * MapEditor.tsx. A click or right click opens one's menu, as on the map.
+ * TrayButton opens it: monsters made ready off the grid, hidden, to drag onto the map when they are
+ * needed, see Monster staging in PLAN.md. The same ones are one tile with how many there are, and each
+ * drag takes one. A monster dragged off the map and let go over it goes onto
+ * it, see ontoTray in MapEditor.tsx. A click or right click opens one's menu, as on the map.
  */
-export function Tray({ monsters, onPresetDrop, onMenu, carrying = false }: TrayProps)
+export function Tray({ slim, monsters, onPresetDrop, onMenu, carrying = false }: TrayProps)
 {
     const box = useRef<HTMLElement>(null);
     const { over, drop } = useTrayDrop(box, carrying, onPresetDrop);
@@ -185,61 +187,83 @@ export function Tray({ monsters, onPresetDrop, onMenu, carrying = false }: TrayP
     return (
         <section
             ref={box}
-            className={`ttrpg-panel ttrpg-tray${over ? ' ttrpg-tray--over' : ''}`}
+            className={`ttrpg-panel ttrpg-tray${slim ? '' : ' ttrpg-tray--folds'}${over ? ' ttrpg-tray--over' : ''}`}
             aria-label="Tray"
             {...drop}
         >
-            {kept.length === 0 ? (
-                <p className="ttrpg-tray__empty">
-                    <FontAwesomeIcon icon={faInbox} />
-                    Drop a monster here to keep it ready
-                </p>
-            ) : (
-                <ul
-                    className="ttrpg-tray__list"
-                    onWheel={(event) =>
-                    {
+            <TrayFold slim={slim} count={monsters.length}>
+                {kept.length === 0 ? (
+                    <p className="ttrpg-tray__empty">
+                        <FontAwesomeIcon icon={faInbox} />
+                        {slim ? 'Drop a monster here to keep it ready' : onPresetDrop ? 'Drop presets or monsters here' : 'Drop monsters here'}
+                    </p>
+                ) : (
+                    <ul
+                        className="ttrpg-tray__list"
+                        onWheel={(event) =>
+                        {
                         // A mouse wheel only turns one way, and the row runs the other.
-                        event.currentTarget.scrollLeft += event.deltaY;
-                    }}
-                >
-                    {kept.map(({ key, monsters: same }) =>
-                    {
-                        const [next] = same;
-                        const label = same.length > 1 ? `${next.name}, ${same.length} waiting` : next.name;
+                            event.currentTarget.scrollLeft += event.deltaY;
+                        }}
+                    >
+                        {kept.map(({ key, monsters: same }) =>
+                        {
+                            const [next] = same;
+                            const name = same.length > 1 ? kindOf(next) : next.name;
+                            const label = same.length > 1 ? `${name} ×${same.length}` : name;
 
-                        return (
-                            <li key={key} data-tile={key} inert={!stacks.some((stack) => stack.key === key)}>
-                                <button
-                                    type="button"
-                                    className="ttrpg-tray__tile"
-                                    aria-label={label}
-                                    title={label}
-                                    draggable
-                                    onPointerEnter={readyCarry}
-                                    onDragStart={(event) =>
-                                    {
-                                        event.dataTransfer.setData(trayDragType, next.id);
-                                        event.dataTransfer.effectAllowed = 'move';
-                                        carry(event, next);
-                                    }}
-                                    onDragEnd={() => carry(null, null)}
-                                    onClick={(event) => open(next.id, event.currentTarget)}
-                                    onContextMenu={(event) =>
-                                    {
-                                        event.preventDefault();
-                                        open(next.id, event.currentTarget);
-                                    }}
-                                >
-                                    <TokenFace {...next} />
-                                    {same.length > 1 && <span className="ttrpg-tray__count">{same.length}</span>}
-                                </button>
-                            </li>
-                        );
-                    })}
-                </ul>
-            )}
+                            return (
+                                <li key={key} data-tile={key} inert={!stacks.some((stack) => stack.key === key)}>
+                                    <button
+                                        type="button"
+                                        className={slim ? 'ttrpg-tray__tile' : 'ttrpg-library__item ttrpg-preset-tile'}
+                                        aria-label={label}
+                                        title={label}
+                                        draggable
+                                        onPointerEnter={readyCarry}
+                                        onDragStart={(event) =>
+                                        {
+                                            event.dataTransfer.setData(trayDragType, next.id);
+                                            event.dataTransfer.effectAllowed = 'move';
+                                            carry(event, next);
+                                        }}
+                                        onDragEnd={() => carry(null, null)}
+                                        onClick={(event) => open(next.id, event.currentTarget)}
+                                        onContextMenu={(event) =>
+                                        {
+                                            event.preventDefault();
+                                            open(next.id, event.currentTarget);
+                                        }}
+                                    >
+                                        <TokenFace {...next} />
+                                        {!slim && <span className="ttrpg-preset-tile__name">{name}</span>}
+                                        {same.length > 1 && <span className="ttrpg-tray__count">{same.length}</span>}
+                                    </button>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                )}
+            </TrayFold>
         </section>
+    );
+}
+
+/** Folds the tray to its title, to give the map more room, as the map panel does. Not the slim one. */
+function TrayFold({ slim, count, children }: { slim: boolean; count: number; children: ReactNode })
+{
+    if (slim)
+        return children;
+
+    return (
+        <details open>
+            <summary>
+                <h2 className="ttrpg-subhead">Tray</h2>
+                {count > 0 && <span className="ttrpg-tray__count">{count}</span>}
+                <FontAwesomeIcon icon={faChevronDown} className="ttrpg-tray__chevron" />
+            </summary>
+            <div className="ttrpg-tray__body">{children}</div>
+        </details>
     );
 }
 
@@ -268,7 +292,7 @@ export function TrayButton({ dock, count, open, onClick, ready, carrying = false
             className={`ttrpg-tray__button ${dock ? 'ttrpg-segment' : 'ttrpg-icon-button ttrpg-rail__sheet'}${ready ? ' ttrpg-tray__button--ready' : ''}${over ? ' ttrpg-tray__button--over' : ''}`}
             aria-pressed={dock ? open : undefined}
             aria-expanded={open}
-            aria-label={count > 0 ? `Tray, ${count} waiting` : 'Tray'}
+            aria-label={count > 0 ? `Tray, ${count}` : 'Tray'}
             title="Monsters kept ready"
             onClick={onClick}
             {...drop}

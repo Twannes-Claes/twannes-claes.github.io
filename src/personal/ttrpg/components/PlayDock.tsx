@@ -32,6 +32,7 @@ import { Dropdown } from './Dropdown';
 import { HitButton } from './HitSheet';
 import { RulerPicker } from './RulerPicker';
 import { SettingRow } from './SettingGroup';
+import { useTouchScreen } from './useKeys';
 
 /** What a press on the map does in play mode, besides drawing paths and dragging monsters. */
 export type PlayTool = 'open-doors' | 'measure' | 'line' | 'area' | 'cone' | 'reveal' | 'reveal-circle' | 'hide' | 'hide-circle' | 'draw' | 'rub-out';
@@ -144,6 +145,7 @@ export function PlayDock({
 }: PlayDockProps)
 {
     const [drawer, setDrawer] = useState<'table' | null>(null);
+    const touch = useTouchScreen();
     const hiding = tool === 'hide' || tool === 'hide-circle';
     const circle = tool === 'reveal-circle' || tool === 'hide-circle';
     const revealing = hiding || circle || tool === 'reveal';
@@ -240,7 +242,7 @@ export function PlayDock({
                                     </span>
                                 </SettingRow>
                             </span>
-                            <span key={`${circle}`} className="ttrpg-pop__hint">{circle ? 'Drag from the middle out' : 'Click corners, then the first again'}</span>
+                            <span key={`${circle}`} className="ttrpg-pop__hint">{circle ? 'Drag from the middle out' : touch ? 'Tap each corner, then Done' : 'Click corners, then the first again'}</span>
                         </span>
                     )}
                 </span>

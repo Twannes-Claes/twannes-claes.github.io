@@ -97,7 +97,7 @@ const noSketching: Sketching = { share: () => {}, erase: () => {}, drawings: () 
 export interface ToolPointer
 {
     world: Point;
-    /** Alt is held: place freely rather than on the grid. */
+    /** Alt is held, or a finger was still before it dragged: place freely rather than on the grid. */
     free: boolean;
     /** Shift is held: keep a line at 0, 45 or 90 degrees. */
     straight?: boolean;
@@ -141,6 +141,10 @@ export interface MapTool
      * away, see map/view.ts.
      */
     cancel?: () => boolean;
+    /** Works by clicks alone, so a finger that drags pans the map instead. */
+    readonly taps?: boolean;
+    /** How many corners a wall chain or a shape half drawn has, 0 for none, see ShapeBar.tsx. */
+    busy?: () => number;
     /** The ruler or area being dragged, whose tokens map/view.ts rings. */
     mark?: () => Mark | null;
     /** Previews over the map, in world pixels. */
@@ -212,10 +216,10 @@ function cellPoint({ world, free, scenario }: ToolPointer): Point
     return free || grid.type === 'none' ? world : cellCenter(grid, cellAt(grid, world));
 }
 
-function wallNear(pointer: ToolPointer, only: (wall: Wall) => boolean = () => true)
+function wallNear(pointer: ToolPointer, only: (wall: Wall) => boolean = () => true, within = reach)
 {
     let nearest: Wall | undefined;
-    let best = reach / pointer.zoom;
+    let best = within / pointer.zoom;
 
     for (const wall of pointer.scenario.walls)
     {
@@ -338,20 +342,26 @@ export function drawBox(ctx: CanvasRenderingContext2D, { start, end }: Drag, zoo
 
 /**
  * Click, click, click for a chain of walls on the snap points.
- * Clicking the last point again, a double click, or Esc ends the chain.
+ * Clicking the last point again, a double click or Esc ends the chain. By finger Done does too, and Cancel takes it away, see ShapeBar.tsx.
  */
 function wallTool(change: Change, snap: number): MapTool
 {
     let last: Point | null = null;
     let hover: Point | null = null;
+    /** The walls of this chain. */
+    let chain: string[] = [];
 
     return {
+        taps: true,
         cursor: 'crosshair',
         down: (pointer) =>
         {
             const point = cornerPoint(pointer, snap);
 
-            if (last && distance(last, point) * pointer.zoom < 4)
+            // Off the grid a finger never lands on the same spot twice. On it, near could be the next point.
+            const exact = pointer.free || snap === 0 || pointer.scenario.grid.type === 'none';
+
+            if (last && distance(last, point) * pointer.zoom < (pointer.touch && exact ? reach : 4))
             {
                 last = null;
 
@@ -370,8 +380,11 @@ function wallTool(change: Change, snap: number): MapTool
                     blocksMove: true,
                 };
 
+                chain.push(wall.id);
                 change({ ...pointer.scenario, walls: [...pointer.scenario.walls, wall] });
             }
+            else
+                chain = [];
 
             last = point;
 
@@ -381,10 +394,14 @@ function wallTool(change: Change, snap: number): MapTool
         {
             hover = cornerPoint(pointer, snap);
         },
-        key: (key) =>
+        busy: () => (last ? 1 : 0),
+        key: (key, scenario) =>
         {
-            if (key !== 'Escape' || !last)
+            if (!['Escape', 'Done', 'Cancel'].includes(key) || !last)
                 return false;
+
+            if (key === 'Cancel' && chain.length > 0)
+                change({ ...scenario, walls: scenario.walls.filter((wall) => !chain.includes(wall.id)) });
 
             last = null;
 
@@ -506,6 +523,7 @@ function ringTool(change: Change, snap: number): MapTool
                 drag.radius = radiusAt(pointer, drag.center);
 
         },
+        busy: () => (drag ? 1 : 0),
         up: ({ scenario, zoom }) =>
         {
             // A ring too small to see on screen was a slip, not a tree.
@@ -577,17 +595,21 @@ function wallClickTool(
 ): MapTool
 {
     let hover: Wall | undefined;
+    // A finger is far less exact, but on a token beside a door it means the token.
+    const under = (pointer: ToolPointer) =>
+        wallNear(pointer, (other) => only(other) && wallSeen(pointer, other), pointer.touch && !pointer.onToken ? 24 : reach);
     /** Where the pointer is, so the label sits beside it rather than under the finger. */
     let at: Point | null = null;
 
     return {
+        taps: true,
         get cursor()
         {
             return hover ? 'var(--ttrpg-pointer)' : '';
         },
         down: (pointer) =>
         {
-            const wall = wallNear(pointer, (other) => only(other) && wallSeen(pointer, other));
+            const wall = under(pointer);
 
             if (!wall)
                 return false;
@@ -603,7 +625,7 @@ function wallClickTool(
         move: (pointer) =>
         {
             // A door in the fog stays out of reach, or a hover would give away where it is.
-            hover = wallNear(pointer, (other) => only(other) && wallSeen(pointer, other));
+            hover = under(pointer);
             at = pointer.world;
         },
         draw: (ctx, zoom) =>
@@ -639,6 +661,7 @@ function spawnTool(change: Change): MapTool
     let hover: Point | null = null;
 
     return {
+        taps: true,
         cursor: 'crosshair',
         down: (pointer) =>
         {
@@ -666,6 +689,7 @@ function spawnTool(change: Change): MapTool
 function noteTool(place: (at: Point) => void): MapTool
 {
     return {
+        taps: true,
         cursor: 'crosshair',
         down: (pointer) =>
         {
@@ -980,8 +1004,7 @@ function drawTool({ share, look, drawings }: Sketching): MapTool
         cursor: 'crosshair',
         down: ({ world }) =>
         {
-            // Not crypto.randomUUID: phones open the dev server over plain http, which lacks it.
-            key = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+            key = crypto.randomUUID();
             points = [world];
             tip = world;
             share(key, points, false);
@@ -1136,7 +1159,7 @@ export function straighten(from: Point, to: Point): Point
 
 /**
  * The game master's Reveal area: click its corners, which snap like walls do, and clicking the
- * first one again closes it. Everything inside counts as seen before, or, hiding, as never seen,
+ * first one again, or Done by finger, closes it. Everything inside counts as seen before, or, hiding, as never seen,
  * red while it is drawn. Shift keeps each side at 0, 45 or 90 degrees, for clean boxes.
  */
 function revealTool(reveal: Reveal, hide: boolean, snap: number): MapTool
@@ -1165,6 +1188,7 @@ function revealTool(reveal: Reveal, hide: boolean, snap: number): MapTool
     };
 
     return {
+        taps: true,
         cursor: 'crosshair',
         down: (pointer) =>
         {
@@ -1189,7 +1213,16 @@ function revealTool(reveal: Reveal, hide: boolean, snap: number): MapTool
                 hover = corners[0];
 
         },
-        key: (key) => key === 'Escape' && drop(),
+        busy: () => corners.length,
+        key: (key, scenario) =>
+        {
+            if (key === 'Done' && corners.length > 2)
+                reveal(corners, hide, scenario);
+            else if (key !== 'Escape' && key !== 'Cancel')
+                return false;
+
+            return drop();
+        },
         cancel: drop,
         draw: (ctx, zoom) =>
         {
@@ -1255,6 +1288,7 @@ function revealCircleTool(reveal: Reveal, hide: boolean): MapTool
                 drag.radius = radiusAt(pointer, drag.center);
 
         },
+        busy: () => (drag ? 1 : 0),
         up: ({ scenario }) =>
         {
             if (drag)
@@ -1607,6 +1641,7 @@ function propTool(change: Change, placing: PropPicture | null): MapTool
     };
 
     return {
+        taps: placing !== null,
         get cursor()
         {
             if (placing)

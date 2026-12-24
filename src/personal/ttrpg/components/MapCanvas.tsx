@@ -222,6 +222,7 @@ export function MapCanvas({
             onScenarioChange: (next) => latest().onScenarioChange?.(next),
             onPathEnd: (move) => latest().onPathEnd?.(move),
             onCarry: (id) => latest().onCarry?.(id),
+            onDrawing: (corners) => latest().onDrawing?.(corners),
             onStats: (stats) => latest().onStats?.(stats),
             // Straight onto the layer, as a render every frame would be far too slow.
             onCamera: (camera) =>

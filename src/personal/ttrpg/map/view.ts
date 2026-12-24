@@ -23,7 +23,7 @@ import {
     type MistLook,
 } from './fog.ts';
 import { accent, ground, highlight, tooFar } from './colours.ts';
-import { distance, lerp, midpoint, onMap } from './geometry.ts';
+import { distance, lerp, midpoint, onMap, slip } from './geometry.ts';
 import { defaultBlood, stateOf } from './health.ts';
 import { extendPath, lineFeet, pathBlocked, pathFeet, speedReach } from './path.ts';
 import {
@@ -137,6 +137,8 @@ export interface MapViewOptions
     onPathEnd?: (move: PendingMove) => boolean | void;
     /** The token dragged or walked along a path being drawn, as it moves, and null once let go. */
     onCarry?: (id: string | null) => void;
+    /** Whether a tool has a wall chain or a shape half drawn, on every change and every press. */
+    onDrawing?: (corners: number) => void;
     /** Called with the scenario a tool changed, see map/tools.ts. */
     onScenarioChange?: (scenario: Scenario) => void;
     /** Twice a second while frames are drawn, for the ?debug display. */
@@ -178,7 +180,7 @@ export interface MapViewOptions
     /** The tokens the Select tool picks now, by a click, Shift and a click, or a box, see setSelection. */
     onSelect?: (ids: string[]) => void;
     /**
-     * A right click on a token, with nothing half done, at that point of the page.
+     * A right click or a long press on a token, with nothing half done, at that point of the page.
      * True when the page opened its menu, otherwise the click cancels as usual, see contextMenu.
      */
     onTokenMenu?: (id: string, client: Point) => boolean;
@@ -399,6 +401,12 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
      */
     const walkSeen = new Map<string, { walk: Walk; marked: number }>();
     let tool: MapTool | null = null;
+    /** Whether the tool drags props, which have a menu to hold them for. */
+    let grabsProps = false;
+    /** How many corners the tool had when last told, see onDrawing. */
+    let drawing = 0;
+    /** A finger's press the tool has not had yet: it may still turn into a pinch, which places nothing. */
+    let waiting: PointerEvent | null = null;
     /** The pointer a tool took on press, which keeps going to the tool until it lifts. */
     let toolPointerId: number | null = null;
     /** The mouse panning with its middle button, which shows the closed hand while it does. */
@@ -408,6 +416,12 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
      * GM's screen it fills up from then, since filling, and calls everyone after callDelay more.
      */
     let hold: { pointerId: number; from: Point; at: Point; timer: number; filling?: number; color?: string } | null = null;
+    /**
+     * The first finger down: where it pressed, on the map's screen and on the page, and is now. It
+     * is still until it slips, and free, as if Alt were held, once it was still for holdDelay.
+     * Kept after it lifts, for the touchend that follows.
+     */
+    let finger: { pointerId: number; from: Point; client: Point; at: Point; timer: number; still: boolean; free: boolean; acted?: boolean } | null = null;
     /** The spot the GM called this screen to, and once it glides there, since when and from where. */
     let called: { to: Point; color?: string; glide?: { start: number; from: Point } } | null = null;
     /** The pings flashing now, with when each started on the clock frames are drawn with. */
@@ -473,6 +487,18 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
 
         hold = null;
     };
+
+    /** Forgets the finger, on its way to a long press or not. */
+    const dropFinger = () =>
+    {
+        window.clearTimeout(finger?.timer);
+        finger = null;
+    };
+
+    const isFinger = (event: PointerEvent) => finger?.pointerId === event.pointerId;
+
+    /** Whether to leave the grid alone: Alt, or a finger that held still before it moved. */
+    const isFree = (event: PointerEvent) => event.altKey || (isFinger(event) && finger?.free === true);
 
     /** Whether a finger or the mouse is dragging something, the map included. */
     const busy = () => pointers.size > 0 || toolPointerId !== null || dragging !== null || route !== null || boxing !== null;
@@ -1394,8 +1420,21 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         measure(time, performance.now() - started);
     };
 
+    /** Tells the page when a wall chain or a shape grows or ends. */
+    const tellDrawing = () =>
+    {
+        const now = tool?.busy?.() ?? 0;
+
+        if (now === drawing)
+            return;
+
+        drawing = now;
+        options.onDrawing?.(now);
+    };
+
     const redraw = () =>
     {
+        tellDrawing();
         urgent = true;
 
         if (frame === 0)
@@ -1682,7 +1721,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
 
         return {
             world: toWorld(camera, local(event)),
-            free: event.altKey,
+            free: isFree(event),
             straight: event.shiftKey,
             zoom: camera.zoom,
             scenario: current,
@@ -1710,6 +1749,60 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         if (final)
             options.onScenarioChange?.(next);
 
+    };
+
+    /** Opens the menu of the token there, or else of the prop. False when the page opens none. */
+    const openMenu = (current: Scenario, point: Point, client: Point) =>
+    {
+        const token = tokenAt(point, current);
+
+        if (token && options.onTokenMenu?.(token.id, client))
+            return true;
+
+        const prop = token ? undefined : propAt(current.props, toWorld(camera, point));
+
+        return prop !== undefined && options.onPropMenu?.(prop.id, client) === true;
+    };
+
+    const dragFreely = (token: Token, pointerId: number) =>
+    {
+        const from = { x: token.x, y: token.y };
+
+        dragging = { id: token.id, pointerId, from, group: [{ id: token.id, from }] };
+    };
+
+    /**
+     * A finger held still: a right click and Alt in one. It opens the menu, and when it drags on
+     * from there the menu goes, see useMenuAt in components/TokenMenu.tsx, and nothing snaps.
+     */
+    const longPress = () =>
+    {
+        if (!finger || !scenario || targets)
+            return;
+
+        const { pointerId, from, client } = finger;
+        const opens = !waiting && (toolPointerId !== pointerId || grabsProps);
+        const opened = opens && openMenu(scenario, from, client);
+
+        // In play the rulers and areas keep to the grid, as a pause before the drag is common there.
+        finger.free = opened || !fogEnabled;
+
+        if (!opened)
+            return;
+
+        letGo();
+        buzz(10);
+
+        const token = tokenAt(from, scenario);
+
+        // It was about to draw a path, or to pan over a frozen one.
+        if (token && fogEnabled)
+        {
+            route = null;
+            pointers.delete(pointerId);
+            dragFreely(token, pointerId);
+            redraw();
+        }
     };
 
     const down = (event: PointerEvent) =>
@@ -1742,6 +1835,15 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         if (event.pointerType !== 'mouse')
             showBadgeAt(local(event));
 
+        const carrier = route ?? dragging ?? boxing;
+
+        // A second finger puts back what the first one drags, and both zoom.
+        if (carrier && finger?.pointerId === carrier.pointerId && carrier.pointerId !== event.pointerId)
+        {
+            cancelMove();
+            pointers.set(finger.pointerId, finger.at);
+        }
+
         // A second finger while one drags a tool, like the ruler, means a pinch: the tool lets go
         // and both fingers zoom.
         if (toolPointerId !== null && pointers.has(toolPointerId))
@@ -1752,6 +1854,17 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         }
 
         const idle = pointers.size === 0 && !dragging && !route && toolPointerId === null;
+
+        dropFinger();
+        waiting = null;
+
+        if (idle && event.pointerType !== 'mouse')
+        {
+            const from = local(event);
+
+            finger = { pointerId: event.pointerId, from, client: { x: event.clientX, y: event.clientY }, at: from, timer: window.setTimeout(longPress, holdDelay), still: true, free: false };
+        }
+
         const target = idle && targets && scenario ? tokenAt(local(event), scenario) : undefined;
 
         // Picking targets, a press on a token picks it or lets it go; anywhere else pans.
@@ -1764,7 +1877,8 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         }
 
         // The Select tool: a press on a token picks it, or with Shift adds it or lets it go, and
-        // drags every picked one along; on empty ground it starts a box, so it never pans.
+        // drags every picked one along; on empty ground it starts a box, so it never pans. A finger
+        // has no Shift, so it picks on lifting, see up.
         if (idle && selection && scenario && event.button === 0)
         {
             const point = local(event);
@@ -1788,7 +1902,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
 
             const group = selection.includes(token.id) ? selection : [token.id];
 
-            if (group !== selection)
+            if (group !== selection && !finger)
                 options.onSelect?.(group);
 
             dragging = {
@@ -1801,9 +1915,20 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             return;
         }
 
+        // A finger waits to see whether it taps, drags or pinches, see move and up. What it holds for
+        // a menu, or the rulers and pens in play, start at once.
+        if (idle && tool && finger && !grabsProps && (!fogEnabled || tool.taps))
+        {
+            waiting = event;
+            pointers.set(event.pointerId, local(event));
+
+            return;
+        }
+
         if (idle && tool && scenario && tool.down(toolPointer(event, scenario)))
         {
             toolPointerId = event.pointerId;
+            tellDrawing();
 
             // Kept where it is, for a pinch should a second finger come.
             if (event.pointerType !== 'mouse')
@@ -1854,11 +1979,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         }
 
         if (token)
-        {
-            const from = { x: token.x, y: token.y };
-
-            dragging = { id: token.id, pointerId: event.pointerId, from, group: [{ id: token.id, from }] };
-        }
+            dragFreely(token, event.pointerId);
         else
             pointers.set(event.pointerId, point);
 
@@ -1909,6 +2030,32 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             menuHandled = true;
 
             return;
+        }
+
+        if (finger && isFinger(event))
+        {
+            finger.at = local(event);
+
+            if (finger.still && distance(finger.at, finger.from) > slip)
+            {
+                finger.still = false;
+                window.clearTimeout(finger.timer);
+            }
+
+            if (waiting && !finger.still && tool && scenario)
+            {
+                if (!tool.taps && tool.down(toolPointer(waiting, scenario)))
+                {
+                    toolPointerId = event.pointerId;
+                    tellDrawing();
+                }
+
+                waiting = null;
+            }
+
+            // A finger always wobbles, so what it holds waits for it to really move.
+            if (finger.still && (waiting || route || dragging || boxing || (grabsProps && toolPointerId === event.pointerId)))
+                return;
         }
 
         if (route?.pointerId === event.pointerId && scenario)
@@ -2045,6 +2192,29 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     {
         pointers.delete(event.pointerId);
 
+        // A tap is no long press.
+        if (isFinger(event))
+            window.clearTimeout(finger?.timer);
+
+        if (waiting && finger && isFinger(event))
+        {
+            // Held long or not, a tap keeps to the grid.
+            const pressed = tool && scenario && event.type === 'pointerup' ? { ...toolPointer(waiting, scenario), free: false } : null;
+
+            waiting = null;
+            finger.acted = true;
+
+            if (pressed && tool?.down(pressed))
+            {
+                tellDrawing();
+                tool.up?.(pressed);
+            }
+
+            redraw();
+
+            return;
+        }
+
         // Let go before it was full: a ping after all.
         if (hold?.filling !== undefined && event.type === 'pointerup')
             options.onPing?.(hold.at);
@@ -2064,7 +2234,9 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         // click on empty ground, a box around nothing, lets them all go.
         if (boxing?.pointerId === event.pointerId)
         {
-            const { start, end, add } = boxing;
+            const { start, end } = boxing;
+            // A finger's box always adds, and its tap lets them all go.
+            const add = isFinger(event) ? finger?.still === false : boxing.add;
             const inside = tokens
                 .filter((token) => token.x >= Math.min(start.x, end.x) && token.x <= Math.max(start.x, end.x) && token.y >= Math.min(start.y, end.y) && token.y <= Math.max(start.y, end.y))
                 .map((token) => token.id);
@@ -2105,15 +2277,29 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         if (dragging?.pointerId !== event.pointerId || !scenario)
             return;
 
-        const { group } = dragging;
+        const { id, group } = dragging;
 
         dragging = null;
 
+        // A finger that never moved it: a tap picks it too or lets it go, a long press opened its menu.
+        if (finger?.still && isFinger(event))
+        {
+            if (selection && !finger.free && event.type === 'pointerup')
+                options.onSelect?.(selection.includes(id) ? selection.filter((other) => other !== id) : [...selection, id]);
+
+            redraw();
+
+            return;
+        }
+
+        if (selection && !selection.includes(id) && isFinger(event))
+            options.onSelect?.([id]);
+
         // Each lands lined up with the grid, its whole footprint on the map, clear of everyone else
         // and of the group landed before it; wherever it was let go without a grid. Only the game
-        // master drags freely, so hidden monsters count too. With Alt held it may land on someone.
+        // master drags freely, so hidden monsters count too. Free, it may land on someone.
         const moved = tokens.filter((token) => group.some((member) => member.id === token.id));
-        const stay = event.altKey ? [] : tokens.filter((token) => !moved.includes(token));
+        const stay = isFree(event) ? [] : tokens.filter((token) => !moved.includes(token));
         const landing = new Map<string, Point>();
 
         for (const token of moved)
@@ -2186,7 +2372,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     {
         event.preventDefault();
 
-        // A long press on a phone opens the menu too. It is a ping there, never a cancel.
+        // A long press on a phone sends this too. See longPress for what it does there.
         if (event instanceof PointerEvent && event.pointerType === 'touch')
             return;
 
@@ -2205,16 +2391,10 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         }
 
         const held = toolPointerId !== null;
+
         // A token under the click opens its menu, unless the tool is mid drag or targets are being
         // picked, where the click puts those away first.
-        const token = !held && !targets && scenario ? tokenAt(local(event), scenario) : undefined;
-
-        if (token && options.onTokenMenu?.(token.id, { x: event.clientX, y: event.clientY }))
-            return;
-
-        const prop = !token && !held && !targets && scenario ? propAt(scenario.props, toWorld(camera, local(event))) : undefined;
-
-        if (prop && options.onPropMenu?.(prop.id, { x: event.clientX, y: event.clientY }))
+        if (!held && !targets && scenario && openMenu(scenario, local(event), { x: event.clientX, y: event.clientY }))
             return;
 
         // A tool with nothing on the map, like Select or Monsters, is put away all the same.
@@ -2275,6 +2455,14 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
 
     };
 
+    /** No click after a long press or a tool's tap, which would land on the menu or question it opened. */
+    const touchEnd = (event: TouchEvent) =>
+    {
+        if (finger?.free || finger?.acted)
+            event.preventDefault();
+
+    };
+
     observer.observe(canvas);
     canvas.addEventListener('pointerleave', leave);
     window.addEventListener('ttrpg-paint', redraw);
@@ -2284,6 +2472,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     canvas.addEventListener('pointercancel', up);
     canvas.addEventListener('pointerup', released);
     canvas.addEventListener('pointercancel', released);
+    canvas.addEventListener('touchend', touchEnd);
     canvas.addEventListener('mousedown', middleDown);
     canvas.addEventListener('contextmenu', contextMenu);
     // Not passive, so preventDefault keeps the page itself from zooming or scrolling.
@@ -2429,6 +2618,8 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
                 look: () => ({ colour: pen.color ?? ring(), width: pen.width }),
                 ring,
             }, mist, (at) => options.onNote?.(at));
+            grabsProps = (id === 'props' && !placing) || id === 'open-doors';
+            waiting = null;
             toolPointerId = null;
             canvas.style.cursor = restCursor();
             redraw();
@@ -2623,6 +2814,8 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             canvas.removeEventListener('pointercancel', released);
             canvas.removeEventListener('mousedown', middleDown);
             canvas.removeEventListener('contextmenu', contextMenu);
+            canvas.removeEventListener('touchend', touchEnd);
+            dropFinger();
             canvas.removeEventListener('wheel', wheel);
             window.removeEventListener('keydown', keydown);
             cancelAnimationFrame(frame);
