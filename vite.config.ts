@@ -32,6 +32,23 @@ function dropRarePreloads(html: string): string
 }
 
 /**
+ * Empties the portfolio's 404 page under /tavrn before it is painted. GitHub Pages serves that one
+ * page for every wrong address, and Tavrn renders its own there, see src/routes.tsx.
+ */
+function clearTavrnNotFound(html: string): string
+{
+    const script = `<script>
+        if (/^[/]tavrn([/]|$)/i.test(location.pathname)) {
+            var root = document.getElementById('root');
+            root.replaceChildren();
+            root.removeAttribute('data-server-rendered');
+        }
+    </script>`;
+
+    return html.replace('</body>', () => `${script}</body>`);
+}
+
+/**
  * The dev server on this laptop's network address, for the TTRPG QR code, so phones on the same
  * Wi-Fi reach it wherever the laptop is. A home network's 192.168 address wins over the virtual
  * adapters Windows adds. Read when the dev server starts, so moving networks needs a restart.
@@ -55,6 +72,11 @@ export default defineConfig(({ command }) => ({
         __JOIN_ORIGIN__: JSON.stringify(command === 'serve' ? lanOrigin() : null),
     },
     ssgOptions: {
-        onPageRendered: (_route, html) => dropRarePreloads(keepLatinFontPreloads(html)),
+        onPageRendered: (route, html) =>
+        {
+            const page = dropRarePreloads(keepLatinFontPreloads(html));
+
+            return route.endsWith('404') ? clearTavrnNotFound(page) : page;
+        },
     },
 }));

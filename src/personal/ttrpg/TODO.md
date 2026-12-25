@@ -6,17 +6,6 @@ What is still to build, in order. A built item leaves this list, and the rules i
 [PLAN.md](PLAN.md). Start one with `/feature` and its number. A new item takes the next free
 number: 135.
 
-## Tavrn on a phone
-
-A GM can do everything on a phone, preparing and playing, with no tool left out. In this order, one session each.
-
-**128. Install Tavrn as an app.** From a phone's home screen or a laptop it opens full screen, with its own
-icon and name and without the browser's bars. A web app manifest for `/tavrn` only, never the portfolio,
-with the icon in the sizes it needs. No offline use, as the table is live. To try on a real iPhone and
-Android: signing in with Discord, and a join link, from the installed app.
-The installed app is only Tavrn: it opens on `/tavrn` and nothing in it leads to the portfolio, also not a wrong
-address or going back. A link to anywhere outside `/tavrn` opens in the browser.
-
 ## Walls
 
 **133. Windows, and a lock on doors.** A window is placed on a wall like a door, and opened and closed by the GM like one. It has three settings:

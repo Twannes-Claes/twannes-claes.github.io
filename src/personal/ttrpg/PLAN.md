@@ -533,6 +533,12 @@ Only the owner reads it.
 - **The icon** is a hand-cut tankard in the red, cream and ink of the fight banner. The PNGs in `icon/`
   are made from its SVG, `discord.png` for the Discord application. Every page names its own icon in
   its `Head`, never `index.html`, as a browser shows the portfolio's when it finds both.
+- **The installed app** has its manifest and icons in `public/tavrn/`, as a manifest's own addresses are
+  not rewritten by the build and a phone checks them again later. The maskable icon is the tankard smaller
+  on a full square, inside the circle Android may cut to. No `viewport-fit=cover`, so the phone keeps the page
+  clear of its notch and home bar by itself. No service worker, as installing needs none.
+- **On an iPhone** a link always opens in the browser, never in the installed app, which also keeps its own
+  sign-in. On Android a link under `/tavrn` may open in the app.
 - **A shared link's picture**, `icon/link-preview.jpg`, is the icon and the name on cut paper, in the
   middle as some chats crop it to a square. No map art, as that is someone else's.
 - **Tokens** are cut paper in Tavrn and clean and round in Modern. An

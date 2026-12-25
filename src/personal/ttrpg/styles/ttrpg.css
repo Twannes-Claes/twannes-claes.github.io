@@ -5344,6 +5344,11 @@ details[open]::details-content {
     animation: ttrpg-fade var(--ttrpg-swift) var(--ttrpg-ease);
 }
 
+/* The page under it may be longer than the screen, which left its scrollbar beside the cover. */
+html:has(.ttrpg-opening) {
+    overflow: hidden;
+}
+
 /* The page after it most often has the house button too, so it stays in sight. */
 .ttrpg-opening ~ .ttrpg-home {
     z-index: 61;

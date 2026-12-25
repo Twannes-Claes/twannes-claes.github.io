@@ -206,6 +206,8 @@ export function Shell({ title, home = false, preview = appPreview, children }: S
                 <meta name="theme-color" content={barColours[style][theme]} />
                 <link rel="icon" type="image/svg+xml" href={tabIcon} sizes="any" />
                 <link rel="apple-touch-icon" href={homeScreenIcon} />
+                {/* Here and not in index.html, so only Tavrn can be installed, never the portfolio. */}
+                <link rel="manifest" href="/tavrn/manifest.webmanifest" />
             </Head>
             {/* No url, as some sites link to that instead, which drops the session from a join link. */}
             <LinkPreview {...preview} image={site.url + previewPicture} />

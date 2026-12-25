@@ -105,6 +105,15 @@ export const routes: RouteRecord[] = [
                     })),
                 entry: 'src/personal/ttrpg/pages/Notes.tsx',
             },
+            // Any other address under Tavrn stays in Tavrn.
+            {
+                path: 'tavrn/*',
+                lazy: () =>
+                    import('./personal/ttrpg/pages/NotFound').then((page) => ({
+                        Component: page.default,
+                    })),
+                entry: 'src/personal/ttrpg/pages/NotFound.tsx',
+            },
             // Prerendered so the build emits a real 404.html for GitHub Pages.
             {
                 path: '404',
