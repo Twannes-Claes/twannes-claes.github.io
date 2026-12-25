@@ -19,8 +19,14 @@ If another `house-style` skill is installed, the one in `.claude/skills/` wins.
 - **Least code that works.** Reuse before writing, delete before adding, nothing speculative.
 - **Finish** with format, lint, typecheck, build and tests clean, and say what was not checked.
 - **Work silently.** No messages between steps unless blocked, also not a line on
-  what you look at next. End with one short message, nothing said
-  twice: what is done, what is untested, what the user must do. Passing checks need no mention.
+  what you look at next. If the app itself asks for a status, give six words at most.
+- **End with one short message**, 3 short lines at most plus the commit message, also when another session
+  asked for the work. Like a manual: plain words, one fact per line, no explaining. What is done, what is untested, what the user must do, nothing said twice.
+    - Say what changed for someone using it. No function, file or test names, unless asked.
+    - Leave out passing checks, how it was tested and how it was built.
+    - One line for what is untested, only what could really be wrong.
+    - Easy to scan: a bullet per line, opening with a bold word or two, like **New**, **Untested** and **Try**.
+    - The app's recap is one sentence.
 - **Rules live in the repo.** A new rule from the user goes in the `CLAUDE.md` it belongs to, not only in
   memory, which other sessions may not see.
 

@@ -8,6 +8,9 @@ export const typesAtOnce = typeof window !== 'undefined' && window.matchMedia('(
 /** Whether a finger is the main pointer, so hints name gestures rather than keys. */
 export const useTouchScreen = () => useMediaQuery('(pointer: coarse)');
 
+/** Whether the screen is a phone's, upright or on its side, as in the phone's layout in styles/ttrpg.css. */
+export const usePhone = () => useMediaQuery('(width < 640px), (height < 480px)');
+
 /** Whether a key went to a field, where it is text rather than a shortcut. */
 export function typing(event: KeyboardEvent): boolean
 {

@@ -402,6 +402,7 @@ function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, bloo
     const eraseDrawings = useMutation(api.passing.eraseDrawings);
     const [pen, setPen] = useState<Pen>({ width: penWidths.start });
     const [tool, setTool] = useState<Measure | Sketch | typeof resting>(resting);
+    const [snap, setSnap] = useState(true);
     // A door the table screen just opened or closed, shown until the editor's save of it comes
     // back as a new scenario, see services/tableChannel.ts.
     const [doorMoved, setDoorMoved] = useState<{ from: Scenario; to: Scenario } | null>(null);
@@ -625,6 +626,8 @@ function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, bloo
                     onPen={setPen}
                     colour={ownColour ?? highlight}
                     onHit={() => startTargets([])}
+                    snap={snap}
+                    onSnap={setSnap}
                     // Frozen, or waiting for their turn, players cannot attack, see play.hit.
                     hitDisabled={held}
                 />
@@ -727,6 +730,7 @@ function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, bloo
                 mode="play"
                 tool={tool}
                 placing={null}
+                free={!snap && tool !== resting}
                 fogEpoch={0}
                 pending={pending}
                 frozen={held}

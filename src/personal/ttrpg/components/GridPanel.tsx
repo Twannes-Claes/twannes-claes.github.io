@@ -3,6 +3,7 @@ import {
     faBorderNone,
     faArrowsUpDownLeftRight,
     faClockRotateLeft,
+    faCrosshairs,
     faEye,
     faHexagonNodes,
     faRulerCombined,
@@ -16,7 +17,7 @@ import { useRef, useState, type CSSProperties } from 'react';
 import type { Grid } from '../types';
 
 import { defaultGrid } from '../content/scenarios';
-import { clampOffset, wrapOffset } from '../map/grid';
+import { changeGrid, wrapOffset } from '../map/grid';
 
 import { Fold } from './Fold';
 import { RowLabel, SettingRow } from './SettingGroup';
@@ -167,13 +168,16 @@ interface GridPanelProps
 {
     grid: Grid;
     onChange: (grid: Grid, merge?: boolean) => void;
+    /** Lines it up on the map itself, by finger, see lineUpTool in map/tools.ts. */
+    onLineUp?: () => void;
 }
 
 /** The grid's settings, shown with the Grid tool. Size and offset line it up with the picture. */
-export function GridPanel({ grid, onChange }: GridPanelProps)
+export function GridPanel({ grid, onChange, onLineUp }: GridPanelProps)
 {
-    // Held under one repeat of the grid, so an offset never grows past what lines it up.
-    const set = (change: Partial<Grid>, merge = false) => onChange(clampOffset({ ...grid, ...change }, offsetStep), merge);
+    // Under one repeat of the grid, so an offset never reads as more than what lines it up.
+    const shown = wrapOffset(grid);
+    const set = (change: Partial<Grid>, merge = false) => onChange(changeGrid(grid, change, offsetStep), merge);
     // True while the Lines slider is held, so one slide, or one held arrow key, undoes as one.
     const sliding = useRef(false);
     const letGo = () =>
@@ -185,6 +189,12 @@ export function GridPanel({ grid, onChange }: GridPanelProps)
         <section className="ttrpg-panel ttrpg-properties ttrpg-settings" aria-label="Grid">
             <h2>Grid</h2>
 
+            {onLineUp && (
+                <button type="button" className="ttrpg-segment ttrpg-segment--block" disabled={grid.type === 'none' || !grid.visible} onClick={onLineUp}>
+                    <FontAwesomeIcon icon={faCrosshairs} />
+                    Line up on the map
+                </button>
+            )}
             <div className="ttrpg-group__card">
                 <SettingRow label="Type" icon={faTableCells}>
                     <div className="ttrpg-settings__choices">
@@ -197,7 +207,7 @@ export function GridPanel({ grid, onChange }: GridPanelProps)
                                 aria-label={choice.title}
                                 title={choice.title}
                                 // The type already on is no change, so it adds no step to undo.
-                                onClick={() => kindOf(grid) !== choice.id && onChange(wrapOffset(withKind(grid, choice.id)))}
+                                onClick={() => kindOf(grid) !== choice.id && onChange(withKind(grid, choice.id))}
                             >
                                 <FontAwesomeIcon icon={choice.icon} rotation={choice.turned ? 90 : undefined} />
                             </button>
@@ -226,8 +236,8 @@ export function GridPanel({ grid, onChange }: GridPanelProps)
                 <NumberField label="Cell size" icon={faRulerCombined} value={grid.size} step={0.5} min={1} onChange={(size, merge) => set({ size }, merge)} />
                 <SettingRow label="Offset" icon={faArrowsUpDownLeftRight} stacked>
                     <div className="ttrpg-settings__pair">
-                        <NumberField label="X" value={grid.offsetX} step={offsetStep} onChange={(offsetX, merge) => set({ offsetX }, merge)} />
-                        <NumberField label="Y" value={grid.offsetY} step={offsetStep} onChange={(offsetY, merge) => set({ offsetY }, merge)} />
+                        <NumberField label="X" value={shown.offsetX} step={offsetStep} onChange={(offsetX, merge) => set({ offsetX }, merge)} />
+                        <NumberField label="Y" value={shown.offsetY} step={offsetStep} onChange={(offsetY, merge) => set({ offsetY }, merge)} />
                     </div>
                 </SettingRow>
                 <SettingRow label="Lines" icon={faBorderAll}>
@@ -268,9 +278,9 @@ export function GridPanel({ grid, onChange }: GridPanelProps)
             <button
                 type="button"
                 className="ttrpg-segment ttrpg-segment--block"
-                disabled={(Object.keys(defaultGrid) as (keyof Grid)[]).every((field) => grid[field] === defaultGrid[field])}
+                disabled={(Object.keys(defaultGrid) as (keyof Grid)[]).every((field) => shown[field] === defaultGrid[field])}
                 // The diagonal rule is a game rule, not part of lining the grid up, so it stays.
-                onClick={() => onChange({ ...defaultGrid, diagonals: grid.diagonals })}
+                onClick={() => set({ ...defaultGrid, diagonals: grid.diagonals })}
             >
                 <FontAwesomeIcon icon={faClockRotateLeft} />
                 Default grid

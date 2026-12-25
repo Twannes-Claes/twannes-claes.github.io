@@ -439,6 +439,7 @@ export default defineSchema({
         from: v.object({ x: v.number(), y: v.number() }),
         to: v.object({ x: v.number(), y: v.number() }),
         rise: v.optional(v.number()),
+        free: v.optional(v.boolean()),
         /** The player's ring colour. Missing for the host, drawn in the GM's colour. */
         color: v.optional(v.string()),
         /** Lands on a token the other players do not get, so only GM screens get it, see givesAway. */

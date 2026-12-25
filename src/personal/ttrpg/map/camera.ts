@@ -59,6 +59,24 @@ export function fitCamera(map: Size, view: Size): Camera
     };
 }
 
+/** The magnifier's size, on screen the same as in styles/ttrpg.css, and how far its middle stays from the finger. */
+export const loupeSize = 120;
+const loupeGap = 110;
+
+/**
+ * Where the magnifier's middle goes: above the finger, and beside it, on the roomier side, near the
+ * top of the screen, so it stays in view and the finger never covers it.
+ */
+export function loupeAt(finger: Point, view: Size): Point
+{
+    const edge = loupeSize / 2 + 8;
+    const y = Math.max(edge, finger.y - loupeGap);
+    const beside = Math.sqrt(Math.max(0, loupeGap ** 2 - (finger.y - y) ** 2));
+    const x = finger.x + (finger.x < view.width / 2 ? beside : -beside);
+
+    return { x: Math.min(view.width - edge, Math.max(edge, x)), y };
+}
+
 /** A world point in the middle of the screen, at a zoom. */
 export function centerOn(point: Point, view: Size, zoom: number): Camera
 {

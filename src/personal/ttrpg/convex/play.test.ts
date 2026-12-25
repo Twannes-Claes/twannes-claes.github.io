@@ -671,9 +671,9 @@ describe('rulers and spells', () =>
         await gmAs.mutation(api.passing.mark, { sessionId, mark: { kind: 'ruler', from: { x: 125, y: 300 }, to: { x: 775, y: 125 } } });
         expect(await aliceAs.query(api.passing.marks, { sessionId })).toEqual([]);
 
-        // From the Goblin in plain sight.
-        await gmAs.mutation(api.passing.mark, { sessionId, mark: from(275) });
-        expect(await aliceAs.query(api.passing.marks, { sessionId })).toHaveLength(1);
+        // From the Goblin in plain sight, off the grid, which the players' screens hear too.
+        await gmAs.mutation(api.passing.mark, { sessionId, mark: { ...from(275), free: true } });
+        expect(await aliceAs.query(api.passing.marks, { sessionId })).toMatchObject([{ free: true }]);
     });
 
     test('a GM spell cast from a hidden monster plays only on GM screens', async () =>
@@ -1281,12 +1281,12 @@ describe('another map', () =>
 
         expect(await spot()).toEqual(crypt.spawn);
 
-        // A new grid on the map they left carries their spot along.
-        await gmAs.mutation(api.sessions.save, { sessionId, order: [cave.id, crypt.id], changed: [{ ...cave, grid: { ...cave.grid, offsetX: 10 } }], held: [] });
+        // A grid lined up mid map on the map they left, so its offset is below 0, carries their spot along.
+        await gmAs.mutation(api.sessions.save, { sessionId, order: [cave.id, crypt.id], changed: [{ ...cave, grid: { ...cave.grid, size: 60, offsetX: -40, offsetY: -80 } }], held: [] });
         await gmAs.mutation(api.play.setStats, { tokenId: aliceToken, hp: 7, maxHp: 20, tempHp: 0, ac: 14, perception: 12 });
         await open(cave.id);
 
-        expect(await spot()).toEqual({ x: 85, y: 425 });
+        expect(await spot()).toEqual({ x: 50, y: 430 });
         // Only the spot comes back, the rest is as it is now.
         expect((await tokenAt(aliceToken))?.hp).toBe(7);
         expect(JSON.stringify(await aliceAs.query(api.play.tokens, { sessionId }))).not.toContain('stood');

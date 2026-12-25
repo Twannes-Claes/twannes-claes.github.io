@@ -45,27 +45,40 @@ export function sameCell(a: Cell, b: Cell): boolean
 /**
  * The grid with its offset brought under one repeat of the grid, from 0 up to a cell across, or
  * two rows down a pointy hex grid. The grid looks exactly the same, only the cells are numbered
- * from another one, and nothing stored counts cells: tokens, walls and props are world pixels.
+ * from another one. Only to show it: stored, it would carry the tokens as many cells along, see carried.
  */
 export function wrapOffset(grid: Grid): Grid
 {
     const { x, y } = repeat(grid);
-    const wrap = (value: number, period: number) => ((value % period) + period) % period;
+    const wrap = (value: number, period: number) => value - Math.floor(value / period) * period;
 
     return { ...grid, offsetX: wrap(grid.offsetX, x), offsetY: wrap(grid.offsetY, y) };
 }
 
 /**
- * The grid with its offset held from 0 to a step under one repeat of the grid, see wrapOffset, for
- * the Grid panel. A dragged offset stops there rather than wrapping round, which would look the
- * same but carry the tokens back a cell, see carried.
+ * The grid after a change in the Grid panel, which shows its offset wrapped, see wrapOffset. A new
+ * offset stops a step under one repeat rather than wrapping round, which would look the same but
+ * carry the tokens back a cell, see carried. The repeats left out of sight, from lining the grid up
+ * on the map, stay for the same reason.
  */
-export function clampOffset(grid: Grid, step: number): Grid
+export function changeGrid(grid: Grid, change: Partial<Grid>, step: number): Grid
 {
-    const { x, y } = repeat(grid);
-    const clamp = (value: number, period: number) => Math.min(Math.max(value, 0), period - step);
+    const next = { ...grid, ...change };
 
-    return { ...grid, offsetX: clamp(grid.offsetX, x), offsetY: clamp(grid.offsetY, y) };
+    if (change.size === undefined && change.offsetX === undefined && change.offsetY === undefined)
+        return next;
+
+    const shown = wrapOffset(grid);
+    const before = repeat(grid);
+    const after = repeat(next);
+    const hold = (value: number, period: number) => (value < period ? Math.max(value, 0) : period - step);
+    const repeats = (offset: number, wrapped: number, period: number) => Math.round((offset - wrapped) / period);
+
+    return {
+        ...next,
+        offsetX: hold(change.offsetX ?? shown.offsetX, after.x) + repeats(grid.offsetX, shown.offsetX, before.x) * after.x,
+        offsetY: hold(change.offsetY ?? shown.offsetY, after.y) + repeats(grid.offsetY, shown.offsetY, before.y) * after.y,
+    };
 }
 
 /** How far the grid runs before it looks the same again, across and down. */

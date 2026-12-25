@@ -147,7 +147,7 @@ export const spell = query({
  * A spell effect ready to play, or null off the map. Apart from playing it, as a hit has to ask
  * what it would give away before it takes the dead off the map.
  */
-export async function spellOf(ctx: QueryCtx, session: Doc<'sessions'>, userId: Id<'users'>, shape: Omit<Spell, 'at' | 'rise'>): Promise<Omit<Doc<'casts'>, '_id' | '_creationTime'> | null>
+export async function spellOf(ctx: QueryCtx, session: Doc<'sessions'>, userId: Id<'users'>, shape: Omit<Spell, 'at' | 'rise' | 'free'>): Promise<Omit<Doc<'casts'>, '_id' | '_creationTime'> | null>
 {
     const sessionId = session._id;
     const scenarioId = session.activeScenarioId;
@@ -387,7 +387,7 @@ export const marks = query({
 
         return docs
             .filter((doc) => doc.scenarioId === session.activeScenarioId && (asPlayer === true || doc.userId !== userId) && (host || doc.secret !== true))
-            .map(({ _id, kind, from, to, rise, color }) => ({ id: _id, kind, from, to, rise, color }));
+            .map(({ _id, kind, from, to, rise, free, color }) => ({ id: _id, kind, from, to, rise, free, color }));
     },
 });
 
@@ -405,6 +405,7 @@ export const mark = mutation({
                 from: v.object({ x: v.number(), y: v.number() }),
                 to: v.object({ x: v.number(), y: v.number() }),
                 rise: v.optional(v.number()),
+                free: v.optional(v.boolean()),
             }),
             v.null(),
         ),

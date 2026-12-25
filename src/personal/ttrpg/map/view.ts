@@ -4,7 +4,7 @@ import { isConcealed } from '../content/conditions.ts';
 import { pictureSrc } from '../services/config.ts';
 import { buzz } from '../services/haptics.ts';
 
-import { centerOn, fitCamera, panBy, toWorld, zoomAt, type Camera } from './camera.ts';
+import { centerOn, fitCamera, loupeAt, loupeSize, panBy, toScreen, toWorld, zoomAt, type Camera } from './camera.ts';
 import {
     clearShape,
     composeFog,
@@ -22,7 +22,7 @@ import {
     type FogLayers,
     type MistLook,
 } from './fog.ts';
-import { accent, ground, highlight, tooFar } from './colours.ts';
+import { accent, ground, highlight, ink, tooFar } from './colours.ts';
 import { distance, lerp, midpoint, onMap, slip } from './geometry.ts';
 import { defaultBlood, stateOf } from './health.ts';
 import { extendPath, lineFeet, pathBlocked, pathFeet, speedReach } from './path.ts';
@@ -81,6 +81,8 @@ const exploredDelay = 1500;
 const holdDelay = 450;
 /** How much longer the GM holds it to call everyone there instead, while a glow fills up. */
 const callDelay = 1000;
+/** How much the magnifier shown over a finger enlarges the map. */
+const loupeZoom = 2;
 /** How long a called screen takes to glide to the spot. */
 const followTime = 700;
 /** How long a ping flashes. */
@@ -123,6 +125,8 @@ export interface PendingMove
 
 export interface MapViewOptions
 {
+    /** Shows the spot under a finger that places or drags a point, magnified, see drawLoupe. */
+    loupe?: HTMLCanvasElement | null;
     /**
      * A token dragged freely, in edit mode or with Alt in play mode, landed here. True when the page
      * took it off the map instead, like a monster let go over the tray.
@@ -216,6 +220,8 @@ export interface MapView
     setMode: (mode: 'edit' | 'play') => void;
     /** placing is the library picture the props tool places, see createTool in map/tools.ts. */
     setTool: (id: ToolId, placing?: PropPicture | null, snap?: number, mist?: MistLook | null) => void;
+    /** What a finger has buttons for: Alt, to place off the grid, and Shift, for straight lines. */
+    setHeld: (held: { free: boolean; straight: boolean }) => void;
     /** The path waiting for Move or Cancel, drawn until it is decided. */
     setPending: (move: PendingMove | null) => void;
     /** Frozen, players cannot draw paths; the game master still drags anything. */
@@ -322,6 +328,9 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         throw new Error('This browser cannot draw on a canvas.');
 
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const coarse = window.matchMedia('(pointer: coarse)');
+    const { loupe } = options;
+    const loupeContext = loupe?.getContext('2d');
 
     if (!calm.matches)
         void prepareSpells();
@@ -418,10 +427,13 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     let hold: { pointerId: number; from: Point; at: Point; timer: number; filling?: number; color?: string } | null = null;
     /**
      * The first finger down: where it pressed, on the map's screen and on the page, and is now. It
-     * is still until it slips, and free, as if Alt were held, once it was still for holdDelay.
+     * is still until it slips, and free, as if Alt were held, once it was still for holdDelay. With
+     * a tool that places on a tap it aims from then on, and places where it lifts.
      * Kept after it lifts, for the touchend that follows.
      */
-    let finger: { pointerId: number; from: Point; client: Point; at: Point; timer: number; still: boolean; free: boolean; acted?: boolean } | null = null;
+    let finger: { pointerId: number; from: Point; client: Point; at: Point; timer: number; still: boolean; free: boolean; aims?: boolean; acted?: boolean } | null = null;
+    /** What a finger's buttons hold down, see setHeld. */
+    let fingerHeld = { free: false, straight: false };
     /** The spot the GM called this screen to, and once it glides there, since when and from where. */
     let called: { to: Point; color?: string; glide?: { start: number; from: Point } } | null = null;
     /** The pings flashing now, with when each started on the clock frames are drawn with. */
@@ -491,8 +503,13 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     /** Forgets the finger, on its way to a long press or not. */
     const dropFinger = () =>
     {
-        window.clearTimeout(finger?.timer);
+        if (!finger)
+            return;
+
+        window.clearTimeout(finger.timer);
         finger = null;
+        tool?.leave?.();
+        redraw();
     };
 
     const isFinger = (event: PointerEvent) => finger?.pointerId === event.pointerId;
@@ -1417,7 +1434,62 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         if ((walkers > 0 || calling || fading.size > 0 || ringsMoving(time) || mounting.size > 0 || pings.length > 0 || hits.length > 0 || spells.length > 0 || decalsMoving || ((fog || scenario.mists?.length || turn) && !calm.matches)) && frame === 0)
             frame = requestAnimationFrame(draw);
 
+        drawLoupe(scenario);
         measure(time, performance.now() - started);
+    };
+
+    /**
+     * The magnifier over a finger that places or drags a point: the map around it as it was just
+     * drawn, enlarged, with a dot on the exact point. Off the finger, which hides that spot, and
+     * never for a mouse. Its own canvas, so it lies over every panel and fades with the page's own ease.
+     */
+    const drawLoupe = (current: Scenario) =>
+    {
+        if (!loupe || !loupeContext)
+            return;
+
+        const drags = finger !== null && toolPointerId === finger.pointerId && !finger.still && tool?.precise === true;
+        const shown = finger !== null && (drags || (finger.aims === true && waiting !== null));
+
+        loupe.toggleAttribute('data-on', shown);
+
+        if (!finger || !shown)
+            return;
+
+        const { dpr } = viewport;
+        const pixels = Math.round(loupeSize * dpr);
+
+        if (loupe.width !== pixels)
+        {
+            loupe.width = pixels;
+            loupe.height = pixels;
+        }
+
+        const { x, y } = loupeAt(finger.at, viewport);
+        const spot = tool?.spot?.(current, camera.zoom);
+        const point = spot ? toScreen(camera, spot) : finger.at;
+        // Over the finger, moved along just enough to keep a point that snapped away from it in sight.
+        const away = distance(finger.at, point);
+        const shift = Math.max(0, 1 - (loupeSize * 0.3) / loupeZoom / (away || 1));
+        const middle = lerp(finger.at, point, shift);
+        const scale = loupeZoom * dpr;
+
+        loupe.style.translate = `${x - loupeSize / 2}px ${y - loupeSize / 2}px`;
+        loupeContext.setTransform(1, 0, 0, 1, 0, 0);
+        loupeContext.fillStyle = current.outside ?? ground;
+        loupeContext.fillRect(0, 0, pixels, pixels);
+        loupeContext.setTransform(loupeZoom, 0, 0, loupeZoom, pixels / 2 - middle.x * scale, pixels / 2 - middle.y * scale);
+        loupeContext.drawImage(canvas, 0, 0);
+        loupeContext.setTransform(dpr, 0, 0, dpr, pixels / 2 + (point.x - middle.x) * scale, pixels / 2 + (point.y - middle.y) * scale);
+        loupeContext.beginPath();
+
+        // The size of a tool's own dot enlarged, so it covers that one rather than ringing it.
+        loupeContext.arc(0, 0, 6, 0, Math.PI * 2);
+        loupeContext.fillStyle = highlight;
+        loupeContext.fill();
+        loupeContext.strokeStyle = ink;
+        loupeContext.lineWidth = 2.5;
+        loupeContext.stroke();
     };
 
     /** Tells the page when a wall chain or a shape grows or ends. */
@@ -1497,6 +1569,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     const resize = () =>
     {
         const dpr = window.devicePixelRatio || 1;
+        const before = viewport;
 
         viewport = { width: canvas.clientWidth, height: canvas.clientHeight, dpr };
         canvas.width = Math.round(viewport.width * dpr);
@@ -1505,7 +1578,15 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         if (scenario && fittedId !== scenario.id)
             fit();
         else if (scenario)
+        {
+            const zoomed = camera.zoom / fitZoom;
+
             fitZoom = fitCamera(scenario, viewport).zoom;
+
+            // A phone turned keeps what was in the middle there. A keyboard changes only the height.
+            if (coarse.matches && viewport.width !== before.width)
+                camera = centerOn(toWorld(camera, { x: before.width / 2, y: before.height / 2 }), viewport, fitZoom * zoomed);
+        }
 
         focusOwn();
 
@@ -1718,17 +1799,18 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     const toolPointer = (event: PointerEvent, current: Scenario): ToolPointer =>
     {
         const under = tokenAt(local(event), current);
+        const touch = event.pointerType !== 'mouse';
 
         return {
             world: toWorld(camera, local(event)),
-            free: isFree(event),
-            straight: event.shiftKey,
+            free: isFree(event) || (touch && fingerHeld.free),
+            straight: event.shiftKey || (touch && fingerHeld.straight),
             zoom: camera.zoom,
             scenario: current,
             seen: (point) => peek || seenGround(point),
             monsters: tokens.filter((token) => token.kind === 'npc'),
             system,
-            touch: event.pointerType !== 'mouse',
+            touch,
             onToken: under !== undefined,
             elevation: under?.elevation,
         };
@@ -1773,7 +1855,8 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
 
     /**
      * A finger held still: a right click and Alt in one. It opens the menu, and when it drags on
-     * from there the menu goes, see useMenuAt in components/TokenMenu.tsx, and nothing snaps.
+     * from there the menu goes, see useMenuAt in components/TokenMenu.tsx, and nothing snaps. A tool
+     * that places on a tap, or a circle's middle, aims from here on under the magnifier instead.
      */
     const longPress = () =>
     {
@@ -1784,8 +1867,19 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         const opens = !waiting && (toolPointerId !== pointerId || grabsProps);
         const opened = opens && openMenu(scenario, from, client);
 
+        const taps = waiting !== null && tool?.taps === true;
+
         // In play the rulers and areas keep to the grid, as a pause before the drag is common there.
-        finger.free = opened || !fogEnabled;
+        // So does a tap held to aim it.
+        finger.free = opened || (!fogEnabled && !taps);
+
+        if (waiting && (taps || tool?.pin))
+        {
+            finger.aims = true;
+            tool?.move(toolPointer(waiting, scenario), false);
+            buzz(10);
+            redraw();
+        }
 
         if (!opened)
             return;
@@ -2036,6 +2130,16 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         {
             finger.at = local(event);
 
+            if (finger.aims && waiting && tool && scenario)
+            {
+                // Kept where it is, for a pinch should a second finger come.
+                pointers.set(event.pointerId, finger.at);
+                tool.move(toolPointer(event, scenario), false);
+                redraw();
+
+                return;
+            }
+
             if (finger.still && distance(finger.at, finger.from) > slip)
             {
                 finger.still = false;
@@ -2198,18 +2302,20 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
 
         if (waiting && finger && isFinger(event))
         {
-            // Held long or not, a tap keeps to the grid.
-            const pressed = tool && scenario && event.type === 'pointerup' ? { ...toolPointer(waiting, scenario), free: false } : null;
+            const pressed = tool && scenario && event.type === 'pointerup' ? toolPointer(finger.aims ? event : waiting, scenario) : null;
 
             waiting = null;
             finger.acted = true;
 
-            if (pressed && tool?.down(pressed))
+            if (pressed && finger.aims && tool?.pin)
+                tool.pin(pressed);
+            else if (pressed && tool?.down(pressed))
             {
                 tellDrawing();
                 tool.up?.(pressed);
             }
 
+            tool?.leave?.();
             redraw();
 
             return;
@@ -2268,6 +2374,9 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
 
             if (tool && scenario)
                 tool.up?.(toolPointer(event, scenario));
+
+            if (isFinger(event))
+                tool?.leave?.();
 
             redraw();
 
@@ -2623,6 +2732,10 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             toolPointerId = null;
             canvas.style.cursor = restCursor();
             redraw();
+        },
+        setHeld: (next) =>
+        {
+            fingerHeld = next;
         },
         setPending: (move) =>
         {

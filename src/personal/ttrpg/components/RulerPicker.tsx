@@ -1,5 +1,8 @@
-import { faCircle, faMinus, faRulerHorizontal, faWifi, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
+import { faCircle, faMagnet, faMinus, faRulerHorizontal, faWifi, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+
+import { SwitchRow } from './SettingGroup';
+import { usePhone, useTouchScreen } from './useKeys';
 
 /** The ruler, which only measures, or a line, a circle or a cone for an area of effect, see map/tools.ts. */
 export type Measure = 'measure' | 'line' | 'area' | 'cone';
@@ -29,13 +32,31 @@ export function MeasureChoices({ tool, onMeasure }: RulerPickerProps)
     ));
 }
 
+export interface SnapProps
+{
+    snap: boolean;
+    onSnap: (snap: boolean) => void;
+}
+
+/**
+ * On the grid, or off it as with Alt, for a finger: one switch for all the ruler draws and Reveal
+ * alike.
+ */
+export function SnapSwitch({ snap, onSnap }: SnapProps)
+{
+    const touch = useTouchScreen();
+
+    return touch && <SwitchRow label="Snap to grid" icon={faMagnet} on={snap} onChange={onSnap} />;
+}
+
 /**
  * The ruler in the GM's dock. Pressing it turns it on to measure, and while it is on a pop-out
  * above it picks that, a line, a circle or a cone, like Reveal's, see PlayDock.tsx. Pressing it
  * again puts it away.
  */
-export function RulerPicker({ tool, onMeasure }: RulerPickerProps)
+export function RulerPicker({ tool, onMeasure, snap, onSnap }: RulerPickerProps & SnapProps)
 {
+    const phone = usePhone();
     const on = measures.some((measure) => measure.id === tool);
 
     return (
@@ -53,9 +74,11 @@ export function RulerPicker({ tool, onMeasure }: RulerPickerProps)
             </button>
             {on && (
                 <span className="ttrpg-panel ttrpg-pop__menu" role="group" aria-label="Ruler">
-                    <span className="ttrpg-pop__row ttrpg-pop__row--pairs">
+                    <span className={phone ? 'ttrpg-strip' : 'ttrpg-pop__row'}>
                         <MeasureChoices tool={tool} onMeasure={onMeasure} />
+                        {phone && <SnapSwitch snap={snap} onSnap={onSnap} />}
                     </span>
+                    {!phone && <SnapSwitch snap={snap} onSnap={onSnap} />}
                 </span>
             )}
         </span>

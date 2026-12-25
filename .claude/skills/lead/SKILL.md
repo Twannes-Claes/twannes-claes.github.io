@@ -17,7 +17,7 @@ This session plans and reports. It builds nothing itself.
    say. Small items that touch the same files can share a session. Never run two
    sessions that touch the same files.
 3. **Settle** open choices with the user before starting, one short question at a time.
-4. **Report** when a session is done: look at its diff, then say in at most 5 lines what is new, what
+4. **Report** when a session is done: look at its diff, then say in at most 3 lines what is new, what
    was not checked, and the commit message. The user commits before the next item starts.
 5. **Write down** new ideas in `TODO.md` under the next free number, and raise that number. Adding an
    idea never starts it.

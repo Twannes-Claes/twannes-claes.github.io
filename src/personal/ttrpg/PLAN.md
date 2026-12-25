@@ -138,8 +138,9 @@ picture and stay when the grid changes, as lining the grid up with it is what th
 stands on cells moves along: the spawn point and every token on the map, shown or not.
 
 - `carried` in `map/grid.ts` is exact, so carrying in steps lands where carrying at once does. That
-  is why the panel holds the offset under one cell (`clampOffset`): wrapping it looked the same and
-  carried every token back a cell.
+  is why no stored offset is ever wrapped: it would look the same and carry every token back a cell. The
+  panel holds a typed one under one cell instead, and only shows it wrapped, as lining the grid up on the
+  map can leave it many cells off (`changeGrid`).
 - A token never looks for room elsewhere, or it would hop about during a drag. One carried across a
   wall shows as stuck.
 - A saved session's tokens move in `sessions.save`, in one transaction, and undo brings them back
@@ -320,7 +321,7 @@ or wakes a phone gets an old one. Never compare its time with a screen's own clo
 ### Rulers and areas
 
 - Measure, line, circle and cone, for everyone, live on every screen while dragged. Measure follows
-  the cells and only measures. The other three are areas, with the elements and Hit, and reach in
+  the cells and only measures; with Alt or Snap off it is the straight distance. The other three are areas, with the elements and Hit, and reach in
   whole cells. A circle or cone starts on a grid corner or a cell's middle, a line, straight and one
   cell wide, in a cell's middle.
 - The cone follows the system: in 5e as wide as it is long, in Pathfinder 2e a quarter circle,
@@ -579,6 +580,10 @@ Only the owner reads it.
 - **A finger places on lifting:** only a tap sets a corner, a note or a spawn point. A drag pans and a pinch
   zooms, also halfway a wall or with a note's form open. Walls' and Mist's panel makes way while a shape is
   half drawn for a bar with Done, as a small first corner is hard to hit again, and then comes back.
+- **A finger held aims under a magnifier:** it places where it lifts, on the grid as a tap does, and a second
+  finger drops it. A circle held pins its middle off the grid, and the next drag sets its edge, as one finger
+  cannot set both. Snap and Straight are switches only on a touch screen, as a mouse has Alt and Shift there.
+- **The grid is lined up on the map by two corners:** the first drag moves it, the next sizes it from there.
 - Phones are held in one hand, so controls sit at the bottom. Haptics do nothing on iOS Safari,
   which has none.
 

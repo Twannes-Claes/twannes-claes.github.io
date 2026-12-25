@@ -4,26 +4,21 @@ Tavrn is the app, `ttrpg` its folder and `/tavrn` its address.
 
 What is still to build, in order. A built item leaves this list, and the rules it adds go in
 [PLAN.md](PLAN.md). Start one with `/feature` and its number. A new item takes the next free
-number: 131.
+number: 134.
 
 ## Tavrn on a phone
 
 A GM can do everything on a phone, preparing and playing, with no tool left out. In this order, one session each.
 
-**Mobile only.** 125, 126 and 127 change nothing on a laptop. Its editor, GM view and home page are well
+**Mobile only.** 126 and 127 change nothing on a laptop. Its editor, GM view and home page are well
 designed and stay as they are: same layout, panels, tray, hints, mouse and keys. A change in looks goes in the
 phone's media query, `(width < 640px), (height < 480px)`, one in behaviour behind `phone` or `touch`. Done
 means the laptop is checked at 1280 by 800 with a mouse, and looks and works as before. What seems better on
 a laptop too is asked first.
 
-**125. Precise tools with a finger, mobile only.** Walls, round walls, doors, mist, props, notes and lining up the grid,
-where the finger hides the spot it sets.
-Upright, the Grid sheet covers the map it lines up, and turning the phone leaves the map half off screen.
-Still without a touch way: no snapping for the play rulers, areas and Reveal, and straight lines in Mist and
-Reveal.
-
 **126. The GM view, mobile only.** The dock, its Table drawer, initiative, hits, fog and the tray on a phone, without
-covering the map, and quick enough to run a fight one-handed.
+covering the map, and quick enough to run a fight one-handed. Chat, music, dice and the monsters never lie over the
+bottom bar.
 
 **127. The main menu, mobile only.** The home page at `/tavrn` as good on a phone as on a laptop: every card, form and
 pop-up lined up, in reach of a thumb and nothing squeezed at 375px, for a host, a player and the owner.
@@ -32,6 +27,32 @@ pop-up lined up, in reach of a thumb and nothing squeezed at 375px, for a host, 
 icon and name and without the browser's bars. A web app manifest for `/tavrn` only, never the portfolio,
 with the icon in the sizes it needs. No offline use, as the table is live. To try on a real iPhone and
 Android: signing in with Discord, and a join link, from the installed app.
+
+## Walls
+
+**133. Windows, and a lock on doors.** A window is placed on a wall like a door, and opened and closed by the GM like one. It has three settings:
+
+- **Open or closed:** open, a token can go through.
+- **Light or no light:** whether sight and light come through, open or closed, as with curtains or shutters.
+- **Locked or not:** locked, it stays closed and a click does not open it until the GM unlocks it. Bars are a
+  locked window that lets light through. Doors get the same lock.
+
+As with a door, its state sets the wall's `blocksSight` and `blocksMove`, so the sight and movement maths stay as
+they are. It works everywhere a door does: the GM view, the table screen, undo, saving and the exported map. The GM
+sees each state at a glance, on a phone too. Its look belongs with 131, so the two are built one after the other.
+
+## Looks
+
+**131. Walls, doors and notes in the app's style.** They work well but still look like the time before Tavrn:
+walls are plain white lines, doors plain orange ones that turn dashed when open, both in `map/render.ts`, and
+the note pins and their cards are to be held against the rest. They get the look of the panels, in Tavrn and
+in Modern, on a phone and a laptop alike. A wall and a door still read at a glance on any picture and at any
+zoom, and an open door still differs from a closed one by more than its colour. Before the trailer, which
+shows them. The look is agreed with the user first, from a few examples.
+
+**132. A preview of its own for the changelog link.** Shared in Discord or a chat, `/tavrn/changelog` shows what
+is new: a title with the latest version, like "What's new in Tavrn 1.1.1", and its first changes in a line. Both
+come from `CHANGELOG.md` when the site is built, so a release needs no extra work.
 
 ## Trailer
 

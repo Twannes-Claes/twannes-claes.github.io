@@ -51,7 +51,7 @@ time, each in its own code block, and wait for the result. Never ask for a secre
 8. **Look at the live site** at `https://twannes-claes.github.io`: `/`, one project, `/skylanders`,
    `/tavrn`, `/tavrn/edit?demo` and `/tavrn/join`. Each opens without a console error, and the home
    page's footer shows the new version. After a backend deploy, the user signs in and opens a session.
-9. **Report** in at most 5 lines: what is live, what was not checked, and what the user should try.
+9. **Report** in at most 3 lines: what is live, what was not checked, and what the user should try.
 
 If the live site is broken, the user undoes the release on `release` with a new commit and raises
 `version.txt` again: an old version does not publish twice. The backend does not go back with it, so

@@ -19,18 +19,19 @@ import { parseNotes } from '../services/notes.ts';
 import { bakedCutOut, cleanCutOut, fitOut, placed, tallest } from './cutOut.ts';
 import { centred, closest, shifted, squareOf } from './placing.ts';
 
-import { toScreen, toWorld, zoomAt } from './camera.ts';
+import { loupeAt, loupeSize, toScreen, toWorld, zoomAt } from './camera.ts';
 import { createExplored, fogIsOff, markSeen, packedFlag, packSeen, wasSeen } from './fog.ts';
 import { drawingsAt, extendLine, maxDrawingPoints } from './drawings.ts';
 import { distance } from './geometry.ts';
 import {
-    carried, clampOffset,
+    carried,
     cellAt,
     cellCenter,
     cellCorners,
     cellDistance,
     cellKey,
     cellLine,
+    changeGrid,
     nearestCorner,
     neighbours,
     sameCells,
@@ -359,7 +360,7 @@ assert.ok(
     ) < 1e-9,
 );
 assert.deepEqual(carried(base, { ...base, type: 'hex' }, field.spawn), field.spawn);
-assert.deepEqual([clampOffset({ ...base, offsetX: -3, offsetY: base.size * 5 }, 0.5)].map(({ offsetX, offsetY }) => [offsetX, offsetY]), [[0, base.size - 0.5]]);
+assert.deepEqual([changeGrid({ ...base, offsetX: 0, offsetY: 0 }, { offsetX: -3, offsetY: base.size * 5 }, 0.5)].map(({ offsetX, offsetY }) => [offsetX, offsetY]), [[0, base.size - 0.5]]);
 
 // Growing beside a wall steps away from it, clear of others but not of its own companion; boxed
 // in, it grows where it stands.
@@ -1047,6 +1048,8 @@ assert.ok(!wallInBox(wall(4, 0, 4, 4), eraserBox));
 
 // The ruler counts like a path: two diagonals are 5 and 10 ft.
 assert.equal(measure({ ...open, grid: flatGrid }, { x: 50, y: 50 }, { x: 250, y: 250 }).feet, 15);
+// Off the grid it is the straight length.
+assert.equal(measure({ ...open, grid: { ...flatGrid, type: 'none' } }, { x: 50, y: 50 }, { x: 250, y: 250 }).feet, 14);
 
 // From an attacker to a target, as the ruler measures, with the height as a third direction.
 const striker: Token = { id: 's', kind: 'npc', name: 'S', color: '#000000', size: 'medium', speed: 30, x: 50, y: 50 };
@@ -1617,4 +1620,108 @@ assert.deepEqual(
     assert.deepEqual(ids(tray), [['a', 'b', 'e'], ['c'], ['d']]);
     // Its key stays as the first one leaves, so its face does not fade and come back.
     assert.equal(stacksOf(tray)[0].key, stacksOf(tray.slice(1))[0].key);
+}
+
+// The magnifier stays in view and clear of the finger, wherever on the screen that is.
+for (const view of [{ width: 375, height: 667 }, { width: 667, height: 375 }])
+{
+    for (let x = 0; x <= view.width; x += 25)
+    {
+        for (let y = 0; y <= view.height; y += 25)
+        {
+            const at = loupeAt({ x, y }, view);
+            const half = loupeSize / 2;
+
+            assert.ok(at.x >= half && at.x <= view.width - half && at.y >= half && at.y <= view.height - half);
+            assert.ok(distance(at, { x, y }) > half + 25);
+        }
+    }
+}
+
+// A finger pins a circle's middle first, off the grid, and the next drag sets its edge.
+{
+    let ringed = walled;
+    const ring = createTool('rings', (next) => void (ringed = next));
+    const finger = (x: number, y: number): ToolPointer => ({ ...press(x, y), touch: true });
+
+    assert.ok(ring?.pin);
+    ring.pin({ ...finger(413, 507), free: true });
+    assert.equal(ring.busy?.(), 2);
+    ring.down(finger(500, 507));
+    // A second finger drops the edge and leaves the middle.
+    ring.cancel?.();
+    assert.equal(ring.busy?.(), 2);
+    ring.down(finger(500, 507));
+    ring.move(finger(446, 507), true);
+    ring.up?.(finger(446, 507));
+    assert.equal(ring.busy?.(), 0);
+    assert.ok(ringed.walls.slice(walled.walls.length).every((wall) => Math.abs(Math.hypot(wall.x1 - 413, wall.y1 - 507) - 33) < 1e-6));
+}
+
+// The first drag brings the nearest grid corner to the finger, the next sizes the grid from there.
+{
+    let lined: Scenario = { ...walled, grid: { ...walled.grid, size: 50, offsetX: 0, offsetY: 0 } };
+    const lineUp = createTool('line-up', (next) => void (lined = next));
+    const drag = (from: Point, to: Point) =>
+    {
+        const at = (point: Point): ToolPointer => ({ ...press(point.x, point.y), scenario: lined, touch: true });
+
+        lineUp?.down(at(from));
+        lineUp?.move(at(to), true);
+        lineUp?.up?.(at(to));
+    };
+
+    const corner = (x: number, y: number) => distance(nearestCorner(lined.grid, { x, y }), { x, y });
+
+    drag({ x: 98, y: 104 }, { x: 107, y: 111 });
+    assert.deepEqual([lined.grid.offsetX, lined.grid.offsetY, lined.grid.size], [7, 11, 50]);
+    // Four cells right of the pin, dragged 40 further: each is 10 bigger, and the pin stays put.
+    drag({ x: 305, y: 113 }, { x: 347, y: 111 });
+    assert.equal(lined.grid.size, 60);
+    assert.ok(corner(107, 111) < 1e-6 && corner(347, 111) < 1e-6);
+}
+
+// Lined up and then changed in the panel, tokens and the spawn point keep their cells from the pin,
+// carried at once, as a save does, or in steps. A drag up and left and a pin mid map, on every grid.
+for (const type of grids)
+{
+    const grid = { ...type, size: 70, offsetX: 0, offsetY: 0 };
+    const spots = [{ q: 6, r: 4 }, { q: 12, r: 7 }].map((cell) => cellCenter(grid, cell));
+    const start: Scenario = { ...walled, walls: [], grid, spawn: spots[0] };
+    let lined = start;
+    const lineUp = createTool('line-up', (next) => void (lined = next));
+    const drag = (from: Point, to: Point) =>
+    {
+        const at = (point: Point): ToolPointer => ({ ...press(point.x, point.y), scenario: lined, touch: true });
+
+        lineUp?.down(at(from));
+        lineUp?.move(at(to), true);
+        lineUp?.up?.(at(to));
+    };
+
+    const tokens = spots.map((spot) => ({ ...spot, size: 'medium' as const }));
+    /** Every token as far from the pin as it was, in cells. */
+    const keeps = (next: Grid, corner: Point, pin: Point) =>
+        regridSpots({ ...start, grid: next }, tokens, grid).every((spot, index) =>
+            distance(spot, { x: pin.x + ((spots[index].x - corner.x) * next.size) / grid.size, y: pin.y + ((spots[index].y - corner.y) * next.size) / grid.size }) < 1e-6);
+    const corner = nearestCorner(grid, { x: 560, y: 420 });
+    const pin = { x: corner.x - 9, y: corner.y - 12 };
+
+    drag(corner, pin);
+    assert.ok(keeps(lined.grid, corner, pin));
+
+    const other = nearestCorner(lined.grid, { x: pin.x + 210, y: pin.y });
+
+    drag(other, { x: pin.x + (other.x - pin.x) * 1.4, y: pin.y + (other.y - pin.y) * 1.4 });
+    assert.ok(Math.abs(lined.grid.size - 98) < 0.01 && keeps(lined.grid, corner, pin));
+    assert.ok(distance(lined.spawn, regridSpots({ ...start, grid: lined.grid }, tokens, grid)[0]) < 1e-6);
+
+    // Its look leaves the lines alone, and a size typed grows it from the offset shown, as ever.
+    assert.ok(sameCells(changeGrid(lined.grid, { opacity: 0.4 }, 0.5), lined.grid));
+    const shown = wrapOffset(lined.grid);
+    const typed = changeGrid(lined.grid, { size: 110 }, 0.5);
+    const [before] = regridSpots(lined, tokens, grid);
+
+    assert.ok(distance({ x: wrapOffset(typed).offsetX, y: wrapOffset(typed).offsetY }, { x: shown.offsetX, y: shown.offsetY }) < 1e-6);
+    assert.ok(distance(carried(lined.grid, typed, before), carried(shown, { ...shown, size: 110 }, before)) < 1e-6);
 }

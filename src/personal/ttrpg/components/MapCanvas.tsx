@@ -37,6 +37,9 @@ interface MapCanvasProps extends Omit<MapViewOptions, 'onCamera' | 'onDrawn' | '
     wallSnap?: number;
     /** How the mist tool's next area looks. */
     mist?: MistLook | null;
+    /** What a finger has buttons for: placing off the grid and straight lines, see setHeld in map/view.ts. */
+    free?: boolean;
+    straight?: boolean;
     /** Bump to forget everything seen before. */
     fogEpoch: number;
     /** The drawn path waiting for Move or Cancel. */
@@ -131,6 +134,8 @@ export function MapCanvas({
     placing,
     wallSnap = 1,
     mist = null,
+    free = false,
+    straight = false,
     fogEpoch,
     pending,
     frozen,
@@ -169,6 +174,7 @@ export function MapCanvas({
 }: MapCanvasProps)
 {
     const canvas = useRef<HTMLCanvasElement>(null);
+    const loupe = useRef<HTMLCanvasElement>(null);
     const view = useRef<MapView | null>(null);
     const layer = useRef<HTMLDivElement>(null);
     const weatherCanvas = useRef<HTMLCanvasElement>(null);
@@ -217,6 +223,7 @@ export function MapCanvas({
             return;
 
         const created = createMapView(canvas.current, {
+            loupe: loupe.current,
             onTokenMove: (id, to) => latest().onTokenMove?.(id, to),
             onMonstersErase: (ids) => latest().onMonstersErase?.(ids),
             onScenarioChange: (next) => latest().onScenarioChange?.(next),
@@ -327,6 +334,11 @@ export function MapCanvas({
     {
         view.current?.setTool(tool, placing, wallSnap, mist);
     }, [tool, placing, wallSnap, mist]);
+
+    useEffect(() =>
+    {
+        view.current?.setHeld({ free, straight });
+    }, [free, straight]);
 
     useEffect(() =>
     {
@@ -524,6 +536,7 @@ export function MapCanvas({
                     }
                 }}
             />
+            <canvas ref={loupe} className="ttrpg-loupe" aria-hidden="true" />
             {/* Keyed on the map too, so each map's weather fades out and in with it, see useLeaving in
                 Shell.tsx. */}
             {hasWeather && <canvas key={`${scenario.id} ${weather}`} ref={weatherCanvas} className="ttrpg-weather" aria-hidden="true" />}

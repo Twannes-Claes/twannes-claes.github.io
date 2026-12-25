@@ -22,7 +22,8 @@ and ask whether to start it.
 6. **Take** the item off `TODO.md`. Put in `PLAN.md` only the rules and reasons it adds that the
    code does not show, in the part they belong to, and correct what it changed. Most items add a
    line or none. Comments point to a part by its heading, so search for it before renaming one.
-7. **Report** in at most 5 lines: what is new, what was not checked, and the commit message.
+7. **Report** in at most 3 lines: what is new, what was not checked, and the commit message. See
+   "End with one short message" in the repo's `CLAUDE.md`.
 
 One item per session, or a few small ones that touch the same files. Long sessions cost the most, as
 every step reads the whole conversation again.

@@ -30,9 +30,9 @@ import { DrawPicker } from './DrawPicker';
 import { Drawer } from './Drawer';
 import { Dropdown } from './Dropdown';
 import { HitButton } from './HitSheet';
-import { RulerPicker } from './RulerPicker';
+import { RulerPicker, SnapSwitch } from './RulerPicker';
 import { SettingRow } from './SettingGroup';
-import { useTouchScreen } from './useKeys';
+import { usePhone, useTouchScreen } from './useKeys';
 
 /** What a press on the map does in play mode, besides drawing paths and dragging monsters. */
 export type PlayTool = 'open-doors' | 'measure' | 'line' | 'area' | 'cone' | 'reveal' | 'reveal-circle' | 'hide' | 'hide-circle' | 'draw' | 'rub-out';
@@ -53,6 +53,9 @@ interface PlayDockProps
     /** How the next line looks, and the GM's colour it starts in, see DrawPicker.tsx. */
     pen: Pen;
     onPen: (pen: Pen) => void;
+    /** Whether areas and Reveal keep to the grid, for a finger, which has no Alt. */
+    snap: boolean;
+    onSnap: (snap: boolean) => void;
     frozen: boolean;
     onFreeze: () => void;
     /** The maps of the session, to switch between. Players follow. */
@@ -113,6 +116,8 @@ export function PlayDock({
     onTool,
     pen,
     onPen,
+    snap,
+    onSnap,
     frozen,
     onFreeze,
     scenarios,
@@ -146,9 +151,58 @@ export function PlayDock({
 {
     const [drawer, setDrawer] = useState<'table' | null>(null);
     const touch = useTouchScreen();
+    const phone = usePhone();
     const hiding = tool === 'hide' || tool === 'hide-circle';
     const circle = tool === 'reveal-circle' || tool === 'hide-circle';
     const revealing = hiding || circle || tool === 'reveal';
+
+    // Reveal's choices, in its pop-out or on a phone in a strip as low as the ruler's.
+    const modes = (
+        <>
+            <button
+                type="button"
+                className="ttrpg-segment"
+                aria-pressed={!hiding}
+                title="Show to players"
+                onClick={() => onTool(fogTool(false, circle))}
+            >
+                <FontAwesomeIcon icon={faEye} />
+                Uncover
+            </button>
+            <button
+                type="button"
+                className="ttrpg-segment ttrpg-segment--danger"
+                aria-pressed={hiding}
+                title="Hide again"
+                onClick={() => onTool(fogTool(true, circle))}
+            >
+                <FontAwesomeIcon icon={faEyeSlash} />
+                Hide
+            </button>
+        </>
+    );
+    const shapes = (
+        <>
+            <button
+                type="button"
+                className="ttrpg-segment"
+                aria-pressed={!circle}
+                onClick={() => onTool(fogTool(hiding, false))}
+            >
+                <FontAwesomeIcon icon={faDrawPolygon} />
+                Polygon
+            </button>
+            <button
+                type="button"
+                className="ttrpg-segment"
+                aria-pressed={circle}
+                onClick={() => onTool(fogTool(hiding, true))}
+            >
+                <FontAwesomeIcon icon={faCircle} />
+                Circle
+            </button>
+        </>
+    );
 
     const openDrawer = (name: 'table', open: boolean) =>
     {
@@ -173,6 +227,8 @@ export function PlayDock({
                 <RulerPicker
                     tool={tool}
                     onMeasure={(next) => onTool(next ?? 'open-doors')}
+                    snap={snap}
+                    onSnap={onSnap}
                 />
                 <DrawPicker
                     tool={tool}
@@ -193,54 +249,28 @@ export function PlayDock({
                         <FontAwesomeIcon icon={faObjectGroup} />
                         Reveal
                     </button>
-                    {revealing && (
+                    {revealing && phone && (
+                        <span className="ttrpg-panel ttrpg-pop__menu" role="group" aria-label="Reveal">
+                            <span className="ttrpg-strip ttrpg-strip--pairs">
+                                {modes}
+                                {shapes}
+                                <SnapSwitch snap={snap} onSnap={onSnap} />
+                            </span>
+                        </span>
+                    )}
+                    {revealing && !phone && (
                         <span className="ttrpg-panel ttrpg-pop__menu ttrpg-pop__panel" role="group" aria-label="Reveal">
                             <span className="ttrpg-subhead">Reveal</span>
                             <span className="ttrpg-settings__choices">
-                                <button
-                                    type="button"
-                                    className="ttrpg-segment"
-                                    aria-pressed={!hiding}
-                                    title="Show to players"
-                                    onClick={() => onTool(fogTool(false, circle))}
-                                >
-                                    <FontAwesomeIcon icon={faEye} />
-                                    Uncover
-                                </button>
-                                <button
-                                    type="button"
-                                    className="ttrpg-segment ttrpg-segment--danger"
-                                    aria-pressed={hiding}
-                                    title="Hide again"
-                                    onClick={() => onTool(fogTool(true, circle))}
-                                >
-                                    <FontAwesomeIcon icon={faEyeSlash} />
-                                    Hide
-                                </button>
+                                {modes}
                             </span>
                             <span className="ttrpg-group__card">
                                 <SettingRow label="Shape" icon={faShapes} stacked>
                                     <span className="ttrpg-settings__choices">
-                                        <button
-                                            type="button"
-                                            className="ttrpg-segment"
-                                            aria-pressed={!circle}
-                                            onClick={() => onTool(fogTool(hiding, false))}
-                                        >
-                                            <FontAwesomeIcon icon={faDrawPolygon} />
-                                            Polygon
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="ttrpg-segment"
-                                            aria-pressed={circle}
-                                            onClick={() => onTool(fogTool(hiding, true))}
-                                        >
-                                            <FontAwesomeIcon icon={faCircle} />
-                                            Circle
-                                        </button>
+                                        {shapes}
                                     </span>
                                 </SettingRow>
+                                <SnapSwitch snap={snap} onSnap={onSnap} />
                             </span>
                             <span key={`${circle}`} className="ttrpg-pop__hint">{circle ? 'Drag from the middle out' : touch ? 'Tap each corner, then Done' : 'Click corners, then the first again'}</span>
                         </span>

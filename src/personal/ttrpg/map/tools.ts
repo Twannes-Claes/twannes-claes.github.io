@@ -9,6 +9,7 @@ import { lineFeet, pathFeet, withRise } from './path.ts';
 import { fromLocal, newProp, propAt, propCorners, propHandles, snapCenter, snapSize } from './props.ts';
 import { drawPill, drawRoute, paintArea, tokenRadius } from './render.ts';
 import { anchorAt, cellsAcross, footprint } from './size.ts';
+import { regridSpawn } from './spawn.ts';
 import { insidePolygon, sightSegments, visibilityPolygon } from './visibility.ts';
 
 import { pictureSrc } from '../services/config.ts';
@@ -30,6 +31,7 @@ export type ToolId =
     | 'doors'
     | 'spawn'
     | 'align'
+    | 'line-up'
     | 'props'
     | 'monsters'
     | 'open-doors'
@@ -143,6 +145,14 @@ export interface MapTool
     cancel?: () => boolean;
     /** Works by clicks alone, so a finger that drags pans the map instead. */
     readonly taps?: boolean;
+    /** A finger dragging it needs to see what it covers, so the magnifier shows, see map/view.ts. */
+    readonly precise?: boolean;
+    /** The exact point the magnifier marks. Without one, or null, it is the finger's own spot. */
+    spot?: (scenario: Scenario, zoom: number) => Point | null;
+    /** A finger held still and then aimed lets go here: a circle's middle, whose edge comes next. */
+    pin?: (pointer: ToolPointer) => void;
+    /** A finger that showed where it would land is gone, so its preview goes too. */
+    leave?: () => void;
     /** How many corners a wall chain or a shape half drawn has, 0 for none, see ShapeBar.tsx. */
     busy?: () => number;
     /** The ruler or area being dragged, whose tokens map/view.ts rings. */
@@ -394,6 +404,11 @@ function wallTool(change: Change, snap: number): MapTool
         {
             hover = cornerPoint(pointer, snap);
         },
+        spot: () => hover,
+        leave: () =>
+        {
+            hover = null;
+        },
         busy: () => (last ? 1 : 0),
         key: (key, scenario) =>
         {
@@ -484,84 +499,159 @@ function ringWalls(center: Point, radius: number, cell: number): Wall[]
     });
 }
 
+interface Circle
+{
+    center: Point;
+    radius: number;
+}
+
+interface CircleShape
+{
+    centerAt: (pointer: ToolPointer) => Point;
+    radiusAt: (pointer: ToolPointer, center: Point) => number;
+    done: (circle: Circle, pointer: ToolPointer) => void;
+    draw: (ctx: CanvasRenderingContext2D, circle: Circle, zoom: number, scenario: Scenario) => void;
+    /** Its middle snaps, so a mouse sees where it would land. */
+    snaps?: boolean;
+}
+
+/**
+ * A circle dragged from its middle out to its edge. A finger that is held still first aims the
+ * middle, off the grid, and pins it on letting go. The next drag sets the edge.
+ */
+function circleTool({ centerAt, radiusAt, done, draw, snaps = false }: CircleShape): MapTool
+{
+    let drag: Circle | null = null;
+    let pinned: Point | null = null;
+    let hover: Point | null = null;
+    /** Where the pointer drags, for the edge under it. */
+    let at: Point | null = null;
+
+    const drop = () =>
+    {
+        const had = drag !== null || pinned !== null;
+
+        drag = null;
+        pinned = null;
+
+        return had;
+    };
+
+    const reached = (pointer: ToolPointer, center: Point): Circle =>
+        ({ center, radius: radiusAt(pinned ? { ...pointer, free: true } : pointer, center) });
+
+    return {
+        cursor: 'crosshair',
+        precise: true,
+        down: (pointer) =>
+        {
+            drag = reached(pointer, pinned ?? centerAt(pointer));
+
+            return true;
+        },
+        move: (pointer, pressed) =>
+        {
+            hover = snaps || pointer.touch ? centerAt(pointer) : null;
+            at = pointer.world;
+
+            if (pressed && drag)
+                drag = reached(pointer, drag.center);
+
+        },
+        up: (pointer) =>
+        {
+            if (drag)
+                done(drag, pointer);
+
+            drop();
+        },
+        pin: (pointer) =>
+        {
+            pinned = centerAt(pointer);
+        },
+        spot: () =>
+        {
+            if (!drag || !at)
+                return hover;
+
+            const { center, radius } = drag;
+            const far = distance(center, at);
+
+            return far > 0 ? { x: center.x + ((at.x - center.x) * radius) / far, y: center.y + ((at.y - center.y) * radius) / far } : center;
+        },
+        leave: () =>
+        {
+            hover = null;
+        },
+        // Two while its middle waits for an edge, see ShapeBar.tsx.
+        busy: () => (drag ? 1 : pinned ? 2 : 0),
+        key: (key) => ['Escape', 'Cancel'].includes(key) && pinned !== null && drop(),
+        cancel: () =>
+        {
+            // A second finger that drops the edge leaves the middle where it was pinned.
+            if (!drag)
+                return drop();
+
+            drag = null;
+
+            return true;
+        },
+        draw: (ctx, zoom, scenario) =>
+        {
+            if (drag)
+                draw(ctx, drag, zoom, scenario);
+            else if (hover)
+                dot(ctx, hover, 4 / zoom, ink);
+
+            if (pinned && !drag)
+                dot(ctx, pinned, 5 / zoom, highlight);
+
+        },
+    };
+}
+
 /**
  * Round walls, for trees and pillars: press on the middle and drag out to the edge. The edge
  * snaps to steps of half a cell side divided by the snap, so a one cell tree is one drag.
  */
 function ringTool(change: Change, snap: number): MapTool
 {
-    let drag: { center: Point; radius: number } | null = null;
-    let hover: Point | null = null;
-
-    const radiusAt = ({ world, free, scenario }: ToolPointer, center: Point) =>
-    {
-        const raw = distance(center, world);
-
-        if (free || snap === 0 || scenario.grid.type === 'none')
-            return raw;
-
-        const step = scenario.grid.size / (2 * snap);
-
-        return Math.max(step, Math.round(raw / step) * step);
-    };
-
-    return {
-        cursor: 'crosshair',
-        down: (pointer) =>
+    return circleTool({
+        snaps: true,
+        centerAt: (pointer) => ringCenter(pointer, snap),
+        radiusAt: ({ world, free, scenario }, center) =>
         {
-            const center = ringCenter(pointer, snap);
+            const raw = distance(center, world);
 
-            drag = { center, radius: radiusAt(pointer, center) };
+            if (free || snap === 0 || scenario.grid.type === 'none')
+                return raw;
 
-            return true;
+            const step = scenario.grid.size / (2 * snap);
+
+            return Math.max(step, Math.round(raw / step) * step);
         },
-        move: (pointer, pressed) =>
-        {
-            hover = ringCenter(pointer, snap);
-
-            if (pressed && drag)
-                drag.radius = radiusAt(pointer, drag.center);
-
-        },
-        busy: () => (drag ? 1 : 0),
-        up: ({ scenario, zoom }) =>
+        done: ({ center, radius }, { scenario, zoom }) =>
         {
             // A ring too small to see on screen was a slip, not a tree.
-            if (drag && drag.radius * zoom >= 4)
-            {
-                const walls = ringWalls(drag.center, drag.radius, scenario.grid.size);
+            if (radius * zoom < 4)
+                return;
 
-                change({ ...scenario, walls: [...scenario.walls, ...walls] });
-            }
+            const walls = ringWalls(center, radius, scenario.grid.size);
 
-            drag = null;
+            change({ ...scenario, walls: [...scenario.walls, ...walls] });
         },
-        cancel: () =>
+        draw: (ctx, { center, radius }, zoom) =>
         {
-            const had = drag !== null;
-
-            drag = null;
-
-            return had;
+            ctx.beginPath();
+            ctx.arc(center.x, center.y, radius, 0, Math.PI * 2);
+            ctx.setLineDash([8 / zoom, 6 / zoom]);
+            ctx.strokeStyle = highlight;
+            ctx.lineWidth = 3 / zoom;
+            ctx.stroke();
+            ctx.setLineDash([]);
+            dot(ctx, center, 5 / zoom, highlight);
         },
-        draw: (ctx, zoom) =>
-        {
-            if (drag)
-            {
-                ctx.beginPath();
-                ctx.arc(drag.center.x, drag.center.y, drag.radius, 0, Math.PI * 2);
-                ctx.setLineDash([8 / zoom, 6 / zoom]);
-                ctx.strokeStyle = highlight;
-                ctx.lineWidth = 3 / zoom;
-                ctx.stroke();
-                ctx.setLineDash([]);
-                dot(ctx, drag.center, 5 / zoom, highlight);
-            }
-            else if (hover)
-                dot(ctx, hover, 4 / zoom, ink);
-
-        },
-    };
+    });
 }
 
 /** The walls a wall goes with: its whole ring, or only itself. */
@@ -628,6 +718,10 @@ function wallClickTool(
             hover = under(pointer);
             at = pointer.world;
         },
+        leave: () =>
+        {
+            hover = undefined;
+        },
         draw: (ctx, zoom) =>
         {
             if (!hover || !at)
@@ -672,6 +766,11 @@ function spawnTool(change: Change): MapTool
         move: (pointer) =>
         {
             hover = cellPoint(pointer);
+        },
+        spot: () => hover,
+        leave: () =>
+        {
+            hover = null;
         },
         draw: (ctx, zoom) =>
         {
@@ -747,10 +846,11 @@ export function drawMark(ctx: CanvasRenderingContext2D, mark: Mark, zoom: number
 
     if (mark.kind === 'ruler')
     {
-        const { points, feet } = measure(scenario, mark.from, mark.to);
+        const grid: Grid = mark.free ? { ...scenario.grid, type: 'none' } : scenario.grid;
+        const { points, feet } = measure({ ...scenario, grid }, mark.from, mark.to);
 
         drawRoute(ctx, points, zoom, colour);
-        label(`${withRise(scenario.grid, feet, mark.rise ?? 0)} ft`, mark.to);
+        label(`${withRise(grid, feet, mark.rise ?? 0)} ft`, mark.to);
 
         return;
     }
@@ -891,7 +991,7 @@ function markTool(share: ShareMark, ring: () => string, start: (pointer: ToolPoi
 
 /**
  * The ruler: drag from one spot to another to see how far it is, through the air from or to a
- * token off the ground.
+ * token off the ground. Alt measures straight rather than in cells.
  */
 function measureTool(share: ShareMark, ring: () => string): MapTool
 {
@@ -907,7 +1007,7 @@ function measureTool(share: ShareMark, ring: () => string): MapTool
 
             return { kind: 'ruler', from: world, to: world };
         },
-        (mark, { world, elevation = 0 }) => ({ ...mark, to: world, rise: Math.abs(elevation - base) || undefined }),
+        (mark, { world, free, elevation = 0 }) => ({ ...mark, to: world, rise: Math.abs(elevation - base) || undefined, free: free || undefined }),
     );
 }
 
@@ -1213,6 +1313,11 @@ function revealTool(reveal: Reveal, hide: boolean, snap: number): MapTool
                 hover = corners[0];
 
         },
+        spot: () => hover,
+        leave: () =>
+        {
+            hover = null;
+        },
         busy: () => corners.length,
         key: (key, scenario) =>
         {
@@ -1264,73 +1369,39 @@ function revealTool(reveal: Reveal, hide: boolean, snap: number): MapTool
  */
 function revealCircleTool(reveal: Reveal, hide: boolean): MapTool
 {
-    let drag: { center: Point; radius: number } | null = null;
-
-    const radiusAt = ({ world, free, scenario }: ToolPointer, center: Point) =>
-    {
-        const { grid } = scenario;
-        const raw = distance(center, world);
-
-        return free || grid.type === 'none' ? raw : Math.max(1, Math.round(raw / grid.size)) * grid.size;
-    };
-
-    return {
-        cursor: 'crosshair',
-        down: (pointer) =>
+    return circleTool({
+        centerAt: ({ world }) => world,
+        radiusAt: ({ world, free, scenario }, center) =>
         {
-            drag = { center: pointer.world, radius: radiusAt(pointer, pointer.world) };
+            const { grid } = scenario;
+            const raw = distance(center, world);
 
-            return true;
+            return free || grid.type === 'none' ? raw : Math.max(1, Math.round(raw / grid.size)) * grid.size;
         },
-        move: (pointer, pressed) =>
+        done: ({ center, radius }, { scenario }) =>
         {
-            if (pressed && drag)
-                drag.radius = radiusAt(pointer, drag.center);
+            const points = circlePoints(center, radius, 64);
+            const edge = points.map((a, index) => ({ a, b: points[(index + 1) % points.length] }));
 
-        },
-        busy: () => (drag ? 1 : 0),
-        up: ({ scenario }) =>
-        {
-            if (drag)
+            // A ray can slip out between two of the edge's segments and run on to a far wall,
+            // a spike out of the circle, so every point is held inside it.
+            const inside = (point: Point) =>
             {
-                const { center, radius } = drag;
-                const points = circlePoints(center, radius, 64);
-                const edge = points.map((a, index) => ({ a, b: points[(index + 1) % points.length] }));
+                const far = distance(center, point);
 
-                // A ray can slip out between two of the edge's segments and run on to a far wall,
-                // a spike out of the circle, so every point is held inside it.
-                const inside = (point: Point) =>
-                {
-                    const far = distance(center, point);
+                return far <= radius ? point : { x: center.x + ((point.x - center.x) * radius) / far, y: center.y + ((point.y - center.y) * radius) / far };
+            };
 
-                    return far <= radius ? point : { x: center.x + ((point.x - center.x) * radius) / far, y: center.y + ((point.y - center.y) * radius) / far };
-                };
-
-                // Hiding forgets the whole circle, walls or not.
-                reveal(hide ? points : visibilityPolygon(center, [...sightSegments(scenario), ...edge]).map(inside), hide, scenario);
-            }
-
-            drag = null;
+            // Hiding forgets the whole circle, walls or not.
+            reveal(hide ? points : visibilityPolygon(center, [...sightSegments(scenario), ...edge]).map(inside), hide, scenario);
         },
-        cancel: () =>
+        draw: (ctx, { center, radius }, zoom, { grid }) =>
         {
-            const had = drag !== null;
-
-            drag = null;
-
-            return had;
-        },
-        draw: (ctx, zoom, { grid }) =>
-        {
-            if (!drag)
-                return;
-
-            const feet = Math.round((drag.radius / grid.size) * grid.feetPerCell);
-
-            ctx.beginPath();
-            ctx.arc(drag.center.x, drag.center.y, drag.radius, 0, Math.PI * 2);
+            const feet = Math.round((radius / grid.size) * grid.feetPerCell);
             const colour = hide ? danger : highlight;
 
+            ctx.beginPath();
+            ctx.arc(center.x, center.y, radius, 0, Math.PI * 2);
             ctx.fillStyle = faded(colour, 0.14);
             ctx.fill();
             ctx.setLineDash([6 / zoom, 4 / zoom]);
@@ -1338,11 +1409,103 @@ function revealCircleTool(reveal: Reveal, hide: boolean): MapTool
             ctx.lineWidth = 2 / zoom;
             ctx.stroke();
             ctx.setLineDash([]);
-            drawPill(ctx, `${feet} ft`, drag.center, zoom, faded(ground, 0.9));
+            drawPill(ctx, `${feet} ft`, center, zoom, faded(ground, 0.9));
+        },
+    });
+}
+
+/** The smallest cell a finger drags the grid to, in world pixels. */
+const smallestCell = 5;
+
+/**
+ * Lines the grid up with the picture by finger: the first drag brings the nearest grid corner to
+ * the finger and pins it, a drag on any other corner then sizes the grid from there. A tap pins
+ * the corner under it as it is.
+ */
+function lineUpTool(change: Change): MapTool
+{
+    let pinned: Point | null = null;
+    /** The corner being dragged, the pin it sizes from, if any, and the scenario before. */
+    let drag: { corner: Point; from: Point | null; before: Scenario } | null = null;
+    /** Where the dragged corner is now. */
+    let at: Point | null = null;
+
+    return {
+        cursor: 'crosshair',
+        precise: true,
+        down: ({ world, scenario }) =>
+        {
+            const { grid } = scenario;
+            const corner = nearestCorner(grid, world);
+            // Undo or the panel may have moved the grid since.
+            const pin = pinned && nearestCorner(grid, pinned);
+
+            drag = { corner, from: pin && distance(pin, corner) > grid.size / 2 ? pin : null, before: scenario };
+            pinned = drag.from ?? corner;
+            at = corner;
+
+            return true;
+        },
+        move: ({ world }, pressed) =>
+        {
+            if (!pressed || !drag)
+                return;
+
+            const { corner, from, before } = drag;
+            const { grid } = before;
+            let next = { ...grid, offsetX: grid.offsetX + world.x - corner.x, offsetY: grid.offsetY + world.y - corner.y };
+
+            if (from)
+            {
+                const side = { x: corner.x - from.x, y: corner.y - from.y };
+                const along = ((world.x - from.x) * side.x + (world.y - from.y) * side.y) / (side.x ** 2 + side.y ** 2);
+                const size = Math.max(smallestCell, Math.round(grid.size * along * 100) / 100);
+                const scale = size / grid.size;
+
+                next = { ...grid, size, offsetX: from.x - (from.x - grid.offsetX) * scale, offsetY: from.y - (from.y - grid.offsetY) * scale };
+                at = { x: from.x + side.x * scale, y: from.y + side.y * scale };
+            }
+            else
+            {
+                at = world;
+                pinned = world;
+            }
+
+            // The offset is not wrapped, so the tokens keep their cells, see changeGrid.
+            const lined = { ...before, grid: next };
+
+            change({ ...lined, spawn: regridSpawn(lined, before.spawn, grid) }, false);
+        },
+        up: ({ scenario }) =>
+        {
+            if (drag && scenario !== drag.before)
+                change(scenario);
+
+            drag = null;
+        },
+        spot: () => at,
+        busy: () => (pinned ? 1 : 0),
+        cancel: () =>
+        {
+            if (!drag)
+                return false;
+
+            change(drag.before, false);
+            drag = null;
+
+            return true;
+        },
+        draw: (ctx, zoom, { grid }) =>
+        {
+            if (pinned)
+                dot(ctx, nearestCorner(grid, pinned), 6 / zoom, highlight);
+
+            if (drag?.from && at)
+                dot(ctx, at, 5 / zoom, ink);
+
         },
     };
 }
-
 
 /** Whether a wall lies in a box or crosses into it. */
 export function wallInBox(wall: Wall, { left, top, right, bottom }: Area): boolean
@@ -1601,6 +1764,20 @@ function eraseTool(change: Change, eraseMonsters: EraseMonsters): MapTool
 
 /** How close a press has to be to a handle to grab it, in screen pixels. */
 const handleReach = 12;
+/** The same for a finger. */
+const fingerReach = 24;
+
+/** The handle a press grabs, if any. A finger on a small prop, nearer its middle, means the prop itself. */
+function handleAt(prop: Prop, { world, zoom, touch }: ToolPointer): 'turn' | 'scale' | null
+{
+    const handles = propHandles(prop, zoom);
+    const near = Math.min((touch ? fingerReach : handleReach) / zoom, touch ? distance(world, prop) : Infinity);
+
+    if (distance(world, handles.turn) <= near)
+        return 'turn';
+
+    return distance(world, handles.scale) <= near ? 'scale' : null;
+}
 
 /** Takes a prop away, for the Delete key. */
 function withoutProp(scenario: Scenario, id: string): Scenario
@@ -1642,6 +1819,23 @@ function propTool(change: Change, placing: PropPicture | null): MapTool
 
     return {
         taps: placing !== null,
+        precise: true,
+        spot: (scenario, zoom) =>
+        {
+            if (placing)
+                return at && newProp(placing, scenario.grid, at.world, at.free);
+
+            const prop = scenario.props.find((candidate) => candidate.id === drag?.id);
+
+            if (!prop || !drag)
+                return null;
+
+            return drag.kind === 'move' ? { x: prop.x + drag.offset.x, y: prop.y + drag.offset.y } : propHandles(prop, zoom)[drag.kind];
+        },
+        leave: () =>
+        {
+            at = null;
+        },
         get cursor()
         {
             if (placing)
@@ -1653,21 +1847,18 @@ function propTool(change: Change, placing: PropPicture | null): MapTool
             if (!at)
                 return '';
 
-            const { scenario, world, zoom } = at;
+            const { scenario, world } = at;
             const current = scenario.props.find((prop) => prop.id === selected);
-            const handles = current && propHandles(current, zoom);
+            const handle = current && handleAt(current, at);
 
-            if (handles && distance(world, handles.turn) * zoom <= handleReach)
-                return 'var(--ttrpg-grab)';
-
-            if (handles && distance(world, handles.scale) * zoom <= handleReach)
-                return 'nwse-resize';
+            if (handle)
+                return handle === 'turn' ? 'var(--ttrpg-grab)' : 'nwse-resize';
 
             return propAt(scenario.props, world) ? 'move' : '';
         },
         down: (pointer) =>
         {
-            const { scenario, world, zoom } = pointer;
+            const { scenario, world } = pointer;
 
             if (placing)
             {
@@ -1681,25 +1872,14 @@ function propTool(change: Change, placing: PropPicture | null): MapTool
 
             const current = scenario.props.find((prop) => prop.id === selected);
 
-            if (current)
+            const handle = current && handleAt(current, pointer);
+
+            if (handle)
             {
-                const handles = propHandles(current, zoom);
+                drag = handle === 'turn' ? { kind: 'turn', id: current.id } : { kind: 'scale', id: current.id, start: current, reach: distance(current, world) };
+                before = scenario;
 
-                if (distance(world, handles.turn) * zoom <= handleReach)
-                {
-                    drag = { kind: 'turn', id: current.id };
-                    before = scenario;
-
-                    return true;
-                }
-
-                if (distance(world, handles.scale) * zoom <= handleReach)
-                {
-                    drag = { kind: 'scale', id: current.id, start: current, reach: distance(current, world) };
-                    before = scenario;
-
-                    return true;
-                }
+                return true;
             }
 
             const hit = propAt(scenario.props, world);
@@ -1847,6 +2027,10 @@ function movablePropTool(doors: MapTool, change: Change): MapTool
         onToken ? undefined : propAt(scenario.props.filter((prop) => prop.movable), world);
 
     return {
+        get precise()
+        {
+            return drag !== null;
+        },
         get cursor()
         {
             return drag ? 'var(--ttrpg-grabbing)' : doors.cursor || (hover ? 'var(--ttrpg-grab)' : '');
@@ -1935,6 +2119,8 @@ export function createTool(
             return ringTool(change, snap);
         case 'erase':
             return eraseTool(change, eraseMonsters);
+        case 'line-up':
+            return lineUpTool(change);
         case 'doors':
             // A ring is no door.
             return wallClickTool(

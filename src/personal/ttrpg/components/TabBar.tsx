@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import type { Pen } from '../types';
 
 import { PenStrip, type Sketch } from './DrawPicker';
-import { MeasureChoices, type Measure } from './RulerPicker';
+import { MeasureChoices, SnapSwitch, type Measure } from './RulerPicker';
 import { useKeydown, usePressOutside } from './useKeys';
 
 /** What a player's screen shows over the map: nothing but the map's tool, or one panel. */
@@ -42,6 +42,9 @@ interface TabBarProps
     colour: string;
     onHit: () => void;
     hitDisabled?: boolean;
+    /** Whether areas keep to the grid, for a finger, which has no Alt. */
+    snap: boolean;
+    onSnap: (snap: boolean) => void;
 }
 
 /**
@@ -50,7 +53,7 @@ interface TabBarProps
  * again goes back to the map. Pressing Map there offers the map's tools, and the one picked shows
  * its own choices in their place. Map always says Map, as pressing it brings the tools back.
  */
-export function TabBar({ tab, onTab, chatUnread, me = false, hidden = false, tool, onTool, pen, onPen, colour, onHit, hitDisabled = false }: TabBarProps)
+export function TabBar({ tab, onTab, chatUnread, me = false, hidden = false, tool, onTool, pen, onPen, colour, onHit, hitDisabled = false, snap, onSnap }: TabBarProps)
 {
     const [picking, setPicking] = useState(false);
     const picker = useRef<HTMLDivElement>(null);
@@ -58,7 +61,7 @@ export function TabBar({ tab, onTab, chatUnread, me = false, hidden = false, too
     const draw = tool === 'draw' || tool === 'rub-out';
     const current = tools[ruler ? 1 : draw ? 2 : 0];
     const open = picking && tab === 'map';
-    const above = `ttrpg-panel ttrpg-tabbar__tools${hidden ? ' ttrpg-hidden' : ''}`;
+    const above = `ttrpg-panel ttrpg-strip ttrpg-tabbar__tools${hidden ? ' ttrpg-hidden' : ''}`;
 
     usePressOutside(picker, () => setPicking(false), open);
     useKeydown((event) =>
@@ -109,6 +112,7 @@ export function TabBar({ tab, onTab, chatUnread, me = false, hidden = false, too
             {tab === 'map' && !picking && ruler && (
                 <div key="ruler" className={above} role="group" aria-label="Ruler">
                     <MeasureChoices tool={tool} onMeasure={onTool} />
+                    <SnapSwitch snap={snap} onSnap={onSnap} />
                 </div>
             )}
             {tab === 'map' && !picking && draw && (

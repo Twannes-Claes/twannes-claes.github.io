@@ -234,6 +234,8 @@ export interface Mark
     to: Point;
     /** A ruler between tokens at different heights: the feet between them, see withRise. */
     rise?: number;
+    /** A ruler off the grid: the straight distance, not counted in cells. */
+    free?: boolean;
 }
 
 /** What a spell effect looks like, see map/spells.ts. */
@@ -465,7 +467,7 @@ export interface Live
     /** The last attack or heal, undefined while it loads, see SharedHit. */
     lastHit: SharedHit | null | undefined;
     /** Deals damage to tokens, half to those in halved, or heals them, see hit in convex/play.ts. */
-    hit: (tokenIds: string[], kind: HitKind, amount: number, halved: string[], attackerId?: string, spell?: Omit<Spell, 'at' | 'rise'>) => Promise<void>;
+    hit: (tokenIds: string[], kind: HitKind, amount: number, halved: string[], attackerId?: string, spell?: Omit<Spell, 'at' | 'rise' | 'free'>) => Promise<void>;
     /** The fight's hits, newest first, see LoggedHit. */
     hitLog: LoggedHit[];
     /** Takes back the newest hit, see undo in convex/hitLog.ts. */

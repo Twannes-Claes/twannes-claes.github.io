@@ -3,7 +3,6 @@ import { useEffect, useEffectEvent, useRef, useState, type DragEvent, type Point
 
 import type { ChatSend, DiceAsk, FogSettings, HitKind, Initiative, Live, MapPick, Mark, PictureBytes, Pen, Point, PropPicture, Scenario, SpellElement, Store, Token } from '../types';
 
-import { useMediaQuery } from '../../../shared/hooks/useMediaQuery';
 import { isConcealed } from '../content/conditions';
 import { maxPlayers } from '../content/limits';
 import { blankScenario } from '../content/scenarios';
@@ -58,7 +57,7 @@ import { useLocalTable } from './useLocalTable';
 import { useMoment } from './useMoment';
 import { useSaving } from './useSaving';
 import { ShapeBar } from './ShapeBar';
-import { useTouchScreen } from './useKeys';
+import { usePhone, useTouchScreen } from './useKeys';
 import { useTableMusic } from './useTableMusic';
 import { useTargets } from './useTargets';
 import { useTouchDrag } from './useTouchDrag';
@@ -149,8 +148,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const [addingMaps, setAddingMaps] = useState(false);
     const [tool, setTool] = useState<ToolId>('select');
     const [openSheet, setSheet] = useState<Sheet | null>(null);
-    // As in the phone's layout of Edit in styles/ttrpg.css.
-    const phone = useMediaQuery('(width < 640px), (height < 480px)');
+    const phone = usePhone();
     const touch = useTouchScreen();
     // The token being dragged or walked on the map, so the tray shows and lights up for a monster.
     const [carried, setCarried] = useState<string | null>(null);
@@ -158,8 +156,13 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const [lifted, setLifted] = useState(false);
     // The corners of a wall chain, a mist or a Reveal half drawn, see onDrawing in map/view.ts.
     const [corners, setCorners] = useState(0);
+    // The Grid tool lines up on the map itself, see lineUpTool in map/tools.ts.
+    const [lining, setLining] = useState(false);
+    // A finger's Alt in play and its Shift, see setHeld in map/view.ts.
+    const [playSnap, setPlaySnap] = useState(true);
+    const [straight, setStraight] = useState(false);
     // On a phone the panels make way for the map while something is dragged or drawn.
-    const clear = phone && (lifted || carried !== null || (corners > 0 && mode === 'edit'));
+    const clear = phone && (lifted || carried !== null || ((corners > 0 || lining) && mode === 'edit'));
     const sheet = phone && !clear ? sheetFor(openSheet, tool) : null;
     const [fogEpoch, setFogEpoch] = useState(0);
     const [placing, setPlacing] = useState<PropPicture | null>(null);
@@ -222,6 +225,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const pickTool = (next: ToolId) =>
     {
         setTool(next);
+        setLining(false);
         setSheet('tool');
         setPlacing(null);
         setMenu(null);
@@ -587,6 +591,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const switchMode = (next: Mode) =>
     {
         setMode(next);
+        setLining(false);
         setPending(null);
         picking.stop();
         setMenu(null);
@@ -730,9 +735,11 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     };
 
     // The walls and mist tools each draw in more than one way, picked in their panel.
-    const editTool: ToolId = tool === 'walls' ? wallTools[wallKind] : tool === 'mist' && mistCircle ? 'mist-circle' : tool;
+    const editTool: ToolId = tool === 'walls' ? wallTools[wallKind] : tool === 'mist' && mistCircle ? 'mist-circle' : lining ? 'line-up' : tool;
     const mapTool = playing ? playTool : editTool;
     const fingerDraws = (phone || touch) && corners > 0;
+    // A wall runs from grid point to grid point, so only these are kept straight.
+    const straightens = mapTool === 'mist' || mapTool === 'reveal' || mapTool === 'hide';
 
     // On a phone a press on the map clears the sheet off it. Select's stays, as its buttons act on what
     // is picked there, and so does the tray, as a monster is dragged from the map onto it. Walls' and
@@ -803,6 +810,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 placing={playing ? null : placing}
                 wallSnap={wallSnap}
                 mist={mistLook}
+                free={playing && playTool !== 'open-doors' && !playSnap}
+                straight={straight && straightens}
                 fogEpoch={fogEpoch}
                 pending={pending}
                 frozen={table.frozen}
@@ -979,7 +988,11 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         onUndo={history.undo}
                         onRedo={history.redo}
                         sheet={sheet}
-                        onSheet={setSheet}
+                        onSheet={(next) =>
+                        {
+                            setLining(false);
+                            setSheet(next);
+                        }}
                         tray={trayButton}
                     />
                     {tool === 'monsters' && (
@@ -1034,6 +1047,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     {tool === 'align' && (
                         <GridPanel
                             grid={active.grid}
+                            onLineUp={phone || touch ? () => setLining(true) : undefined}
                             onChange={(grid, merge) => changeScenario({ ...active, grid, spawn: regridSpawn({ ...active, grid }, active.spawn, active.grid) }, merge)}
                         />
                     )}
@@ -1075,6 +1089,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         onTool={pickPlayTool}
                         pen={pen}
                         onPen={setPen}
+                        snap={playSnap}
+                        onSnap={setPlaySnap}
                         frozen={table.frozen}
                         onFreeze={freeze}
                         scenarios={scenarios}
@@ -1112,7 +1128,19 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 )
             )}
 
-            {fingerDraws && ['walls', 'mist', 'reveal', 'hide'].includes(mapTool) && <ShapeBar ready={mapTool === 'walls' || corners > 2} />}
+            {fingerDraws && (mapTool === 'walls' || straightens) && (
+                <ShapeBar hint="Tap the next corner" ready={mapTool === 'walls' || corners > 2} straight={straightens ? straight : undefined} onStraight={setStraight} />
+            )}
+            {/* Its middle was held and pinned, see circleTool in map/tools.ts. */}
+            {fingerDraws && corners === 2 && (mapTool === 'rings' || mapTool === 'mist-circle') && <ShapeBar hint="Drag out to the edge" />}
+            {mapTool === 'line-up' && (
+                <ShapeBar
+                    hint={corners > 0 ? 'Drag another corner to size it' : 'Drag a grid corner into place'}
+                    ready
+                    onDone={() => setLining(false)}
+                    onCancel={null}
+                />
+            )}
 
             {/* The Player view has a phone's bar, without the Me tab, so it stays the map. */}
             {mode === 'players' && !pending && !targets && (
@@ -1125,6 +1153,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     onTool={(next) => pickPlayTool(next ?? 'open-doors')}
                     pen={pen}
                     onPen={setPen}
+                    snap={playSnap}
+                    onSnap={setPlaySnap}
                     colour={gmColor}
                     onHit={() => startTargets([])}
                 />
