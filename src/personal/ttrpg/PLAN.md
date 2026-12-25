@@ -43,6 +43,8 @@ Roll20's.
   then the live queries. They now start together, and `preloadSession` in `src/routes.tsx` fetches
   the Convex part beside the page. The dice and YouTube load only when used, and `vite.config.ts` drops the
   preloads the prerender adds for them.
+- What still hung was the connection, not the server, where `load` and `status` take under 0.1 s: a sign-in
+  refresh that failed never tried again, and a socket that never opened held for a minute, see `services/backend.ts`.
 
 ## Backend
 

@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom';
 
 import { currentNotice, dismiss, explain, fromConvex, notify, subscribe } from '../services/notify';
 
+import { Fold } from './Fold';
+
 /** A small turning ring, for anything that is on its way. */
 export function Spinner()
 {
@@ -19,6 +21,33 @@ export function Loading({ children }: { children: ReactNode })
             <Spinner />
             {children}
         </p>
+    );
+}
+
+/** Loading for a whole page, which after a while says that the connection is why. */
+export function Opening({ children }: { children: ReactNode })
+{
+    const [slow, setSlow] = useState(false);
+
+    useEffect(() =>
+    {
+        const timer = window.setTimeout(() => setSlow(true), 5000);
+
+        return () => window.clearTimeout(timer);
+    }, []);
+
+    return (
+        <>
+            <Loading>{children}</Loading>
+            <Fold open={slow}>
+                <p role="status">{slow && 'The connection is slow or gone. Still trying.'}</p>
+                <p>
+                    <button type="button" className="ttrpg-button" onClick={() => window.location.reload()}>
+                        Reload
+                    </button>
+                </p>
+            </Fold>
+        </>
     );
 }
 

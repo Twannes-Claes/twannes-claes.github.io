@@ -17,21 +17,6 @@ Android: signing in with Discord, and a join link, from the installed app.
 The installed app is only Tavrn: it opens on `/tavrn` and nothing in it leads to the portfolio, also not a wrong
 address or going back. A link to anywhere outside `/tavrn` opens in the browser.
 
-## Speed
-
-**134. Opening a session faster.** It can still hang very long now and then on "Opening the session", also after
-the first pass, which made the queries start together, see PLAN.md. That text stays until the sign-in, `load` and
-`status` are all back, see `components/SessionEditor.tsx`. Measured first, each of the three apart, on a cold and a
-warm open, from the list and from a link, on a laptop and a phone, so the slowest is what gets fixed. Seen in the
-code, not yet measured:
-
-- `load` in `convex/sessions.ts` sends every map with its walls and the whole prop library before anything shows.
-- Nothing is asked for until Convex has the sign-in confirmed, and a slow or dropped connection shows no message.
-- Smaller, as it comes after that text: the map picture is only asked for once the editor is there, and goes through
-  a redirect on Convex first, see `/picture/` in `convex/http.ts`.
-- Opened from the list, the editor's code is not fetched ahead: `preloadSession` in `src/routes.tsx` only sees an
-  address that already has the session in it.
-
 ## Walls
 
 **133. Windows, and a lock on doors.** A window is placed on a wall like a door, and opened and closed by the GM like one. It has three settings:

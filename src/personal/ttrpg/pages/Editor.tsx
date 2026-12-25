@@ -3,7 +3,7 @@ import '../styles/tavrn.css';
 
 import { Link, useSearchParams } from 'react-router-dom';
 
-import { Loading } from '../components/Feedback';
+import { Opening } from '../components/Feedback';
 import { MapEditor } from '../components/MapEditor';
 import { Shell } from '../components/Shell';
 import { useModule } from '../components/useModule';
@@ -58,7 +58,7 @@ export default function Editor()
     return (
         <Shell title="Editor">
             <main className="ttrpg-placeholder ttrpg-placeholder--still">
-                {waiting ? <Loading>Opening the session</Loading> : <p>No session picked.</p>}
+                {waiting ? <Opening>Opening the session</Opening> : <p>No session picked.</p>}
                 {!waiting && (
                     <p>
                         <Link to="/tavrn" className="ttrpg-link">

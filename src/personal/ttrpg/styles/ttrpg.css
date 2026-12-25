@@ -5325,9 +5325,11 @@ details[open]::details-content {
 
 /* A message in the middle of the screen, while a page loads or for a state with no map. */
 .ttrpg-placeholder {
+    --ttrpg-gap: 0.5rem;
+
     display: grid;
     place-content: center;
-    gap: 0.5rem;
+    gap: var(--ttrpg-gap);
     min-height: 100svh;
     padding: 16px;
     text-align: center;

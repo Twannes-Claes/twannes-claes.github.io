@@ -38,7 +38,7 @@ import { ChatPanel } from './ChatPanel';
 import { ConditionPicker } from './ConditionPicker';
 import { DicePanel } from './DicePanel';
 import { type Sketch } from './DrawPicker';
-import { Loading, Spinner, Toast, Toasts } from './Feedback';
+import { Loading, Opening, Spinner, Toast, Toasts } from './Feedback';
 import { FullscreenCorner } from './FullscreenCorner';
 import { LootList } from './LootList';
 import { MapCanvas } from './MapCanvas';
@@ -118,7 +118,7 @@ function Player({ sessionId, table }: PlayerViewProps)
     }
 
     if (status === undefined)
-        return <Note><Loading>Connecting</Loading></Note>;
+        return <Note><Opening>Connecting</Opening></Note>;
 
     if (status === null)
     {
@@ -482,7 +482,7 @@ function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, bloo
     }, [hitAt, hitKind]);
 
     if (scenario === undefined || tokens === undefined)
-        return <Note><Loading>Opening the map</Loading></Note>;
+        return <Note><Opening>Opening the map</Opening></Note>;
 
     if (tokens === null)
         return <Note>You are no longer at this table. Scan the QR code to join again.</Note>;

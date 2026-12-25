@@ -51,7 +51,8 @@ into the shared piece, not beside it.
 - **Messages:** `notify`, `fail` and `explain` in `services/notify.ts`, for every error, warning
   and confirmation.
 - **Toasts:** `ToastHost` and `Toasts` in `components/Feedback.tsx`.
-- **Waiting:** `Loading` and `Spinner` in `components/Feedback.tsx`.
+- **Waiting:** `Loading` and `Spinner` in `components/Feedback.tsx`, and `Opening` for a whole page that waits on
+  the connection.
 - **Panels:** `Popover` in `components/Popover.tsx`, and the single `panel` state in
   `components/MapEditor.tsx`, so one panel per spot is open. A tool's pop-out above the dock,
   like Draw or Reveal, is a `ttrpg-pop__panel` with a heading, small subheads and a

@@ -1,3 +1,4 @@
+import type { AuthTokenFetcher } from 'convex/browser';
 import { ConvexReactClient } from 'convex/react';
 import { ConvexError } from 'convex/values';
 
@@ -14,7 +15,37 @@ import { baseName, fingerprint, toWebp } from './images';
  * stays out of the portfolio bundle, the prerender and the demo.
  */
 
-export const client = new ConvexReactClient(convexUrl);
+/** Gives up on a connection that does not open, which Convex itself waits a minute for, so it tries a new one. */
+class ImpatientSocket extends WebSocket
+{
+    constructor(url: string | URL, protocols?: string | string[])
+    {
+        super(url, protocols);
+
+        const timer = setTimeout(() => this.close(), 10_000);
+        const settled = () => clearTimeout(timer);
+
+        this.addEventListener('open', settled);
+        this.addEventListener('close', settled);
+    }
+}
+
+/**
+ * Keeps trying to refresh the sign-in, which lasts an hour. @convex-dev/auth gives up after a few
+ * seconds without a connection, and Convex then never connects again until the page is reloaded.
+ */
+class PersistentClient extends ConvexReactClient
+{
+    override setAuth(fetchToken: AuthTokenFetcher, onChange?: (signedIn: boolean) => void, onRefresh?: (refreshing: boolean) => void)
+    {
+        const persist: AuthTokenFetcher = (args) =>
+            fetchToken(args).catch(() => new Promise((done) => setTimeout(done, 3000)).then(() => persist(args)));
+
+        super.setAuth(persist, onChange, onRefresh);
+    }
+}
+
+export const client = new PersistentClient(convexUrl, { webSocketConstructor: ImpatientSocket });
 
 /** The text of an error the server meant for people, see convex/, or a general one. */
 export function explain(reason: unknown, fallback: string): string

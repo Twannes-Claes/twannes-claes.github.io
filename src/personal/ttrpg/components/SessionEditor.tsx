@@ -16,7 +16,7 @@ import { checkSound } from '../services/sounds';
 
 import { AddMaps } from './AddMaps';
 import { Backend } from './Backend';
-import { Loading } from './Feedback';
+import { Opening } from './Feedback';
 import { MapEditor } from './MapEditor';
 import { ReportGroup } from './Report';
 
@@ -354,7 +354,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
     {
         return (
             <main className="ttrpg-placeholder ttrpg-placeholder--still">
-                <Loading>Opening the session</Loading>
+                <Opening>Opening the session</Opening>
             </main>
         );
     }
