@@ -83,10 +83,12 @@ export function CheckPanel({ check, players, onSend, onClose }: CheckPanelProps)
                             </div>
                         </div>
                     </div>
-                    <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={!text.trim() || asked.length === 0}>
-                        <FontAwesomeIcon icon={faPaperPlane} />
-                        {asked.length === 0 ? 'Pick who rolls' : asked.length === players.length ? 'Send to everyone' : `Send to ${asked.length}`}
-                    </button>
+                    <div className="ttrpg-pinned">
+                        <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={!text.trim() || asked.length === 0}>
+                            <FontAwesomeIcon icon={faPaperPlane} />
+                            {asked.length === 0 ? 'Pick who rolls' : asked.length === players.length ? 'Send to everyone' : `Send to ${asked.length}`}
+                        </button>
+                    </div>
                 </form>
             </Popover>
         );

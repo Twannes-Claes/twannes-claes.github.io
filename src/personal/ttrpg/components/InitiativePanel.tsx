@@ -268,10 +268,12 @@ export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll,
                             </SettingRow>
                         </div>
                     )}
-                    <button type="button" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" onClick={start}>
-                        <FontAwesomeIcon icon={faDiceD20} />
-                        Start initiative
-                    </button>
+                    <div className="ttrpg-pinned">
+                        <button type="button" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" onClick={start}>
+                            <FontAwesomeIcon icon={faDiceD20} />
+                            Start initiative
+                        </button>
+                    </div>
                 </div>
             </Popover>
         );
@@ -484,7 +486,7 @@ export function InitiativePanel({ fight, tokens, system, presets, rolls, onRoll,
                 </div>
             </div>
 
-            <div className="ttrpg-popover__body">
+            <div className="ttrpg-popover__body ttrpg-pinned">
                 <div className="ttrpg-popover__foot">
                     <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={() => change(null)}>
                         <FontAwesomeIcon icon={faStop} />

@@ -269,8 +269,6 @@ function TrayFold({ slim, count, children }: { slim: boolean; count: number; chi
 
 interface TrayButtonProps extends Pick<TrayProps, 'onPresetDrop' | 'carrying'>
 {
-    /** In the GM's dock rather than the bar of Edit. */
-    dock: boolean;
     /** How many monsters wait. */
     count: number;
     open: boolean;
@@ -280,7 +278,7 @@ interface TrayButtonProps extends Pick<TrayProps, 'onPresetDrop' | 'carrying'>
 }
 
 /** Opens the tray on a phone, from the bar at the bottom. What can go onto the tray can be let go on it too. */
-export function TrayButton({ dock, count, open, onClick, ready, carrying = false, onPresetDrop }: TrayButtonProps)
+export function TrayButton({ count, open, onClick, ready, carrying = false, onPresetDrop }: TrayButtonProps)
 {
     const box = useRef<HTMLButtonElement>(null);
     const { over, drop } = useTrayDrop(box, carrying, onPresetDrop);
@@ -289,8 +287,7 @@ export function TrayButton({ dock, count, open, onClick, ready, carrying = false
         <button
             ref={box}
             type="button"
-            className={`ttrpg-tray__button ${dock ? 'ttrpg-segment' : 'ttrpg-icon-button ttrpg-rail__sheet'}${ready ? ' ttrpg-tray__button--ready' : ''}${over ? ' ttrpg-tray__button--over' : ''}`}
-            aria-pressed={dock ? open : undefined}
+            className={`ttrpg-icon-button ttrpg-rail__sheet ttrpg-tray__button${ready ? ' ttrpg-tray__button--ready' : ''}${over ? ' ttrpg-tray__button--over' : ''}`}
             aria-expanded={open}
             aria-label={count > 0 ? `Tray, ${count}` : 'Tray'}
             title="Monsters kept ready"

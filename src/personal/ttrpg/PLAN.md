@@ -292,7 +292,10 @@ Playing never changes a prepared session, so it can be run again with other peop
 - A door clicked on the table screen goes to the editor, which saves the map
   (`services/tableChannel.ts`).
 - Controls fade when the mouse rests, so the screen shows just the map. The tray does not, as a drag
-  from it moves no mouse and would lose its tile.
+  from it moves no mouse and would lose its tile. Nor do they in the GM view on a phone, where a finger never
+  rests on the map and bringing them back would cost a tap every turn.
+- **The GM view on a phone** is one bar of icons with what a turn needs, and Next turn while the turns run.
+  The map tools and Table open as low strips on it, and a panel stands above it, never over it. A tap on the map closes the panel.
 
 ### Joining and switching maps
 

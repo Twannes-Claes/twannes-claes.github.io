@@ -112,10 +112,12 @@ export function StatsForm({ token, onSave }: StatsFormProps)
                     <NumberField name="elevation" min={0} max={9999} step={5} placeholder="0" defaultValue={token.elevation} />
                 </StatBox>
             </div>
-            <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={saving}>
-                {saving ? <Spinner /> : <FontAwesomeIcon icon={faCheck} />}
-                {saving ? 'Saving' : 'Save'}
-            </button>
+            <div className="ttrpg-pinned">
+                <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={saving}>
+                    {saving ? <Spinner /> : <FontAwesomeIcon icon={faCheck} />}
+                    {saving ? 'Saving' : 'Save'}
+                </button>
+            </div>
         </form>
     );
 }

@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import type { Pen } from '../types';
 
 import { PenStrip, type Sketch } from './DrawPicker';
-import { MeasureChoices, SnapSwitch, type Measure } from './RulerPicker';
+import { MeasureChoices, SnapTile, type Measure } from './RulerPicker';
 import { useKeydown, usePressOutside } from './useKeys';
 
 /** What a player's screen shows over the map: nothing but the map's tool, or one panel. */
@@ -112,7 +112,7 @@ export function TabBar({ tab, onTab, chatUnread, me = false, hidden = false, too
             {tab === 'map' && !picking && ruler && (
                 <div key="ruler" className={above} role="group" aria-label="Ruler">
                     <MeasureChoices tool={tool} onMeasure={onTool} />
-                    <SnapSwitch snap={snap} onSnap={onSnap} />
+                    <SnapTile snap={snap} onSnap={onSnap} />
                 </div>
             )}
             {tab === 'map' && !picking && draw && (

@@ -62,8 +62,10 @@ into the shared piece, not beside it.
 - **A player's bar:** `TabBar` in `components/TabBar.tsx`, Map, Dice, Chat and Me, on a phone and
   in the Player view in the GM's own window. The map tool picked shows its own choices, and
   Map, which always says Map, brings the tools back. The table screen has none, only the map.
-- **Edit on a phone:** `ToolRail` is a bar at the bottom, and the map list or the tool's panel a sheet
-  above it. A new tool panel is a `ttrpg-properties`, which makes it one.
+- **Edit and the GM view on a phone:** `ToolRail` and `PlayDock` are a bar at the bottom, a `ttrpg-rail`, and
+  what it opens a sheet above it in the same column. A new tool panel is a `ttrpg-properties` and a new GM
+  panel a `ttrpg-dock-panel`, which makes it one. A few tiles on the bar are a `Strip` in `Drawer.tsx`.
+  Its solid button goes in a `ttrpg-pinned`, which keeps it in sight while the rest scrolls.
 - **Dragging by touch:** `useTouchDrag` in `components/useTouchDrag.ts` lets a finger drag every
   `draggable` tile in the editor, so a new library only handles the browser's own drag events.
 - **Placing by touch:** a map tool with `precise`, `taps` or `pin` in `map/tools.ts` gets the magnifier over

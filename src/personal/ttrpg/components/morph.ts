@@ -34,8 +34,11 @@ export function morph(update: () => void): Promise<void>
 
     const to = box.getBoundingClientRect();
     // Sizes inside the box are in its zoomed pixels, see the control size in useScreenSettings.ts.
-    const zoom = Number(getComputedStyle(box).getPropertyValue('--ttrpg-ui')) || 1;
-    const frame = (rect: DOMRect, rise: number) => ({ width: `${rect.width / zoom}px`, height: `${rect.height / zoom}px`, translate: `-50% ${rise / zoom}px` });
+    const style = getComputedStyle(box);
+    const zoom = Number(style.getPropertyValue('--ttrpg-ui')) || 1;
+    // Centred by its translate on a laptop, set by its right edge on a GM's phone.
+    const across = style.translate === 'none' ? '0px' : '-50%';
+    const frame = (rect: DOMRect, rise: number) => ({ width: `${rect.width / zoom}px`, height: `${rect.height / zoom}px`, translate: `${across} ${rise / zoom}px` });
     const motion = box.animate([frame(from, from.bottom - to.bottom), frame(to, 0)], { duration: morphMs, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
 
     // Its content keeps its size, clipped by the box while it grows, see .ttrpg-roll-swap--morphing,

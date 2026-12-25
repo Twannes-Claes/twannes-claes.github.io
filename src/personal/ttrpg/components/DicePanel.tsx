@@ -424,10 +424,12 @@ export function DicePanel({ rolls, onRoll, system, host = false, phone = false, 
                         </button>
                     )}
                 </div>
-                <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={busy || rolling}>
-                    {busy ? <Spinner /> : <FontAwesomeIcon icon={faDiceD20} />}
-                    Roll {diceName(ask)}
-                </button>
+                <div className="ttrpg-pinned">
+                    <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={busy || rolling}>
+                        {busy ? <Spinner /> : <FontAwesomeIcon icon={faDiceD20} />}
+                        Roll {diceName(ask)}
+                    </button>
+                </div>
             </form>
 
             {/* Empty in the look picked until a new roll, then that one thrown, in 3D in a new

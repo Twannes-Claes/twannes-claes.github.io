@@ -187,7 +187,7 @@ export function HitSheet({ targets, hurts = () => true, attackers = [], attacker
                     </SettingRow>
                 )}
             </div>
-            <div className="ttrpg-popover__foot">
+            <div className="ttrpg-popover__foot ttrpg-pinned">
                 <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={onCancel}>
                     Cancel
                     <kbd>Esc</kbd>

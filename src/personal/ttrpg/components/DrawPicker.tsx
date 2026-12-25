@@ -8,7 +8,6 @@ import { Slider } from './FogPanel';
 import { Fold } from './Fold';
 import { RingPicker } from './RingPicker';
 import { SettingRow } from './SettingGroup';
-import { usePhone } from './useKeys';
 
 /** What the draw tool does: draw a line, or erase lines, see map/drawings.ts. */
 export type Sketch = 'draw' | 'rub-out';
@@ -63,7 +62,6 @@ export function PenStrip({ tool, onSketch, ...rest }: DrawPickerProps)
 export function DrawPicker({ tool, onSketch, ...rest }: DrawPickerProps)
 {
     const sketch = tool === 'draw' || tool === 'rub-out' ? tool : null;
-    const phone = usePhone();
     const { rings, thickness } = penParts(rest);
 
     return (
@@ -79,12 +77,7 @@ export function DrawPicker({ tool, onSketch, ...rest }: DrawPickerProps)
                 <FontAwesomeIcon icon={faPen} />
                 Draw
             </button>
-            {sketch && phone && (
-                <span className="ttrpg-panel ttrpg-pop__menu" role="group" aria-label="Draw">
-                    <PenStrip tool={tool} onSketch={onSketch} {...rest} />
-                </span>
-            )}
-            {sketch && !phone && (
+            {sketch && (
                 <span className="ttrpg-panel ttrpg-pop__menu ttrpg-pop__panel" role="group" aria-label="Draw">
                     <span className="ttrpg-subhead">Draw</span>
                     <span className="ttrpg-settings__choices">

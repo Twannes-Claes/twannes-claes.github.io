@@ -193,8 +193,9 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const [screen, setScreen] = useScreenSettings();
     const playing = mode !== 'edit';
     // The screen stays on, and the controls step aside once the mouse rests as long as this
-    // screen's settings say, unless a move is waiting on its sheet.
-    const idle = useIdle(screen.hideAfter, playing && !pending && !lifted && carried === null && screen.hideAfter > 0);
+    // screen's settings say, unless a move is waiting on its sheet. Not in the GM view on a phone,
+    // which is no table screen, and where the first tap would only bring the bar back.
+    const idle = useIdle(screen.hideAfter, playing && !(phone && mode === 'gm') && !pending && !lifted && carried === null && screen.hideAfter > 0);
     const showStats = debug || screen.frameRate;
     const saving = useSaving(store, history, initial);
 
@@ -749,6 +750,11 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
         if (event.target instanceof HTMLCanvasElement && (sheet === 'map' || (sheet === 'tool' && !['pick', 'walls', 'mist'].includes(tool))))
             setSheet(null);
 
+        if (event.target instanceof HTMLCanvasElement && phone && mode === 'gm')
+        {
+            setPanel(panel === 'tray' ? panel : null);
+            setReading(null);
+        }
     };
 
     // Without this the browser opens a dropped file itself instead of handing it to the page.
@@ -782,7 +788,6 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
 
     const trayButton = phone && hasTray && (
         <TrayButton
-            dock={mode === 'gm'}
             count={tray.length}
             open={trayOpen}
             onClick={toggleTray}
@@ -1273,7 +1278,19 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                     }
                     onSetDetails={menuMonster ? (details) => monsterControls.setMonster(menuToken.id, details) : liveMap ? undefined : (details) => local.setPlayer(menuToken.id, details)}
                     detailsAtZero={menuMonster}
-                    onStatBlock={menuPreset ? () => setReading(reading === menuPreset.id ? null : menuPreset.id) : undefined}
+                    onStatBlock={
+                        menuPreset
+                            ? () =>
+                            {
+                                setReading(reading === menuPreset.id ? null : menuPreset.id);
+
+                                // There it opens where the menu is.
+                                if (phone)
+                                    setMenu(null);
+
+                            }
+                            : undefined
+                    }
                     statBlockOpen={Boolean(menuPreset) && reading === menuPreset?.id}
                     onRemove={menuRemove}
                     onClose={() => setMenu(null)}

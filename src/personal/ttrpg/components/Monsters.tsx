@@ -67,10 +67,12 @@ export function DetailsForm({ monster, onSave, atZero = true }: { monster: Token
                     </SettingRow>
                 )}
             </div>
-            <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={saving}>
-                {saving ? <Spinner /> : <FontAwesomeIcon icon={faCheck} />}
-                {saving ? 'Saving' : 'Save'}
-            </button>
+            <div className="ttrpg-pinned">
+                <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={saving}>
+                    {saving ? <Spinner /> : <FontAwesomeIcon icon={faCheck} />}
+                    {saving ? 'Saving' : 'Save'}
+                </button>
+            </div>
         </form>
     );
 }

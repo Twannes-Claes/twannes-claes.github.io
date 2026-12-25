@@ -10,15 +10,11 @@ number: 134.
 
 A GM can do everything on a phone, preparing and playing, with no tool left out. In this order, one session each.
 
-**Mobile only.** 126 and 127 change nothing on a laptop. Its editor, GM view and home page are well
+**Mobile only.** 127 changes nothing on a laptop. Its editor, GM view and home page are well
 designed and stay as they are: same layout, panels, tray, hints, mouse and keys. A change in looks goes in the
 phone's media query, `(width < 640px), (height < 480px)`, one in behaviour behind `phone` or `touch`. Done
 means the laptop is checked at 1280 by 800 with a mouse, and looks and works as before. What seems better on
 a laptop too is asked first.
-
-**126. The GM view, mobile only.** The dock, its Table drawer, initiative, hits, fog and the tray on a phone, without
-covering the map, and quick enough to run a fight one-handed. Chat, music, dice and the monsters never lie over the
-bottom bar.
 
 **127. The main menu, mobile only.** The home page at `/tavrn` as good on a phone as on a laptop: every card, form and
 pop-up lined up, in reach of a thumb and nothing squeezed at 375px, for a host, a player and the owner.
@@ -27,6 +23,8 @@ pop-up lined up, in reach of a thumb and nothing squeezed at 375px, for a host, 
 icon and name and without the browser's bars. A web app manifest for `/tavrn` only, never the portfolio,
 with the icon in the sizes it needs. No offline use, as the table is live. To try on a real iPhone and
 Android: signing in with Discord, and a join link, from the installed app.
+The installed app is only Tavrn: it opens on `/tavrn` and nothing in it leads to the portfolio, also not a wrong
+address or going back. A link to anywhere outside `/tavrn` opens in the browser.
 
 ## Walls
 

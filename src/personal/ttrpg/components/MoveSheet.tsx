@@ -77,7 +77,7 @@ function Sheet({ move, token, onMove, onCancel }: SheetProps)
                     />
                 </SettingRow>
             </SettingGroup>
-            <div className="ttrpg-popover__foot">
+            <div className="ttrpg-popover__foot ttrpg-pinned">
                 <button type="button" className="ttrpg-segment ttrpg-segment--block" onClick={onCancel}>
                     Cancel
                     <kbd>Esc</kbd>

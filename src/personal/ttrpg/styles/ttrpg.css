@@ -434,25 +434,23 @@ html:has(.ttrpg[data-theme='light']) {
     justify-content: center;
 }
 
-/* A finger's snap switch under the ruler's choices, for the GM and in the player's strip. */
-.ttrpg-pop__row + .ttrpg-group__row--switch,
-.ttrpg-strip > .ttrpg-group__row--switch {
+/* A finger's snap switch under the ruler's choices. */
+.ttrpg-pop__row + .ttrpg-group__row--switch {
     padding-inline: 0.75rem;
     border-top: 1px solid var(--ttrpg-edge);
     font-size: 0.875rem;
 }
 
-.ttrpg-strip > .ttrpg-group__row--switch {
-    grid-area: 2 / 1 / 3 / span 4;
-}
-
 /* A map tool's choices in one low row, each an icon over its name, in the player's bar and above
    the GM's dock on a phone. */
 .ttrpg-strip {
-    display: grid;
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
+    display: flex;
     gap: 4px;
+}
+
+.ttrpg-strip > * {
+    flex: 1;
+    min-width: 0;
 }
 
 .ttrpg-strip > .ttrpg-segment {
@@ -468,13 +466,18 @@ html:has(.ttrpg[data-theme='light']) {
     font-size: 1.05rem;
 }
 
-/* Two choices side by side, like what Reveal does and its shape. */
-.ttrpg-strip--pairs > .ttrpg-segment:nth-child(2) {
-    margin-right: 5px;
+/* Between choices that have nothing to do with each other, like what Reveal does, its shape and Snap. */
+.ttrpg-strip > .ttrpg-strip__line {
+    flex: none;
+    width: 1px;
+    margin: 6px 2px;
+    background: var(--ttrpg-edge);
 }
 
-.ttrpg-strip--pairs > .ttrpg-segment:nth-child(3) {
-    margin-left: 5px;
+/* The GM's map tools and rarer controls on a phone, see PlayDock.tsx. */
+.ttrpg-strip--rows {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 /* A pop-out with settings of its own, like Draw and Reveal, laid out like the other panels: a
@@ -1850,6 +1853,11 @@ li:not(.ttrpg-row--open) .ttrpg-segment--confirm:not(:hover, :focus-visible),
     border-top: 1px solid var(--ttrpg-edge);
 }
 
+/* What a panel is for, kept in sight on a phone. */
+.ttrpg-pinned {
+    display: grid;
+}
+
 /* The prop pictures, as a grid of tiles in the props panel. */
 /* The scrollbar sits out in the panel's padding, and the tiles are sized by what holds the list, so
    they line up with the button under them whatever room a browser's scrollbar takes. */
@@ -2168,16 +2176,6 @@ li:not(.ttrpg-row--open) .ttrpg-segment--confirm:not(:hover, :focus-visible),
 /* It lights while a monster is dragged, to show it can go there, and fills under one. */
 .ttrpg-tray__button {
     position: relative;
-}
-
-/* In the dock its count is beside the icon, and it is as wide without one, so it stays put. */
-.ttrpg-dock .ttrpg-tray__button {
-    justify-content: center;
-    min-width: 3.75rem;
-}
-
-.ttrpg-dock .ttrpg-tray__count {
-    position: static;
 }
 
 .ttrpg-tray__button--ready {
@@ -3461,17 +3459,6 @@ li:not(.ttrpg-row--open) .ttrpg-segment--confirm:not(:hover, :focus-visible),
 }
 
 @media (width < 560px) {
-    /* One bar that wraps anywhere, as a group of labelled buttons is wider than a phone. */
-    .ttrpg-dock__group {
-        display: contents;
-    }
-
-    .ttrpg-dock__group > .ttrpg-segment,
-    .ttrpg-dock__group > * > .ttrpg-segment {
-        gap: 0.4rem;
-        padding-inline: 0.6rem;
-    }
-
     .ttrpg-corner {
         bottom: max(16px, env(safe-area-inset-bottom), calc(anchor(--ttrpg-bar top, 0px) + 8px));
     }
@@ -4918,8 +4905,8 @@ details[open]::details-content {
     min-height: 44px;
 }
 
-/* Edit on a phone, upright or on its side: the rail is a bar at the bottom, and the map list or the
-   open tool's panel a sheet above it, one at a time, see Sheet in map/tools.ts. On its
+/* The editor on a phone, upright or on its side: the rail is a bar at the bottom, and the map list, the
+   open tool's panel or the GM's panel a sheet above it, one at a time, see Sheet in map/tools.ts. On its
    side both keep to the right, under a thumb, with the map beside them. Everything lines up in one
    column, 12px apart: the top bar, the sheet and the bar. */
 @media (width < 640px), (height < 480px) {
@@ -4967,7 +4954,7 @@ details[open]::details-content {
         animation-name: ttrpg-rise-start;
     }
 
-    .ttrpg:has(.ttrpg-editor--edit) .ttrpg-start {
+    .ttrpg:has(.ttrpg-editor:not(.ttrpg-editor--players)) .ttrpg-start {
         max-height: calc(
             100dvh / var(--ttrpg-ui, 1) - 76px - var(--ttrpg-over-bar) - var(--ttrpg-toasts, 0px)
         );
@@ -4980,6 +4967,12 @@ details[open]::details-content {
         left: auto;
         flex-direction: row;
         width: var(--ttrpg-column);
+        transition: opacity var(--ttrpg-slow) var(--ttrpg-ease);
+    }
+
+    .ttrpg-rail .ttrpg-chat__dot {
+        top: 8px;
+        right: calc(50% - 16px);
     }
 
     .ttrpg-rail > :not(.ttrpg-rail__gap) {
@@ -4987,6 +4980,7 @@ details[open]::details-content {
     }
 
     .ttrpg-rail .ttrpg-icon-button {
+        position: relative;
         width: 100%;
         height: 44px;
     }
@@ -4995,7 +4989,7 @@ details[open]::details-content {
         display: grid;
     }
 
-    .ttrpg-rail__sheet[aria-expanded='true'] {
+    .ttrpg-rail .ttrpg-icon-button[aria-expanded='true']:not([aria-pressed='true']) {
         background: var(--ttrpg-tab);
         color: var(--ttrpg-ink);
     }
@@ -5021,22 +5015,6 @@ details[open]::details-content {
     }
 
     /* A drawer stands on the whole bar, as wide as a sheet, rather than on its button. */
-    /* A pop-out sits above the middle of the dock, as beside its own button it runs off the screen. */
-    .ttrpg-dock .ttrpg-pop {
-        position: static;
-    }
-
-    .ttrpg-dock .ttrpg-pop__menu {
-        right: auto;
-        left: 50%;
-        translate: -50% 0;
-        animation-name: ttrpg-rise;
-    }
-
-    .ttrpg-dock .ttrpg-pop__menu:not(.ttrpg-drawer) {
-        width: min(22rem, 100%);
-    }
-
     .ttrpg-rail > .ttrpg-pop {
         position: static;
     }
@@ -5060,7 +5038,7 @@ details[open]::details-content {
 
     /* In every view, not just Edit, as they still close for a moment after leaving it. */
     .ttrpg-editor :is(.ttrpg-properties, .ttrpg-scenarios),
-    .ttrpg-statblock-panel:is(.ttrpg-statblock-panel--beside, .ttrpg-statblock-panel--rail) {
+    .ttrpg:has(.ttrpg-editor) :is(.ttrpg-dock-panel, .ttrpg-statblock-panel) {
         top: auto;
         right: var(--ttrpg-side);
         bottom: var(--ttrpg-over-bar);
@@ -5074,6 +5052,25 @@ details[open]::details-content {
         );
     }
 
+    .ttrpg:has(.ttrpg-editor) :is(.ttrpg-dock-panel, .ttrpg-statblock-panel) {
+        translate: none;
+        animation-name: ttrpg-rise-start;
+    }
+
+    /* The Player view's bar, and the sheets in the place of a bar, in the same column. */
+    .ttrpg-editor :is(.ttrpg-tabbar, .ttrpg-tabbar__tools, .ttrpg-sheet) {
+        right: var(--ttrpg-side);
+        left: auto;
+        width: var(--ttrpg-column);
+        translate: none;
+        animation-name: ttrpg-rise-start;
+    }
+
+    .ttrpg-editor .ttrpg-sheet {
+        max-height: calc(100svh / var(--ttrpg-ui, 1) - 76px - var(--ttrpg-low));
+        overflow: hidden auto;
+    }
+
     .ttrpg-editor :is(.ttrpg-properties, .ttrpg-scenarios) {
         padding-block: 1rem;
         overflow: hidden auto;
@@ -5085,18 +5082,22 @@ details[open]::details-content {
 
     .ttrpg-editor:not(.ttrpg-editor--sheet-map) .ttrpg-scenarios,
     .ttrpg-editor:not(.ttrpg-editor--sheet-tool) .ttrpg-properties,
-    .ttrpg:has(.ttrpg-statblock-panel--beside:not(.ttrpg-leaving)) .ttrpg-properties {
+    .ttrpg:has(.ttrpg-statblock-panel:not(.ttrpg-leaving)) :is(.ttrpg-properties, .ttrpg-monsters) {
         visibility: hidden;
         opacity: 0;
         translate: 0 var(--ttrpg-lift);
         animation: none;
     }
 
-    .ttrpg:has(.ttrpg-editor--edit) .ttrpg-shape {
+    .ttrpg-editor .ttrpg-shape {
         right: var(--ttrpg-side);
-        bottom: var(--ttrpg-over-bar);
         left: auto;
         width: var(--ttrpg-column);
+    }
+
+    /* In play the bar makes way for it. */
+    .ttrpg-editor--edit .ttrpg-shape {
+        bottom: var(--ttrpg-over-bar);
     }
 
     /* No taller than the walls' panel, so the map stays in sight: a name beside its control. */
@@ -5117,15 +5118,37 @@ details[open]::details-content {
         padding-inline: 0;
     }
 
+    .ttrpg-check .ttrpg-group__row--stacked > input {
+        max-width: none;
+    }
+
     .ttrpg-shortcuts > .ttrpg-subhead {
         padding-top: 0;
         border-top: 0;
     }
 
     /* A bar would run into the cut corners, and a finger needs none. */
-    .ttrpg-panel,
-    .ttrpg-panel * {
+    .ttrpg .ttrpg-panel,
+    .ttrpg .ttrpg-panel * {
+        scrollbar-gutter: auto;
         scrollbar-width: none;
+    }
+
+    /* No room for one inside another either, or a tab's content sits left of the middle. */
+    .ttrpg .ttrpg-popover__scroll .ttrpg-popover__scroll {
+        padding-right: 0;
+    }
+
+    /* The dice's choices on one line. */
+    .ttrpg:has(.ttrpg-editor) .ttrpg-dock-panel .ttrpg-die {
+        gap: 0.3rem;
+        padding-inline: 0.55rem;
+        font-size: 0.8125rem;
+    }
+
+    .ttrpg:has(.ttrpg-editor) .ttrpg-dock-panel .ttrpg-picks:has(> .ttrpg-die) {
+        flex-wrap: nowrap;
+        gap: 6px;
     }
 
     .ttrpg-scenarios__chevron {
@@ -5148,29 +5171,58 @@ details[open]::details-content {
     }
 
     /* Over the bar, from its left edge. */
-    .ttrpg-editor--edit .ttrpg-tray {
+    .ttrpg-editor:not(.ttrpg-editor--players) .ttrpg-tray {
         right: var(--ttrpg-side);
         bottom: var(--ttrpg-over-bar);
         left: calc(100% - var(--ttrpg-side) - var(--ttrpg-column));
     }
 
-    /* A token's and a prop's menu is a sheet too, wherever it was opened. In the GM view it lies over
-       the dock, like the Hit / Heal sheet. */
+    /* What a sheet is for stays in sight at its bottom while the rest scrolls under it. The sheet
+       is solid here, so the strip behind the buttons does not show. */
+    .ttrpg:has(.ttrpg-editor)
+        :is(.ttrpg-dock-panel, .ttrpg-sheet, .ttrpg-token-menu, .ttrpg-pinned) {
+        background-color: rgb(from var(--ttrpg-panel) r g b / 1);
+    }
+
+    .ttrpg:has(.ttrpg-editor) .ttrpg-pinned {
+        /* The room under the last part, see .ttrpg-popover__scroll, which the strip fills. */
+        --ttrpg-under: 6px;
+
+        position: sticky;
+        bottom: calc(-1 * var(--ttrpg-under));
+        z-index: 1;
+        margin-bottom: calc(-1 * var(--ttrpg-under));
+        padding-bottom: var(--ttrpg-under);
+        background-image: var(--ttrpg-texture);
+    }
+
+    /* On a row the strip would show against the row's own colour. */
+    .ttrpg:has(.ttrpg-editor) .ttrpg-rows .ttrpg-pinned {
+        margin-bottom: 0;
+        padding-bottom: 0;
+        background: none;
+    }
+
+    /* These two scroll to their very edge, so under their padding too. */
+    .ttrpg:has(.ttrpg-editor) :is(.ttrpg-sheet, .ttrpg-token-menu) .ttrpg-pinned {
+        --ttrpg-under: 1rem;
+    }
+
+    .ttrpg-token-menu .ttrpg-row-edit {
+        overflow: visible;
+    }
+
+    /* A token's and a prop's menu is a sheet too, wherever it was opened. */
     .ttrpg .ttrpg-token-menu:not(.ttrpg-message-menu) {
         top: auto !important;
         right: var(--ttrpg-side);
-        bottom: var(--ttrpg-low);
+        bottom: var(--ttrpg-over-bar);
         left: auto !important;
         width: var(--ttrpg-column);
         max-width: none;
-        max-height: calc(100svh / var(--ttrpg-ui, 1) - 76px - var(--ttrpg-low));
+        max-height: calc(100svh / var(--ttrpg-ui, 1) - 76px - var(--ttrpg-over-bar));
         overflow: hidden auto;
         animation-name: ttrpg-rise-start;
-    }
-
-    .ttrpg:has(.ttrpg-editor--edit) .ttrpg-token-menu:not(.ttrpg-message-menu) {
-        bottom: var(--ttrpg-over-bar);
-        max-height: calc(100svh / var(--ttrpg-ui, 1) - 76px - var(--ttrpg-over-bar));
     }
 
     /* While something is dragged only the map, the bar and an open tray are left. */
@@ -5201,9 +5253,10 @@ details[open]::details-content {
     }
 
     /* One bare line on the map, light with a dark edge whatever the theme, as the map is. */
-    .ttrpg-editor.ttrpg-editor--edit .ttrpg-credit {
+    .ttrpg-editor:not(.ttrpg-editor--players) .ttrpg-credit {
         right: var(--ttrpg-side);
         bottom: calc(var(--ttrpg-over-bar) - 6px);
+        left: auto;
         width: var(--ttrpg-column);
         max-width: none;
         padding: 0;
@@ -5225,15 +5278,25 @@ details[open]::details-content {
     }
 
     /* On top of the tray, which is 66px tall. */
-    .ttrpg-editor.ttrpg-editor--edit:has(.ttrpg-tray) :is(.ttrpg-credit, .ttrpg-saved) {
+    .ttrpg-editor--edit:has(.ttrpg-tray) :is(.ttrpg-credit, .ttrpg-saved) {
         bottom: calc(var(--ttrpg-over-bar) + 66px + 6px);
     }
 
     .ttrpg-editor--edit:is(
             .ttrpg-editor--sheet-map,
             .ttrpg-editor--sheet-tool,
-            :has(.ttrpg-rail .ttrpg-drawer, .ttrpg-saved--failed)
+            :has(.ttrpg-saved--failed)
         )
+        .ttrpg-credit,
+    .ttrpg-editor--gm:has(.ttrpg-tray, .ttrpg-rail .ttrpg-pop__menu, .ttrpg-sheet, .ttrpg-shape)
+        .ttrpg-credit,
+    .ttrpg:has(
+            .ttrpg-dock-panel:not(.ttrpg-away, .ttrpg-leaving),
+            .ttrpg-start,
+            .ttrpg-token-menu,
+            .ttrpg-statblock-panel
+        )
+        .ttrpg-editor:not(.ttrpg-editor--players)
         .ttrpg-credit {
         visibility: hidden;
         opacity: 0;
@@ -5839,6 +5902,20 @@ details[open]::details-content {
     height: clamp(8rem, 100dvh / var(--ttrpg-ui, 1) - 556px, 12rem);
 }
 
+@media (width < 640px), (height < 480px) {
+    .ttrpg:has(.ttrpg-editor) .ttrpg-dice__tray--3d {
+        height: 8rem;
+    }
+}
+
+@media (width < 640px) and (height >= 480px) {
+    /* The GM's too: the throw is what it is open for, so it may take more of the map. */
+    .ttrpg:has(.ttrpg-editor)
+        :is(.ttrpg-dice-tabs, .ttrpg-roll-swap--still:has(.ttrpg-dice__tray)) {
+        max-height: calc(100svh / var(--ttrpg-ui, 1) - 76px - var(--ttrpg-over-bar));
+    }
+}
+
 /* The dice and their log as tabs, which stay put while each scrolls under them. The log fills the
    room the dice take, and lends none. */
 .ttrpg-dice-tabs > .ttrpg-popover__scroll {
@@ -5856,8 +5933,8 @@ details[open]::details-content {
     contain: size;
 }
 
-/* A phone on its side: a player's panels take the whole height above the bar, and the messages
-   go beside them on the right. */
+/* A phone on its side: the panels take the whole height above the bar, and the messages
+   go beside them, on the right for a player. */
 @media (height < 480px) {
     .ttrpg:has(.ttrpg-player) .ttrpg-dock-panel {
         --ttrpg-room: calc(100dvh / var(--ttrpg-ui, 1) - 96px);
@@ -5868,40 +5945,47 @@ details[open]::details-content {
         width: clamp(21.5rem, 100% - 21rem, 34rem);
     }
 
-    .ttrpg:has(.ttrpg-player) .ttrpg-popover:has(.ttrpg-chat__tabs--top) .ttrpg-popover__header {
+    .ttrpg:has(.ttrpg-player, .ttrpg-editor)
+        .ttrpg-popover:has(.ttrpg-chat__tabs--top)
+        .ttrpg-popover__header {
         position: absolute;
         top: 1rem;
         right: 1rem;
         z-index: 1;
     }
 
-    .ttrpg:has(.ttrpg-player) .ttrpg-popover:has(.ttrpg-chat__tabs--top) .ttrpg-popover__header h2 {
+    .ttrpg:has(.ttrpg-player, .ttrpg-editor)
+        .ttrpg-popover:has(.ttrpg-chat__tabs--top)
+        .ttrpg-popover__header
+        h2 {
         display: none;
     }
 
-    .ttrpg:has(.ttrpg-player) .ttrpg-chat__tabs--top {
+    .ttrpg:has(.ttrpg-player, .ttrpg-editor) .ttrpg-chat__tabs--top {
         margin: 0 2.5rem 0 0;
     }
 
-    .ttrpg:has(.ttrpg-player) .ttrpg-chat__pane.ttrpg-pane--away {
+    .ttrpg:has(.ttrpg-player, .ttrpg-editor) .ttrpg-chat__pane.ttrpg-pane--away {
         height: 0;
         overflow: hidden;
     }
 
-    .ttrpg:has(.ttrpg-player) .ttrpg-chat__form:has(> .ttrpg-dropdown) {
+    .ttrpg:has(.ttrpg-player, .ttrpg-editor) .ttrpg-chat__form:has(> .ttrpg-dropdown) {
         grid-template-columns: 7.75rem minmax(0, 1fr);
         align-items: center;
     }
 
     /* Narrower around the words, for more room to write. */
-    .ttrpg:has(.ttrpg-player)
+    .ttrpg:has(.ttrpg-player, .ttrpg-editor)
         .ttrpg-chat__form:has(> .ttrpg-dropdown)
         :is(.ttrpg-dropdown button, input) {
         gap: 0.3rem;
         padding-inline: 0.5rem;
     }
 
-    .ttrpg:has(.ttrpg-player) .ttrpg-chat__form:has(> .ttrpg-dropdown) .ttrpg-chat__compose {
+    .ttrpg:has(.ttrpg-player, .ttrpg-editor)
+        .ttrpg-chat__form:has(> .ttrpg-dropdown)
+        .ttrpg-chat__compose {
         gap: 2px;
     }
 
@@ -5910,6 +5994,59 @@ details[open]::details-content {
         left: auto;
         justify-items: end;
         width: 8.5rem;
+        translate: none;
+    }
+
+    .ttrpg:has(.ttrpg-editor) .ttrpg-dice__tray--3d {
+        height: 5.5rem;
+    }
+
+    .ttrpg-token-menu:not(.ttrpg-message-menu) {
+        gap: 0.25rem;
+    }
+
+    .ttrpg-token-menu .ttrpg-row-edit {
+        gap: 0.5rem;
+        padding-top: 0.25rem;
+    }
+
+    .ttrpg-token-menu .ttrpg-stats-form {
+        padding-block: 0;
+    }
+
+    .ttrpg:has(.ttrpg-editor) .ttrpg-check-form {
+        gap: 0.625rem;
+    }
+
+    /* Low enough to show the amount and the buttons at once. */
+    .ttrpg-editor .ttrpg-hit {
+        gap: 0.5rem;
+        padding-top: 0.75rem;
+    }
+
+    .ttrpg-hit .ttrpg-popover__foot {
+        padding-top: 0.5rem;
+    }
+
+    .ttrpg-editor .ttrpg-hit__attacker > .ttrpg-field {
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+    }
+
+    /* The GM's panels are on the right, up to the top, so the messages go on the left. */
+    .ttrpg:has(.ttrpg-editor) :is(.ttrpg-dock-panel, .ttrpg-token-menu:not(.ttrpg-message-menu)) {
+        max-height: calc(100svh / var(--ttrpg-ui, 1) - 16px - var(--ttrpg-over-bar));
+    }
+
+    .ttrpg:has(.ttrpg-editor:not(.ttrpg-editor--players)) .ttrpg-players {
+        top: 16px;
+        max-height: calc(100svh / var(--ttrpg-ui, 1) - 16px - var(--ttrpg-over-bar));
+    }
+
+    .ttrpg:has(.ttrpg-editor) .ttrpg-toasts {
+        left: 16px;
+        justify-items: start;
+        width: calc(100% - var(--ttrpg-column) - var(--ttrpg-side) - 32px);
         translate: none;
     }
 
@@ -7376,8 +7513,7 @@ button.ttrpg-row__main {
 
 /* It leaves the monster tray's corner alone and sits left of full screen, see
    FullscreenCorner.tsx. */
-.ttrpg-editor--edit .ttrpg-credit,
-.ttrpg-editor--gm:has(.ttrpg-tray:not(.ttrpg-tray--folds)) .ttrpg-credit {
+.ttrpg-editor--edit .ttrpg-credit {
     right: calc(max(16px, env(safe-area-inset-right)) + 3rem + 8px);
     left: auto;
 }
@@ -7388,17 +7524,10 @@ button.ttrpg-row__main {
     }
 }
 
-/* Above the dock and in line with its left edge on a phone, until there is room for the tray beside
-   it. */
-@media (width < 1500px) {
+/* Above the dock, until there is room for the tray beside it. */
+@media (640px <= width < 1500px) and (height >= 480px) {
     .ttrpg-editor--gm .ttrpg-tray {
         bottom: max(16px, env(safe-area-inset-bottom), calc(anchor(--ttrpg-bar top, 0px) + 12px));
-    }
-}
-
-@media (width < 640px), (height < 480px) {
-    .ttrpg-editor--gm .ttrpg-tray {
-        left: anchor(--ttrpg-bar left, 16px);
     }
 }
 
@@ -7502,6 +7631,24 @@ button.ttrpg-row__main {
         calc(var(--map-x, 0px) + var(--x) * var(--map-zoom, 1) * 1px),
         calc(100% - 136px)
     );
+}
+
+/* On a phone also between the top bar and the tools' strip, or the strip covers it. The strip stands
+   higher upright, over the map's credit. */
+@media (width < 640px), (height < 480px) {
+    .ttrpg-pin-at:has(> .ttrpg-spells) {
+        top: clamp(
+            60px,
+            calc(var(--map-y, 0px) + var(--y) * var(--map-zoom, 1) * 1px),
+            calc(100% - var(--ttrpg-clear, 262px))
+        );
+    }
+}
+
+@media (height < 480px) {
+    .ttrpg-pin-at:has(> .ttrpg-spells) {
+        --ttrpg-clear: 198px;
+    }
 }
 
 .ttrpg-spells .ttrpg-segment {

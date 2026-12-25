@@ -2,7 +2,7 @@ import { faCircle, faMagnet, faMinus, faRulerHorizontal, faWifi, type IconDefini
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { SwitchRow } from './SettingGroup';
-import { usePhone, useTouchScreen } from './useKeys';
+import { useTouchScreen } from './useKeys';
 
 /** The ruler, which only measures, or a line, a circle or a cone for an area of effect, see map/tools.ts. */
 export type Measure = 'measure' | 'line' | 'area' | 'cone';
@@ -21,7 +21,7 @@ interface RulerPickerProps
     onMeasure: (next: Measure | null) => void;
 }
 
-/** What the ruler draws, for its pop-out here and the player's bar, see TabBar.tsx. */
+/** What the ruler draws, for its pop-out here, the player's bar and the GM's on a phone. */
 export function MeasureChoices({ tool, onMeasure }: RulerPickerProps)
 {
     return measures.map(({ id, label, icon, title }) => (
@@ -49,6 +49,22 @@ export function SnapSwitch({ snap, onSnap }: SnapProps)
     return touch && <SwitchRow label="Snap to grid" icon={faMagnet} on={snap} onChange={onSnap} />;
 }
 
+/** The same switch as a tile, behind a line beside a strip's choices. */
+export function SnapTile({ snap, onSnap }: SnapProps)
+{
+    const touch = useTouchScreen();
+
+    return touch && (
+        <>
+            <span className="ttrpg-strip__line" />
+            <button type="button" className="ttrpg-segment" aria-pressed={snap} aria-label="Snap to grid" onClick={() => onSnap(!snap)}>
+                <FontAwesomeIcon icon={faMagnet} />
+                Snap
+            </button>
+        </>
+    );
+}
+
 /**
  * The ruler in the GM's dock. Pressing it turns it on to measure, and while it is on a pop-out
  * above it picks that, a line, a circle or a cone, like Reveal's, see PlayDock.tsx. Pressing it
@@ -56,7 +72,6 @@ export function SnapSwitch({ snap, onSnap }: SnapProps)
  */
 export function RulerPicker({ tool, onMeasure, snap, onSnap }: RulerPickerProps & SnapProps)
 {
-    const phone = usePhone();
     const on = measures.some((measure) => measure.id === tool);
 
     return (
@@ -74,11 +89,10 @@ export function RulerPicker({ tool, onMeasure, snap, onSnap }: RulerPickerProps 
             </button>
             {on && (
                 <span className="ttrpg-panel ttrpg-pop__menu" role="group" aria-label="Ruler">
-                    <span className={phone ? 'ttrpg-strip' : 'ttrpg-pop__row'}>
+                    <span className="ttrpg-pop__row">
                         <MeasureChoices tool={tool} onMeasure={onMeasure} />
-                        {phone && <SnapSwitch snap={snap} onSnap={onSnap} />}
                     </span>
-                    {!phone && <SnapSwitch snap={snap} onSnap={onSnap} />}
+                    <SnapSwitch snap={snap} onSnap={onSnap} />
                 </span>
             )}
         </span>

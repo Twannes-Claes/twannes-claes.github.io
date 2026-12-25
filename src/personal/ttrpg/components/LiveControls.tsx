@@ -390,7 +390,9 @@ function QrCode({ path, password, onClose }: QrCodeProps)
 
     const copy = () =>
     {
-        navigator.clipboard.writeText(url)
+        // In a promise, as there is no clipboard over plain http.
+        Promise.resolve()
+            .then(() => navigator.clipboard.writeText(url))
             .then(() => notify('Link copied.', 'done'))
             .catch(fail('The link did not copy. Try again.'));
     };
