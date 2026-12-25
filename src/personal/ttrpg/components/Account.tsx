@@ -230,9 +230,9 @@ function Admin()
                         </div>
                     ))}
                 </dl>
-                <a href={usagePage} target="_blank" rel="noreferrer">
-                    See what is used on the Convex dashboard
+                <a href={usagePage} target="_blank" rel="noreferrer" className="ttrpg-segment ttrpg-segment--block">
                     <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+                    Open the Convex dashboard
                 </a>
             </div>
         </Card>

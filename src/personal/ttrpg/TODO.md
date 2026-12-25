@@ -4,20 +4,11 @@ Tavrn is the app, `ttrpg` its folder and `/tavrn` its address.
 
 What is still to build, in order. A built item leaves this list, and the rules it adds go in
 [PLAN.md](PLAN.md). Start one with `/feature` and its number. A new item takes the next free
-number: 134.
+number: 135.
 
 ## Tavrn on a phone
 
 A GM can do everything on a phone, preparing and playing, with no tool left out. In this order, one session each.
-
-**Mobile only.** 127 changes nothing on a laptop. Its editor, GM view and home page are well
-designed and stay as they are: same layout, panels, tray, hints, mouse and keys. A change in looks goes in the
-phone's media query, `(width < 640px), (height < 480px)`, one in behaviour behind `phone` or `touch`. Done
-means the laptop is checked at 1280 by 800 with a mouse, and looks and works as before. What seems better on
-a laptop too is asked first.
-
-**127. The main menu, mobile only.** The home page at `/tavrn` as good on a phone as on a laptop: every card, form and
-pop-up lined up, in reach of a thumb and nothing squeezed at 375px, for a host, a player and the owner.
 
 **128. Install Tavrn as an app.** From a phone's home screen or a laptop it opens full screen, with its own
 icon and name and without the browser's bars. A web app manifest for `/tavrn` only, never the portfolio,
@@ -25,6 +16,21 @@ with the icon in the sizes it needs. No offline use, as the table is live. To tr
 Android: signing in with Discord, and a join link, from the installed app.
 The installed app is only Tavrn: it opens on `/tavrn` and nothing in it leads to the portfolio, also not a wrong
 address or going back. A link to anywhere outside `/tavrn` opens in the browser.
+
+## Speed
+
+**134. Opening a session faster.** It can still hang very long now and then on "Opening the session", also after
+the first pass, which made the queries start together, see PLAN.md. That text stays until the sign-in, `load` and
+`status` are all back, see `components/SessionEditor.tsx`. Measured first, each of the three apart, on a cold and a
+warm open, from the list and from a link, on a laptop and a phone, so the slowest is what gets fixed. Seen in the
+code, not yet measured:
+
+- `load` in `convex/sessions.ts` sends every map with its walls and the whole prop library before anything shows.
+- Nothing is asked for until Convex has the sign-in confirmed, and a slow or dropped connection shows no message.
+- Smaller, as it comes after that text: the map picture is only asked for once the editor is there, and goes through
+  a redirect on Convex first, see `/picture/` in `convex/http.ts`.
+- Opened from the list, the editor's code is not fetched ahead: `preloadSession` in `src/routes.tsx` only sees an
+  address that already has the session in it.
 
 ## Walls
 

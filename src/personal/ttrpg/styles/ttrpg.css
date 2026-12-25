@@ -3360,26 +3360,6 @@ li:not(.ttrpg-row--open) .ttrpg-segment--confirm:not(:hover, :focus-visible),
     font-family: var(--ttrpg-mono);
 }
 
-.ttrpg-plan a {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    justify-self: start;
-    color: var(--ttrpg-ink);
-    text-decoration: underline;
-    text-decoration-color: var(--ttrpg-edge);
-    text-underline-offset: 3px;
-}
-
-.ttrpg-plan a:hover,
-.ttrpg-plan a:focus-visible {
-    text-decoration-color: currentColor;
-}
-
-.ttrpg-plan a svg {
-    font-size: 0.75em;
-}
-
 /* A file picker as a button, like uploading props. Beats the two columns every other label gets. */
 .ttrpg-settings label.ttrpg-segment {
     display: flex;
@@ -7086,6 +7066,136 @@ button.ttrpg-row__main {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0.5rem;
+}
+
+/* The main menu on a phone: slim edges, so the rows get the width, and room for a thumb. The cards'
+   padding is the profile's, so every card starts and ends on one line. */
+@media (width < 640px), (height < 480px) {
+    .ttrpg-menu {
+        padding-block: 24px max(24px, env(safe-area-inset-bottom));
+    }
+
+    .ttrpg-menu > .ttrpg-profile {
+        padding-inline: 0.75rem;
+    }
+
+    /* Its words, not its unseen edge, end where the other cards do. */
+    .ttrpg-menu > .ttrpg-profile > .ttrpg-segment {
+        margin-right: -0.75rem;
+        padding-inline: 0.75rem;
+    }
+
+    .ttrpg-menu .ttrpg-card {
+        padding: 0.75rem;
+    }
+
+    .ttrpg-menu .ttrpg-group__title {
+        padding-inline: 0;
+    }
+
+    .ttrpg-menu .ttrpg-icon-button--small {
+        width: 40px;
+        height: 40px;
+        font-size: 0.9rem;
+    }
+
+    .ttrpg-menu .ttrpg-report > .ttrpg-icon-button {
+        margin-top: 0;
+    }
+
+    .ttrpg-menu :is(.ttrpg-add, .ttrpg-card__form > *) {
+        min-height: 44px;
+    }
+
+    .ttrpg-menu .ttrpg-report__link {
+        position: relative;
+    }
+
+    .ttrpg-menu .ttrpg-report__link::after {
+        position: absolute;
+        inset: -12px -4px;
+        content: '';
+    }
+
+    /* Save companion on one line. */
+    .ttrpg-menu .ttrpg-piece-form__draft > .ttrpg-popover__foot {
+        grid-template-columns: 2fr 3fr;
+    }
+
+    .ttrpg-menu .ttrpg-piece-form__draft > .ttrpg-popover__foot > .ttrpg-segment {
+        padding-inline: 0.5rem;
+    }
+
+    /* Kept in sight like a .ttrpg-pinned, on the colours of the cards it lies in. */
+    .ttrpg-menu .ttrpg-piece-form > .ttrpg-popover__foot {
+        position: sticky;
+        bottom: 0;
+        z-index: 1;
+        margin-bottom: -8px;
+        padding-bottom: 8px;
+        background: linear-gradient(var(--ttrpg-card) 0 0), rgb(from var(--ttrpg-panel) r g b / 1);
+    }
+
+    .ttrpg-menu .ttrpg-rows .ttrpg-piece-form > .ttrpg-popover__foot {
+        background:
+            linear-gradient(var(--ttrpg-card) 0 0), linear-gradient(var(--ttrpg-card) 0 0),
+            rgb(from var(--ttrpg-panel) r g b / 1);
+    }
+
+    /* Solid in a list too, as it is what the form is for. */
+    .ttrpg-menu li .ttrpg-piece-form .ttrpg-segment--confirm:not(:hover, :focus-visible) {
+        border-color: transparent;
+        background: var(--ttrpg-pressed);
+        color: var(--ttrpg-on-accent);
+    }
+}
+
+@media (width < 640px) {
+    .ttrpg-menu .ttrpg-card__form {
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .ttrpg-menu .ttrpg-card__form > input {
+        flex: none;
+    }
+
+    /* Decline and Approve under the name, which they would squeeze beside it. */
+    .ttrpg-menu .ttrpg-row__main:has(~ .ttrpg-segment ~ .ttrpg-segment) {
+        flex-basis: 100%;
+    }
+
+    .ttrpg-menu .ttrpg-row__main ~ .ttrpg-segment:has(~ .ttrpg-segment),
+    .ttrpg-menu .ttrpg-segment ~ .ttrpg-segment--confirm {
+        flex: 1;
+        justify-content: center;
+    }
+
+    /* As far from the line under them as from the sides. */
+    .ttrpg-menu .ttrpg-row:not(:last-child):has(.ttrpg-segment ~ .ttrpg-segment) {
+        padding-bottom: 4px;
+    }
+
+    /* Two to a row. */
+    .ttrpg-menu .ttrpg-plan dl {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+/* On its side a phone has no height for the picture above its zoom, so they stand side by side. */
+@media (height < 480px) {
+    .ttrpg-confirm:has(.ttrpg-placing) {
+        width: min(36rem, calc(100% - 32px));
+    }
+
+    .ttrpg-confirm__card:has(> .ttrpg-placing) {
+        grid-template: auto 1fr auto / auto minmax(0, 1fr);
+        align-items: center;
+    }
+
+    .ttrpg-confirm__card > .ttrpg-placing {
+        grid-row: 1 / -1;
+    }
 }
 
 /* Writing a monster preset, see PresetDialog.tsx: the Markdown beside the stat block it makes,

@@ -485,7 +485,10 @@ html:has(.ttrpg[data-style='tavrn'][data-theme='light']) {
     .ttrpg-home ~ .ttrpg-dashboard {
         padding-top: 76px;
     }
+}
 
+/* A lower strip, also on a phone on its side. */
+@media (width < 480px), (height < 480px) {
     .ttrpg[data-style='tavrn'] .ttrpg-dashboard .ttrpg-dashboard__header {
         margin-bottom: 1rem;
         padding-block: 1rem;

@@ -54,7 +54,7 @@ export default function Dashboard()
 
     return (
         <Shell title="Sessions" home>
-            <main className="ttrpg-dashboard">
+            <main className="ttrpg-dashboard ttrpg-menu">
                 <header className="ttrpg-dashboard__header">
                     <h1>
                         <img src={mark} alt="" className="ttrpg-mark" />

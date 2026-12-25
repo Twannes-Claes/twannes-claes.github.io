@@ -53,10 +53,14 @@ function floatList(list: HTMLUListElement | null, button: HTMLButtonElement | nu
 
     const zoom = list.currentCSSZoom || 1;
     const box = button.getBoundingClientRect();
-    const tall = list.getBoundingClientRect().height;
-    const up = window.innerHeight - box.bottom < tall + 8 && box.top > window.innerHeight - box.bottom;
+    const full = list.getBoundingClientRect().height;
+    const below = window.innerHeight - box.bottom;
+    const up = below < full + 8 && box.top > below;
+    // A phone on its side can lack the room on both sides, so the list is cut to it and scrolls.
+    const tall = Math.min(full, (up ? box.top : below) - 8);
 
     list.style.minWidth = `${box.width / zoom}px`;
+    list.style.maxHeight = tall < full ? `${tall / zoom}px` : '';
     list.style.top = up ? `${(box.top - tall - 4) / zoom}px` : `${(box.bottom + 4) / zoom}px`;
     // Held inside the screen when wider than its button.
     list.style.left = `${Math.max(8, Math.min(box.left, window.innerWidth - list.getBoundingClientRect().width - 8)) / zoom}px`;
