@@ -24,7 +24,7 @@ import { stateOf } from './table';
 import { dropShared, totalBytes } from './usage';
 
 /** More maps than anyone plays in one session, and a cap on what one save can ask for. */
-const maxScenarios = 100;
+export const maxScenarios = 100;
 
 /** Every scenario document of a session, which is a handful, so one batch reads them all. */
 export function scenariosOf(ctx: QueryCtx, sessionId: Id<'sessions'>)
@@ -320,6 +320,17 @@ async function ownTrack(ctx: QueryCtx, ownerId: Id<'users'>, music: string | und
     return track && track.ownerId === ownerId ? track._id : undefined;
 }
 
+/** A map as it is kept. */
+export async function cleanScenario(ctx: QueryCtx, ownerId: Id<'users'>, sent: Scenario): Promise<Scenario>
+{
+    return {
+        ...sent,
+        music: await ownTrack(ctx, ownerId, sent.music),
+        weatherIntensity: sent.weatherIntensity === undefined ? undefined : cleanIntensity(sent.weatherIntensity),
+        sky: sent.sky === undefined ? undefined : cleanSky(sent.sky),
+    };
+}
+
 /**
  * The editor's autosave: the scenario ids in order, and only the scenarios that changed since the
  * last save. Scenarios missing from the order were deleted. A map picture no saved map shows is
@@ -352,12 +363,7 @@ export const save = mutation({
 
         for (const sent of changed)
         {
-            const scenario = {
-                ...sent,
-                music: await ownTrack(ctx, session.ownerId, sent.music),
-                weatherIntensity: sent.weatherIntensity === undefined ? undefined : cleanIntensity(sent.weatherIntensity),
-                sky: sent.sky === undefined ? undefined : cleanSky(sent.sky),
-            };
+            const scenario = await cleanScenario(ctx, session.ownerId, sent);
             const doc = byId.get(scenario.id);
 
             if (doc)

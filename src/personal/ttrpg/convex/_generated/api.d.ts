@@ -16,6 +16,7 @@ import type * as copies from "../copies.js";
 import type * as crons from "../crons.js";
 import type * as dice from "../dice.js";
 import type * as feedback from "../feedback.js";
+import type * as files from "../files.js";
 import type * as hitLog from "../hitLog.js";
 import type * as hosts from "../hosts.js";
 import type * as http from "../http.js";
@@ -49,6 +50,7 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   dice: typeof dice;
   feedback: typeof feedback;
+  files: typeof files;
   hitLog: typeof hitLog;
   hosts: typeof hosts;
   http: typeof http;

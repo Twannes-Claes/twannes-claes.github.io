@@ -1,7 +1,5 @@
+import { storageBudget } from '../content/limits';
 import { fileSize } from '../services/images';
-
-/** File storage on Convex's free plan, the room every map, token and prop shares. */
-const storageBudget = 1024 ** 3;
 
 interface StorageMeterProps
 {

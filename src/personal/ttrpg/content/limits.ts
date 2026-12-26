@@ -3,6 +3,8 @@
  * disagree. How often someone may do something is convex/limits.ts.
  */
 
+/** File storage on Convex's free plan, the room every map, token and prop shares. */
+export const storageBudget = 1024 ** 3;
 /** Players at one table, past any real group, so one password cannot fill the tokens or storage. */
 export const maxPlayers = 12;
 /** A familiar, a mount, an animal companion and a summoned spell, at once. */

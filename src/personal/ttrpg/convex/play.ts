@@ -1,5 +1,5 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
-import { ConvexError, v } from 'convex/values';
+import { ConvexError, v, type Infer } from 'convex/values';
 
 import type { Decal, Grid, Initiative, PlayerFight, Scenario, SharedHit, Token } from '../types';
 import { cleanConditions, isSave } from '../content/conditions';
@@ -1423,28 +1423,33 @@ export const resetFog = mutation({
     },
 });
 
+/** Table settings as they are kept, only the ones given. */
+export function cleanSettings(change: Infer<typeof tableSettingsValidator>): Infer<typeof tableSettingsValidator>
+{
+    const { fogLook, gmColor } = change;
+
+    if (gmColor !== undefined && !colourPattern.test(gmColor))
+        throw new ConvexError('That is not a colour.');
+
+    const cleanLook = fogLook && {
+        fade: clamp(fogLook.fade, 0, 3000),
+        softness: clamp(fogLook.softness, 0, 1),
+        memory: clamp(fogLook.memory, 0, 1),
+        haze: clamp(fogLook.haze, 0, 1),
+        smoke: clamp(fogLook.smoke, 0, 1),
+    };
+
+    // Without a look given the key stays out, as undefined would take the kept one away.
+    return cleanLook ? { ...change, fogLook: cleanLook } : change;
+}
+
 /** The host changes settings of the table, on every screen, only the ones given. */
 export const setSettings = mutation({
     args: { sessionId: v.id('sessions'), change: tableSettingsValidator },
     handler: async (ctx, { sessionId, change }) =>
     {
-        const { fogLook, gmColor } = change;
-
         await changeSession(ctx, sessionId);
-
-        if (gmColor !== undefined && !colourPattern.test(gmColor))
-            throw new ConvexError('That is not a colour.');
-
-        const cleanLook = fogLook && {
-            fade: clamp(fogLook.fade, 0, 3000),
-            softness: clamp(fogLook.softness, 0, 1),
-            memory: clamp(fogLook.memory, 0, 1),
-            haze: clamp(fogLook.haze, 0, 1),
-            smoke: clamp(fogLook.smoke, 0, 1),
-        };
-
-        // Without a look given the key stays out, as undefined would take the kept one away.
-        await ctx.db.patch('sessions', sessionId, cleanLook ? { ...change, fogLook: cleanLook } : change);
+        await ctx.db.patch('sessions', sessionId, cleanSettings(change));
 
         return null;
     },

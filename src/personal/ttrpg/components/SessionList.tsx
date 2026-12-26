@@ -1,18 +1,20 @@
-import { faMap, faPen, faPlus, faTrashCan } from '@fortawesome/free-solid-svg-icons';
+import { faDownload, faFileImport, faMap, faPen, faPlus, faTrashCan } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
-import { useActionState, useState } from 'react';
+import { useActionState, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
 
+import { downloadSession, restoreSession } from '../services/backend';
+import { unhurried } from '../services/busy';
 import { confirmAction } from '../services/confirm';
-import { fail } from '../services/notify';
+import { fail, notify } from '../services/notify';
 
 import { Card } from './Card';
-import { Loading } from './Feedback';
+import { Loading, Spinner } from './Feedback';
 import { Fold } from './Fold';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -28,6 +30,15 @@ function SessionRows({ sessions }: { sessions: Session[] })
     const renameSession = useMutation(api.sessions.rename);
     const removeSession = useMutation(api.sessions.remove);
     const [renaming, setRenaming] = useState<Id<'sessions'> | null>(null);
+    const [downloading, setDownloading] = useState<Id<'sessions'> | null>(null);
+
+    const download = ({ id, name }: Session) =>
+    {
+        setDownloading(id);
+        unhurried(downloadSession(id, name))
+            .catch(fail(`${name} was not downloaded. Try again.`))
+            .finally(() => setDownloading(null));
+    };
 
     const rename = (id: Id<'sessions'>, before: string, name: string) =>
     {
@@ -102,6 +113,18 @@ function SessionRows({ sessions }: { sessions: Session[] })
                     >
                         <FontAwesomeIcon icon={faPen} />
                     </button>
+                    {!session.played && (
+                        <button
+                            type="button"
+                            className="ttrpg-icon-button ttrpg-icon-button--small"
+                            aria-label={`Download ${session.name}`}
+                            title="Download"
+                            disabled={downloading !== null}
+                            onClick={() => download(session)}
+                        >
+                            {downloading === session.id ? <Spinner /> : <FontAwesomeIcon icon={faDownload} />}
+                        </button>
+                    )}
                     <button
                         type="button"
                         className="ttrpg-icon-button ttrpg-icon-button--small"
@@ -128,6 +151,7 @@ export function SessionList()
     const createExample = useMutation(api.sessions.example);
     const navigate = useNavigate();
     const [addingExample, setAddingExample] = useState(false);
+    const [restoring, setRestoring] = useState(false);
     const prepared = sessions?.filter((session) => !session.played) ?? [];
     const played = sessions?.filter((session) => session.played) ?? [];
 
@@ -151,6 +175,23 @@ export function SessionList()
             .finally(() => setAddingExample(false));
     };
 
+    const addFile = (event: ChangeEvent<HTMLInputElement>) =>
+    {
+        const file = event.target.files?.[0];
+
+        // So the same file can be picked again.
+        event.target.value = '';
+
+        if (!file)
+            return;
+
+        setRestoring(true);
+        unhurried(restoreSession(file))
+            .then(() => notify('Session added.', 'done'))
+            .catch(fail('That file is damaged, or not from Tavrn.'))
+            .finally(() => setRestoring(false));
+    };
+
     return (
         <>
             <Card title="Sessions">
@@ -166,15 +207,23 @@ export function SessionList()
                         {creating ? 'Making it' : 'New session'}
                     </button>
                 </form>
-                <button
-                    type="button"
-                    className="ttrpg-segment ttrpg-segment--block"
-                    disabled={addingExample}
-                    onClick={addExample}
-                >
-                    <FontAwesomeIcon icon={faMap} />
-                    {addingExample ? 'Adding the demo session' : 'Add the demo session'}
-                </button>
+                <div className="ttrpg-card__pair">
+                    <button
+                        type="button"
+                        className="ttrpg-segment ttrpg-segment--block"
+                        disabled={addingExample}
+                        onClick={addExample}
+                    >
+                        <FontAwesomeIcon icon={faMap} />
+                        {addingExample ? 'Adding it' : 'Demo session'}
+                    </button>
+                    {/* Any file, as a phone greys out an ending it does not know. */}
+                    <label className="ttrpg-segment ttrpg-segment--block">
+                        {restoring ? <Spinner /> : <FontAwesomeIcon icon={faFileImport} />}
+                        {restoring ? 'Adding it' : 'From a file'}
+                        <input type="file" className="ttrpg-hidden-input" disabled={restoring} onChange={addFile} />
+                    </label>
+                </div>
             </Card>
 
             {played.length > 0 && (

@@ -17,6 +17,8 @@ const rates = {
     make: { max: 30, window: 10 * minute },
     /** Map, prop and player pictures, and quick sounds. */
     upload: { max: 60, window: 10 * minute, pool: 120 },
+    /** Sessions put back from a file, each with all its pictures, see files.ts. */
+    restore: { max: 10, window: 10 * minute },
     move: { max: 60, window: minute },
     hit: { max: 60, window: minute },
     /** Dice rolls, and rolls saved, see dice.ts. */

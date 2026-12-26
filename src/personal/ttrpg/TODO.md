@@ -35,16 +35,6 @@ the effects only show that they exist. The storyboard so far, still open to chan
 | 48-56 | Pull back: big screen, GM and phones in one live fight, until the ogre falls | One table. Everyone in. |
 | 56-60 | The title                                                                    | Your table is ready     |
 
-## Sessions
-
-**135. Back up a session as a file.** A GM downloads a session as one `.tavrn` file and puts it back later, always
-as a new session, never over one that is there. It holds the maps with all that was prepared on them and
-their pictures, as a deleted session takes its pictures along. Inside it is plain JSON, packed small by the
-browser itself. The file says which version of the format it has: every later app still opens an older file, by
-bringing it up to date a version at a time, and one from a newer app is refused with a clear message. A file
-of each version stays in the checks, so an old one never breaks unseen. A file can come from anyone, so the server checks
-it like any upload, sizes and storage limits included.
-
 ## Pages
 
 **136. Fill the roadmap.** `ROADMAP.md` is empty, so its public page has nothing to show. It gets what is planned

@@ -139,7 +139,7 @@ These are empty: `authVerificationCodes`, `authRateLimits`, `hosts`, `hostReques
 
 ## 5. Fill it
 
-- [ ] **You.** Press Add the demo session, which brings the Ogre preset too.
+- [ ] **You.** Press Demo session, which brings the Ogre preset too.
 - [ ] **You.** Make again what you picked from dev: the preset, the music, the prop, your character.
 - [ ] **You.** Approve your hosts once they have signed in and asked.
 

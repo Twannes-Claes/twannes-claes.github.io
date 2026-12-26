@@ -83,8 +83,8 @@ export const uploadUrl = mutation({
 
 /**
  * Deletes the files stored since an upload address was made that nothing claimed, see uploadUrl.
- * Every address gets its own sweep, starting just before its file, so the first 100 always hold
- * it. Player pictures come through the /avatar route in http.ts instead, which deletes its own.
+ * A hundred at a time, as one mutation reads only so much. Player pictures
+ * come through the /avatar route in http.ts instead, which deletes its own.
  */
 export const sweep = internalMutation({
     args: { since: v.number() },
@@ -103,6 +103,10 @@ export const sweep = internalMutation({
                 await ctx.storage.delete(file._id);
 
         }
+
+        // A session put back from a file sends many at once, with one sweep for them all.
+        if (files.length === 100)
+            await ctx.scheduler.runAfter(0, internal.pictures.sweep, { since: files[99]._creationTime });
 
         return null;
     },

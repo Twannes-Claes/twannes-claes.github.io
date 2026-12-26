@@ -293,6 +293,20 @@ Playing never changes a prepared session, so it can be run again with other peop
   nearest room.
 - Closing a game no player ever joined deletes it, asking first if the GM changed something in it.
 
+### Session files
+
+A GM downloads a prepared session as a `.tavrn` file, as deleting a session takes its pictures along.
+
+- Only what was prepared goes in, like Add maps: no players, chat, fights, explored fog, password or
+  anything about a person. A played session cannot be downloaded.
+- Putting one back always makes a new session, whole or not at all. Props, presets and music the
+  library still has are used again rather than doubled, a preset as it is there now.
+- **An old file opens for good.** Any change to what is in a file, also through a new field in
+  `convex/schema.ts`, needs a new version: follow the steps at the top of `services/sessionFile.ts`.
+  The tests open a kept file of every version, and fail on a field that is not in the newest.
+- A file can come from anyone, so the server checks all of it before a picture is sent, and again
+  with the pictures.
+
 ### GM view and Player view
 
 - **GM view:** everything. What a turn needs is in front in the dock, the rest is in its Table

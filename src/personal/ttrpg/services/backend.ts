@@ -7,8 +7,9 @@ import type { CutOut, Store } from '../types';
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
 
-import { convexUrl, siteUrl } from './config';
+import { convexUrl, pictureSrc, siteUrl } from './config';
 import { baseName, fingerprint, toWebp } from './images';
+import { pack, unpack } from './sessionFile';
 
 /*
  * The connection to Convex. Only ever reached through a dynamic import(), see pages/, so Convex
@@ -154,6 +155,40 @@ export async function uploadAvatar(
         throw new Error('The picture did not upload. Check the connection and try again.');
 
     return true;
+}
+
+/** Saves a prepared session with its pictures as a .tavrn file, see sessionFile.ts. */
+export async function downloadSession(sessionId: Id<'sessions'>, name: string)
+{
+    const { session, pictures } = await client.query(api.files.read, { sessionId });
+    const file = await pack(session, await Promise.all(pictures.map(async (picture) =>
+    {
+        const response = await fetch(pictureSrc(picture));
+
+        if (!response.ok)
+            throw new Error('A picture did not load. Try again.');
+
+        return await response.blob();
+    })));
+    const link = document.createElement('a');
+
+    link.href = URL.createObjectURL(file);
+    // Without what Windows or a phone does not take in a file name.
+    link.download = `${name.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim() || 'Session'}.tavrn`;
+    link.click();
+    // A phone can still be reading it for a moment after the press.
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
+
+/** Makes a new session from a .tavrn file. */
+export async function restoreSession(picked: File)
+{
+    const { session: file, pictures } = await unpack(picked);
+    const bytes = pictures.reduce((sum, picture) => sum + picture.size, 0);
+    const addresses = await client.mutation(api.files.begin, { file, pictures: pictures.length, bytes });
+    const uploaded = await Promise.all(pictures.map((picture, index) => post(addresses[index], picture)));
+
+    await client.mutation(api.files.restore, { file, pictures: uploaded });
 }
 
 /** The editor's store for one saved session, see Store in types.ts. */

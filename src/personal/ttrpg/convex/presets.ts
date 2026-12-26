@@ -5,7 +5,7 @@ import { byName, capitalised, listName, maxMarkdown } from '../content/limits';
 import { colourPattern } from '../map/colours';
 import { cleanCutOut } from '../map/cutOut';
 
-import type { Id } from './_generated/dataModel';
+import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx } from './_generated/server';
 import { requireHost } from './access';
 import { maxAvatarBytes } from './play';
@@ -21,7 +21,19 @@ import { dropFile } from './usage';
 
 // ponytail: every preset is listed whole, fine for a library of a few hundred. Past that, list
 // names only and load one stat block when it is opened.
-const maxPresets = 300;
+export const maxPresets = 300;
+
+/** A preset as it is kept, or an error for one that cannot be. */
+export function cleanPreset({ name, markdown, downs, color }: Pick<Doc<'presets'>, 'name' | 'markdown' | 'downs' | 'color'>)
+{
+    if (markdown.length > maxMarkdown)
+        throw new ConvexError('That stat block is too long.');
+
+    if (!colourPattern.test(color))
+        throw new ConvexError('Pick a ring colour.');
+
+    return { name: listName(name) || 'Monster', markdown, downs, color };
+}
 
 /** The host's presets, by name. */
 export const list = query({
@@ -58,14 +70,7 @@ export const save = mutation({
     handler: async (ctx, { presetId, name, markdown, downs, color, storageId, cutOut }) =>
     {
         const ownerId = await requireHost(ctx);
-        const preset = { name: listName(name) || 'Monster', markdown, downs, color };
-
-        if (markdown.length > maxMarkdown)
-            throw new ConvexError('That stat block is too long.');
-
-        if (!colourPattern.test(color))
-            throw new ConvexError('Pick a ring colour.');
-
+        const preset = cleanPreset({ name, markdown, downs, color });
         const was = presetId ? await ctx.db.get('presets', presetId) : null;
 
         if (presetId && (!was || was.ownerId !== ownerId))

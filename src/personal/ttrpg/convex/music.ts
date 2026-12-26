@@ -15,7 +15,7 @@ import { limit } from './limits';
  * components/MusicPanel.tsx.
  */
 
-const maxTracks = 200;
+export const maxTracks = 200;
 
 /** The host's links, by name. */
 export const list = query({
@@ -34,6 +34,17 @@ export const list = query({
     },
 });
 
+/** A track as it is kept, or an error for a link that is no YouTube video. */
+export function cleanTrack(name: string, link: string)
+{
+    const id = videoId(link);
+
+    if (!id)
+        throw new ConvexError('That is not a YouTube video link.');
+
+    return { name: listName(name) || 'Music', videoId: id };
+}
+
 /** Adds a link to the host's music, or with an id renames or relinks one of theirs. */
 export const save = mutation({
     args: { trackId: v.optional(v.id('music')), name: v.string(), link: v.string() },
@@ -43,12 +54,7 @@ export const save = mutation({
 
         await limit(ctx, ownerId, 'make');
 
-        const id = videoId(link);
-
-        if (!id)
-            throw new ConvexError('That is not a YouTube video link.');
-
-        const track = { name: listName(name) || 'Music', videoId: id };
+        const track = cleanTrack(name, link);
 
         if (trackId)
         {

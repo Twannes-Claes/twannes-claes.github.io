@@ -5599,6 +5599,13 @@ html:has(.ttrpg-opening) {
     flex: 1;
 }
 
+/* The other ways to get a session, side by side under the form. */
+.ttrpg-card__pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+}
+
 /* A labelled field on its own line, in the join and start forms. */
 .ttrpg-field {
     display: grid;
