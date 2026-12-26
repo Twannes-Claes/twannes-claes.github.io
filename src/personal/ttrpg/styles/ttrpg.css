@@ -1566,6 +1566,11 @@ li:not(.ttrpg-row--open) .ttrpg-segment--confirm:not(:hover, :focus-visible),
     padding-inline: 0.375rem;
 }
 
+/* Four words two by two, where the last would wrap to a row of its own, see WallPanel.tsx. */
+.ttrpg-settings__choices--pairs .ttrpg-segment {
+    flex-basis: 40%;
+}
+
 /* Any other number after the common ones, as tall as they are, see AuraPicker.tsx. */
 .ttrpg .ttrpg-settings__choices > input[type='number'] {
     appearance: textfield;
@@ -5218,6 +5223,12 @@ details[open]::details-content {
     }
 
     .ttrpg:has(.ttrpg-editor--clear) .ttrpg-monsters {
+        visibility: hidden;
+        opacity: 0;
+    }
+
+    /* A menu opens where the tool's sheet is, and a lower one would leave its top in sight. */
+    .ttrpg:has(.ttrpg-token-menu:not(.ttrpg-message-menu)) .ttrpg-properties {
         visibility: hidden;
         opacity: 0;
     }

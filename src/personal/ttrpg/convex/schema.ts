@@ -197,7 +197,7 @@ export const scenarioValidator = v.object({
             y2: v.number(),
             blocksSight: v.boolean(),
             blocksMove: v.boolean(),
-            door: v.optional(v.object({ open: v.boolean() })),
+            door: v.optional(v.object({ open: v.boolean(), window: v.optional(v.boolean()), locked: v.optional(v.boolean()), hidden: v.optional(v.boolean()) })),
             ring: v.optional(v.string()),
         }),
     ),
@@ -235,6 +235,7 @@ export const tableSettingsValidator = v.object({
     fogLook: v.optional(fogSettingsValidator),
     blood: v.optional(bloodSettingsValidator),
     secretSaves: v.optional(v.boolean()),
+    doorIcons: v.optional(v.boolean()),
     system: v.optional(systemValidator),
     upNext: v.optional(v.boolean()),
     gmColor: v.optional(v.string()),
@@ -288,6 +289,8 @@ export default defineSchema({
         check: v.optional(checkValidator),
         /** The notes the host opened while live, drawn paler from then on. */
         notesRead: v.optional(v.array(v.string())),
+        /** The last doors opened or closed outside the editor, for it to take over, see DoorChange in types.ts. */
+        doors: v.optional(v.array(v.object({ number: v.number(), scenarioId: v.string(), wallId: v.string(), open: v.boolean() }))),
     }).index('by_sessionId', ['sessionId']),
     /**
      * Who stands where while a session is played. Players' tokens carry their anonymous user, so a
@@ -419,6 +422,8 @@ export default defineSchema({
         tokenId: v.id('tokens'),
         /** Who drew it, the player or the host, whose own screen already shows it. */
         userId: v.id('users'),
+        /** Sent from a phone, also by a GM who joined with one, see sameSeat in table.ts. */
+        joined: v.optional(v.boolean()),
         points: v.array(v.object({ x: v.number(), y: v.number() })),
         feet: v.number(),
         /** The last change, so one left by a phone that closed mid path still goes, see dropDraft. */
@@ -435,6 +440,8 @@ export default defineSchema({
         scenarioId: v.string(),
         /** The player or the host, whose own screen draws it already. */
         userId: v.id('users'),
+        /** Sent from a phone, also by a GM who joined with one, see sameSeat in table.ts. */
+        joined: v.optional(v.boolean()),
         kind: markKindValidator,
         from: v.object({ x: v.number(), y: v.number() }),
         to: v.object({ x: v.number(), y: v.number() }),
@@ -452,6 +459,8 @@ export default defineSchema({
         sessionId: v.id('sessions'),
         scenarioId: v.string(),
         userId: v.id('users'),
+        /** Sent from a phone, also by a GM who joined with one, see sameSeat in table.ts. */
+        joined: v.optional(v.boolean()),
         /** Made up by the screen drawing it, so the line's next points find it before its id comes back. */
         key: v.string(),
         /** The colour picked, else the player's ring colour. Missing for the host's, drawn in the GM's colour. */

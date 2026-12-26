@@ -1,4 +1,4 @@
-import { faBell, faDiceD20, faDroplet, faHeartCrack, faPalette, faSkull, faUserSecret } from '@fortawesome/free-solid-svg-icons';
+import { faBell, faDiceD20, faDoorClosed, faDroplet, faHeartCrack, faPalette, faSkull, faUserSecret } from '@fortawesome/free-solid-svg-icons';
 
 import type { TableSettings } from '../types';
 
@@ -14,7 +14,7 @@ interface TableRulesProps
 }
 
 /** What the GM sets for every screen, in the editor's settings. How the fog looks is in FogPanel.tsx. */
-export function TableRules({ settings: { system, upNext, secretSaves, blood, privateWhispers, gmColor }, onChange }: TableRulesProps)
+export function TableRules({ settings: { system, upNext, secretSaves, doorIcons, blood, privateWhispers, gmColor }, onChange }: TableRulesProps)
 {
     return (
         <>
@@ -36,6 +36,7 @@ export function TableRules({ settings: { system, upNext, secretSaves, blood, pri
                 </SettingRow>
                 <SwitchRow label="Warn who is up next" icon={faBell} hint="A heads-up for the next player" on={upNext} onChange={(on) => onChange({ upNext: on })} />
                 <SwitchRow label="Players see death saves" icon={faSkull} hint="Shown on every screen" on={!secretSaves} onChange={(shown) => onChange({ secretSaves: !shown })} />
+                <SwitchRow label="Doors light up" icon={faDoorClosed} hint="When a player comes near" on={doorIcons} onChange={(on) => onChange({ doorIcons: on })} />
             </SettingGroup>
             <SettingGroup title="Blood">
                 <SwitchRow label="On the ground" icon={faDroplet} hint="Trails and pools" on={blood.ground} onChange={(ground) => onChange({ blood: { ...blood, ground } })} />

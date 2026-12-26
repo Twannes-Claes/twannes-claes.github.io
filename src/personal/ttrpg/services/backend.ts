@@ -202,11 +202,11 @@ export function sessionStore(sessionId: Id<'sessions'>): Store
 
             return { src, width, height, bytes: blob.size };
         },
-        save: async (scenarios, changed, held) =>
+        save: async (scenarios, changed, held, doorsKnown) =>
         {
             const order = scenarios.map((scenario) => scenario.id);
 
-            await client.mutation(api.sessions.save, { sessionId, order, changed, held });
+            await client.mutation(api.sessions.save, { sessionId, order, changed, held, doorsKnown });
         },
         release: async () =>
         {

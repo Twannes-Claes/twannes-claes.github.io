@@ -10,7 +10,7 @@ import { requireUser, touch } from './access';
 import { say } from './chat';
 import { limit } from './limits';
 import { lootChangeValidator } from './schema';
-import { memberOf, ownToken } from './table';
+import { memberOf, ownToken, runsTable, seat } from './table';
 
 /*
  * The party's gold and things, see Loot in PLAN.md. One document per session, as it is short and
@@ -44,12 +44,12 @@ export const list = query({
 
 /** Anyone at the table changes the loot, as far as they may, and the chat says so while it is live. */
 export const change = mutation({
-    args: { sessionId: v.id('sessions'), change: lootChangeValidator },
-    handler: async (ctx, { sessionId, change }) =>
+    args: { ...seat, sessionId: v.id('sessions'), change: lootChangeValidator },
+    handler: async (ctx, { joined, sessionId, change }) =>
     {
         const userId = await requireUser(ctx);
         const session = await ctx.db.get('sessions', sessionId);
-        const host = session?.ownerId === userId;
+        const host = session !== null && runsTable(session, userId, joined);
         const mine = host ? null : await ownToken(ctx, sessionId, userId);
 
         if (!session || (!host && !mine))

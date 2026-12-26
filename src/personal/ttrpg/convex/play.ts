@@ -7,6 +7,7 @@ import { capitalised, listName, maxPlayers, maxSummons, tokenName } from '../con
 import { tableSettings } from '../content/tableSettings';
 import { colourPattern } from '../map/colours';
 import { cleanCutOut } from '../map/cutOut';
+import { reachesDoor, toggleDoor } from '../map/doors';
 import { clamp, distance } from '../map/geometry';
 import { cleanStats, conditionsAt, downedPool, hitOn, mayHurt, restedOn, withoutNumbers, withoutSaves } from '../map/health';
 import { cleanFight, cleanRoll, hasRolled, nextTurn, upNext, withRoll } from '../map/initiative';
@@ -31,7 +32,7 @@ import { conditionValidator, cutOutValidator, initiativeValidator, sizeValidator
 import { dropSession } from './sessions';
 import { refreshSight, shownTo, tokensOf, tokensOn } from './sight';
 import { bringCompanions, controllerOf, dropSummonsOf, summonsOf } from './summons';
-import { belongsTo, fightOf, gmColorOf, keptToken, maxPathPoints, memberOf, onScenario, ownToken, requireTurn, scenarioOf, sessionOf, setState, stateOf, turnTokenOf, waitsTurn } from './table';
+import { belongsTo, fightOf, gmColorOf, keptToken, maxPathPoints, memberOf, onScenario, ownToken, requireTurn, runsTable, scenarioDocOf, scenarioOf, seat, sessionOf, setState, stateOf, turnTokenOf, waitsTurn } from './table';
 import { dropFile, dropShared } from './usage';
 
 /*
@@ -173,7 +174,7 @@ async function fightFor(ctx: QueryCtx, session: Doc<'sessions'>, fight: Initiati
  * session that is gone, which the page says rather than fails on.
  */
 export const status = query({
-    args: { sessionId: v.string() },
+    args: { sessionId: v.string(), onTable: v.optional(v.boolean()) },
     handler: async (ctx, args) =>
     {
         const userId = await getAuthUserId(ctx);
@@ -184,7 +185,8 @@ export const status = query({
             return null;
 
         const host = session.ownerId === userId;
-        const mine = await ownToken(ctx, sessionId, userId);
+        // The table screen is nobody's, also with the GM playing along on a phone.
+        const mine = host && args.onTable === true ? null : await ownToken(ctx, sessionId, userId);
         const state = await stateOf(ctx, sessionId);
         const check = state?.check;
 
@@ -213,23 +215,38 @@ export const status = query({
                     : null,
             password: host ? (session.password ?? '') : null,
             notesRead: host ? (state?.notesRead ?? []) : [],
+            doors: host ? (state?.doors ?? []) : [],
         };
     },
 });
 
 /**
  * The map being played, for players. Their host has it open in the editor already. Without the
- * props the GM hides, so the dev tools on a phone show nothing the table does not, and without the
- * GM's notes and the map's music, which only the host ever gets, see Scenario in types.ts.
+ * props the GM hides and what is locked, so the dev tools on a phone show nothing the table does
+ * not, and without the GM's notes and the map's music, which only the host ever gets, see Scenario
+ * in types.ts. The table screen is the host's own, and needs the locks to keep a door closed. A
+ * hidden door is a plain wall to everyone, as players look at the table screen too.
  */
 export const scenario = query({
-    args: { sessionId: v.id('sessions') },
-    handler: async (ctx, { sessionId }) =>
+    args: { ...seat, sessionId: v.id('sessions') },
+    handler: async (ctx, { joined, sessionId }) =>
     {
         const session = await memberOf(ctx, sessionId);
         const scenario = session && session.activeScenarioId ? await scenarioOf(ctx, sessionId, session.activeScenarioId) : null;
 
-        return scenario && { ...scenario, notes: undefined, music: undefined, musicVolume: undefined, musicMuted: undefined, props: scenario.props.filter((prop) => prop.hidden !== true) };
+        if (!session || !scenario)
+            return null;
+
+        const host = runsTable(session, await getAuthUserId(ctx), joined);
+        const walls = scenario.walls.map((wall) =>
+        {
+            if (wall.door?.hidden)
+                return { ...wall, door: undefined };
+
+            return wall.door?.locked && !host ? { ...wall, door: { ...wall.door, locked: undefined } } : wall;
+        });
+
+        return { ...scenario, walls, notes: undefined, music: undefined, musicVolume: undefined, musicMuted: undefined, props: scenario.props.filter((prop) => prop.hidden !== true) };
     },
 });
 
@@ -242,8 +259,8 @@ export const scenario = query({
  * On a map without a spawn point a phone gets only its own token, for its Me page.
  */
 export const tokens = query({
-    args: { sessionId: v.id('sessions'), asPlayer: v.optional(v.boolean()) },
-    handler: async (ctx, { sessionId, asPlayer }): Promise<Token[] | null> =>
+    args: { ...seat, sessionId: v.id('sessions'), asPlayer: v.optional(v.boolean()) },
+    handler: async (ctx, { joined, sessionId, asPlayer }): Promise<Token[] | null> =>
     {
         const session = await memberOf(ctx, sessionId);
 
@@ -251,13 +268,14 @@ export const tokens = query({
             return null;
 
         const userId = await getAuthUserId(ctx);
-        const host = session.ownerId === userId && asPlayer !== true;
+        const gm = runsTable(session, userId, joined);
+        const host = gm && asPlayer !== true;
 
         if (!session.activeScenarioId)
             return [];
 
         const here = await tokensOn(ctx, sessionId, session.activeScenarioId);
-        const mine = here.find((token) => userId !== null && token.userId === userId);
+        const mine = gm ? undefined : here.find((token) => userId !== null && token.userId === userId);
         const hideSaves = !host && session.secretSaves === true;
 
         return here
@@ -266,7 +284,7 @@ export const tokens = query({
             {
                 // Only the host can open a stat block, so only the host hears which.
                 const token = { ...tokenOf(doc), presetId: host ? doc.presetId : undefined };
-                const own = doc.userId === userId || (mine !== undefined && doc.summonOf === mine._id);
+                const own = mine !== undefined && belongsTo(doc, mine._id);
 
                 const shown = host || own ? token : withoutNumbers(token);
 
@@ -335,7 +353,7 @@ export const monsters = query({
 });
 
 /** The token, for the game master or the player it belongs to, a summon's too. Throws for anyone else. */
-async function requireControl(ctx: MutationCtx, tokenId: Id<'tokens'>)
+async function requireControl(ctx: MutationCtx, tokenId: Id<'tokens'>, joined?: boolean)
 {
     const userId = await requireUser(ctx);
     const token = await ctx.db.get('tokens', tokenId);
@@ -345,13 +363,15 @@ async function requireControl(ctx: MutationCtx, tokenId: Id<'tokens'>)
 
     const session = await sessionOf(ctx, token.sessionId);
 
-    if (session.ownerId !== userId && !(await controllerOf(ctx, token, userId)))
+    const gm = runsTable(session, userId, joined);
+
+    if (!gm && !(await controllerOf(ctx, token, userId)))
         throw new ConvexError('That is not your token.');
 
-    if (session.ownerId === userId)
+    if (gm)
         await touch(ctx, session);
 
-    return { userId, token, session };
+    return { gm, token, session };
 }
 
 /**
@@ -360,6 +380,7 @@ async function requireControl(ctx: MutationCtx, tokenId: Id<'tokens'>)
  */
 export const setStats = mutation({
     args: {
+        ...seat,
         tokenId: v.id('tokens'),
         hp: v.number(),
         maxHp: v.number(),
@@ -369,9 +390,9 @@ export const setStats = mutation({
         initiative: v.optional(v.number()),
         elevation: v.optional(v.number()),
     },
-    handler: async (ctx, { tokenId, ...stats }) =>
+    handler: async (ctx, { joined, tokenId, ...stats }) =>
     {
-        const { token } = await requireControl(ctx, tokenId);
+        const { token } = await requireControl(ctx, tokenId, joined);
         const clean = cleanStats(stats);
 
         // An initiative bonus or a height left out is cleared, as the field was emptied.
@@ -386,13 +407,13 @@ export const setStats = mutation({
  * list, see cleanConditions in content/conditions.ts.
  */
 export const setConditions = mutation({
-    args: { tokenId: v.id('tokens'), conditions: v.array(conditionValidator) },
-    handler: async (ctx, { tokenId, conditions }) =>
+    args: { ...seat, tokenId: v.id('tokens'), conditions: v.array(conditionValidator) },
+    handler: async (ctx, { joined, tokenId, conditions }) =>
     {
-        const { userId, token, session } = await requireControl(ctx, tokenId);
+        const { gm, token, session } = await requireControl(ctx, tokenId, joined);
 
         // A player who cannot see their death saves keeps the ones the GM set.
-        const kept = session.ownerId !== userId && session.secretSaves === true ? (token.conditions ?? []).filter(isSave) : [];
+        const kept = !gm && session.secretSaves === true ? (token.conditions ?? []).filter(isSave) : [];
         const sent = conditions.slice(0, 50).filter((condition) => kept.length === 0 || !isSave(condition));
 
         await ctx.db.patch('tokens', tokenId, { conditions: cleanConditions(session.system ?? '5e', [...kept, ...sent]) });
@@ -403,10 +424,10 @@ export const setConditions = mutation({
 
 /** The game master sets the aura around any token, a player only their own and their summons'. 0 takes it off. */
 export const setAura = mutation({
-    args: { tokenId: v.id('tokens'), feet: v.number() },
-    handler: async (ctx, { tokenId, feet }) =>
+    args: { ...seat, tokenId: v.id('tokens'), feet: v.number() },
+    handler: async (ctx, { joined, tokenId, feet }) =>
     {
-        await requireControl(ctx, tokenId);
+        await requireControl(ctx, tokenId, joined);
         await ctx.db.patch('tokens', tokenId, { aura: cleanAura(feet) });
 
         return null;
@@ -838,12 +859,13 @@ async function ridersOf(ctx: QueryCtx, carrier: Doc<'tokens'>, grid: Scenario['g
  */
 export const move = mutation({
     args: {
+        ...seat,
         tokenId: v.id('tokens'),
         x: v.number(),
         y: v.number(),
         path: v.optional(v.array(v.object({ x: v.number(), y: v.number() }))),
     },
-    handler: async (ctx, { tokenId, x, y, path }) =>
+    handler: async (ctx, { joined, tokenId, x, y, path }) =>
     {
         const userId = await requireUser(ctx);
         const token = await ctx.db.get('tokens', tokenId);
@@ -854,7 +876,7 @@ export const move = mutation({
         await limit(ctx, userId, 'move');
 
         const session = await sessionOf(ctx, token.sessionId);
-        const host = session.ownerId === userId;
+        const host = runsTable(session, userId, joined);
 
         if (host)
             await touch(ctx, session);
@@ -921,6 +943,65 @@ export const move = mutation({
         // A moment past leavingUntil, so the walk counts as over when sight is judged again.
         if (walk)
             await ctx.scheduler.runAfter(walk.duration + 200, internal.play.settleSight, { sessionId: token.sessionId, scenarioId: scenario.id });
+
+        return null;
+    },
+});
+
+/** How many doors opened or closed outside the editor are kept for it, more than anyone turns in one round trip. */
+const maxDoors = 20;
+
+/**
+ * A door or window on the map being played opens or closes: for a player one their
+ * token stands next to, when they may move, for the GM's table screen any, as it checks that itself,
+ * see map/view.ts. That it is locked, a player only hears here, by trying. The editor holds the map while it is open and would save over this,
+ * so it hears of it in status, see MapEditor.tsx.
+ */
+export const turnDoor = mutation({
+    args: { ...seat, sessionId: v.id('sessions'), wallId: v.string(), open: v.boolean() },
+    handler: async (ctx, { joined, sessionId, wallId, open }) =>
+    {
+        const userId = await requireUser(ctx);
+        const session = await sessionOf(ctx, sessionId);
+        const host = runsTable(session, userId, joined);
+        const own = host ? null : await ownToken(ctx, sessionId, userId);
+
+        if (!host && !own)
+            throw new ConvexError('You are not at this table.');
+
+        await limit(ctx, userId, 'move');
+
+        if (own)
+            await requireTurn(ctx, session, own._id);
+        else
+            await touch(ctx, session);
+
+        const doc = session.activeScenarioId ? await scenarioDocOf(ctx, sessionId, session.activeScenarioId) : null;
+        const wall = doc?.scenario.walls.find((candidate) => candidate.id === wallId);
+
+        // A hidden one says the same as a plain wall, or asking would find it.
+        if (!doc || !wall?.door || wall.door.hidden)
+            throw new ConvexError('That door is gone.');
+
+        const { scenario } = doc;
+
+        if (own && (scenario.noSpawn || own.scenarioId !== scenario.id || !reachesDoor(scenario, own, wall)))
+            throw new ConvexError('Walk up to it first.');
+
+        if (wall.door.open === open)
+            return null;
+
+        if (wall.door.locked)
+            throw new ConvexError(`The ${wall.door.window ? 'window' : 'door'} is locked.`);
+
+        const turned = { ...scenario, walls: scenario.walls.map((other) => (other === wall ? toggleDoor(wall) : other)) };
+        const doors = (await stateOf(ctx, sessionId))?.doors ?? [];
+
+        await ctx.db.patch('scenarios', doc._id, { scenario: turned });
+        await setState(ctx, sessionId, { doors: [...doors, { number: (doors.at(-1)?.number ?? 0) + 1, scenarioId: scenario.id, wallId, open }].slice(-maxDoors) });
+
+        if (session.live === true)
+            await refreshSight(ctx, sessionId, turned);
 
         return null;
     },
@@ -1632,8 +1713,8 @@ function decalsOf(ctx: QueryCtx, sessionId: Id<'sessions'>, scenarioId?: string)
  * those of monsters they saw die, like lastHit; asPlayer gives the host what players get.
  */
 export const decals = query({
-    args: { sessionId: v.id('sessions'), asPlayer: v.optional(v.boolean()) },
-    handler: async (ctx, { sessionId, asPlayer }): Promise<Decal[]> =>
+    args: { ...seat, sessionId: v.id('sessions'), asPlayer: v.optional(v.boolean()) },
+    handler: async (ctx, { joined, sessionId, asPlayer }): Promise<Decal[]> =>
     {
         const session = await memberOf(ctx, sessionId);
         const userId = await getAuthUserId(ctx);
@@ -1641,7 +1722,7 @@ export const decals = query({
         if (!session || !session.live || !session.activeScenarioId)
             return [];
 
-        const host = session.ownerId === userId && asPlayer !== true;
+        const host = runsTable(session, userId, joined) && asPlayer !== true;
         const docs = await decalsOf(ctx, sessionId, session.activeScenarioId);
 
         return docs.filter((doc) => host || doc.seen).map(({ _id, x, y, size, scale }) => ({ id: _id, x, y, size, scale }));
@@ -1670,14 +1751,14 @@ export const clearDecals = mutation({
  * in map/health.ts.
  */
 export const rest = mutation({
-    args: { sessionId: v.id('sessions'), tokenId: v.optional(v.id('tokens')) },
-    handler: async (ctx, { sessionId, tokenId }) =>
+    args: { ...seat, sessionId: v.id('sessions'), tokenId: v.optional(v.id('tokens')) },
+    handler: async (ctx, { joined, sessionId, tokenId }) =>
     {
         const userId = await requireUser(ctx);
         const session = await sessionOf(ctx, sessionId);
-        const own = session.ownerId === userId ? null : await ownToken(ctx, sessionId, userId);
+        const own = runsTable(session, userId, joined) ? null : await ownToken(ctx, sessionId, userId);
 
-        if (session.ownerId !== userId && !own)
+        if (!runsTable(session, userId, joined) && !own)
             throw new ConvexError('Join the session to rest.');
 
         if (own && tokenId && tokenId !== own._id)
@@ -1706,8 +1787,8 @@ export const rest = mutation({
  * player gives nothing away. With asPlayer the host gets what players get, like tokens.
  */
 export const lastHit = query({
-    args: { sessionId: v.id('sessions'), asPlayer: v.optional(v.boolean()) },
-    handler: async (ctx, { sessionId, asPlayer }): Promise<SharedHit | null> =>
+    args: { ...seat, sessionId: v.id('sessions'), asPlayer: v.optional(v.boolean()) },
+    handler: async (ctx, { joined, sessionId, asPlayer }): Promise<SharedHit | null> =>
     {
         const session = await memberOf(ctx, sessionId);
         const userId = await getAuthUserId(ctx);
@@ -1721,8 +1802,9 @@ export const lastHit = query({
         if (!session || !doc || !session.live || doc.scenarioId !== session.activeScenarioId)
             return null;
 
-        const host = session.ownerId === userId && asPlayer !== true;
-        const mine = userId && !host ? await ownToken(ctx, sessionId, userId) : null;
+        const gm = runsTable(session, userId, joined);
+        const host = gm && asPlayer !== true;
+        const mine = userId && !gm ? await ownToken(ctx, sessionId, userId) : null;
         const targets = doc.targets.filter((target) => host || target.seen || (mine && target.ownerId === mine._id)).map(({ x, y, size, died }) => ({ x, y, size, died }));
 
         return targets.length > 0 ? { at: doc.at, kind: doc.kind, targets } : null;
@@ -1742,6 +1824,7 @@ export const lastHit = query({
  */
 export const hit = mutation({
     args: {
+        ...seat,
         sessionId: v.id('sessions'),
         tokenIds: v.array(v.id('tokens')),
         kind: v.union(v.literal('attack'), v.literal('heal')),
@@ -1750,11 +1833,11 @@ export const hit = mutation({
         halved: v.optional(v.array(v.id('tokens'))),
         spell: v.optional(v.object(spellFields)),
     },
-    handler: async (ctx, { sessionId, tokenIds, kind, amount, attackerId, halved = [], spell }) =>
+    handler: async (ctx, { joined, sessionId, tokenIds, kind, amount, attackerId, halved = [], spell }) =>
     {
         const userId = await requireUser(ctx);
         const session = await sessionOf(ctx, sessionId);
-        const host = session.ownerId === userId;
+        const host = runsTable(session, userId, joined);
         const scenarioId = session.activeScenarioId;
         const fight = await fightOf(ctx, sessionId);
         const own = host ? null : await ownToken(ctx, sessionId, userId);
@@ -1785,7 +1868,7 @@ export const hit = mutation({
             throw new ConvexError('That is not your token.');
 
         const by = attacker ?? own;
-        const played = spell ? await spellOf(ctx, session, userId, spell) : null;
+        const played = spell ? await spellOf(ctx, session, host, spell) : null;
         const points = Number.isFinite(amount) ? Math.min(9999, Math.max(0, Math.round(amount))) : 0;
         const targets = [];
         const logged: Doc<'hitLog'>['targets'] = [];

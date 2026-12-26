@@ -63,7 +63,7 @@ export function SummonList({ sessionId, system, color }: SummonListProps)
 
     const changeConditions = (id: string, conditions: Condition[]) =>
         explained(
-            saveConditions({ tokenId: id as Id<'tokens'>, conditions }).then(() => undefined),
+            saveConditions({ joined: true, tokenId: id as Id<'tokens'>, conditions }).then(() => undefined),
             'That did not save. Check the connection and try again.',
         );
 
@@ -159,7 +159,7 @@ export function SummonList({ sessionId, system, color }: SummonListProps)
                                             <ConditionPicker system={system} conditions={summon.conditions ?? []} onChange={(conditions) => changeConditions(summon.id, conditions)} />
                                         </Fold>
                                         <Fold open={isOpen(summon.id, 'aura') && stateOf(summon) !== 'fallen'}>
-                                            <AuraPicker aura={summon.aura} onChange={(feet) => saveAura({ tokenId: summon.id as Id<'tokens'>, feet })} />
+                                            <AuraPicker aura={summon.aura} onChange={(feet) => saveAura({ joined: true, tokenId: summon.id as Id<'tokens'>, feet })} />
                                         </Fold>
                                     </>
                                 )}

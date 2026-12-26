@@ -10,7 +10,7 @@ import type { Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx } from './_generated/server';
 import { requireUser } from './access';
 import { limit } from './limits';
-import { ownToken } from './table';
+import { ownToken, runsTable, seat } from './table';
 
 /*
  * The dice roller, see Dice in PLAN.md. Rolled here, so nobody picks their own numbers, and kept
@@ -37,8 +37,8 @@ export async function clearRolls(ctx: MutationCtx, sessionId: Id<'sessions'>)
  * not with asPlayer, as the table screen runs as the host, like decals.
  */
 export const list = query({
-    args: { sessionId: v.id('sessions'), asPlayer: v.optional(v.boolean()) },
-    handler: async (ctx, { sessionId, asPlayer }): Promise<DiceRoll[]> =>
+    args: { ...seat, sessionId: v.id('sessions'), asPlayer: v.optional(v.boolean()) },
+    handler: async (ctx, { joined, sessionId, asPlayer }): Promise<DiceRoll[]> =>
     {
         const userId = await getAuthUserId(ctx);
         const session = await ctx.db.get('sessions', sessionId);
@@ -46,9 +46,10 @@ export const list = query({
         if (!userId || !session)
             return [];
 
-        const host = session.ownerId === userId && asPlayer !== true;
+        const gm = runsTable(session, userId, joined);
+        const host = gm && asPlayer !== true;
 
-        if (session.ownerId !== userId && !(await ownToken(ctx, sessionId, userId)))
+        if (!gm && !(await ownToken(ctx, sessionId, userId)))
             return [];
 
         const docs = await ctx.db
@@ -57,13 +58,14 @@ export const list = query({
             .order('desc')
             .take(maxRolls);
 
-        return docs.filter((doc) => host || !doc.hidden).map(({ _id, userId: by, name, color, sides, count, modifier, edge, hidden, dice, total }) => ({ id: _id, name: capitalised(name), color, mine: by === userId, sides, count, modifier, edge, hidden, dice, total }));
+        return docs.filter((doc) => host || !doc.hidden).map(({ _id, userId: by, name, color, sides, count, modifier, edge, hidden, dice, total }) => ({ id: _id, name: capitalised(name), color, mine: by === userId && (color === undefined) === gm, sides, count, modifier, edge, hidden, dice, total }));
     },
 });
 
 /** The host or a player rolls, giving the dice and the total. Only the host rolls hidden. */
 export const roll = mutation({
     args: {
+        ...seat,
         sessionId: v.id('sessions'),
         sides: v.number(),
         count: v.number(),
@@ -71,11 +73,11 @@ export const roll = mutation({
         edge: v.optional(v.union(v.literal('advantage'), v.literal('disadvantage'))),
         hidden: v.optional(v.boolean()),
     },
-    handler: async (ctx, { sessionId, sides, count, modifier, edge, hidden }) =>
+    handler: async (ctx, { joined, sessionId, sides, count, modifier, edge, hidden }) =>
     {
         const userId = await requireUser(ctx);
         const session = await ctx.db.get('sessions', sessionId);
-        const host = session?.ownerId === userId;
+        const host = session !== null && runsTable(session, userId, joined);
         const mine = host ? null : await ownToken(ctx, sessionId, userId);
 
         if (!session || (!host && !mine))

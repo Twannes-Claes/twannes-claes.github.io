@@ -151,11 +151,19 @@ stands on cells moves along: the spawn point and every token on the map, shown o
 
 ### Walls and doors
 
-- A wall blocks sight, movement or both: a window blocks only movement. Round walls, for trees and
+- A wall blocks sight, movement or both. Round walls, for trees and
   pillars, are erased as one.
-- A door is a wall with a flag: closed it blocks both, open neither. Only the GM opens one, and
-  players ask, like at a real table. The GM view marks every door with a thin line, over the fog,
-  whole when closed and dashed when open. Players never see the marks.
+- A door is a wall with a flag: closed it blocks both, open neither. A window is one whose light the GM
+  sets apart from open or closed. Locked, either stays closed, for the GM too, and a player only
+  learns it by trying. A player opens and closes one their own token stands next to, whenever they may
+  move, never from across the map. On the table screen any player's token next to it will do, and only the GM
+  view opens them all. The GM view marks every door with a thin line, over the fog,
+  whole when closed and dashed when open. For players one only lights up
+  while their token is near, brighter with every step until it can be opened, unless the GM turns that off: an icon on every door broke the
+  mood, and a phone has no hover to show it with.
+- A hidden one is a plain wall to players and on the table screen, closed and dark, or light through it
+  would give it away. It opens only once the GM reveals it, so a stray click never does. Revealed,
+  it stays locked, and a window dark, until the GM changes that.
 
 ### Props
 
@@ -291,8 +299,10 @@ Playing never changes a prepared session, so it can be run again with other peop
   click opens it in a window of its own for the **table screen**: the join page with `?table`, for
   the session's host only, with nothing but the map, as the GM has the rest. Moving tokens, opening
   doors and pings still work there.
-- A door clicked on the table screen goes to the editor, which saves the map
-  (`services/tableChannel.ts`).
+- **A GM who joins with a phone** is a player like any other there: the same map, chat and dice, the same rules.
+  Only the GM view and the table screen are the GM's, so a new call from the phone says it comes from one.
+- A door turned by a player or on the table screen is saved by the server and told to the open editor, whose
+  next save would otherwise undo it. A save says which turn it knew of, so one already on its way undoes none.
 - Controls fade when the mouse rests, so the screen shows just the map. The tray does not, as a drag
   from it moves no mouse and would lose its tile. Nor do they in the GM view on a phone, where a finger never
   rests on the map and bringing them back would cost a tap every turn.

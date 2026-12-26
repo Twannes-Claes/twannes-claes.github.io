@@ -4,6 +4,7 @@ import {
     faDragon,
     faDrawPolygon,
     faEraser,
+    faHammer,
     faLocationDot,
     faMap,
     faNoteSticky,
@@ -38,9 +39,9 @@ const tools: { id: ToolId; label: string; key: string; icon: IconDefinition }[] 
 ];
 
 /** The rail's drawers, by when a map needs them: moving about, building the room, filling it. */
-const groups: { name: string; tools: ToolId[]; icon?: IconDefinition }[] = [
-    { name: 'Pick', tools: ['select', 'pick'] },
-    { name: 'Build', tools: ['walls', 'erase', 'props', 'mist'] },
+const groups: { name: string; tools: ToolId[]; icon: IconDefinition }[] = [
+    { name: 'Pick', tools: ['select', 'pick'], icon: faArrowPointer },
+    { name: 'Build', tools: ['walls', 'erase', 'props', 'mist'], icon: faHammer },
     { name: 'Place', tools: ['monsters', 'notes', 'spawn'], icon: faPlus },
 ];
 
@@ -63,9 +64,9 @@ interface ToolRailProps
 
 /**
  * The slim column of edit tools on the left: three drawers of tools and Grid, with undo and redo as
- * one stacked control below. A drawer shows the tool picked in it, or else its own icon or
- * its first tool's. On a phone it is a bar at the bottom, with a button for the map list. A
- * button pressed again there shuts the sheet it opened and keeps its tool.
+ * one stacked control below. A drawer always keeps its own icon, as pressing it brings its tools
+ * back, like Map in TabBar.tsx. On a phone it is a bar at the bottom, with a button for the map
+ * list. Grid or the map list pressed again there shuts its sheet.
  */
 export function ToolRail({ tool, onTool, canUndo, canRedo, onUndo, onRedo, sheet, onSheet, tray }: ToolRailProps)
 {
@@ -120,14 +121,15 @@ export function ToolRail({ tool, onTool, canUndo, canRedo, onUndo, onRedo, sheet
                 return (
                     <Drawer
                         key={group.name}
-                        icon={(picked ?? group).icon ?? inGroup[0].icon}
+                        icon={group.icon}
                         label={group.name}
+                        title={picked ? `${group.name}: ${picked.label}` : group.name}
                         side
                         open={open === group.name}
                         onOpen={(next) =>
                         {
-                            // On a phone the sheet it opened shuts first, or the map list makes way.
-                            setOpen(next && !(sheet === 'tool' && picked) ? group.name : null);
+                            // On a phone the open sheet makes way for the tools.
+                            setOpen(next ? group.name : null);
 
                             if (next)
                                 onSheet(null);

@@ -5,6 +5,7 @@ import { capitalised, listName } from '../content/limits';
 import { demoOgre, demoScenario } from '../content/scenarios';
 import { demoOgreStatBlock } from '../content/statBlocks';
 import { cleanIntensity, cleanSky } from '../content/weather';
+import { turnDoors } from '../map/doors';
 import { sameCells } from '../map/grid';
 
 import type { Id } from './_generated/dataModel';
@@ -18,6 +19,7 @@ import { clearPassing } from './passing';
 import { regrid } from './play';
 import { scenarioValidator } from './schema';
 import { refreshSight, tokensOf } from './sight';
+import { stateOf } from './table';
 import { dropShared, totalBytes } from './usage';
 
 /** More maps than anyone plays in one session, and a cap on what one save can ask for. */
@@ -293,6 +295,8 @@ export const load = query({
         return {
             name: capitalised(session.name),
             scenarios: session.order.flatMap((id) => byId.get(id) ?? []),
+            // The doors of the table these maps already hold, see DoorChange in types.ts.
+            doorsKnown: (await stateOf(ctx, sessionId))?.doors?.at(-1)?.number ?? 0,
             library,
             backgrounds,
             otherBytes: total - library.reduce((sum, picture) => sum + picture.bytes, 0),
@@ -324,17 +328,21 @@ export const save = mutation({
         order: v.array(v.string()),
         changed: v.array(scenarioValidator),
         held: v.array(v.string()),
+        doorsKnown: v.optional(v.number()),
     },
-    handler: async (ctx, { sessionId, order, changed, held }) =>
+    handler: async (ctx, { sessionId, order, changed: sentMaps, held, doorsKnown = Infinity }) =>
     {
         const session = await changeSession(ctx, sessionId);
 
         if (order.length > maxScenarios)
             throw new ConvexError(`A session holds at most ${maxScenarios} maps.`);
 
-        if (new Set(order).size !== order.length || changed.some((scenario) => !order.includes(scenario.id)))
+        if (new Set(order).size !== order.length || sentMaps.some((scenario) => !order.includes(scenario.id)))
             throw new ConvexError('The maps did not save. Reload the page and try again.');
 
+        // A door turned while this save was on its way stays turned.
+        const news = (await stateOf(ctx, sessionId))?.doors?.filter((door) => door.number > doorsKnown) ?? [];
+        const changed = sentMaps.map((scenario) => turnDoors(scenario, news));
         const docs = await scenariosOf(ctx, sessionId);
         const byId = new Map(docs.map((doc) => [doc.scenario.id, doc]));
 

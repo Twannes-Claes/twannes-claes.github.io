@@ -49,14 +49,16 @@ export interface Wall
     y1: number;
     x2: number;
     y2: number;
-    /** False for a window, which players see through but cannot walk through. */
+    /** False for a window that lets light through, and for an open door. */
     blocksSight: boolean;
     blocksMove: boolean;
     /**
-     * Set on doors. Opening one clears blocksSight and blocksMove, closing it sets them again,
-     * so the sight and movement maths never need to know about doors.
+     * Set on doors and windows. Opening one clears blocksMove and closing it sets it again, and on
+     * a door blocksSight too, so the sight and movement maths never need to know about doors. A
+     * window's blocksSight is the GM's own choice, like curtains. Locked, it is always closed.
+     * Hidden, it blocks both like the wall it looks like, and players are not told it is there.
      */
-    door?: { open: boolean };
+    door?: { open: boolean; window?: boolean; locked?: boolean; hidden?: boolean };
     /**
      * Shared by the walls of one ring drawn round a tree or a pillar, so the eraser takes them
      * together and the Doors tool leaves them alone, see ringTool in map/tools.ts.
@@ -372,9 +374,10 @@ export interface Store
     uploadMap: (picture: Blob) => Promise<StoredPicture>;
     /**
      * Saves the scenarios, in order, sending only the changed ones. held is every background undo
-     * and redo can still bring back, so its picture is kept. Missing in the demo.
+     * and redo can still bring back, so its picture is kept. doorsKnown is
+     * the last DoorChange the maps hold. Missing in the demo.
      */
-    save?: (scenarios: Scenario[], changed: Scenario[], held: string[]) => Promise<void>;
+    save?: (scenarios: Scenario[], changed: Scenario[], held: string[], doorsKnown: number) => Promise<void>;
     /** Frees the map pictures only undo could still bring back, as the editor closes. */
     release?: () => Promise<void>;
     /** Copies maps from the GM's other sessions into this one, and gives the copies. Not in the demo. */
@@ -397,6 +400,8 @@ export interface TableSettings
     blood: BloodSettings;
     /** Death saves only the game master sees, see isSave in content/conditions.ts. */
     secretSaves: boolean;
+    /** A door or window lights up for a player whose token is near, never a hidden one. */
+    doorIcons: boolean;
     /** The GM's colour on every screen: their chat, pings, rulers and lines. */
     gmColor: string;
     /** Players' whispers to each other stay between them. */
@@ -411,10 +416,20 @@ export interface TableSettings
  * convex/play.ts. The demo, and a map off the live one, answer the same from the tab, see
  * components/useLocalTable.ts.
  */
+/** A door or window opened or closed at the table rather than in the editor, see turnDoor in convex/play.ts. */
+export interface DoorChange
+{
+    /** Counts up through the session, so the editor knows which it had already. */
+    number: number;
+    scenarioId: string;
+    wallId: string;
+    open: boolean;
+}
+
 export interface Live
 {
-    /** For the table screen's door changes, see services/tableChannel.ts. */
-    sessionId: string;
+    /** The last doors players and the table screen opened or closed, oldest first. */
+    doors: DoorChange[];
     /** A game copied from a prepared session by Start, see start in convex/play.ts. */
     played: boolean;
     /** A player ever joined it, so closing the table keeps it. */

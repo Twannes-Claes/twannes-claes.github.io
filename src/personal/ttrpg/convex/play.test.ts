@@ -97,6 +97,92 @@ async function stepRight(tokenAt: (id: Id<'tokens'>) => Promise<{ x: number; y: 
     return { tokenId, ...to, path: [{ x: from.x, y: from.y }, to] };
 }
 
+describe('a GM who joined with a phone', () =>
+{
+    test('is a player there: no more to see or do than anyone, while the GM view keeps it all', async () =>
+    {
+        const { t, gmAs, aliceAs, bobAs, sessionId, aliceToken, bobToken, goblin, tokenAt } = await table();
+        const gwen = await gmAs.mutation(api.play.join, { sessionId, password, name: 'Gwen', color: '#33ff66', maxHp: 20, ac: 14, perception: 12, size: 'medium' });
+
+        if (!gwen)
+            throw new Error('Gwen could not join.');
+
+        const phone = { sessionId, joined: true };
+        const seen = async (as: typeof gmAs, args: { joined?: boolean; asPlayer?: boolean }) => (await as.query(api.play.tokens, { sessionId, ...args })) ?? [];
+        const names = (tokens: { name: string }[]) => tokens.map((token) => token.name).sort();
+
+        // The map: what the others see, and the numbers of the own token only.
+        const onPhone = await seen(gmAs, { joined: true });
+
+        expect(names(onPhone)).toEqual(names(await seen(aliceAs, { joined: true })));
+        expect(onPhone.filter((token) => token.ac !== undefined).map((token) => token.name)).toEqual(['Gwen']);
+        expect(names(await seen(gmAs, {}))).toContain('Imp');
+
+        // Invisible, the token shows on its own phone but not on the table screen, which is nobody's.
+        await t.run((ctx) => ctx.db.patch('tokens', gwen, { conditions: [{ id: 'invisible' }] }));
+        expect(names(await seen(gmAs, { joined: true }))).toContain('Gwen');
+        expect(names(await seen(gmAs, { asPlayer: true }))).not.toContain('Gwen');
+        expect((await gmAs.query(api.play.status, { sessionId, onTable: true }))?.mine).toBeNull();
+        await t.run((ctx) => ctx.db.patch('tokens', gwen, { conditions: [] }));
+
+        // Moving: only their own, along a path. The GM view still drags anyone anywhere.
+        const from = await tokenAt(gwen);
+
+        if (!from)
+            throw new Error('Gwen is gone.');
+
+        await expect(gmAs.mutation(api.play.move, { ...(await stepRight(tokenAt, aliceToken)), joined: true })).rejects.toThrow(/not your token/);
+        await expect(gmAs.mutation(api.play.move, { tokenId: gwen, joined: true, x: from.x, y: from.y })).rejects.toThrow(/Draw the path/);
+        await expect(gmAs.mutation(api.play.setAura, { tokenId: aliceToken, joined: true, feet: 10 })).rejects.toThrow(/not your token/);
+        await gmAs.mutation(api.play.move, { tokenId: gwen, x: from.x, y: from.y });
+
+        // Outside a fight nobody hurts anyone else, and a paused table holds them too.
+        const hurt = { ...phone, tokenIds: [goblin], kind: 'attack' as const, amount: 3 };
+
+        await gmAs.mutation(api.play.hit, hurt);
+        expect((await tokenAt(goblin))?.hp).toBe(10);
+        await gmAs.mutation(api.play.freeze, { sessionId, frozen: true });
+        await expect(gmAs.mutation(api.play.hit, hurt)).rejects.toThrow(/froze/);
+        await gmAs.mutation(api.play.freeze, { sessionId, frozen: false });
+
+        // The chat: in their character's name, without the whispers of others or their own as the GM.
+        await bobAs.mutation(api.chat.send, { sessionId, text: 'psst', to: aliceToken });
+        await bobAs.mutation(api.chat.send, { sessionId, text: 'to the GM', toGm: true });
+        await gmAs.mutation(api.chat.send, { sessionId, text: 'a secret', to: bobToken });
+        await gmAs.mutation(api.chat.send, { ...phone, text: 'hello' });
+        expect((await gmAs.query(api.chat.list, phone)).map(({ name, text, byGm, mine }) => ({ name, text, byGm, mine }))).toEqual([{ name: 'Gwen', text: 'hello', byGm: false, mine: true }]);
+        expect(await gmAs.query(api.chat.list, { sessionId })).toHaveLength(4);
+        await expect(gmAs.mutation(api.chat.send, { ...phone, text: 'x', handout: true })).rejects.toThrow(/Only the GM/);
+
+        // The dice: a hidden roll stays with the GM view, and none on the phone is hidden.
+        const ask = { sides: 20, count: 1, modifier: 0, hidden: true };
+
+        await gmAs.mutation(api.dice.roll, { sessionId, ...ask });
+        await gmAs.mutation(api.dice.roll, { ...phone, ...ask });
+        expect((await aliceAs.query(api.dice.list, { sessionId })).map((roll) => roll.name)).toEqual(['Gwen']);
+        expect((await gmAs.query(api.dice.list, phone)).map((roll) => [roll.name, roll.mine])).toEqual([['Gwen', true]]);
+        expect((await gmAs.query(api.dice.list, { sessionId })).map((roll) => [roll.name, roll.mine])).toEqual([['Gwen', false], ['GM', true]]);
+
+        // What they drag out shows in the GM view, as anyone else's does, but not back on the phone.
+        await gmAs.mutation(api.passing.mark, { ...phone, mark: { kind: 'line', from: { x: from.x, y: from.y }, to: { x: from.x + 50, y: from.y } } });
+        expect((await gmAs.query(api.passing.marks, { sessionId })).map((mark) => mark.color)).toEqual(['#33ff66']);
+        expect(await gmAs.query(api.passing.marks, phone)).toEqual([]);
+        await expect(gmAs.mutation(api.passing.sendPing, { ...phone, x: from.x, y: from.y, call: true })).rejects.toThrow(/Only the GM/);
+
+        // Lines: they erase their own, never another's.
+        const line = { points: [{ x: from.x, y: from.y }, { x: from.x + 50, y: from.y }], pen: { width: 4 } };
+
+        await aliceAs.mutation(api.passing.drawLine, { sessionId, key: 'alice', ...line });
+        await gmAs.mutation(api.passing.drawLine, { ...phone, key: 'gwen', ...line });
+
+        const drawn = await gmAs.query(api.passing.drawings, phone);
+
+        expect(drawn.map((drawing) => drawing.erasable)).toEqual([false, true]);
+        await gmAs.mutation(api.passing.eraseDrawings, { ...phone, drawingIds: drawn.map((drawing) => drawing.id as Id<'drawings'>) });
+        expect(await gmAs.query(api.passing.drawings, phone)).toHaveLength(1);
+    });
+});
+
 describe('sight', () =>
 {
     test('a player sees monsters in sight, never one behind a wall or hidden by the GM', async () =>
@@ -140,6 +226,119 @@ describe('sight', () =>
         expect(map?.props.map((prop) => prop.id)).toEqual(['rock']);
         await expect(aliceAs.query(api.sessions.load, { sessionId })).rejects.toThrow(/Only hosts/);
         expect((await gmAs.query(api.sessions.load, { sessionId })).scenarios[0].notes).toHaveLength(1);
+    });
+
+    test('only the GM knows what is locked, and a player walks through neither a locked door nor saves it open', async () =>
+    {
+        const { aliceAs, gmAs, sessionId, aliceToken } = await table();
+        const [scenario] = (await gmAs.query(api.sessions.load, { sessionId })).scenarios;
+        const withDoor = (door: { open: boolean; locked?: boolean; hidden?: boolean }) => ({
+            sessionId,
+            order: [scenario.id],
+            changed: [{ ...scenario, walls: [{ ...scenario.walls[0], door, blocksSight: !door.open, blocksMove: !door.open }] }],
+            held: [],
+        });
+
+        await gmAs.mutation(api.sessions.save, withDoor({ open: false, locked: true }));
+
+        expect((await aliceAs.query(api.play.scenario, { sessionId }))?.walls[0].door).toEqual({ open: false });
+        expect((await gmAs.query(api.play.scenario, { sessionId }))?.walls[0].door).toEqual({ open: false, locked: true });
+        await expect(aliceAs.mutation(api.sessions.save, withDoor({ open: true }))).rejects.toThrow();
+        await expect(aliceAs.mutation(api.play.move, { tokenId: aliceToken, x: 525, y: 125, path: [{ x: 125, y: 125 }, { x: 525, y: 125 }] })).rejects.toThrow();
+
+        // Hidden, it is a plain wall to players and on the table screen, and only the editor knows.
+        await gmAs.mutation(api.sessions.save, withDoor({ open: false, hidden: true }));
+
+        expect((await aliceAs.query(api.play.scenario, { sessionId }))?.walls[0].door).toBeUndefined();
+        expect((await gmAs.query(api.play.scenario, { sessionId }))?.walls[0].door).toBeUndefined();
+        expect((await gmAs.query(api.sessions.load, { sessionId })).scenarios[0].walls[0].door).toEqual({ open: false, hidden: true });
+    });
+
+    test('a player opens and closes only a door they stand next to, and hears it is locked by trying', async () =>
+    {
+        const { aliceAs, strangerAs, gmAs, sessionId, aliceToken, bobToken, tokenAt } = await table();
+        const { scenarios: [scenario], doorsKnown } = await gmAs.query(api.sessions.load, { sessionId });
+        const alice = await tokenAt(aliceToken);
+
+        if (!alice)
+            throw new Error('Alice is gone.');
+
+        const place = (door: { open: boolean; locked?: boolean; hidden?: boolean; window?: boolean } | undefined, x: number) =>
+            gmAs.mutation(api.sessions.save, {
+                sessionId,
+                order: [scenario.id],
+                changed: [{ ...scenario, walls: [{ ...scenario.walls[0], x1: x, x2: x, door, blocksSight: !door?.open, blocksMove: !door?.open }] }],
+                held: [],
+            });
+        const turn = (open: boolean) => aliceAs.mutation(api.play.turnDoor, { sessionId, wallId: 'wall', open });
+        const doorNow = async () => (await gmAs.query(api.sessions.load, { sessionId })).scenarios[0].walls[0];
+
+        await place({ open: false }, alice.x + 75);
+        await expect(turn(true)).rejects.toThrow(/Walk up/);
+
+        // The GM's own phone is held to it too, their table screen is not.
+        await gmAs.mutation(api.play.join, { sessionId, password, name: 'Gwen', color: '#33ff66', maxHp: 20, ac: 14, perception: 12, size: 'medium' });
+        await expect(gmAs.mutation(api.play.turnDoor, { sessionId, wallId: 'wall', open: true, joined: true })).rejects.toThrow(/Walk up/);
+        await gmAs.mutation(api.play.turnDoor, { sessionId, wallId: 'wall', open: false });
+
+        const beside = alice.x + 25;
+
+        await place({ open: false }, beside);
+        await expect(strangerAs.mutation(api.play.turnDoor, { sessionId, wallId: 'wall', open: true })).rejects.toThrow(/not at this table/);
+        await turn(true);
+        expect(await doorNow()).toMatchObject({ door: { open: true }, blocksSight: false, blocksMove: false });
+        await turn(false);
+        expect(await doorNow()).toMatchObject({ door: { open: false }, blocksSight: true, blocksMove: true });
+
+        // The editor hears both, and one that loads now has them already. Players do not.
+        const heard = (await gmAs.query(api.play.status, { sessionId }))?.doors ?? [];
+
+        expect(doorsKnown).toBe(0);
+        expect(heard.map((door) => [door.number, door.open])).toEqual([[1, true], [2, false]]);
+        expect((await gmAs.query(api.sessions.load, { sessionId })).doorsKnown).toBe(2);
+        expect((await aliceAs.query(api.play.status, { sessionId }))?.doors).toEqual([]);
+
+        await place({ open: false, locked: true }, beside);
+        await expect(turn(true)).rejects.toThrow(/locked/);
+
+        // A save on its way as a door is turned does not put it back, one that knew of it does.
+        const late = (doorsKnown: number) =>
+            gmAs.mutation(api.sessions.save, { sessionId, order: [scenario.id], changed: [{ ...scenario, walls: [{ ...scenario.walls[0], x1: beside, x2: beside, door: { open: false } }] }], held: [], doorsKnown });
+
+        await place({ open: false }, beside);
+        await turn(true);
+        await late(2);
+        expect(await doorNow()).toMatchObject({ door: { open: true }, blocksSight: false, blocksMove: false });
+        await late(3);
+        expect(await doorNow()).toMatchObject({ door: { open: false }, blocksMove: true });
+
+        // Trying a hidden one tells no more than trying a plain wall.
+        for (const door of [{ open: false, hidden: true }, undefined])
+        {
+            await place(door, beside);
+            await expect(turn(true)).rejects.toThrow(/gone/);
+        }
+
+        await place({ open: false, window: true, locked: true }, beside);
+        await expect(turn(true)).rejects.toThrow(/window is locked/);
+        await place({ open: false, window: true }, beside);
+        await turn(true);
+        expect(await doorNow()).toMatchObject({ door: { open: true, window: true } });
+        await turn(false);
+
+        // In a fight only on the player's own turn.
+        const fight = (turnOf: Id<'tokens'>) =>
+            gmAs.mutation(api.play.setInitiative, { sessionId, initiative: { begun: true, round: 1, order: [{ tokenId: aliceToken, roll: 12 }, { tokenId: bobToken, roll: 5 }], turn: turnOf } });
+
+        await fight(bobToken);
+        await expect(turn(true)).rejects.toThrow(/Wait for your turn/);
+        await fight(aliceToken);
+        await turn(true);
+        await gmAs.mutation(api.play.setInitiative, { sessionId, initiative: null });
+
+        await place({ open: false }, beside);
+        await gmAs.mutation(api.play.freeze, { sessionId, frozen: true });
+        await expect(turn(true)).rejects.toThrow(/paused/);
     });
 
     test('a stranger gets nothing of the table', async () =>

@@ -24,7 +24,7 @@ const defaultPen: Pen = { width: penWidths.start };
 const noDecals: Decal[] = [];
 
 /** The view's own events, see MapViewOptions, but for the few MapCanvas answers itself. */
-interface MapCanvasProps extends Omit<MapViewOptions, 'onCamera' | 'onDrawn' | 'callColor' | 'gmColor' | 'onTokenMenu' | 'onPropMenu'>
+interface MapCanvasProps extends Omit<MapViewOptions, 'onCamera' | 'onDrawn' | 'callColor' | 'gmColor' | 'onTokenMenu' | 'onPropMenu' | 'onDoorMenu'>
 {
     scenario: Scenario;
     tokens: Token[];
@@ -93,6 +93,8 @@ interface MapCanvasProps extends Omit<MapViewOptions, 'onCamera' | 'onDrawn' | '
     decals?: Decal[];
     /** Which blood shows, see BloodSettings. */
     blood?: BloodSettings;
+    /** Whether the doors and windows beside a player light up. */
+    doorGlow?: boolean;
     /** The session's game, which shapes a cone. */
     system?: GameSystem;
     /** The token whose turn it is in a fight, ringed, see Initiative. */
@@ -101,6 +103,7 @@ interface MapCanvasProps extends Omit<MapViewOptions, 'onCamera' | 'onDrawn' | '
     onTokenMenu?: (id: string, client: Point) => void;
     /** The same for a prop. */
     onPropMenu?: (id: string, client: Point) => void;
+    onDoorMenu?: (id: string, client: Point) => void;
     /**
      * Hears a preset dragged from the library and let go over the map, see PresetLibrary.tsx, and
      * whether Alt was held to let it land on someone.
@@ -162,6 +165,7 @@ export function MapCanvas({
     selection = null,
     decals = noDecals,
     blood = defaultBlood,
+    doorGlow = false,
     system = '5e',
     turn = null,
     onPresetDrop,
@@ -169,6 +173,7 @@ export function MapCanvas({
     onPropDrop,
     onTokenMenu,
     onPropMenu,
+    onDoorMenu,
     overlay,
     ...handlers
 }: MapCanvasProps)
@@ -210,6 +215,12 @@ export function MapCanvas({
 
         return Boolean(onPropMenu);
     });
+    const doorMenuOpened = useEffectEvent((id: string, client: Point) =>
+    {
+        onDoorMenu?.(id, client);
+
+        return Boolean(onDoorMenu);
+    });
     // The last ping and hit seen, to tell a new one from the one already there.
     const lastPing = useRef<Ping | null | undefined>(undefined);
     const lastHit = useRef<SharedHit | null | undefined>(undefined);
@@ -227,6 +238,7 @@ export function MapCanvas({
             onTokenMove: (id, to) => latest().onTokenMove?.(id, to),
             onMonstersErase: (ids) => latest().onMonstersErase?.(ids),
             onScenarioChange: (next) => latest().onScenarioChange?.(next),
+            onTryDoor: (id) => latest().onTryDoor?.(id),
             onPathEnd: (move) => latest().onPathEnd?.(move),
             onCarry: (id) => latest().onCarry?.(id),
             onDrawing: (corners) => latest().onDrawing?.(corners),
@@ -256,6 +268,7 @@ export function MapCanvas({
             onSelect: (ids) => latest().onSelect?.(ids),
             onTokenMenu: (id, client) => menuOpened(id, client),
             onPropMenu: (id, client) => propMenuOpened(id, client),
+            onDoorMenu: (id, client) => doorMenuOpened(id, client),
         });
 
         view.current = created;
@@ -422,6 +435,11 @@ export function MapCanvas({
     {
         view.current?.setBlood(blood);
     }, [blood]);
+
+    useEffect(() =>
+    {
+        view.current?.setDoorGlow(doorGlow);
+    }, [doorGlow]);
 
     useEffect(() =>
     {

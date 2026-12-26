@@ -21,6 +21,7 @@ import { centred, closest, shifted, squareOf } from './placing.ts';
 
 import { loupeAt, loupeSize, toScreen, toWorld, zoomAt } from './camera.ts';
 import { createExplored, fogIsOff, markSeen, packedFlag, packSeen, wasSeen } from './fog.ts';
+import { cellsToDoor, hideDoor, lockDoor, nextDoor, reachesDoor, toggleDoor } from './doors.ts';
 import { drawingsAt, extendLine, maxDrawingPoints } from './drawings.ts';
 import { distance } from './geometry.ts';
 import {
@@ -69,7 +70,6 @@ import {
     markCovers,
     measure,
     straighten,
-    toggleDoor,
     tokenFeet,
     wallInBox,
     type ToolPointer,
@@ -746,6 +746,43 @@ assert.deepEqual(
     [edited.walls[0].door, edited.walls[0].blocksSight, edited.walls[0].blocksMove],
     [undefined, true, true],
 );
+
+// Windows: closed and clear at first, opening one leaves its light alone, and locked it stays closed.
+const pane = nextDoor(edited.walls[0], true);
+
+assert.deepEqual([pane.door, pane.blocksSight, pane.blocksMove], [{ open: false, window: true }, false, true]);
+assert.deepEqual([toggleDoor(pane).blocksSight, toggleDoor(pane).blocksMove], [false, false]);
+assert.equal(toggleDoor({ ...pane, blocksSight: true }).blocksSight, true);
+assert.deepEqual(nextDoor(toggleDoor(pane), true), edited.walls[0]);
+
+for (const shut of [lockDoor(pane), lockDoor(toggleDoor(pane)), lockDoor(toggleDoor(nextDoor(edited.walls[0])))])
+{
+    assert.deepEqual([shut.door?.open, shut.door?.locked, shut.blocksMove], [false, true, true]);
+    assert.equal(toggleDoor(shut), shut);
+    assert.equal(nextDoor(shut), shut);
+    assert.equal(toggleDoor(lockDoor(shut)).door?.open, true);
+}
+
+// A token reaches a door from the cells around it, not from two away nor past another wall.
+const doorway = { ...pane, id: 'doorway', x1: 100, y1: 100, x2: 100, y2: 150 };
+const reach = (x: number, y: number, walls = [doorway]) =>
+    reachesDoor({ grid: { ...edited.grid, type: 'square', size: 50 }, walls }, { x, y, size: 'medium' }, doorway);
+
+assert.deepEqual([reach(75, 125), reach(125, 125), reach(75, 75), reach(25, 125)], [true, true, true, false]);
+assert.equal(cellsToDoor({ grid: { ...edited.grid, type: 'square', size: 50 }, walls: [doorway] }, { x: 25, y: 125, size: 'medium' }, doorway), 1.5);
+assert.equal(reach(75, 125, [doorway, { ...doorway, id: 'other', x1: 90, x2: 90 }]), false);
+
+// Hidden: closed and dark like a wall, and no click opens it. Revealed, it is still so, and locked.
+for (const secret of [hideDoor(toggleDoor(pane)), hideDoor(toggleDoor(nextDoor(edited.walls[0])))])
+{
+    const found = hideDoor(secret);
+
+    assert.deepEqual([secret.door?.open, secret.door?.hidden, secret.blocksSight, secret.blocksMove], [false, true, true, true]);
+    assert.deepEqual([found.door?.open, found.door?.hidden, found.door?.locked, found.blocksSight, found.blocksMove], [false, undefined, true, true, true]);
+    assert.equal(toggleDoor(secret), secret);
+    assert.equal(nextDoor(secret), secret);
+}
+
 // A press away from every wall is left alone, so it pans.
 assert.equal(doorTool.down(click(700, 700)), false);
 
@@ -762,6 +799,23 @@ edited = {
 assert.equal(playTool.down({ ...click(200, 103), seen: () => false }), false);
 assert.equal(playTool.down(click(200, 103)), true);
 assert.equal(edited.walls[0].door?.open, true);
+// Out of reach of every player on a shared screen, a press is taken and changes nothing.
+const openMap = edited;
+const farTool = createTool('open-doors', keep, null, undefined, 1, undefined, undefined, undefined, null, undefined, { reaches: () => false, go: () => {} });
+
+assert.equal(farTool?.down(click(200, 103)), true);
+assert.equal(edited, openMap);
+// A press on a locked one is taken, and changes nothing.
+edited = { ...edited, walls: [lockDoor(edited.walls[0]), ...edited.walls.slice(1)] };
+
+const lockedMap = edited;
+
+assert.equal(playTool.down(click(200, 103)), true);
+assert.equal(edited, lockedMap);
+// A hidden one is out of reach where the players look.
+edited = { ...edited, walls: [hideDoor(edited.walls[0]), ...edited.walls.slice(1)] };
+assert.equal(playTool.down({ ...click(200, 103), asPlayers: true }), false);
+assert.equal(playTool.down(click(200, 103)), true);
 
 // Erasing takes the wall under the click.
 const eraseTool = createTool('erase', keep);

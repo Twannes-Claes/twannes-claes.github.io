@@ -1,4 +1,4 @@
-import type { BloodSettings, Cell, CreatureSize, Decal, Draft, Drawing, FogSettings, GameSystem, Grid, Mark, Pen, Point, Prop, PropPicture, Scenario, SharedFog, SharedHit, SharedMark, Spell, Token } from '../types';
+import type { BloodSettings, Cell, CreatureSize, Decal, Draft, Drawing, FogSettings, GameSystem, Grid, Mark, Pen, Point, Prop, PropPicture, Scenario, SharedFog, SharedHit, SharedMark, Spell, Token, Wall } from '../types';
 
 import { isConcealed } from '../content/conditions.ts';
 import { pictureSrc } from '../services/config.ts';
@@ -56,7 +56,8 @@ import { anchorAt, cellsAcross, footprint, footprintCenter, footprintKeys, landi
 import { stuckAt } from './spawn.ts';
 import { drawSpell, prepareSpells, spellLife } from './spells.ts';
 import { drawLine, penWidths } from './drawings.ts';
-import { createTool, drawBox, drawMark, drawPropGhost, fingerGap, markCovers, tokenFeet, type MapTool, type ToolId, type ToolPointer } from './tools.ts';
+import { cellsToDoor, reachesDoor } from './doors.ts';
+import { createTool, doorUnder, drawBox, drawMark, drawPropGhost, fingerGap, markCovers, tokenFeet, wallSeen, type MapTool, type ToolId, type ToolPointer } from './tools.ts';
 import { insidePolygon, sightSegments, visibilityPolygon, type Segment } from './visibility.ts';
 import { startWalk, stopsAt, walkAt, type Walk } from './walk.ts';
 
@@ -145,6 +146,8 @@ export interface MapViewOptions
     onDrawing?: (corners: number) => void;
     /** Called with the scenario a tool changed, see map/tools.ts. */
     onScenarioChange?: (scenario: Scenario) => void;
+    /** A player's press on a door or window, by its wall's id, to open or close it, see the try-doors tool. */
+    onTryDoor?: (id: string) => void;
     /** Twice a second while frames are drawn, for the ?debug display. */
     onStats?: (stats: FrameStats) => void;
     /** Every frame drawn: where the map sits, for what the page lays over it, like the note pins. */
@@ -190,6 +193,8 @@ export interface MapViewOptions
     onTokenMenu?: (id: string, client: Point) => boolean;
     /** The same for a prop with no token on it, see onTokenMenu. */
     onPropMenu?: (id: string, client: Point) => boolean;
+    /** The same for a door or window, by its wall's id, before a prop, see onTokenMenu. */
+    onDoorMenu?: (id: string, client: Point) => boolean;
     /**
      * A while after more of the map was seen, what has been seen in all, to share, see SharedFog.
      * At once with forget when the game master hid some, so every screen forgets it too.
@@ -266,6 +271,8 @@ export interface MapView
     setDecals: (decals: Decal[]) => void;
     /** Which blood shows, see BloodSettings. */
     setBlood: (blood: BloodSettings) => void;
+    /** Whether the doors and windows beside a player light up, see doorIcons in types.ts. */
+    setDoorGlow: (on: boolean) => void;
     /** The session's game, which shapes a cone, see drawMark in map/tools.ts. */
     setSystem: (system: GameSystem) => void;
     /** The token whose turn it is in a fight, ringed, or null. */
@@ -410,7 +417,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
      */
     const walkSeen = new Map<string, { walk: Walk; marked: number }>();
     let tool: MapTool | null = null;
-    /** Whether the tool drags props, which have a menu to hold them for. */
+    /** Whether the tool only answers on a prop or a door, so a press anywhere else is the map's own. */
     let grabsProps = false;
     /** How many corners the tool had when last told, see onDrawing. */
     let drawing = 0;
@@ -456,6 +463,14 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     let drops: (Drop & { start: number })[] = [];
     const lastDrop = new Map<string, Point>();
     let blood = defaultBlood;
+    let doorGlow = false;
+    /** From how many cells off a door starts to glow, and how slowly it follows, see easeDoors. */
+    const doorSight = 4;
+    const doorMs = 250;
+    /** The doors lit up on this screen, each with how far it has faded in, see easeDoors. */
+    const doorsShown = new Map<string, { wall: Wall; alpha: number }>();
+    let doorsAt = 0;
+    let doorsMoving = false;
     let system: GameSystem = '5e';
     /** The token whose turn it is, see setTurn. */
     let turn: string | null = null;
@@ -734,7 +749,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     const ring = () => tokens.find((token) => token.id === own)?.color ?? options.gmColor?.() ?? highlight;
 
     /** A phone's own token or one of its summons, see setOwn. */
-    const isOwn = (token: Token) => own !== null && (token.id === own || token.summonOf === own);
+    const isOwn = (token: Token | undefined) => own !== null && (token?.id === own || token?.summonOf === own);
 
     /**
      * Whether this screen shows a token: every one in Edit and the GM view. Elsewhere, as shownTo
@@ -1197,7 +1212,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         ];
         const decalsMoving = blood.ground && (clearedDecals.length > 0 || decals.some((decal) => progress(decal.at, decalSpread) < 1));
         const settling =
-            calling || fading.size > 0 || ringsMoving(time) || mounting.size > 0 || pings.length > 0 || hits.length > 0 || spells.length > 0 || decalsMoving || (layers !== null && time - layers.changedAt < fogSettings.fade);
+            calling || fading.size > 0 || ringsMoving(time) || mounting.size > 0 || pings.length > 0 || hits.length > 0 || spells.length > 0 || decalsMoving || doorsMoving || (layers !== null && time - layers.changedAt < fogSettings.fade);
 
         // Only the smoke is moving: skip frames until its own rate comes round.
         if (!urgent && walkers === 0 && !settling && time - drawnAt < 1000 / smokeFps)
@@ -1251,6 +1266,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
 
         // Peeking, the GM view, the game master sees every monster too, and the fog at half
         // strength: clear enough to see through, dark enough to tell what the players see.
+        doorsMoving = easeDoors(scenario, shown, time);
         const visible = easeMounts(perched(shown.filter(shows), scenario.grid, walksNow), time, scenario.grid);
 
         layDrops(visible, time);
@@ -1272,12 +1288,16 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         const scene: Scene = {
             // The Player view leaves out the props the GM hides. Only at drawing, as the scenario
             // here is the one a door opened in the Player view saves.
-            scenario: fogEnabled && !peek ? { ...scenario, props: scenario.props.filter((prop) => !prop.hidden) } : scenario,
+            // A hidden door is drawn as the wall it looks like.
+            scenario: asPlayers()
+                ? { ...scenario, props: scenario.props.filter((prop) => !prop.hidden), walls: scenario.walls.map((wall) => (wall.door?.hidden ? { ...wall, door: undefined } : wall)) }
+                : scenario,
             background,
             picture: loaded,
             tokens: withRings(scenario, landing ? [...fadeTokens(visible, time), landing] : fadeTokens(visible, time), time),
             editing: !fogEnabled,
             doors: peek,
+            doorGlows: [...doorsShown.values()],
             motion: !calm.matches,
             fog,
             fogLook: { fade: !calm.matches, opacity: peek ? 0.5 : 1, settings: fogSettings },
@@ -1431,7 +1451,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         // tokens fade and glide, so they ask for the next frame. Reduced motion keeps the smoke and
         // the ring still and skips the fades; a walk still plays. Only once: the fog refreshed above
         // may already have asked, and two would draw every frame twice.
-        if ((walkers > 0 || calling || fading.size > 0 || ringsMoving(time) || mounting.size > 0 || pings.length > 0 || hits.length > 0 || spells.length > 0 || decalsMoving || ((fog || scenario.mists?.length || turn) && !calm.matches)) && frame === 0)
+        if ((walkers > 0 || calling || fading.size > 0 || ringsMoving(time) || mounting.size > 0 || pings.length > 0 || hits.length > 0 || spells.length > 0 || decalsMoving || doorsMoving || ((fog || scenario.mists?.length || turn) && !calm.matches)) && frame === 0)
             frame = requestAnimationFrame(draw);
 
         drawLoupe(scenario);
@@ -1717,6 +1737,55 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         );
     };
 
+    /** The screen shows what the players see: play, without the GM peeking. */
+    const asPlayers = () => fogEnabled && !peek;
+
+    /** Whose standing next to a door lets it open here: the phone's own token, or any player's on a shared screen. */
+    const opensDoors = (token: Token) => (own === null ? token.kind === 'player' : token.id === own);
+
+    /**
+     * Eases the glow of each door and window near a player's token, the phone's own there: brighter
+     * with every step closer, and full where it can be opened. It goes out as the token walks off,
+     * or once the door is hidden or the GM turns the glow off. True while one still changes.
+     */
+    const easeDoors = (current: Scenario, shown: Token[], time: number): boolean =>
+    {
+        const near = doorGlow && asPlayers() ? shown.filter(opensDoors) : [];
+        // A frame long at most, or one after a still map would skip the fade.
+        const step = calm.matches ? 1 : 1 - Math.exp(-Math.min(time - doorsAt, 32) / doorMs);
+        let moving = false;
+
+        doorsAt = time;
+
+        for (const id of doorsShown.keys())
+        {
+            if (!current.walls.some((wall) => wall.id === id && wall.door))
+                doorsShown.delete(id);
+
+        }
+
+        for (const wall of current.walls)
+        {
+            if (!wall.door)
+                continue;
+
+            const cells = wall.door.hidden ? Infinity : Math.min(...near.map((token) => cellsToDoor(current, token, wall)));
+            const goal = cells >= doorSight || !wallSeen(seenGround, wall) ? 0 : cells <= 1 ? 1 : (0.9 * (doorSight - cells)) / (doorSight - 1);
+            const alpha = doorsShown.get(wall.id)?.alpha ?? 0;
+            const next = Math.abs(goal - alpha) < 0.01 ? goal : alpha + (goal - alpha) * step;
+
+            moving ||= next !== alpha;
+
+            if (next > 0)
+                doorsShown.set(wall.id, { wall, alpha: next });
+            else
+                doorsShown.delete(wall.id);
+
+        }
+
+        return moving;
+    };
+
     /** Grows the route towards the finger, never through a wall or into ground nobody has seen. */
     const extendRoute = (current: Scenario, world: Point) =>
     {
@@ -1808,6 +1877,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             zoom: camera.zoom,
             scenario: current,
             seen: (point) => peek || seenGround(point),
+            asPlayers: asPlayers(),
             monsters: tokens.filter((token) => token.kind === 'npc'),
             system,
             touch,
@@ -1833,13 +1903,36 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
 
     };
 
-    /** Opens the menu of the token there, or else of the prop. False when the page opens none. */
+    /** The door or window a press at that point of the canvas means. */
+    const doorAt = (current: Scenario, point: Point) =>
+        doorUnder({
+            world: toWorld(camera, point),
+            zoom: camera.zoom,
+            scenario: current,
+            seen: (spot) => peek || seenGround(spot),
+            asPlayers: asPlayers(),
+            touch: finger !== null,
+            onToken: tokenAt(point, current) !== undefined,
+        });
+
+    /** Opens the menu of the token there, or else of the door or the prop. False when the page opens none. */
     const openMenu = (current: Scenario, point: Point, client: Point) =>
     {
         const token = tokenAt(point, current);
 
         if (token && options.onTokenMenu?.(token.id, client))
             return true;
+
+        const door = doorAt(current, point);
+
+        if (door && options.onDoorMenu?.(door.id, client))
+        {
+            // The label would keep saying what the menu is about to change.
+            tool?.leave?.();
+            redraw();
+
+            return true;
+        }
 
         const prop = token ? undefined : propAt(current.props, toWorld(camera, point));
 
@@ -1856,7 +1949,8 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     /**
      * A finger held still: a right click and Alt in one. It opens the menu, and when it drags on
      * from there the menu goes, see useMenuAt in components/TokenMenu.tsx, and nothing snaps. A tool
-     * that places on a tap, or a circle's middle, aims from here on under the magnifier instead.
+     * that places on a tap, or a circle's middle, aims from here on under the magnifier instead. A
+     * door in play needs no aim, so a slow tap on it is still a tap.
      */
     const longPress = () =>
     {
@@ -1864,8 +1958,12 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             return;
 
         const { pointerId, from, client } = finger;
-        const opens = !waiting && (toolPointerId !== pointerId || grabsProps);
+        // A tap that waits to act on a door lets a hold open its menu.
+        const opens = waiting ? doorAt(scenario, from) !== undefined : toolPointerId !== pointerId || grabsProps;
         const opened = opens && openMenu(scenario, from, client);
+
+        if (opened)
+            waiting = null;
 
         const taps = waiting !== null && tool?.taps === true;
 
@@ -1873,7 +1971,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         // So does a tap held to aim it.
         finger.free = opened || (!fogEnabled && !taps);
 
-        if (waiting && (taps || tool?.pin))
+        if (waiting && !grabsProps && (taps || tool?.pin))
         {
             finger.aims = true;
             tool?.move(toolPointer(waiting, scenario), false);
@@ -2010,8 +2108,11 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         }
 
         // A finger waits to see whether it taps, drags or pinches, see move and up. What it holds for
-        // a menu, or the rulers and pens in play, start at once.
-        if (idle && tool && finger && !grabsProps && (!fogEnabled || tool.taps))
+        // a menu, or the rulers and pens in play, start at once, but a door in play waits for a tap.
+        // A player's own token goes before the door it stands at.
+        const ownPressed = own !== null && grabsProps && scenario !== null && isOwn(tokenAt(local(event), scenario));
+
+        if (idle && tool && !ownPressed && finger && scenario && (grabsProps ? fogEnabled && doorAt(scenario, local(event)) : !fogEnabled || tool.taps))
         {
             waiting = event;
             pointers.set(event.pointerId, local(event));
@@ -2019,7 +2120,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
             return;
         }
 
-        if (idle && tool && scenario && tool.down(toolPointer(event, scenario)))
+        if (idle && tool && !ownPressed && scenario && tool.down(toolPointer(event, scenario)))
         {
             toolPointerId = event.pointerId;
             tellDrawing();
@@ -2559,9 +2660,17 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     const observer = new ResizeObserver(resize);
     const leave = (event: PointerEvent) =>
     {
-        if (event.pointerType === 'mouse')
-            showBadgeAt(null);
+        if (event.pointerType !== 'mouse')
+            return;
 
+        showBadgeAt(null);
+
+        // What the tool shows under the mouse goes along, unless it is mid drag.
+        if (toolPointerId === null)
+        {
+            tool?.leave?.();
+            redraw();
+        }
     };
 
     /** No click after a long press or a tool's tap, which would land on the menu or question it opened. */
@@ -2606,6 +2715,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
                 fading.clear();
                 drops = [];
                 lastDrop.clear();
+                doorsShown.clear();
                 // The old map's blood does not fade out over this one.
                 decals = [];
                 clearedDecals = [];
@@ -2726,8 +2836,11 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
                 // Without a colour picked the server colours a player's line with their ring, the host's with none.
                 look: () => ({ colour: pen.color ?? ring(), width: pen.width }),
                 ring,
-            }, mist, (at) => options.onNote?.(at));
-            grabsProps = (id === 'props' && !placing) || id === 'open-doors';
+            }, mist, (at) => options.onNote?.(at), {
+                reaches: (door) => !asPlayers() || tokens.some((token) => scenario !== null && opensDoors(token) && reachesDoor(scenario, token, door)),
+                go: (door) => options.onTryDoor?.(door.id),
+            });
+            grabsProps = (id === 'props' && !placing) || id === 'open-doors' || id === 'try-doors';
             waiting = null;
             toolPointerId = null;
             canvas.style.cursor = restCursor();
@@ -2820,6 +2933,11 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
         setBlood: (next) =>
         {
             blood = next;
+            redraw();
+        },
+        setDoorGlow: (next) =>
+        {
+            doorGlow = next;
             redraw();
         },
         setSystem: (next) =>

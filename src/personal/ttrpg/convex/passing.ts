@@ -16,7 +16,7 @@ import { limit, spend } from './limits';
 import { markKindValidator, spellFields } from './schema';
 import { shownTo } from './sight';
 import { controllerOf } from './summons';
-import { fightOf, givesAway, gmColorOf, maxPathPoints, memberOf, onScenario, ownToken, scenarioOf, sessionOf, waitsTurn } from './table';
+import { fightOf, givesAway, gmColorOf, maxPathPoints, memberOf, onScenario, ownToken, runsTable, sameSeat, scenarioOf, seat, sessionOf, waitsTurn } from './table';
 
 /*
  * What passes over the map while a table is open: pings, spells, the paths being drawn, rulers and
@@ -78,15 +78,15 @@ export const ping = query({
  * call, the host's alone, every phone and the table screen moves there too.
  */
 export const sendPing = mutation({
-    args: { sessionId: v.id('sessions'), x: v.number(), y: v.number(), call: v.optional(v.boolean()) },
-    handler: async (ctx, { sessionId, x, y, call }) =>
+    args: { ...seat, sessionId: v.id('sessions'), x: v.number(), y: v.number(), call: v.optional(v.boolean()) },
+    handler: async (ctx, { joined, sessionId, x, y, call }) =>
     {
         const userId = await requireUser(ctx);
         const session = await sessionOf(ctx, sessionId);
         const scenarioId = session.activeScenarioId;
-        const mine = session.ownerId === userId ? null : await ownToken(ctx, sessionId, userId);
+        const mine = runsTable(session, userId, joined) ? null : await ownToken(ctx, sessionId, userId);
 
-        if (session.ownerId !== userId && !mine)
+        if (!runsTable(session, userId, joined) && !mine)
             throw new ConvexError('Join the session to ping.');
 
         if (call && mine)
@@ -121,8 +121,8 @@ export const sendPing = mutation({
 
 /** The last spell effect on the map being played, played like a ping, see Spell in types.ts. */
 export const spell = query({
-    args: { sessionId: v.id('sessions'), asPlayer: v.optional(v.boolean()) },
-    handler: async (ctx, { sessionId, asPlayer }): Promise<Spell | null> =>
+    args: { ...seat, sessionId: v.id('sessions'), asPlayer: v.optional(v.boolean()) },
+    handler: async (ctx, { joined, sessionId, asPlayer }): Promise<Spell | null> =>
     {
         const session = await memberOf(ctx, sessionId);
         const userId = await getAuthUserId(ctx);
@@ -136,7 +136,7 @@ export const spell = query({
         if (!session || !doc || !session.live || doc.scenarioId !== session.activeScenarioId)
             return null;
 
-        if (doc.secret === true && (session.ownerId !== userId || asPlayer === true))
+        if (doc.secret === true && (!runsTable(session, userId, joined) || asPlayer === true))
             return null;
 
         return { kind: doc.kind, from: doc.from, to: doc.to, element: doc.element, at: doc.at };
@@ -147,7 +147,7 @@ export const spell = query({
  * A spell effect ready to play, or null off the map. Apart from playing it, as a hit has to ask
  * what it would give away before it takes the dead off the map.
  */
-export async function spellOf(ctx: QueryCtx, session: Doc<'sessions'>, userId: Id<'users'>, shape: Omit<Spell, 'at' | 'rise' | 'free'>): Promise<Omit<Doc<'casts'>, '_id' | '_creationTime'> | null>
+export async function spellOf(ctx: QueryCtx, session: Doc<'sessions'>, gm: boolean, shape: Omit<Spell, 'at' | 'rise' | 'free'>): Promise<Omit<Doc<'casts'>, '_id' | '_creationTime'> | null>
 {
     const sessionId = session._id;
     const scenarioId = session.activeScenarioId;
@@ -156,7 +156,7 @@ export async function spellOf(ctx: QueryCtx, session: Doc<'sessions'>, userId: I
     if (!scenarioId || !scenario || !onScenario(scenario, shape.from) || ![shape.to.x, shape.to.y].every(Number.isFinite))
         return null;
 
-    const secret = session.ownerId === userId && (await givesAway(ctx, sessionId, scenarioId, [shape.from, shape.to], null));
+    const secret = gm && (await givesAway(ctx, sessionId, scenarioId, [shape.from, shape.to], null));
 
     return { sessionId, scenarioId, ...shape, secret: secret || undefined, at: Date.now() };
 }
@@ -182,18 +182,21 @@ export async function playSpell(ctx: MutationCtx, row: NonNullable<Awaited<Retur
  */
 export const cast = mutation({
     args: {
+        ...seat,
         sessionId: v.id('sessions'),
         ...spellFields,
     },
-    handler: async (ctx, { sessionId, ...shape }) =>
+    handler: async (ctx, { joined, sessionId, ...shape }) =>
     {
         const userId = await requireUser(ctx);
         const session = await sessionOf(ctx, sessionId);
 
-        if (session.ownerId !== userId && !(await ownToken(ctx, sessionId, userId)))
+        const gm = runsTable(session, userId, joined);
+
+        if (!gm && !(await ownToken(ctx, sessionId, userId)))
             throw new ConvexError('Join the session to cast.');
 
-        const played = await spellOf(ctx, session, userId, shape);
+        const played = await spellOf(ctx, session, gm, shape);
 
         if (!played)
             return null;
@@ -234,8 +237,8 @@ export async function dropDraftOf(ctx: MutationCtx, tokenId: Id<'tokens'>)
  * not show what the GM view draws, see PlayerView.tsx.
  */
 export const drafts = query({
-    args: { sessionId: v.id('sessions'), asPlayer: v.optional(v.boolean()) },
-    handler: async (ctx, { sessionId, asPlayer }): Promise<Draft[]> =>
+    args: { ...seat, sessionId: v.id('sessions'), asPlayer: v.optional(v.boolean()) },
+    handler: async (ctx, { joined, sessionId, asPlayer }): Promise<Draft[]> =>
     {
         const session = await memberOf(ctx, sessionId);
         const userId = await getAuthUserId(ctx);
@@ -248,13 +251,16 @@ export const drafts = query({
             .withIndex('by_sessionId', (q) => q.eq('sessionId', sessionId))
             .take(maxPlayers * 2);
 
-        const host = session.ownerId === userId && asPlayer !== true;
-        const mine = await ownToken(ctx, sessionId, userId);
+        const gm = runsTable(session, userId, joined);
+        const host = gm && asPlayer !== true;
+        const mine = gm ? null : await ownToken(ctx, sessionId, userId);
         const shared: Draft[] = [];
 
-        for (const { scenarioId, userId: drawnBy, tokenId, points, feet } of docs)
+        for (const doc of docs)
         {
-            if (scenarioId !== session.activeScenarioId || (asPlayer !== true && drawnBy === userId))
+            const { scenarioId, tokenId, points, feet } = doc;
+
+            if (scenarioId !== session.activeScenarioId || (asPlayer !== true && sameSeat(doc, userId, joined)))
                 continue;
 
             const token = host ? null : await ctx.db.get('tokens', tokenId);
@@ -274,11 +280,12 @@ export const drafts = query({
  */
 export const draw = mutation({
     args: {
+        ...seat,
         tokenId: v.id('tokens'),
         points: v.union(v.array(v.object({ x: v.number(), y: v.number() })), v.null()),
         feet: v.number(),
     },
-    handler: async (ctx, { tokenId, points, feet }) =>
+    handler: async (ctx, { joined, tokenId, points, feet }) =>
     {
         const userId = await requireUser(ctx);
         const token = await ctx.db.get('tokens', tokenId);
@@ -287,7 +294,7 @@ export const draw = mutation({
             return null;
 
         const session = await sessionOf(ctx, token.sessionId);
-        const host = session.ownerId === userId;
+        const host = runsTable(session, userId, joined);
 
         const owner = host ? null : await controllerOf(ctx, token, userId);
 
@@ -320,6 +327,7 @@ export const draw = mutation({
             scenarioId: token.scenarioId,
             tokenId,
             userId,
+            joined,
             points,
             feet: Math.round(clamp(feet, 0, 100000)),
             at: Date.now(),
@@ -370,8 +378,8 @@ const markLife = 60 * 1000;
  * own too, for the Player view on the table screen, like drafts.
  */
 export const marks = query({
-    args: { sessionId: v.id('sessions'), asPlayer: v.optional(v.boolean()) },
-    handler: async (ctx, { sessionId, asPlayer }): Promise<SharedMark[]> =>
+    args: { ...seat, sessionId: v.id('sessions'), asPlayer: v.optional(v.boolean()) },
+    handler: async (ctx, { joined, sessionId, asPlayer }): Promise<SharedMark[]> =>
     {
         const session = await memberOf(ctx, sessionId);
         const userId = await getAuthUserId(ctx);
@@ -383,10 +391,10 @@ export const marks = query({
             .query('marks')
             .withIndex('by_sessionId_and_userId', (q) => q.eq('sessionId', sessionId))
             .take(maxPlayers + 1);
-        const host = session.ownerId === userId && asPlayer !== true;
+        const host = runsTable(session, userId, joined) && asPlayer !== true;
 
         return docs
-            .filter((doc) => doc.scenarioId === session.activeScenarioId && (asPlayer === true || doc.userId !== userId) && (host || doc.secret !== true))
+            .filter((doc) => doc.scenarioId === session.activeScenarioId && (asPlayer === true || !sameSeat(doc, userId, joined)) && (host || doc.secret !== true))
             .map(({ _id, kind, from, to, rise, free, color }) => ({ id: _id, kind, from, to, rise, free, color }));
     },
 });
@@ -398,6 +406,7 @@ export const marks = query({
  */
 export const mark = mutation({
     args: {
+        ...seat,
         sessionId: v.id('sessions'),
         mark: v.union(
             v.object({
@@ -410,17 +419,17 @@ export const mark = mutation({
             v.null(),
         ),
     },
-    handler: async (ctx, { sessionId, mark }) =>
+    handler: async (ctx, { joined, sessionId, mark }) =>
     {
         const userId = await requireUser(ctx);
         const session = await sessionOf(ctx, sessionId);
-        const token = session.ownerId === userId ? null : await ownToken(ctx, sessionId, userId);
+        const token = runsTable(session, userId, joined) ? null : await ownToken(ctx, sessionId, userId);
         const doc = await ctx.db
             .query('marks')
             .withIndex('by_sessionId_and_userId', (q) => q.eq('sessionId', sessionId).eq('userId', userId))
             .unique();
         const finite = mark !== null && [mark.from.x, mark.from.y, mark.to.x, mark.to.y].every(Number.isFinite);
-        const atTable = session.ownerId === userId || token !== null;
+        const atTable = runsTable(session, userId, joined) || token !== null;
 
         if (!mark || !finite || !atTable || session.live !== true || !session.activeScenarioId)
         {
@@ -438,6 +447,7 @@ export const mark = mutation({
             sessionId,
             scenarioId: session.activeScenarioId,
             userId,
+            joined,
             ...mark,
             secret: secret || undefined,
             rise: mark.rise === undefined || !Number.isFinite(mark.rise) ? undefined : Math.min(9999, Math.abs(Math.round(mark.rise))),
@@ -517,8 +527,8 @@ export async function clearPassing(ctx: MutationCtx, sessionId: Id<'sessions'>)
  * once let go, only this shows it. Each says whether the asker may erase it.
  */
 export const drawings = query({
-    args: { sessionId: v.id('sessions') },
-    handler: async (ctx, { sessionId }): Promise<Drawing[]> =>
+    args: { ...seat, sessionId: v.id('sessions') },
+    handler: async (ctx, { joined, sessionId }): Promise<Drawing[]> =>
     {
         const session = await memberOf(ctx, sessionId);
         const userId = await getAuthUserId(ctx);
@@ -526,11 +536,11 @@ export const drawings = query({
         if (!session || !session.live)
             return [];
 
-        const host = session.ownerId === userId;
+        const host = runsTable(session, userId, joined);
 
         return (await drawingsOf(ctx, sessionId))
             .filter((doc) => doc.scenarioId === session.activeScenarioId)
-            .map((doc) => ({ id: doc._id, points: doc.points, color: doc.color, width: doc.width, erasable: host || doc.userId === userId }));
+            .map((doc) => ({ id: doc._id, points: doc.points, color: doc.color, width: doc.width, erasable: host || sameSeat(doc, userId, joined) }));
     },
 });
 
@@ -541,17 +551,18 @@ export const drawings = query({
  */
 export const drawLine = mutation({
     args: {
+        ...seat,
         sessionId: v.id('sessions'),
         key: v.string(),
         points: v.array(v.object({ x: v.number(), y: v.number() })),
         pen: v.object({ color: v.optional(v.string()), width: v.number() }),
     },
-    handler: async (ctx, { sessionId, key, points, pen }) =>
+    handler: async (ctx, { joined, sessionId, key, points, pen }) =>
     {
         const userId = await requireUser(ctx);
         const session = await sessionOf(ctx, sessionId);
-        const token = session.ownerId === userId ? null : await ownToken(ctx, sessionId, userId);
-        const atTable = session.ownerId === userId || token !== null;
+        const token = runsTable(session, userId, joined) ? null : await ownToken(ctx, sessionId, userId);
+        const atTable = runsTable(session, userId, joined) || token !== null;
         const fine = key.length > 0 && key.length <= 64 && points.length > 0 && points.length <= maxDrawingPoints && points.every((point) => Number.isFinite(point.x) && Number.isFinite(point.y));
 
         // Refused out loud, so the drawer's screen drops the line it still shows, see drawTool.
@@ -584,7 +595,7 @@ export const drawLine = mutation({
         const color = pen.color !== undefined && colourPattern.test(pen.color) ? pen.color : (token?.color ?? gmColorOf(session));
         const width = Number.isFinite(pen.width) ? Math.min(Math.max(pen.width, penWidths.min), penWidths.max) : penWidths.start;
 
-        await ctx.db.insert('drawings', { sessionId, scenarioId: session.activeScenarioId, userId, key, color, width, points });
+        await ctx.db.insert('drawings', { sessionId, scenarioId: session.activeScenarioId, userId, joined, key, color, width, points });
 
         return null;
     },
@@ -592,8 +603,8 @@ export const drawLine = mutation({
 
 /** Erases lines: a player only their own, the host any. */
 export const eraseDrawings = mutation({
-    args: { sessionId: v.id('sessions'), drawingIds: v.array(v.id('drawings')) },
-    handler: async (ctx, { sessionId, drawingIds }) =>
+    args: { ...seat, sessionId: v.id('sessions'), drawingIds: v.array(v.id('drawings')) },
+    handler: async (ctx, { joined, sessionId, drawingIds }) =>
     {
         const userId = await requireUser(ctx);
         const session = await sessionOf(ctx, sessionId);
@@ -602,7 +613,7 @@ export const eraseDrawings = mutation({
         {
             const doc = await ctx.db.get('drawings', drawingId);
 
-            if (doc && doc.sessionId === sessionId && (doc.userId === userId || session.ownerId === userId))
+            if (doc && doc.sessionId === sessionId && (sameSeat(doc, userId, joined) || runsTable(session, userId, joined)))
                 await ctx.db.delete('drawings', drawingId);
         }
 

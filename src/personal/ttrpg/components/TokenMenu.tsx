@@ -1,17 +1,19 @@
-import { faBookOpen, faEye, faEyeSlash, faHeartPulse, faInbox, faTrash, faUpDownLeftRight, faUserXmark, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faBookOpen, faDoorClosed, faDoorOpen, faEye, faEyeSlash, faHeartPulse, faInbox, faLock, faSun, faTableCellsLarge, faTrash, faUpDownLeftRight, faUserXmark, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
-import type { Condition, CreatureSize, GameSystem, Grid, Point, Prop, Stats, Token } from '../types';
+import type { Condition, CreatureSize, GameSystem, Grid, Point, Prop, Stats, Token, Wall } from '../types';
 
 import { distance, slip } from '../map/geometry';
 import { downPlayer } from '../map/health';
+import { hideDoor, lockDoor, toggleDoor } from '../map/doors';
 
 import { SizeAndAura } from './AuraPicker';
 import { ConditionPicker } from './ConditionPicker';
 import { DetailsForm } from './Monsters';
 import { RowEditor } from './RowEditor';
+import { SwitchRow } from './SettingGroup';
 import { StatChips, StatsForm } from './StatsForm';
 import { useKeydown } from './useKeys';
 
@@ -254,23 +256,16 @@ export function TokenMenu({
     );
 }
 
-interface PropMenuProps
+interface MapMenuProps
 {
-    prop: Prop;
-    /** The picture's name in the prop library, if it is still there. */
     name: string;
     at: Point;
-    onChange: (prop: Prop) => void;
-    /** Takes it off the map, which undo brings back. */
-    onRemove: () => void;
+    children: ReactNode;
     onClose: () => void;
 }
 
-/**
- * The right-click menu on a prop, in Edit and the GM view, laid out like a token's: whether the GM
- * view drags it, hiding it, and removing it.
- */
-export function PropMenu({ prop, name, at, onChange, onRemove, onClose }: PropMenuProps)
+/** A right-click menu on a thing of the map itself, laid out like a token's. */
+function MapMenu({ name, at, children, onClose }: MapMenuProps)
 {
     const card = useMenuAt(at, onClose);
 
@@ -292,6 +287,32 @@ export function PropMenu({ prop, name, at, onChange, onRemove, onClose }: PropMe
                 </button>
             </div>
 
+            {children}
+        </section>,
+        document.querySelector('.ttrpg') ?? document.body,
+    );
+}
+
+interface PropMenuProps
+{
+    prop: Prop;
+    /** The picture's name in the prop library, if it is still there. */
+    name: string;
+    at: Point;
+    onChange: (prop: Prop) => void;
+    /** Takes it off the map, which undo brings back. */
+    onRemove: () => void;
+    onClose: () => void;
+}
+
+/**
+ * The right-click menu on a prop, in Edit and the GM view: whether the GM view drags it, hiding
+ * it, and removing it.
+ */
+export function PropMenu({ prop, name, at, onChange, onRemove, onClose }: PropMenuProps)
+{
+    return (
+        <MapMenu name={name} at={at} onClose={onClose}>
             <div className="ttrpg-token-menu__actions">
                 <button
                     type="button"
@@ -318,8 +339,43 @@ export function PropMenu({ prop, name, at, onChange, onRemove, onClose }: PropMe
                     Remove
                 </button>
             </div>
-        </section>,
-        document.querySelector('.ttrpg') ?? document.body,
+        </MapMenu>
+    );
+}
+
+interface DoorMenuProps
+{
+    /** A wall with a door or window in it. */
+    wall: Wall;
+    at: Point;
+    onChange: (wall: Wall) => void;
+    onClose: () => void;
+}
+
+/**
+ * The right-click menu on a door or window, in Edit and the GM view: open or closed, locked, and
+ * whether a window lets light through.
+ */
+export function DoorMenu({ wall, at, onChange, onClose }: DoorMenuProps)
+{
+    const { open = false, window = false, locked = false, hidden = false } = wall.door ?? {};
+
+    return (
+        <MapMenu name={window ? 'Window' : 'Door'} at={at} onClose={onClose}>
+            <div className="ttrpg-group__card">
+                <SwitchRow
+                    label="Open"
+                    icon={window ? faTableCellsLarge : open ? faDoorOpen : faDoorClosed}
+                    hint={hidden ? 'Reveal it first' : locked ? 'Unlock it first' : 'Tokens can go through'}
+                    on={open}
+                    disabled={locked || hidden}
+                    onChange={() => onChange(toggleDoor(wall))}
+                />
+                {window && <SwitchRow label="See-through" icon={faSun} hint={hidden ? 'Reveal it first' : 'Off, like closed curtains'} on={!wall.blocksSight} disabled={hidden} onChange={(clear) => onChange({ ...wall, blocksSight: !clear })} />}
+                <SwitchRow label="Locked" icon={faLock} hint="Stays closed when clicked" on={locked} onChange={() => onChange(lockDoor(wall))} />
+                <SwitchRow label="Hidden" icon={faEyeSlash} hint="A plain wall to players" on={hidden} onChange={() => onChange(hideDoor(wall))} />
+            </div>
+        </MapMenu>
     );
 }
 

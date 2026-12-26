@@ -1,8 +1,9 @@
 import type { Drawing, GameSystem, Grid, Mark, Mist, Point, Prop, PropPicture, Scenario, Token, Wall } from '../types';
 
-import { danger, door as doorColour, faded, ground, highlight, ink } from './colours.ts';
+import { danger, door as doorColour, faded, glass, ground, highlight, ink } from './colours.ts';
+import { nextDoor, toggleDoor } from './doors.ts';
 import { drawingsAt, drawLine, extendLine, maxDrawingPoints, penWidths } from './drawings.ts';
-import { boxOf, closestOnSegment, distance, distanceToSegment, onMap, segmentsTouch, type Area } from './geometry.ts';
+import { boxOf, closestOnSegment, distance, distanceToSegment, lerp, onMap, segmentsTouch, type Area } from './geometry.ts';
 import type { MistLook } from './fog.ts';
 import { cellAt, cellCenter, cellLine, nearestCorner, snapPoint } from './grid.ts';
 import { lineFeet, pathFeet, withRise } from './path.ts';
@@ -29,12 +30,14 @@ export type ToolId =
     | 'rings'
     | 'erase'
     | 'doors'
+    | 'windows'
     | 'spawn'
     | 'align'
     | 'line-up'
     | 'props'
     | 'monsters'
     | 'open-doors'
+    | 'try-doors'
     | 'measure'
     | 'line'
     | 'area'
@@ -95,6 +98,13 @@ export interface Sketching
 
 const noSketching: Sketching = { share: () => {}, erase: () => {}, drawings: () => [], look: () => ({ colour: ink, width: penWidths.start }), ring: () => ink };
 
+/** Hands on the doors in play: which are in reach, all of them for the GM, and a player trying one. */
+export interface DoorTrying
+{
+    reaches: (door: Wall) => boolean;
+    go: (door: Wall) => void;
+}
+
 /** One pointer event, as a tool sees it. */
 export interface ToolPointer
 {
@@ -108,6 +118,8 @@ export interface ToolPointer
     scenario: Scenario;
     /** Whether the players see a spot or have seen it, or the GM is peeking. True without fog. */
     seen: (point: Point) => boolean;
+    /** The screen shows what the players see, so a hidden door is a plain wall. */
+    asPlayers?: boolean;
     /** The monsters on this screen, which the erase tool takes too. */
     monsters?: Token[];
     /** The session's game, which shapes a cone, see drawMark. */
@@ -119,6 +131,9 @@ export interface ToolPointer
     /** That token's height, which the ruler counts, see withRise. */
     elevation?: number;
 }
+
+/** What finding the wall under a pointer needs. */
+type WallPointer = Pick<ToolPointer, 'world' | 'zoom' | 'scenario' | 'seen' | 'asPlayers' | 'touch' | 'onToken'>;
 
 /** Hears the monsters the erase tool took, once the GM said yes, see eraseTool. */
 export type EraseMonsters = (ids: string[]) => void;
@@ -226,7 +241,7 @@ function cellPoint({ world, free, scenario }: ToolPointer): Point
     return free || grid.type === 'none' ? world : cellCenter(grid, cellAt(grid, world));
 }
 
-function wallNear(pointer: ToolPointer, only: (wall: Wall) => boolean = () => true, within = reach)
+function wallNear(pointer: WallPointer, only: (wall: Wall) => boolean = () => true, within = reach)
 {
     let nearest: Wall | undefined;
     let best = within / pointer.zoom;
@@ -252,30 +267,6 @@ function wallNear(pointer: ToolPointer, only: (wall: Wall) => boolean = () => tr
 function replaceWall(scenario: Scenario, wall: Wall): Scenario
 {
     return { ...scenario, walls: scenario.walls.map((other) => (other.id === wall.id ? wall : other)) };
-}
-
-/**
- * The editor's Doors tool steps a wall round: a plain wall becomes a closed door, a closed door
- * opens, and an open door goes back to a plain wall. Play mode only opens and closes, see
- * toggleDoor.
- */
-export function nextDoor({ door, ...wall }: Wall): Wall
-{
-    if (!door)
-        return { ...wall, door: { open: false }, blocksSight: true, blocksMove: true };
-
-    if (!door.open)
-        return toggleDoor({ ...wall, door });
-
-    return { ...wall, blocksSight: true, blocksMove: true };
-}
-
-/** Opens a closed door or closes an open one, keeping what it blocks in step. */
-export function toggleDoor(wall: Wall): Wall
-{
-    const open = !wall.door?.open;
-
-    return { ...wall, door: { open }, blocksSight: !open, blocksMove: !open };
 }
 
 function strokeWall(ctx: CanvasRenderingContext2D, wall: Wall, colour: string, width: number)
@@ -661,16 +652,33 @@ function withRing(walls: Wall[], wall: Wall): Wall[]
 }
 
 /**
- * Whether the players see a wall, or saw it. Tested just off either side of its middle, as sight
- * stops right at a closed door, so the door itself sits on the edge of what is seen.
+ * Whether the players see a wall, or saw it. Tested just off either side, as sight stops right at
+ * a closed door, so the door itself sits on the edge of what is seen, and at three spots along it, as
+ * a corner may hide its middle.
  */
-function wallSeen(pointer: ToolPointer, wall: Wall): boolean
+export function wallSeen(seen: ToolPointer['seen'], wall: Wall): boolean
 {
     const length = Math.hypot(wall.x2 - wall.x1, wall.y2 - wall.y1) || 1;
     const side = { x: ((wall.y1 - wall.y2) / length) * 4, y: ((wall.x2 - wall.x1) / length) * 4 };
-    const middle = { x: (wall.x1 + wall.x2) / 2, y: (wall.y1 + wall.y2) / 2 };
 
-    return [1, -1].some((sign) => pointer.seen({ x: middle.x + side.x * sign, y: middle.y + side.y * sign }));
+    return [0.5, 0.2, 0.8].some((part) =>
+    {
+        const spot = lerp({ x: wall.x1, y: wall.y1 }, { x: wall.x2, y: wall.y2 }, part);
+
+        return [1, -1].some((sign) => seen({ x: spot.x + side.x * sign, y: spot.y + side.y * sign }));
+    });
+}
+
+/** The wall a press means. A finger is far less exact, but on a token beside a door it means the token. */
+function wallUnder(pointer: WallPointer, only: (wall: Wall) => boolean): Wall | undefined
+{
+    return wallNear(pointer, (wall) => only(wall) && !(pointer.asPlayers && wall.door?.hidden) && wallSeen(pointer.seen, wall), pointer.touch && !pointer.onToken ? 24 : reach);
+}
+
+/** The door or window a press means, whose menu a right click or a long press opens, see map/view.ts. */
+export function doorUnder(pointer: WallPointer): Wall | undefined
+{
+    return wallUnder(pointer, (wall) => wall.door !== undefined);
 }
 
 /**
@@ -679,15 +687,12 @@ function wallSeen(pointer: ToolPointer, wall: Wall): boolean
  */
 function wallClickTool(
     only: (wall: Wall) => boolean,
-    act: (scenario: Scenario, wall: Wall) => Scenario,
+    act: (wall: Wall) => Wall,
     label: (wall: Wall) => string,
     change: Change,
 ): MapTool
 {
     let hover: Wall | undefined;
-    // A finger is far less exact, but on a token beside a door it means the token.
-    const under = (pointer: ToolPointer) =>
-        wallNear(pointer, (other) => only(other) && wallSeen(pointer, other), pointer.touch && !pointer.onToken ? 24 : reach);
     /** Where the pointer is, so the label sits beside it rather than under the finger. */
     let at: Point | null = null;
 
@@ -699,23 +704,23 @@ function wallClickTool(
         },
         down: (pointer) =>
         {
-            const wall = under(pointer);
+            const wall = wallUnder(pointer, only);
 
             if (!wall)
                 return false;
 
-            const next = act(pointer.scenario, wall);
-
-            change(next);
             // Stays on the wall as it is now, so the label already says what the next click does.
-            hover = next.walls.find((other) => other.id === wall.id);
+            hover = act(wall);
+
+            if (hover !== wall)
+                change(replaceWall(pointer.scenario, hover));
 
             return true;
         },
         move: (pointer) =>
         {
             // A door in the fog stays out of reach, or a hover would give away where it is.
-            hover = under(pointer);
+            hover = wallUnder(pointer, only);
             at = pointer.world;
         },
         leave: () =>
@@ -728,12 +733,14 @@ function wallClickTool(
                 return;
 
             // A soft glow under a crisp line, the hinge at each end, and what a click does.
+            const colour = hover.door?.window ? glass : doorColour;
+
             ctx.save();
-            ctx.shadowColor = doorColour;
+            ctx.shadowColor = colour;
             ctx.shadowBlur = 16 / zoom;
-            strokeWall(ctx, hover, faded(doorColour, 0.35), 14 / zoom);
+            strokeWall(ctx, hover, faded(colour, 0.35), 14 / zoom);
             ctx.restore();
-            strokeWall(ctx, hover, doorColour, 4 / zoom);
+            strokeWall(ctx, hover, colour, 4 / zoom);
             dot(ctx, { x: hover.x1, y: hover.y1 }, 4.5 / zoom, ink);
             dot(ctx, { x: hover.x2, y: hover.y2 }, 4.5 / zoom, ink);
             drawPill(ctx, label(hover), at, zoom, faded(ground, 0.9));
@@ -741,13 +748,39 @@ function wallClickTool(
     };
 }
 
-/** What a click with the editor's Doors tool turns a wall into, see nextDoor. */
-function nextDoorLabel({ door }: Wall): string
+/** What keeps a door or window shut for a click. Undefined for one that opens. */
+function shutLabel({ door }: Wall): string | undefined
 {
-    if (!door)
-        return 'Make it a door';
+    if (!door?.locked && !door?.hidden)
+        return undefined;
 
-    return door.open ? 'Make it a wall' : 'Open the door';
+    return `${door.hidden ? 'Hidden' : 'Locked'} ${door.window ? 'window' : 'door'}`;
+}
+
+/** What a click with the editor's Doors or Windows tool turns a wall into, see nextDoor. */
+function nextDoorLabel({ door }: Wall, window: boolean): string
+{
+    if (!door || Boolean(door.window) !== window)
+        return window ? 'Make it a window' : 'Make it a door';
+
+    return door.open ? 'Make it a wall' : window ? 'Open the window' : 'Open the door';
+}
+
+/** What a click in play does to a door or window, see toggleDoor. */
+function toggleLabel({ door }: Wall): string
+{
+    return `${door?.open ? 'Close' : 'Open'} ${door?.window ? 'window' : 'door'}`;
+}
+
+/** The same for a player, who never knows beforehand what is locked. */
+function tryLabel(wall: Wall, near: boolean): string
+{
+    const kind = wall.door?.window ? 'window' : 'door';
+
+    if (!near)
+        return `Walk up to the ${kind}`;
+
+    return wall.door?.open ? `Close ${kind}` : `Try to open ${kind}`;
 }
 
 function spawnTool(change: Change): MapTool
@@ -2027,6 +2060,8 @@ function movablePropTool(doors: MapTool, change: Change): MapTool
         onToken ? undefined : propAt(scenario.props.filter((prop) => prop.movable), world);
 
     return {
+        // Only for a finger on a door, see map/view.ts. A prop drags at once.
+        taps: true,
         get precise()
         {
             return drag !== null;
@@ -2048,6 +2083,11 @@ function movablePropTool(doors: MapTool, change: Change): MapTool
             drag = { id: hit.id, offset: { x: pointer.world.x - hit.x, y: pointer.world.y - hit.y }, before: pointer.scenario };
 
             return true;
+        },
+        leave: () =>
+        {
+            doors.leave?.();
+            hover = false;
         },
         move: (pointer, pressed) =>
         {
@@ -2109,6 +2149,7 @@ export function createTool(
     sketching: Sketching = noSketching,
     mist: MistLook | null = null,
     note: (at: Point) => void = () => {},
+    trying: DoorTrying = { reaches: () => true, go: () => {} },
 ): MapTool | null
 {
     switch (id)
@@ -2122,11 +2163,12 @@ export function createTool(
         case 'line-up':
             return lineUpTool(change);
         case 'doors':
+        case 'windows':
             // A ring is no door.
             return wallClickTool(
                 (wall) => !wall.ring,
-                (scenario, wall) => replaceWall(scenario, nextDoor(wall)),
-                nextDoorLabel,
+                (wall) => nextDoor(wall, id === 'windows'),
+                (wall) => shutLabel(wall) ?? nextDoorLabel(wall, id === 'windows'),
                 change,
             );
         case 'open-doors':
@@ -2135,10 +2177,23 @@ export function createTool(
             return movablePropTool(
                 wallClickTool(
                     (wall) => wall.door !== undefined,
-                    (scenario, wall) => replaceWall(scenario, toggleDoor(wall)),
-                    (wall) => (wall.door?.open ? 'Close door' : 'Open door'),
+                    (wall) => (trying.reaches(wall) ? toggleDoor(wall) : wall),
+                    (wall) => (trying.reaches(wall) ? (shutLabel(wall) ?? toggleLabel(wall)) : tryLabel(wall, false)),
                     change,
                 ),
+                change,
+            );
+        case 'try-doors':
+            // A player's own: the server opens it, or says why not, see turnDoor in convex/play.ts.
+            return wallClickTool(
+                (wall) => wall.door !== undefined,
+                (wall) =>
+                {
+                    trying.go(wall);
+
+                    return wall;
+                },
+                (wall) => tryLabel(wall, trying.reaches(wall)),
                 change,
             );
         case 'spawn':

@@ -12,7 +12,7 @@ import { useAuthActions, useAuthToken, useConvexAuth } from '@convex-dev/auth/re
 import { useConvex, useMutation, useQuery } from 'convex/react';
 import type { FunctionArgs } from 'convex/server';
 import { ConvexError } from 'convex/values';
-import { useActionState, useEffect, useState, type ReactNode } from 'react';
+import { useActionState, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { ChatSend, CutOut, DiceAsk, HitKind, LootChange, Mark, Pen, PlayerCheck, PlayerFight, Scenario, SpellElement, TableSettings } from '../types';
 
@@ -29,7 +29,6 @@ import type { FrameStats, PendingMove } from '../map/view';
 import { confirmAction } from '../services/confirm';
 import { buzz } from '../services/haptics';
 import { uploadChatPicture } from '../services/backend';
-import { sendDoor } from '../services/tableChannel';
 import { dismiss, explained, fail, notify } from '../services/notify';
 
 import { Backend } from './Backend';
@@ -98,7 +97,7 @@ function Player({ sessionId, table }: PlayerViewProps)
     const { isLoading, isAuthenticated } = useConvexAuth();
     const { signIn } = useAuthActions();
     const [offline, setOffline] = useState(false);
-    const status = useQuery(api.play.status, isAuthenticated ? { sessionId } : 'skip');
+    const status = useQuery(api.play.status, isAuthenticated ? { sessionId, onTable: table } : 'skip');
 
     useEffect(() =>
     {
@@ -376,37 +375,40 @@ interface TableProps
  * fades out like the GM view's controls, and it saves what the party saw, so the fog is remembered
  * while the GM view is in Edit, see saveFog in convex/play.ts.
  */
-function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, blood, secretSaves, system }, fight, check }: TableProps)
+function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, blood, doorIcons, secretSaves, system }, fight, check }: TableProps)
 {
     const onTable = mine === null;
     // What a press does: open doors on the table screen, as in the editor, or on a phone with no
-    // ruler on draw paths from the own token.
-    const resting = onTable ? 'open-doors' : 'select';
-    const scenario = useQuery(api.play.scenario, { sessionId });
-    const tokens = useQuery(api.play.tokens, { sessionId, asPlayer: onTable });
+    // ruler on draw paths from the own token and try the doors beside it.
+    const resting = onTable ? 'open-doors' : 'try-doors';
+    // Every call says a phone asks, so a GM who joined with one is a player there, see runsTable in convex/table.ts.
+    const joined = !onTable;
+    const scenario = useQuery(api.play.scenario, { sessionId, joined });
+    const tokens = useQuery(api.play.tokens, { sessionId, joined, asPlayer: onTable });
     const fog = useQuery(api.play.fog, { sessionId });
     const ping = useQuery(api.passing.ping, { sessionId });
-    const spell = useQuery(api.passing.spell, { sessionId, asPlayer: onTable });
+    const spell = useQuery(api.passing.spell, { sessionId, joined, asPlayer: onTable });
     const cast = useMutation(api.passing.cast);
-    const lastHit = useQuery(api.play.lastHit, { sessionId, asPlayer: onTable });
-    const decals = useQuery(api.play.decals, { sessionId, asPlayer: onTable });
+    const lastHit = useQuery(api.play.lastHit, { sessionId, joined, asPlayer: onTable });
+    const decals = useQuery(api.play.decals, { sessionId, joined, asPlayer: onTable });
     const hit = useMutation(api.play.hit);
     const sendFeedback = useMutation(api.feedback.send);
     const picking = useTargets();
     const { targets } = picking;
-    const drafts = useQuery(api.passing.drafts, { sessionId, asPlayer: onTable });
-    const marks = useQuery(api.passing.marks, { sessionId, asPlayer: onTable });
+    const drafts = useQuery(api.passing.drafts, { sessionId, joined, asPlayer: onTable });
+    const marks = useQuery(api.passing.marks, { sessionId, joined, asPlayer: onTable });
     const mark = useMutation(api.passing.mark);
-    const drawings = useQuery(api.passing.drawings, { sessionId });
+    const drawings = useQuery(api.passing.drawings, { sessionId, joined });
     const drawLine = useMutation(api.passing.drawLine);
     const eraseDrawings = useMutation(api.passing.eraseDrawings);
     const [pen, setPen] = useState<Pen>({ width: penWidths.start });
     const [tool, setTool] = useState<Measure | Sketch | typeof resting>(resting);
     const [snap, setSnap] = useState(true);
-    // A door the table screen just opened or closed, shown until the editor's save of it comes
-    // back as a new scenario, see services/tableChannel.ts.
+    // A door the table screen just opened or closed, shown until it comes back in a new scenario.
     const [doorMoved, setDoorMoved] = useState<{ from: Scenario; to: Scenario } | null>(null);
     const move = useMutation(api.play.move);
+    const turnDoor = useMutation(api.play.turnDoor);
+    const triedAt = useRef(0);
     const sendPing = useMutation(api.passing.sendPing);
     const leaveTable = useMutation(api.play.leave);
     const takeRest = useMutation(api.play.rest);
@@ -416,9 +418,9 @@ function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, bloo
     const saveConditions = useMutation(api.play.setConditions);
     const rollInitiative = useMutation(api.play.rollInitiative);
     const rollCheck = useMutation(api.play.rollCheck);
-    const rolls = useQuery(api.dice.list, onTable ? 'skip' : { sessionId });
+    const rolls = useQuery(api.dice.list, onTable ? 'skip' : { sessionId, joined });
     const rollDice = useMutation(api.dice.roll);
-    const chat = useQuery(api.chat.list, onTable ? 'skip' : { sessionId });
+    const chat = useQuery(api.chat.list, onTable ? 'skip' : { sessionId, joined });
     const people = useQuery(api.chat.people, onTable ? 'skip' : { sessionId });
     const sendChat = useMutation(api.chat.send);
     const [tab, setTab] = useState<PlayTab>('map');
@@ -530,13 +532,13 @@ function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, bloo
             rollFailed,
         );
 
-    const sendDice = (ask: DiceAsk) => explained(rollDice({ sessionId, ...ask }), rollFailed);
+    const sendDice = (ask: DiceAsk) => explained(rollDice({ sessionId, joined, ...ask }), rollFailed);
 
     // A player's picture is uploaded first, then sent like a line. Never a handout, see convex/chat.ts.
     const sendMessage = ({ text, to, toGm, picture }: ChatSend) =>
         explained(
             (picture ? uploadChatPicture(sessionId, picture, authToken) : Promise.resolve(undefined))
-                .then((storageId) => sendChat({ sessionId, text, to: to as Id<'tokens'> | undefined, toGm, storageId }))
+                .then((storageId) => sendChat({ sessionId, joined, text, to: to as Id<'tokens'> | undefined, toGm, storageId }))
                 .then((sent) =>
                 {
                     if (!sent)
@@ -547,7 +549,7 @@ function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, bloo
         );
 
     // The panel only names this player's own token, see LootList.tsx.
-    const sendLoot = (change: LootChange) => changeLoot({ sessionId, change: change as FunctionArgs<typeof api.loot.change>['change'] }).then(() => undefined);
+    const sendLoot = (change: LootChange) => changeLoot({ sessionId, joined, change: change as FunctionArgs<typeof api.loot.change>['change'] }).then(() => undefined);
 
     const sendCheck = (roll: number) => explained(rollCheck({ sessionId, roll }).then(() => undefined), rollFailed);
 
@@ -557,7 +559,7 @@ function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, bloo
     const attacker = own.find((candidate) => candidate.id === picking.chosen) ?? own.find((candidate) => candidate.id === fight?.turn) ?? ownToken;
 
     const dealHit = (kind: HitKind, amount: number, halved: string[], element?: SpellElement) =>
-        explained(hit({ sessionId, tokenIds: picked.map((target) => target.id as Id<'tokens'>), kind, amount, attackerId: attacker?.id as Id<'tokens'> | undefined, halved: halved as Id<'tokens'>[], spell: picking.spellOf(element) }).then(picking.stop));
+        explained(hit({ sessionId, joined, tokenIds: picked.map((target) => target.id as Id<'tokens'>), kind, amount, attackerId: attacker?.id as Id<'tokens'> | undefined, halved: halved as Id<'tokens'>[], spell: picking.spellOf(element) }).then(picking.stop));
 
     const startTargets = (ids: string[], from?: Mark) =>
     {
@@ -574,10 +576,10 @@ function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, bloo
 
         setPending(null);
         dismiss();
-        move({ tokenId: pending.id as Id<'tokens'>, ...end, path: pending.points }).catch(failed);
+        move({ tokenId: pending.id as Id<'tokens'>, joined, ...end, path: pending.points }).catch(failed);
     };
 
-    // The door tool hands back the whole map; the one door that changed goes to the editor.
+    // The door tool hands back the whole map; only the door that changed is sent.
     const doorChanged = (next: Scenario) =>
     {
         const wall = next.walls.find((candidate, index) => candidate.door && candidate.door.open !== shown.walls[index]?.door?.open);
@@ -586,7 +588,25 @@ function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, bloo
             return;
 
         setDoorMoved({ from: scenario, to: next });
-        sendDoor(sessionId, { scenarioId: next.id, wallId: wall.id, open: wall.door.open });
+        turnDoor({ sessionId, wallId: wall.id, open: wall.door.open, joined }).catch((reason: unknown) =>
+        {
+            setDoorMoved(null);
+            fail()(reason);
+        });
+    };
+
+    const tryDoor = (wallId: string) =>
+    {
+        // A second tap while the first is on its way would shut the door it just opened.
+        if (Date.now() - triedAt.current < 600)
+            return;
+
+        triedAt.current = Date.now();
+
+        const door = scenario.walls.find((wall) => wall.id === wallId)?.door;
+
+        if (door)
+            turnDoor({ sessionId, wallId, open: !door.open, joined }).catch(fail());
     };
 
     // Full HP again, without temp HP or conditions, see restedOn in map/health.ts.
@@ -595,7 +615,7 @@ function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, bloo
         void confirmAction('Rest? You get full HP and lose temp HP and conditions.', 'Rest').then((yes) =>
         {
             if (yes)
-                takeRest({ sessionId }).catch(fail());
+                takeRest({ sessionId, joined }).catch(fail());
 
         });
     };
@@ -690,7 +710,7 @@ function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, bloo
                                 token={token}
                                 onSave={(stats) =>
                                     explained(
-                                        saveStats({ tokenId: mine, ...stats }).then(() => notify('Your numbers are saved.', 'done')),
+                                        saveStats({ tokenId: mine, joined, ...stats }).then(() => notify('Your numbers are saved.', 'done')),
                                         'That did not save. Check the connection and try again.',
                                     )}
                             />
@@ -713,7 +733,7 @@ function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, bloo
                                 saves={!secretSaves}
                                 onChange={(conditions) =>
                                     explained(
-                                        saveConditions({ tokenId: mine, conditions }).then(() => undefined),
+                                        saveConditions({ tokenId: mine, joined, conditions }).then(() => undefined),
                                         'That did not save. Check the connection and try again.',
                                     )}
                             />
@@ -742,6 +762,7 @@ function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, bloo
                 gmColor={ownColour}
                 onTokenMove={onTable ? (id, to) => void move({ tokenId: id as Id<'tokens'>, ...to }).catch(failed) : undefined}
                 onScenarioChange={onTable ? doorChanged : undefined}
+                onTryDoor={tryDoor}
                 shared={fog ?? null}
                 // A failed save is not said: the next sends everything seen, filling the gap.
                 onExplored={onTable ? (shared) => void saveFog({ sessionId, ...shared }).catch(() => undefined) : undefined}
@@ -753,6 +774,7 @@ function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, bloo
                 hit={lastHit}
                 decals={decals}
                 blood={blood}
+                doorGlow={doorIcons}
                 system={system}
                 targets={targets}
                 attacker={attacker?.id}
@@ -761,14 +783,14 @@ function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, bloo
                 drafts={drafts}
                 marks={marks}
                 // Only a preview for the table, like a path being drawn.
-                onMark={(next) => void mark({ sessionId, mark: next }).catch(() => undefined)}
+                onMark={(next) => void mark({ sessionId, joined, mark: next }).catch(() => undefined)}
                 drawings={drawings}
                 // No message when a send fails: the map drops a refused line.
-                onDrawLine={(key, points, used) => drawLine({ sessionId, key, points, pen: used }).then(() => undefined)}
+                onDrawLine={(key, points, used) => drawLine({ sessionId, joined, key, points, pen: used }).then(() => undefined)}
                 pen={pen}
-                onEraseDrawings={(ids) => void eraseDrawings({ sessionId, drawingIds: ids as Id<'drawings'>[] }).catch(fail())}
+                onEraseDrawings={(ids) => void eraseDrawings({ sessionId, joined, drawingIds: ids as Id<'drawings'>[] }).catch(fail())}
                 onDraft={(id, points, feet) =>
-                    void draw({ tokenId: id as Id<'tokens'>, points, feet }).catch(() =>
+                    void draw({ tokenId: id as Id<'tokens'>, joined, points, feet }).catch(() =>
                     {
                         // Only a preview for the table: the move itself still checks and says what failed.
                     })}
@@ -776,11 +798,11 @@ function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, bloo
                 follow
                 spell={spell}
                 onCast={({ kind, from, to }, element) =>
-                    void cast({ sessionId, kind, from, to, element }).catch(fail('That spell did not go through. Try again.'))}
+                    void cast({ sessionId, joined, kind, from, to, element }).catch(fail('That spell did not go through. Try again.'))}
                 // Without themselves, who they can still tap to add, see tokensIn in map/view.ts.
                 onHit={held ? undefined : startTargets}
                 onPing={(at) =>
-                    void sendPing({ sessionId, ...at }).catch(fail('That ping did not go through. Try again.'))}
+                    void sendPing({ sessionId, joined, ...at }).catch(fail('That ping did not go through. Try again.'))}
             />
 
             {moment && <TitleMoment key={moment.kind + moment.map.id} moment={moment} onDone={endMoment} />}

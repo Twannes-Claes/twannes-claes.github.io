@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useState, type RefObject } from 'react';
 
 import type { Scenario, Store } from '../types';
 
@@ -8,7 +8,7 @@ import type { Undoable } from './useHistory';
 const saveDelay = 1000;
 
 /** Saves the editor's maps a moment after each change, where the store can, see SaveState.tsx. */
-export function useSaving(store: Store, history: Undoable<Scenario[]>, initial: Scenario[])
+export function useSaving(store: Store, history: Undoable<Scenario[]>, initial: Scenario[], doorsHeard: RefObject<number>)
 {
     const scenarios = history.present;
     // What the server has, to tell what changed. An empty session saves its blank map at once.
@@ -27,7 +27,7 @@ export function useSaving(store: Store, history: Undoable<Scenario[]>, initial: 
         // The backgrounds undo and redo can still bring back, so the save keeps their pictures.
         const held = [...new Set(history.states.flatMap((state) => state.flatMap((scenario) => scenario.background ?? [])))];
 
-        return store.save(scenarios, changed, held).then(
+        return store.save(scenarios, changed, held, doorsHeard.current).then(
             () =>
             {
                 setSaved(scenarios);

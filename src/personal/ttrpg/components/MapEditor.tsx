@@ -1,11 +1,12 @@
 import { faDiceD20, faSnowflake, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons';
 import { useEffect, useEffectEvent, useRef, useState, type DragEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 
-import type { ChatSend, DiceAsk, FogSettings, HitKind, Initiative, Live, MapPick, Mark, PictureBytes, Pen, Point, PropPicture, Scenario, SpellElement, Store, Token } from '../types';
+import type { ChatSend, DiceAsk, DoorChange, FogSettings, HitKind, Initiative, Live, MapPick, Mark, PictureBytes, Pen, Point, PropPicture, Scenario, SpellElement, Store, Token } from '../types';
 
 import { isConcealed } from '../content/conditions';
 import { maxPlayers } from '../content/limits';
 import { blankScenario } from '../content/scenarios';
+import { turnDoors } from '../map/doors';
 import { penWidths } from '../map/drawings';
 import { defaultFogSettings, mistColors, type MistLook } from '../map/fog';
 import { mayHurt, withoutNumbers, withoutSaves } from '../map/health';
@@ -14,11 +15,10 @@ import { newProp } from '../map/props';
 import { landingAt } from '../map/size';
 import { sameCells } from '../map/grid';
 import { regridSpawn, regridSpots, roomAt, stuckAt } from '../map/spawn';
-import { sheetFor, toggleDoor, type Sheet, type ToolId } from '../map/tools';
+import { sheetFor, type Sheet, type ToolId } from '../map/tools';
 import type { FrameStats, PendingMove } from '../map/view';
 import { confirmAction, kickPlayer } from '../services/confirm';
 import { fail, notify } from '../services/notify';
-import { listenForDoors, type DoorChange } from '../services/tableChannel';
 
 import { carrying } from './carry';
 import { Toast, Toasts } from './Feedback';
@@ -49,7 +49,7 @@ import { TabBar } from './TabBar';
 import { SelectPanel } from './SelectPanel';
 import { TableRules } from './TableRules';
 import { TitleMoment } from './TitleMoment';
-import { PropMenu, TokenMenu } from './TokenMenu';
+import { DoorMenu, PropMenu, TokenMenu } from './TokenMenu';
 import { Tray, TrayButton } from './Tray';
 import { ToolRail } from './ToolRail';
 import { useHistory } from './useHistory';
@@ -70,7 +70,7 @@ import { MistPanel } from './MistPanel';
 import { NotePins } from './NotePins';
 
 /** The map tool behind each kind of the walls tool, see WallPanel. */
-const wallTools: Record<WallKind, ToolId> = { wall: 'walls', ring: 'rings', change: 'doors' };
+const wallTools: Record<WallKind, ToolId> = { wall: 'walls', ring: 'rings', door: 'doors', window: 'windows' };
 
 /**
  * The fight in a line, for its toast: rolling, or the round and whose turn it is. The Player view
@@ -107,6 +107,8 @@ interface MapEditorProps
 {
     /** The scenarios it opens with. Empty starts with one blank map. */
     initial: Scenario[];
+    /** The last of live's doors that initial already holds, see DoorChange. */
+    doorsKnown?: number;
     /** The game master's prop pictures it opens with. */
     library: PropPicture[];
     /** The size of every stored file besides the props, for the storage meter. 0 in the demo. */
@@ -130,7 +132,7 @@ interface MapEditorProps
  * importing .dd2vtt maps. The demo and a saved session both use it, with a different store; with
  * a save in the store it saves a second after the last change.
  */
-export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, backgrounds = [], store, debug, live, mapSources, feedback }: MapEditorProps)
+export function MapEditor({ initial, doorsKnown = 0, library: initialLibrary, otherBytes = 0, backgrounds = [], store, debug, live, mapSources, feedback }: MapEditorProps)
 {
     const history = useHistory(() => (initial.length > 0 ? initial : [blankScenario('Map 1')]));
     const scenarios = history.present;
@@ -185,6 +187,8 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const [menu, setMenu] = useState<{ id: string; at: Point } | null>(null);
     // The prop right-clicked in Edit's Props tool or the GM view, with where, see PropMenu.
     const [propMenu, setPropMenu] = useState<{ id: string; at: Point } | null>(null);
+    // The door or window right-clicked in Edit's walls tool or the GM view, with where, see DoorMenu.
+    const [doorMenu, setDoorMenu] = useState<{ id: string; at: Point } | null>(null);
     const [reading, setReading] = useState<string | null>(null);
     // The tokens picked with the Select tool in Edit, see SelectPanel.
     const [selected, setSelected] = useState<string[]>([]);
@@ -197,30 +201,35 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     // which is no table screen, and where the first tap would only bring the bar back.
     const idle = useIdle(screen.hideAfter, playing && !(phone && mode === 'gm') && !pending && !lifted && carried === null && screen.hideAfter > 0);
     const showStats = debug || screen.frameRate;
-    const saving = useSaving(store, history, initial);
+    // The last door turned at the table that this map holds, told with each save.
+    const doorsHeard = useRef(doorsKnown);
+    const saving = useSaving(store, history, initial, doorsHeard);
 
     useWakeLock(playing);
     useTouchDrag();
 
-    // A door opened or closed on the table screen's Player view, which leaves saving the map to
-    // this editor, see services/tableChannel.ts. Kept like a click here, undo and autosave alike.
-    const sessionId = live ? live.sessionId : null;
-    const doorFromTable = useEffectEvent((door: DoorChange) =>
-        history.commit((current) =>
-            current.map((scenario) =>
-                scenario.id === door.scenarioId
-                    ? {
-                        ...scenario,
-                        walls: scenario.walls.map((wall) =>
-                            wall.id === door.wallId && wall.door && wall.door.open !== door.open ? toggleDoor(wall) : wall,
-                        ),
-                    }
-                    : scenario,
-            ),
-        ),
-    );
+    // Doors opened or closed by players or on the table screen. The server has them already, but the
+    // next save from here would undo them. Kept like a click here, undo and autosave alike.
+    const doors = live?.doors;
+    const doorsFromTable = useEffectEvent((news: DoorChange[]) =>
+    {
+        const turned = (scenario: Scenario) => turnDoors(scenario, news);
 
-    useEffect(() => (sessionId ? listenForDoors(sessionId, doorFromTable) : undefined), [sessionId]);
+        if (scenarios.some((scenario) => turned(scenario) !== scenario))
+            history.commit((current) => current.map(turned));
+
+    });
+
+    useEffect(() =>
+    {
+        const news = doors?.filter((door) => door.number > doorsHeard.current) ?? [];
+
+        if (news.length === 0)
+            return;
+
+        doorsHeard.current = news[news.length - 1].number;
+        doorsFromTable(news);
+    }, [doors]);
 
     // Another tool puts the picked picture down, so coming back to Props starts with editing.
     const pickTool = (next: ToolId) =>
@@ -426,7 +435,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     const drawLine = (key: string, points: Point[], used: Pen) => table.drawLine(key, points, used);
     const eraseDrawings = (ids: string[]) => report(table.eraseDrawings(ids));
     const { settings } = session;
-    const { blood, gmColor, system } = settings;
+    const { blood, doorIcons, gmColor, system } = settings;
     // Read only means seen at the table: opened in the GM view of a live session, see readNote in convex/play.ts.
     const notesRead = live && live.live ? live.notesRead : [];
     const showNotes = (shown: boolean) => setScreen((current) => ({ ...current, notes: shown }));
@@ -516,6 +525,9 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
     // Not while placing, where a right click stops placing.
     const propMenuOpens = mode === 'gm' || (mode === 'edit' && tool === 'props' && !placing);
     const menuProp = propMenu && propMenuOpens ? active.props.find((prop) => prop.id === propMenu.id) : undefined;
+    // Not while drawing walls, where a right click ends the chain.
+    const doorMenuOpens = mode === 'gm' || (mode === 'edit' && (tool === 'select' || (tool === 'walls' && (wallKind === 'door' || wallKind === 'window'))));
+    const menuDoor = doorMenu && doorMenuOpens ? active.walls.find((wall) => wall.id === doorMenu.id && wall.door) : undefined;
     const menuToken = menu && menuOpens ? [...shown, ...tray].find((token) => token.id === menu.id) : undefined;
     const menuOnTray = menuToken?.tray === true;
     // In Edit, clear of the rail, or beside the Monsters panel when it is open.
@@ -859,6 +871,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 hit={table.lastHit}
                 decals={decals}
                 blood={blood}
+                doorGlow={doorIcons}
                 system={system}
                 turn={fight?.turn ?? null}
                 targets={aimed}
@@ -868,6 +881,7 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                 onSelect={setSelected}
                 onTokenMenu={menuOpens ? (id, at) => setMenu({ id, at }) : undefined}
                 onPropMenu={propMenuOpens ? (id, at) => setPropMenu({ id, at }) : undefined}
+                onDoorMenu={doorMenuOpens ? (id, at) => setDoorMenu({ id, at }) : undefined}
                 onNote={setNoteDraft}
                 // Never in the Player view, which shows the table what the players see.
                 overlay={
@@ -1309,6 +1323,15 @@ export function MapEditor({ initial, library: initialLibrary, otherBytes = 0, ba
                         changeScenario({ ...active, props: active.props.filter((prop) => prop.id !== menuProp.id) });
                     }}
                     onClose={() => setPropMenu(null)}
+                />
+            )}
+
+            {menuDoor && doorMenu && (
+                <DoorMenu
+                    wall={menuDoor}
+                    at={doorMenu.at}
+                    onChange={(next) => changeScenario({ ...active, walls: active.walls.map((wall) => (wall.id === next.id ? next : wall)) })}
+                    onClose={() => setDoorMenu(null)}
                 />
             )}
 

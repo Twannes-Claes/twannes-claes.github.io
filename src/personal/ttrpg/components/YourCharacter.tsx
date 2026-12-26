@@ -58,7 +58,7 @@ export function YourCharacter({ sessionId, token, system }: YourCharacterProps)
                         onDone={() => setChanging(false)}
                     />
                 </Swap>
-                <AuraPicker aura={token.aura} onChange={(feet) => saveAura({ tokenId: token.id as Id<'tokens'>, feet })} />
+                <AuraPicker aura={token.aura} onChange={(feet) => saveAura({ joined: true, tokenId: token.id as Id<'tokens'>, feet })} />
                 <SummonList sessionId={sessionId} system={system} color={token.color} />
             </div>
         </SettingGroup>

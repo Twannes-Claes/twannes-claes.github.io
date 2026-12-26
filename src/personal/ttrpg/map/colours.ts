@@ -94,6 +94,7 @@ export function paintTokens(paperCut: boolean, light: boolean)
 }
 
 export const door = '#d8a657';
+export const glass = '#8fcfe0';
 /** What a tool is about to take away, like walls in the eraser's box. */
 export const danger = '#e0565b';
 /** Healing, the app's green for what worked. */

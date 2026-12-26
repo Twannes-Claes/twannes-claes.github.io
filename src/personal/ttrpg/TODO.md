@@ -6,27 +6,15 @@ What is still to build, in order. A built item leaves this list, and the rules i
 [PLAN.md](PLAN.md). Start one with `/feature` and its number. A new item takes the next free
 number: 135.
 
-## Walls
-
-**133. Windows, and a lock on doors.** A window is placed on a wall like a door, and opened and closed by the GM like one. It has three settings:
-
-- **Open or closed:** open, a token can go through.
-- **Light or no light:** whether sight and light come through, open or closed, as with curtains or shutters.
-- **Locked or not:** locked, it stays closed and a click does not open it until the GM unlocks it. Bars are a
-  locked window that lets light through. Doors get the same lock.
-
-As with a door, its state sets the wall's `blocksSight` and `blocksMove`, so the sight and movement maths stay as
-they are. It works everywhere a door does: the GM view, the table screen, undo, saving and the exported map. The GM
-sees each state at a glance, on a phone too. Its look belongs with 131, so the two are built one after the other.
-
 ## Looks
 
-**131. Walls, doors and notes in the app's style.** They work well but still look like the time before Tavrn:
-walls are plain white lines, doors plain orange ones that turn dashed when open, both in `map/render.ts`, and
-the note pins and their cards are to be held against the rest. They get the look of the panels, in Tavrn and
+**131. Walls, doors, windows and notes in the app's style.** They work well but still look like the time before Tavrn:
+walls are plain white lines, doors plain orange ones and windows blue ones that turn dashed when open, all in
+`map/render.ts`, and the note pins and their cards are to be held against the rest. They get the look of the panels, in Tavrn and
 in Modern, on a phone and a laptop alike. A wall and a door still read at a glance on any picture and at any
 zoom, and an open door still differs from a closed one by more than its colour. Before the trailer, which
-shows them. The look is agreed with the user first, from a few examples.
+shows them. Mostly for building the map, but also the line a player sees on a door or window near their token,
+which stays calm yet easy to see. The look is agreed with the user first, from a few examples.
 
 **132. A preview of its own for the changelog link.** Shared in Discord or a chat, `/tavrn/changelog` shows what
 is new: a title with the latest version, like "What's new in Tavrn 1.1.1", and its first changes in a line. Both

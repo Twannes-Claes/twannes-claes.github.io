@@ -30,6 +30,7 @@ interface SessionEditorProps
 interface Opened
 {
     scenarios: Scenario[];
+    doorsKnown: number;
     library: PropPicture[];
     /** Every stored file that is not a prop, see load in convex/sessions.ts. */
     otherBytes: number;
@@ -206,7 +207,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
 
     const live: Live | undefined = status
         ? {
-            sessionId,
+            doors: status.doors,
             played: status.played,
             joined: status.joined,
             live: status.live,
@@ -337,6 +338,7 @@ function Session({ sessionId, debug }: SessionEditorProps)
         return (
             <MapEditor
                 initial={opened.scenarios}
+                doorsKnown={opened.doorsKnown}
                 library={opened.library}
                 otherBytes={opened.otherBytes}
                 backgrounds={opened.backgrounds}

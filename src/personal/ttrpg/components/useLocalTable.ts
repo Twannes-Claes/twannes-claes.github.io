@@ -179,7 +179,7 @@ export function useLocalTable(active: Scenario, others: Token[], session?: Live)
     };
 
     return {
-        sessionId: '',
+        doors: [],
         played: false,
         joined: false,
         live: false,

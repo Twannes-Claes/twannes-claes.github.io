@@ -12,7 +12,7 @@ import { requireUser, touch } from './access';
 import { limit, spend } from './limits';
 import { storedPicture, sweepDelay } from './pictures';
 import { tokensOf } from './sight';
-import { gmColorOf, ownToken } from './table';
+import { gmColorOf, ownToken, runsTable, seat } from './table';
 import { dropFile } from './usage';
 
 /*
@@ -76,8 +76,8 @@ export async function say(ctx: MutationCtx, sessionId: Id<'sessions'>, userId: I
  * screen only what is for everyone.
  */
 export const list = query({
-    args: { sessionId: v.id('sessions'), asPlayer: v.optional(v.boolean()) },
-    handler: async (ctx, { sessionId, asPlayer }): Promise<ChatMessage[]> =>
+    args: { ...seat, sessionId: v.id('sessions'), asPlayer: v.optional(v.boolean()) },
+    handler: async (ctx, { joined, sessionId, asPlayer }): Promise<ChatMessage[]> =>
     {
         const userId = await getAuthUserId(ctx);
         const session = await ctx.db.get('sessions', sessionId);
@@ -85,7 +85,7 @@ export const list = query({
         if (!userId || !session)
             return [];
 
-        const host = session.ownerId === userId;
+        const host = runsTable(session, userId, joined);
         const mine = host ? null : await ownToken(ctx, sessionId, userId);
 
         if (!host && !mine)
@@ -93,9 +93,12 @@ export const list = query({
 
         const gm = gmColorOf(session);
         const docs = [...(await latest(ctx, sessionId, false, maxMessages)), ...(await latest(ctx, sessionId, true, maxHandouts))];
+        // Only a player's line has a colour, also that of a GM who joined.
+        const byGm = (doc: Doc<'messages'>) => doc.color === undefined;
+        const sent = (doc: Doc<'messages'>) => doc.userId === userId && byGm(doc) === host;
         // A player's whisper to another player, kept from the host when the table says so.
-        const between = (doc: Doc<'messages'>) => doc.to !== undefined && doc.userId !== session.ownerId;
-        const shown = docs.filter((doc) => (!doc.to && !doc.toGm) || (host ? asPlayer !== true && !(session.privateWhispers === true && between(doc)) : doc.to === mine?._id || doc.userId === userId));
+        const between = (doc: Doc<'messages'>) => doc.to !== undefined && !byGm(doc);
+        const shown = docs.filter((doc) => (!doc.to && !doc.toGm) || (host ? asPlayer !== true && !(session.privateWhispers === true && between(doc)) : doc.to === mine?._id || sent(doc)));
 
         return shown
             .sort((a, b) => a._creationTime - b._creationTime)
@@ -110,12 +113,12 @@ export const list = query({
                 toName: doc.toName && capitalised(doc.toName),
                 toColor: doc.toGm ? gm : doc.toColor,
                 handout: doc.handout,
-                byGm: doc.userId === session.ownerId,
+                byGm: byGm(doc),
                 picture: doc.storageId,
                 loot: doc.loot,
                 // A player who joins again on a new sign-in has a new account, so their own lines
                 // are also known by their character. Only where a line sits, never who sees it.
-                mine: doc.userId === userId || (mine !== null && doc.userId !== session.ownerId && doc.name === mine.name),
+                mine: sent(doc) || (mine !== null && !byGm(doc) && doc.name === mine.name),
             }));
     },
 });
@@ -147,6 +150,7 @@ export const people = query({
  */
 export const send = mutation({
     args: {
+        ...seat,
         sessionId: v.id('sessions'),
         text: v.string(),
         to: v.optional(v.id('tokens')),
@@ -154,11 +158,11 @@ export const send = mutation({
         handout: v.optional(v.boolean()),
         storageId: v.optional(v.id('_storage')),
     },
-    handler: async (ctx, { sessionId, text, to, toGm, handout = false, storageId }) =>
+    handler: async (ctx, { joined, sessionId, text, to, toGm, handout = false, storageId }) =>
     {
         const userId = await requireUser(ctx);
         const session = await ctx.db.get('sessions', sessionId);
-        const host = session?.ownerId === userId;
+        const host = session !== null && runsTable(session, userId, joined);
         const mine = host ? null : await ownToken(ctx, sessionId, userId);
 
         if (!session || (!host && !mine))

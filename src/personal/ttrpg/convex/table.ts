@@ -1,5 +1,5 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
-import { ConvexError } from 'convex/values';
+import { ConvexError, v } from 'convex/values';
 
 import type { Initiative, Point, Scenario } from '../types';
 import { tableSettings } from '../content/tableSettings';
@@ -28,6 +28,24 @@ export function onScenario({ width, height, grid }: Scenario, { x, y }: Point): 
     const margin = grid.size * 2;
 
     return x >= -margin && y >= -margin && x <= width + margin && y <= height + margin;
+}
+
+/** What a phone sends along with every call, see runsTable. */
+export const seat = { joined: v.optional(v.boolean()) };
+
+/**
+ * Whether someone asks as the GM. A GM who joined their own table with a phone is a player there,
+ * no more: held to the same rules, and shown and told the same.
+ */
+export function runsTable(session: Doc<'sessions'>, userId: Id<'users'> | null, joined: boolean | undefined): boolean
+{
+    return session.ownerId === userId && joined !== true;
+}
+
+/** Whether a path, ruler or line comes from the asker, and from the same side of the table: a GM may play along on a phone. */
+export function sameSeat(doc: { userId: Id<'users'>; joined?: boolean }, userId: Id<'users'> | null, joined: boolean | undefined): boolean
+{
+    return doc.userId === userId && (doc.joined === true) === (joined === true);
 }
 
 export async function sessionOf(ctx: QueryCtx, sessionId: Id<'sessions'>): Promise<Doc<'sessions'>>
@@ -73,7 +91,7 @@ export async function fightOf(ctx: QueryCtx, sessionId: Id<'sessions'>): Promise
 }
 
 /** Changes the table's state, see stateOf. An undefined field is cleared. */
-export async function setState(ctx: MutationCtx, sessionId: Id<'sessions'>, change: Partial<Pick<Doc<'tableState'>, 'initiative' | 'check' | 'notesRead'>>)
+export async function setState(ctx: MutationCtx, sessionId: Id<'sessions'>, change: Partial<Pick<Doc<'tableState'>, 'initiative' | 'check' | 'notesRead' | 'doors'>>)
 {
     const doc = await stateOf(ctx, sessionId);
 
@@ -154,16 +172,19 @@ export async function ownToken(ctx: QueryCtx, sessionId: Id<'sessions'>, userId:
     return token?.away === true ? null : token;
 }
 
-export async function scenarioOf(ctx: QueryCtx, sessionId: Id<'sessions'>, scenarioId: string): Promise<Scenario | null>
+export function scenarioDocOf(ctx: QueryCtx, sessionId: Id<'sessions'>, scenarioId: string)
 {
-    const doc = await ctx.db
+    return ctx.db
         .query('scenarios')
         .withIndex('by_sessionId_and_scenario_id', (q) =>
             q.eq('sessionId', sessionId).eq('scenario.id', scenarioId),
         )
         .unique();
+}
 
-    return doc ? doc.scenario : null;
+export async function scenarioOf(ctx: QueryCtx, sessionId: Id<'sessions'>, scenarioId: string): Promise<Scenario | null>
+{
+    return (await scenarioDocOf(ctx, sessionId, scenarioId))?.scenario ?? null;
 }
 
 /**

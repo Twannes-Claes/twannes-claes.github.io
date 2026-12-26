@@ -1,24 +1,30 @@
-import { faCircle, faDoorClosed, faDrawPolygon, faMagnet, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
+import { faCircle, faDoorClosed, faDrawPolygon, faHandPointer, faLock, faMagnet, faTableCellsLarge, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { Fold } from './Fold';
-import { SettingRow } from './SettingGroup';
+import { RowLabel, SettingRow } from './SettingGroup';
 import { useTouchScreen } from './useKeys';
 
 /**
  * What the walls tool does: draw walls, drag round ones for trees and pillars, or step the wall
- * clicked through door and back.
+ * clicked through door or window and back.
  */
-export type WallKind = 'wall' | 'ring' | 'change';
+export type WallKind = 'wall' | 'ring' | 'door' | 'window';
 
 const kinds: { id: WallKind; label: string; title: string; icon: IconDefinition }[] = [
-    { id: 'wall', label: 'Draw', title: 'Click to chain walls', icon: faDrawPolygon },
-    { id: 'ring', label: 'Round', title: 'Drag from the middle out', icon: faCircle },
+    { id: 'wall', label: 'Wall', title: 'Click to chain walls', icon: faDrawPolygon },
+    { id: 'ring', label: 'Round wall', title: 'Drag from the middle out', icon: faCircle },
     {
-        id: 'change',
-        label: 'Doors',
+        id: 'door',
+        label: 'Door',
         title: 'Click a wall to make a door',
         icon: faDoorClosed,
+    },
+    {
+        id: 'window',
+        label: 'Window',
+        title: 'Click a wall to make a window',
+        icon: faTableCellsLarge,
     },
 ];
 
@@ -69,18 +75,20 @@ interface WallPanelProps extends SnapProps
 }
 
 /**
- * The walls tool's settings: draw walls, drag round ones, or turn a drawn wall into a door and
- * back, and how finely new walls snap to the grid. Alt still places freely.
+ * The walls tool's settings: draw walls, drag round ones, or turn a drawn wall into a door or
+ * a window and back, and how finely new walls snap to the grid. Alt still places freely.
  */
 export function WallPanel({ kind, onKind, snap, onSnap }: WallPanelProps)
 {
     const touch = useTouchScreen();
+    const cuts = kind === 'door' || kind === 'window';
+    const thing = kind === 'window' ? 'window' : 'door';
 
     return (
         <section className="ttrpg-panel ttrpg-properties ttrpg-settings" aria-label="Walls and doors">
             <h2>Walls and doors</h2>
 
-            <div className="ttrpg-settings__choices">
+            <div className="ttrpg-settings__choices ttrpg-settings__choices--pairs">
                 {kinds.map((choice) => (
                     <button
                         key={choice.id}
@@ -96,7 +104,17 @@ export function WallPanel({ kind, onKind, snap, onSnap }: WallPanelProps)
                 ))}
             </div>
 
-            <Fold open={kind !== 'change'}>
+            <Fold open={cuts}>
+                <div className="ttrpg-group__card">
+                    <div className="ttrpg-group__row">
+                        <RowLabel label={`${touch ? 'Tap' : 'Click'} a wall`} icon={faHandPointer} hint={`Makes a ${thing}, then opens it, then a wall again`} />
+                    </div>
+                    <div className="ttrpg-group__row">
+                        <RowLabel label={`${touch ? 'Hold' : 'Right-click'} a ${thing}`} icon={faLock} hint={kind === 'window' ? 'Lock it or draw the curtains' : 'Lock it'} />
+                    </div>
+                </div>
+            </Fold>
+            <Fold open={!cuts}>
                 <div className="ttrpg-group__card">
                     <SnapRow snap={snap} onSnap={onSnap} />
                 </div>

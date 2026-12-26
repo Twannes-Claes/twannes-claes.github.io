@@ -4,7 +4,7 @@ import type { Cell, CreatureSize, CutOut, Decal, Grid, HealthState, Point, Scena
 import { conditionKind, type ConditionKind } from '../content/conditions.ts';
 
 import { toWorld, type Camera } from './camera.ts';
-import { accent, blood, bloodDark, brighten, danger, door as doorColour, faded, ground, heal, highlight, ink, defaultOutside, labelGround, lift, paper, paperTokens, tempHp, tokenEdge } from './colours.ts';
+import { accent, blood, bloodDark, brighten, danger, door as doorColour, faded, glass, ground, heal, highlight, ink, defaultOutside, labelGround, lift, paper, paperTokens, tempHp, tokenEdge } from './colours.ts';
 import { bakedCutOut, headroom, outline, placed, sideroom } from './cutOut.ts';
 import { drawFog, drawMists, type FogLayers, type FogLook } from './fog.ts';
 import { distance, lerp, type Area } from './geometry.ts';
@@ -53,8 +53,10 @@ export interface Scene
     tokens: (Lifted & { alpha?: number })[];
     /** Edit mode: walls and the spawn point show. */
     editing: boolean;
-    /** The GM view: every door is marked, never on a screen the players see. */
+    /** The GM view: every door is marked, as in Edit, never on a screen the players see. */
     doors: boolean;
+    /** The doors and windows a screen for players lights up, each with how far it has faded in. */
+    doorGlows: { wall: Wall; alpha: number }[];
     /** False for people who reduce motion: what moves on its own, like the turn ring, stands still. */
     motion: boolean;
     /** Null when the fog is off, like in edit mode. */
@@ -1493,7 +1495,54 @@ function drawSpawn(ctx: CanvasRenderingContext2D, at: Point, radius: number)
     ctx.fill();
 }
 
-/** A thin line on every door, dark at the edge to read on any picture, dashed while open. */
+/** A small padlock in the middle of a locked door or window. */
+function drawLock(ctx: CanvasRenderingContext2D, wall: Wall, colour: string, zoom: number)
+{
+    ctx.save();
+    ctx.translate((wall.x1 + wall.x2) / 2, (wall.y1 + wall.y2) / 2);
+    ctx.scale(1 / zoom, 1 / zoom);
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.fillStyle = ground;
+    ctx.fill();
+    ctx.fillStyle = ctx.strokeStyle = colour;
+    ctx.fillRect(-5, -1, 10, 7);
+    ctx.beginPath();
+    ctx.arc(0, -2, 3, Math.PI, 0);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+}
+
+/** What tells players they can open or close the door or window beside them: it glows, dashed while open. */
+function drawDoorGlow(ctx: CanvasRenderingContext2D, wall: Wall, alpha: number, width: number)
+{
+    const colour = wall.door?.window ? glass : doorColour;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.lineCap = 'round';
+    ctx.setLineDash(wall.door?.open ? [width * 1.5, width * 3] : []);
+    ctx.beginPath();
+    ctx.moveTo(wall.x1, wall.y1);
+    ctx.lineTo(wall.x2, wall.y2);
+
+    // A faint glow, a dark edge to read on any picture, and a clear line, without a blur every frame.
+    for (const [spread, look] of [[3.5, faded(colour, 0.2)], [1.7, faded(ground, 0.5)], [1, colour]] as const)
+    {
+        ctx.strokeStyle = look;
+        ctx.lineWidth = width * spread;
+        ctx.stroke();
+    }
+
+    ctx.restore();
+}
+
+/**
+ * A thin line on every door and window, dark at the edge to read on any picture, dashed while open.
+ * A window is wider and blue, with a line of glass down the middle when it lets light through.
+ */
 function markDoors(ctx: CanvasRenderingContext2D, walls: Wall[], zoom: number)
 {
     ctx.save();
@@ -1504,17 +1553,33 @@ function markDoors(ctx: CanvasRenderingContext2D, walls: Wall[], zoom: number)
         if (!wall.door)
             continue;
 
+        // Hidden from the players, faded like a hidden prop.
+        ctx.globalAlpha = wall.door.hidden ? 0.45 : 1;
         ctx.beginPath();
         ctx.moveTo(wall.x1, wall.y1);
         ctx.lineTo(wall.x2, wall.y2);
+        const colour = wall.door.window ? glass : doorColour;
+        const width = wall.door.window ? 6 : 3;
+
         ctx.setLineDash([]);
         ctx.strokeStyle = faded(ground, 0.75);
-        ctx.lineWidth = 7 / zoom;
+        ctx.lineWidth = (width + 4) / zoom;
         ctx.stroke();
         ctx.setLineDash(wall.door.open ? [6 / zoom, 6 / zoom] : []);
-        ctx.strokeStyle = doorColour;
-        ctx.lineWidth = 3 / zoom;
+        ctx.strokeStyle = colour;
+        ctx.lineWidth = width / zoom;
         ctx.stroke();
+
+        if (wall.door.window && !wall.blocksSight)
+        {
+            ctx.strokeStyle = ground;
+            ctx.lineWidth = 2 / zoom;
+            ctx.stroke();
+        }
+
+        if (wall.door.locked)
+            drawLock(ctx, wall, colour, zoom);
+
     }
 
     ctx.restore();
@@ -1528,7 +1593,7 @@ function markDoors(ctx: CanvasRenderingContext2D, walls: Wall[], zoom: number)
  */
 export function render(
     ctx: CanvasRenderingContext2D,
-    { scenario, background, picture, tokens, editing, doors, motion, fog, fogLook, time, beneath, decals = [], drops = [], wounds = true, turn = null }: Scene,
+    { scenario, background, picture, tokens, editing, doors, doorGlows, motion, fog, fogLook, time, beneath, decals = [], drops = [], wounds = true, turn = null }: Scene,
     camera: Camera,
     viewport: Viewport,
 )
@@ -1622,8 +1687,8 @@ export function render(
 
     // On a picture the walls are part of the art, so their lines only show while editing. A
     // plain floor, like the demo, needs them to show anything at all. Walls in one stroke, then
-    // doors in their own colour, dashed while open.
-    const kinds = background && !editing ? [] : (['wall', 'closed', 'open'] as const);
+    // doors and windows in their own colours, dashed while open.
+    const kinds = background && !editing ? [] : (['wall', 'closed', 'open', 'window closed', 'window open'] as const);
 
     for (const kind of kinds)
     {
@@ -1631,7 +1696,7 @@ export function render(
 
         for (const wall of scenario.walls)
         {
-            const wallKind = wall.door ? (wall.door.open ? 'open' : 'closed') : 'wall';
+            const wallKind = wall.door ? (`${wall.door.window ? 'window ' : ''}${wall.door.open ? 'open' : 'closed'}` as const) : 'wall';
 
             if (wallKind !== kind)
                 continue;
@@ -1640,9 +1705,9 @@ export function render(
             ctx.lineTo(wall.x2, wall.y2);
         }
 
-        ctx.strokeStyle = kind === 'wall' ? ink : doorColour;
+        ctx.strokeStyle = kind === 'wall' ? ink : kind.startsWith('window') ? glass : doorColour;
         ctx.lineWidth = (kind === 'wall' ? 3 : 5) / camera.zoom;
-        ctx.setLineDash(kind === 'open' ? [6 / camera.zoom, 6 / camera.zoom] : []);
+        ctx.setLineDash(kind.endsWith('open') ? [6 / camera.zoom, 6 / camera.zoom] : []);
         ctx.stroke();
     }
 
@@ -1684,8 +1749,12 @@ export function render(
         drawFog(ctx, fog, scenario, time, fogLook);
 
     // Over the fog, or the GM could not make out a door the players have not found.
-    if (doors)
+    if (doors || editing)
         markDoors(ctx, scenario.walls, camera.zoom);
+
+    // Over the fog too, as a door sits right on the edge of what is seen.
+    for (const { wall, alpha } of doorGlows)
+        drawDoorGlow(ctx, wall, alpha, Math.max(grid.size * 0.06, Math.min(3 / camera.zoom, grid.size * 0.1)));
 
     // Over the fog of war, so a poison cloud shows where the players have not been.
     drawMists(ctx, scenario, motion ? time : 0);
