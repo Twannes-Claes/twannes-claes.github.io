@@ -48,3 +48,35 @@ export function splitBold(line: string)
 {
     return line.split('**');
 }
+
+/** About what Discord and most chats show of a description before cutting it themselves. */
+const previewLength = 160;
+
+/**
+ * The newest released version and its first changes as plain text, for a link's preview. Only a
+ * version with a date is released, so anything else on top of the changelog is skipped.
+ */
+export function newestRelease(entries: NotesEntry[])
+{
+    const newest = entries.find(({ title }) => /^v[\d.]+ \| \d{4}-\d{2}-\d{2}$/.test(title));
+
+    if (!newest)
+        return null;
+
+    const items = newest.parts.flatMap((part) => part.items);
+    const [first = '', ...others] = items.map((item) => splitBold(item).join(''));
+    let changes = first;
+
+    for (const change of others)
+    {
+        if (changes.length + 1 + change.length > previewLength)
+            break;
+
+        changes += ` ${change}`;
+    }
+
+    if (changes.length > previewLength)
+        changes = `${changes.slice(0, previewLength - 1).replace(/[\s,.:;]+\S*$/, '')}…`;
+
+    return { version: newest.title.slice(1).split(' ')[0], changes };
+}

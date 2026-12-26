@@ -7,7 +7,7 @@ import changelog from '../CHANGELOG.md?raw';
 import roadmap from '../ROADMAP.md?raw';
 import { Card } from '../components/Card';
 import { Shell } from '../components/Shell';
-import { parseNotes, splitBold } from '../services/notes';
+import { newestRelease, parseNotes, splitBold } from '../services/notes';
 
 /** A line of the file, with its bold pieces bold. */
 function Line({ text }: { text: string })
@@ -25,9 +25,13 @@ export default function Notes()
     const title = isRoadmap ? 'Roadmap' : 'Changelog';
     const description = isRoadmap ? 'What is planned next.' : 'What changed with each update.';
     const entries = parseNotes(isRoadmap ? roadmap : changelog);
+    const release = isRoadmap ? null : newestRelease(entries);
+    const preview = release
+        ? { title: `What's new in Tavrn ${release.version}`, description: release.changes || description }
+        : { title: `${title} | Tavrn`, description };
 
     return (
-        <Shell title={title} preview={{ title: `${title} | Tavrn`, description }}>
+        <Shell title={title} preview={preview}>
             <main className="ttrpg-dashboard">
                 <header className="ttrpg-dashboard__header">
                     <h1>{title}</h1>

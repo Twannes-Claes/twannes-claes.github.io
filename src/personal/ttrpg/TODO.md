@@ -6,12 +6,6 @@ What is still to build, in order. A built item leaves this list, and the rules i
 [PLAN.md](PLAN.md). Start one with `/feature` and its number. A new item takes the next free
 number: 135.
 
-## Looks
-
-**132. A preview of its own for the changelog link.** Shared in Discord or a chat, `/tavrn/changelog` shows what
-is new: a title with the latest version, like "What's new in Tavrn 1.1.1", and its first changes in a line. Both
-come from `CHANGELOG.md` when the site is built, so a release needs no extra work.
-
 ## Trailer
 
 **129. A new trailer.** Shows Tavrn as it looks now, after the phone work, as that is part of the story. The

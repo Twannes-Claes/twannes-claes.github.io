@@ -15,7 +15,7 @@ import {
     statsOf,
 } from '../content/statBlocks.ts';
 import { cutOutBox } from '../services/images.ts';
-import { parseNotes } from '../services/notes.ts';
+import { newestRelease, parseNotes } from '../services/notes.ts';
 import { bakedCutOut, cleanCutOut, fitOut, placed, tallest } from './cutOut.ts';
 import { centred, closest, shifted, squareOf } from './placing.ts';
 
@@ -1672,6 +1672,18 @@ assert.deepEqual(
         { title: 'v1 | 2026', text: ['Intro goes on', 'New'], parts: [{ title: 'Map', items: ['**Fog:** first more', 'second'] }] },
         { title: 'Later', text: [], parts: [{ title: '', items: ['loose'] }] },
     ]);
+}
+
+// A changelog link's preview: the newest dated version, plain text, cut at a whole change or word.
+{
+    const release = (items: string) => newestRelease(parseNotes(`# v1.2.0 | Not released yet\n- secret\n# v1.1.0 | 2026-12-23\n${items}\n# v1.0.0 | 2026-12-21\n- old\n`));
+    const long = release(`- ${'word, '.repeat(40)}`)?.changes ?? '';
+
+    assert.deepEqual(release('## New\n- **Fog:** first.\n## Fixed\n- second.'), { version: '1.1.0', changes: 'Fog: first. second.' });
+    assert.equal(release(`- short.\n- ${'word '.repeat(40)}`)?.changes, 'short.');
+    assert.match(long, /^(word, )+word…$/);
+    assert.ok(long.length <= 160);
+    assert.equal(newestRelease(parseNotes('# v1.2.0 | Not released yet\n- secret\n')), null);
 }
 
 // The tray: the same monsters stack whatever their number and place, a changed or renamed one does not.
