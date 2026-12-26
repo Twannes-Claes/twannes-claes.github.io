@@ -154,12 +154,13 @@ stands on cells moves along: the spawn point and every token on the map, shown o
 - A wall blocks sight, movement or both. Round walls, for trees and
   pillars, are erased as one.
 - A door is a wall with a flag: closed it blocks both, open neither. A window is one whose light the GM
-  sets apart from open or closed. Locked, either stays closed, for the GM too, and a player only
+  sets for while it is closed, open it always lets light through. Locked, either stays closed, for the GM too, and a player only
   learns it by trying. A player opens and closes one their own token stands next to, whenever they may
   move, never from across the map. On the table screen any player's token next to it will do, and only the GM
-  view opens them all. The GM view marks every door with a thin line, over the fog,
-  whole when closed and dashed when open. For players one only lights up
-  while their token is near, brighter with every step until it can be opened, unless the GM turns that off: an icon on every door broke the
+  view opens them all. The GM view marks every one over the fog with a small icon, round for a
+  door and square for a window, on a thin line in its own colour, with a closed eye on a window that
+  lets no light through. Players see only the icon, without a lock, and only
+  while their token is near, clearer with every step until it can be opened, unless the GM turns that off: an icon on every door broke the
   mood, and a phone has no hover to show it with.
 - A hidden one is a plain wall to players and on the table screen, closed and dark, or light through it
   would give it away. It opens only once the GM reveals it, so a stray click never does. Revealed,

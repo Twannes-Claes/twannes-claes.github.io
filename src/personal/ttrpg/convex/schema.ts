@@ -197,7 +197,7 @@ export const scenarioValidator = v.object({
             y2: v.number(),
             blocksSight: v.boolean(),
             blocksMove: v.boolean(),
-            door: v.optional(v.object({ open: v.boolean(), window: v.optional(v.boolean()), locked: v.optional(v.boolean()), hidden: v.optional(v.boolean()) })),
+            door: v.optional(v.object({ open: v.boolean(), window: v.optional(v.boolean()), locked: v.optional(v.boolean()), hidden: v.optional(v.boolean()), dark: v.optional(v.boolean()) })),
             ring: v.optional(v.string()),
         }),
     ),

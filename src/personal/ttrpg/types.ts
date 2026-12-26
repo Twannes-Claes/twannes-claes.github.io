@@ -55,10 +55,11 @@ export interface Wall
     /**
      * Set on doors and windows. Opening one clears blocksMove and closing it sets it again, and on
      * a door blocksSight too, so the sight and movement maths never need to know about doors. A
-     * window's blocksSight is the GM's own choice, like curtains. Locked, it is always closed.
+     * closed window's blocksSight is the GM's own choice, like curtains, and dark keeps it while the
+     * window is open. Locked, it is always closed.
      * Hidden, it blocks both like the wall it looks like, and players are not told it is there.
      */
-    door?: { open: boolean; window?: boolean; locked?: boolean; hidden?: boolean };
+    door?: { open: boolean; window?: boolean; locked?: boolean; hidden?: boolean; dark?: boolean };
     /**
      * Shared by the walls of one ring drawn round a tree or a pillar, so the eraser takes them
      * together and the Doors tool leaves them alone, see ringTool in map/tools.ts.

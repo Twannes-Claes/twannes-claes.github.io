@@ -29,16 +29,24 @@ export function nextDoor(wall: Wall, window = false): Wall
 
 /**
  * Opens or closes a door or window, keeping what it blocks in step. Locked or hidden, it is left as
- * it is, so a stray click never gives a secret away.
+ * it is, so a stray click never gives a secret away. An open window always lets light through, and
+ * one that did not goes dark again when it closes.
  */
 export function toggleDoor(wall: Wall): Wall
 {
     if (wall.door?.locked || wall.door?.hidden)
         return wall;
 
-    const open = !wall.door?.open;
+    const { dark = false, ...door } = wall.door ?? { open: false };
+    const open = !door.open;
 
-    return { ...wall, door: { ...wall.door, open }, blocksSight: wall.door?.window ? wall.blocksSight : !open, blocksMove: !open };
+    if (!door.window)
+        return { ...wall, door: { ...door, open }, blocksSight: !open, blocksMove: !open };
+
+    if (open)
+        return { ...wall, door: { ...door, open, ...(wall.blocksSight && { dark: true }) }, blocksSight: false, blocksMove: false };
+
+    return { ...wall, door: { ...door, open }, blocksSight: dark || wall.blocksSight, blocksMove: true };
 }
 
 /** A map with the doors and windows turned at its table since, or the map itself when none differ. */
@@ -68,6 +76,12 @@ export function hideDoor(wall: Wall): Wall
         return { ...wall, door: { ...wall.door, hidden: undefined } };
 
     return { ...wall, door: { ...wall.door, open: false, locked: true, hidden: true }, blocksSight: true, blocksMove: true };
+}
+
+/** A door or window as players see it, who only learn of a lock by trying. */
+export function withoutLock(wall: Wall): Wall
+{
+    return wall.door?.locked ? { ...wall, door: { ...wall.door, locked: undefined } } : wall;
 }
 
 /** How many cells a token stands from a door or window, one when it is next to it. Endless with a wall between. */

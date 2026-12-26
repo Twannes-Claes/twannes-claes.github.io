@@ -57,7 +57,7 @@ import { stuckAt } from './spawn.ts';
 import { drawSpell, prepareSpells, spellLife } from './spells.ts';
 import { drawLine, penWidths } from './drawings.ts';
 import { cellsToDoor, reachesDoor } from './doors.ts';
-import { createTool, doorUnder, drawBox, drawMark, drawPropGhost, fingerGap, markCovers, tokenFeet, wallSeen, type MapTool, type ToolId, type ToolPointer } from './tools.ts';
+import { createTool, doorUnder, drawBox, drawMark, drawPropGhost, fingerGap, markCovers, onDoorIcon, tokenFeet, wallSeen, type MapTool, type ToolId, type ToolPointer } from './tools.ts';
 import { insidePolygon, sightSegments, visibilityPolygon, type Segment } from './visibility.ts';
 import { startWalk, stopsAt, walkAt, type Walk } from './walk.ts';
 
@@ -464,7 +464,7 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     const lastDrop = new Map<string, Point>();
     let blood = defaultBlood;
     let doorGlow = false;
-    /** From how many cells off a door starts to glow, and how slowly it follows, see easeDoors. */
+    /** From how many cells off a door starts to show, and how slowly it follows, see easeDoors. */
     const doorSight = 4;
     const doorMs = 250;
     /** The doors lit up on this screen, each with how far it has faded in, see easeDoors. */
@@ -1744,9 +1744,9 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
     const opensDoors = (token: Token) => (own === null ? token.kind === 'player' : token.id === own);
 
     /**
-     * Eases the glow of each door and window near a player's token, the phone's own there: brighter
+     * Fades in each door and window near a player's token, the phone's own there: clearer
      * with every step closer, and full where it can be opened. It goes out as the token walks off,
-     * or once the door is hidden or the GM turns the glow off. True while one still changes.
+     * or once the door is hidden or the GM turns this off. True while one still changes.
      */
     const easeDoors = (current: Scenario, shown: Token[], time: number): boolean =>
     {
@@ -2109,8 +2109,10 @@ export function createMapView(canvas: HTMLCanvasElement, options: MapViewOptions
 
         // A finger waits to see whether it taps, drags or pinches, see move and up. What it holds for
         // a menu, or the rulers and pens in play, start at once, but a door in play waits for a tap.
-        // A player's own token goes before the door it stands at.
-        const ownPressed = own !== null && grabsProps && scenario !== null && isOwn(tokenAt(local(event), scenario));
+        // A player's own token goes before the door it stands at, but not before the door's icon.
+        const doorPressed = own !== null && scenario ? doorAt(scenario, local(event)) : undefined;
+        const iconPressed = doorPressed !== undefined && scenario !== null && onDoorIcon({ world: toWorld(camera, local(event)), zoom: camera.zoom, scenario }, doorPressed);
+        const ownPressed = own !== null && grabsProps && !iconPressed && scenario !== null && isOwn(tokenAt(local(event), scenario));
 
         if (idle && tool && !ownPressed && finger && scenario && (grabsProps ? fogEnabled && doorAt(scenario, local(event)) : !fogEnabled || tool.taps))
         {

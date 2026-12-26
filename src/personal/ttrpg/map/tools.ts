@@ -1,14 +1,14 @@
 import type { Drawing, GameSystem, Grid, Mark, Mist, Point, Prop, PropPicture, Scenario, Token, Wall } from '../types';
 
 import { danger, door as doorColour, faded, glass, ground, highlight, ink } from './colours.ts';
-import { nextDoor, toggleDoor } from './doors.ts';
+import { nextDoor, toggleDoor, withoutLock } from './doors.ts';
 import { drawingsAt, drawLine, extendLine, maxDrawingPoints, penWidths } from './drawings.ts';
 import { boxOf, closestOnSegment, distance, distanceToSegment, lerp, onMap, segmentsTouch, type Area } from './geometry.ts';
 import type { MistLook } from './fog.ts';
 import { cellAt, cellCenter, cellLine, nearestCorner, snapPoint } from './grid.ts';
 import { lineFeet, pathFeet, withRise } from './path.ts';
 import { fromLocal, newProp, propAt, propCorners, propHandles, snapCenter, snapSize } from './props.ts';
-import { drawPill, drawRoute, paintArea, tokenRadius } from './render.ts';
+import { drawDoorBadge, drawDoorIcon, doorSpot, drawPill, drawRoute, paintArea, tokenRadius, wallParts } from './render.ts';
 import { anchorAt, cellsAcross, footprint } from './size.ts';
 import { regridSpawn } from './spawn.ts';
 import { insidePolygon, sightSegments, visibilityPolygon } from './visibility.ts';
@@ -269,7 +269,7 @@ function replaceWall(scenario: Scenario, wall: Wall): Scenario
     return { ...scenario, walls: scenario.walls.map((other) => (other.id === wall.id ? wall : other)) };
 }
 
-function strokeWall(ctx: CanvasRenderingContext2D, wall: Wall, colour: string, width: number)
+function strokeWall(ctx: CanvasRenderingContext2D, wall: Pick<Wall, 'x1' | 'y1' | 'x2' | 'y2'>, colour: string, width: number)
 {
     ctx.beginPath();
     ctx.moveTo(wall.x1, wall.y1);
@@ -429,7 +429,7 @@ function wallTool(change: Change, snap: number): MapTool
                 ctx.setLineDash([8 / zoom, 6 / zoom]);
                 strokeWall(
                     ctx,
-                    { id: '', x1: last.x, y1: last.y, x2: hover.x, y2: hover.y, blocksSight: true, blocksMove: true },
+                    { x1: last.x, y1: last.y, x2: hover.x, y2: hover.y },
                     highlight,
                     3 / zoom,
                 );
@@ -669,10 +669,23 @@ export function wallSeen(seen: ToolPointer['seen'], wall: Wall): boolean
     });
 }
 
-/** The wall a press means. A finger is far less exact, but on a token beside a door it means the token. */
+/** Whether a press is on the icon of a door or window. */
+export function onDoorIcon({ world, zoom, scenario }: Pick<WallPointer, 'world' | 'zoom' | 'scenario'>, wall: Wall): boolean
+{
+    const { at, radius } = doorSpot(wall, scenario.grid.size, zoom);
+
+    return wall.door !== undefined && distance(world, at) <= radius;
+}
+
+/**
+ * The wall a press means. A finger is far less exact, but on a token beside a door it means the token,
+ * unless it is right on the door's icon.
+ */
 function wallUnder(pointer: WallPointer, only: (wall: Wall) => boolean): Wall | undefined
 {
-    return wallNear(pointer, (wall) => only(wall) && !(pointer.asPlayers && wall.door?.hidden) && wallSeen(pointer.seen, wall), pointer.touch && !pointer.onToken ? 24 : reach);
+    const pressable = (wall: Wall) => only(wall) && !(pointer.asPlayers && wall.door?.hidden) && wallSeen(pointer.seen, wall);
+
+    return pointer.scenario.walls.find((wall) => onDoorIcon(pointer, wall) && pressable(wall)) ?? wallNear(pointer, pressable, pointer.touch && !pointer.onToken ? 24 : reach);
 }
 
 /** The door or window a press means, whose menu a right click or a long press opens, see map/view.ts. */
@@ -695,6 +708,10 @@ function wallClickTool(
     let hover: Wall | undefined;
     /** Where the pointer is, so the label sits beside it rather than under the finger. */
     let at: Point | null = null;
+    /** Players have an icon and no line, see drawDoorIcon. */
+    let asPlayers = false;
+    /** The wall pressed last, until the pointer leaves it: only then a player is told it is locked. */
+    let tried: string | undefined;
 
     return {
         taps: true,
@@ -711,6 +728,7 @@ function wallClickTool(
 
             // Stays on the wall as it is now, so the label already says what the next click does.
             hover = act(wall);
+            tried = wall.id;
 
             if (hover !== wall)
                 change(replaceWall(pointer.scenario, hover));
@@ -722,28 +740,50 @@ function wallClickTool(
             // A door in the fog stays out of reach, or a hover would give away where it is.
             hover = wallUnder(pointer, only);
             at = pointer.world;
+            asPlayers = pointer.asPlayers ?? false;
+
+            if (hover?.id !== tried)
+                tried = undefined;
         },
         leave: () =>
         {
             hover = undefined;
+            tried = undefined;
         },
-        draw: (ctx, zoom) =>
+        draw: (ctx, zoom, { grid, walls }) =>
         {
             if (!hover || !at)
                 return;
 
-            // A soft glow under a crisp line, the hinge at each end, and what a click does.
+            // A soft glow under a crisp line, a dot at each end, and what a click does.
             const colour = hover.door?.window ? glass : doorColour;
 
-            ctx.save();
-            ctx.shadowColor = colour;
-            ctx.shadowBlur = 16 / zoom;
-            strokeWall(ctx, hover, faded(colour, 0.35), 14 / zoom);
-            ctx.restore();
-            strokeWall(ctx, hover, colour, 4 / zoom);
-            dot(ctx, { x: hover.x1, y: hover.y1 }, 4.5 / zoom, ink);
-            dot(ctx, { x: hover.x2, y: hover.y2 }, 4.5 / zoom, ink);
-            drawPill(ctx, label(hover), at, zoom, faded(ground, 0.9));
+            for (const [from, to] of asPlayers ? [] : wallParts(hover))
+            {
+                const part = { x1: from.x, y1: from.y, x2: to.x, y2: to.y };
+
+                ctx.save();
+                ctx.shadowColor = colour;
+                ctx.shadowBlur = 16 / zoom;
+                strokeWall(ctx, part, faded(colour, 0.35), 14 / zoom);
+                ctx.restore();
+                strokeWall(ctx, part, colour, 4 / zoom);
+                // Smaller on a short end, or its two dots would run into each other.
+                const size = Math.min(4.5 / zoom, distance(from, to) * 0.3);
+
+                dot(ctx, from, size, ink);
+                dot(ctx, to, size, ink);
+            }
+
+            const marked = walls.find((wall) => wall.id === hover?.id && wall.door);
+
+            // Again, as the glow went over it.
+            if (marked && asPlayers)
+                drawDoorIcon(ctx, withoutLock(marked), grid.size, zoom, true);
+            else if (marked)
+                drawDoorBadge(ctx, marked, grid.size, zoom, true);
+
+            drawPill(ctx, label(asPlayers && hover.id !== tried ? withoutLock(hover) : hover), at, zoom, faded(ground, 0.9));
         },
     };
 }
@@ -772,15 +812,10 @@ function toggleLabel({ door }: Wall): string
     return `${door?.open ? 'Close' : 'Open'} ${door?.window ? 'window' : 'door'}`;
 }
 
-/** The same for a player, who never knows beforehand what is locked. */
+/** The same for a player, who has to stand next to it. */
 function tryLabel(wall: Wall, near: boolean): string
 {
-    const kind = wall.door?.window ? 'window' : 'door';
-
-    if (!near)
-        return `Walk up to the ${kind}`;
-
-    return wall.door?.open ? `Close ${kind}` : `Try to open ${kind}`;
+    return near ? toggleLabel(wall) : `Walk up to the ${wall.door?.window ? 'window' : 'door'}`;
 }
 
 function spawnTool(change: Change): MapTool

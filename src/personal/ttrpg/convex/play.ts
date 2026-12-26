@@ -7,7 +7,7 @@ import { capitalised, listName, maxPlayers, maxSummons, tokenName } from '../con
 import { tableSettings } from '../content/tableSettings';
 import { colourPattern } from '../map/colours';
 import { cleanCutOut } from '../map/cutOut';
-import { reachesDoor, toggleDoor } from '../map/doors';
+import { reachesDoor, toggleDoor, withoutLock } from '../map/doors';
 import { clamp, distance } from '../map/geometry';
 import { cleanStats, conditionsAt, downedPool, hitOn, mayHurt, restedOn, withoutNumbers, withoutSaves } from '../map/health';
 import { cleanFight, cleanRoll, hasRolled, nextTurn, upNext, withRoll } from '../map/initiative';
@@ -243,7 +243,7 @@ export const scenario = query({
             if (wall.door?.hidden)
                 return { ...wall, door: undefined };
 
-            return wall.door?.locked && !host ? { ...wall, door: { ...wall.door, locked: undefined } } : wall;
+            return host ? wall : withoutLock(wall);
         });
 
         return { ...scenario, walls, notes: undefined, music: undefined, musicVolume: undefined, musicMuted: undefined, props: scenario.props.filter((prop) => prop.hidden !== true) };

@@ -8,14 +8,6 @@ number: 135.
 
 ## Looks
 
-**131. Walls, doors, windows and notes in the app's style.** They work well but still look like the time before Tavrn:
-walls are plain white lines, doors plain orange ones and windows blue ones that turn dashed when open, all in
-`map/render.ts`, and the note pins and their cards are to be held against the rest. They get the look of the panels, in Tavrn and
-in Modern, on a phone and a laptop alike. A wall and a door still read at a glance on any picture and at any
-zoom, and an open door still differs from a closed one by more than its colour. Before the trailer, which
-shows them. Mostly for building the map, but also the line a player sees on a door or window near their token,
-which stays calm yet easy to see. The look is agreed with the user first, from a few examples.
-
 **132. A preview of its own for the changelog link.** Shared in Discord or a chat, `/tavrn/changelog` shows what
 is new: a title with the latest version, like "What's new in Tavrn 1.1.1", and its first changes in a line. Both
 come from `CHANGELOG.md` when the site is built, so a release needs no extra work.

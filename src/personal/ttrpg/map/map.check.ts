@@ -67,6 +67,7 @@ import {
 import { arrivalSpots, regridSpawn, regridSpots, resizedSpot, roomAt, spawnSpots, stuckAt } from './spawn.ts';
 import {
     createTool,
+    doorUnder,
     markCovers,
     measure,
     straighten,
@@ -747,12 +748,17 @@ assert.deepEqual(
     [undefined, true, true],
 );
 
-// Windows: closed and clear at first, opening one leaves its light alone, and locked it stays closed.
+// Windows: closed and clear at first, an open one always lets light through, and locked it stays closed.
 const pane = nextDoor(edited.walls[0], true);
 
 assert.deepEqual([pane.door, pane.blocksSight, pane.blocksMove], [{ open: false, window: true }, false, true]);
 assert.deepEqual([toggleDoor(pane).blocksSight, toggleDoor(pane).blocksMove], [false, false]);
-assert.equal(toggleDoor({ ...pane, blocksSight: true }).blocksSight, true);
+
+const curtained = { ...pane, blocksSight: true };
+
+assert.equal(toggleDoor(curtained).blocksSight, false);
+assert.deepEqual(toggleDoor(toggleDoor(curtained)), curtained);
+assert.equal(lockDoor(toggleDoor(curtained)).blocksSight, true);
 assert.deepEqual(nextDoor(toggleDoor(pane), true), edited.walls[0]);
 
 for (const shut of [lockDoor(pane), lockDoor(toggleDoor(pane)), lockDoor(toggleDoor(nextDoor(edited.walls[0])))])
@@ -791,6 +797,15 @@ const playTool = createTool('open-doors', keep);
 
 assert.ok(playTool);
 assert.equal(playTool.down(click(302, 250)), false);
+// A press right on a door's icon means the door, also beside a token and past the reach of its line.
+{
+    const wall = { id: 'icon', x1: 0, y1: 0, x2: 100, y2: 0, blocksSight: true, blocksMove: true, door: { open: false } };
+    const pressAt = (x: number, y: number) => doorUnder({ ...click(x, y), scenario: { ...edited, walls: [wall] }, touch: true, onToken: true });
+
+    assert.equal(pressAt(50, 11)?.id, 'icon');
+    assert.equal(pressAt(90, 11), undefined);
+}
+
 // A door in the fog does not react until the players see it.
 edited = {
     ...edited,

@@ -7801,9 +7801,9 @@ button.ttrpg-row__main {
     width: 28px;
     height: 28px;
     padding: 0;
-    border: 2px solid color-mix(in srgb, var(--ttrpg-accent) 40%, #fff);
+    /* The dark edge and cut of the door badges on the map, see drawDoorBadge in map/render.ts. */
+    border: 2px solid #1e1d1f;
     border-radius: 50%;
-    corner-shape: round;
     background: var(--ttrpg-accent);
     color: var(--ttrpg-on-accent);
     font-size: 0.75rem;

@@ -1,11 +1,13 @@
-import { faArrowUp, faEyeSlash, faShield, faSkull, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
+import { faArrowUp, faDoorClosed, faDoorOpen, faEyeSlash, faLock, faShield, faSkull, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
 
 import type { Cell, CreatureSize, CutOut, Decal, Grid, HealthState, Point, Scenario, Token, Wall } from '../types';
 import { conditionKind, type ConditionKind } from '../content/conditions.ts';
+import { closedEye, closedWindow, openWindow } from '../content/windowIcons.ts';
 
 import { toWorld, type Camera } from './camera.ts';
-import { accent, blood, bloodDark, brighten, danger, door as doorColour, faded, glass, ground, heal, highlight, ink, defaultOutside, labelGround, lift, paper, paperTokens, tempHp, tokenEdge } from './colours.ts';
+import { accent, blood, bloodDark, brighten, danger, door as doorColour, faded, glass, ground, heal, highlight, ink, defaultOutside, labelGround, lift, mix, paper, paperTokens, tempHp, tokenEdge } from './colours.ts';
 import { bakedCutOut, headroom, outline, placed, sideroom } from './cutOut.ts';
+import { withoutLock } from './doors.ts';
 import { drawFog, drawMists, type FogLayers, type FogLook } from './fog.ts';
 import { distance, lerp, type Area } from './geometry.ts';
 import { cellAt, cellCenter, cellCorners, hexRadius } from './grid.ts';
@@ -53,7 +55,7 @@ export interface Scene
     tokens: (Lifted & { alpha?: number })[];
     /** Edit mode: walls and the spawn point show. */
     editing: boolean;
-    /** The GM view: every door is marked, as in Edit, never on a screen the players see. */
+    /** The GM view: every door is marked, as in Edit. A screen for players has doorGlows. */
     doors: boolean;
     /** The doors and windows a screen for players lights up, each with how far it has faded in. */
     doorGlows: { wall: Wall; alpha: number }[];
@@ -1495,94 +1497,138 @@ function drawSpawn(ctx: CanvasRenderingContext2D, at: Point, radius: number)
     ctx.fill();
 }
 
-/** A small padlock in the middle of a locked door or window. */
-function drawLock(ctx: CanvasRenderingContext2D, wall: Wall, colour: string, zoom: number)
+/** The dark edge around a wall, a door and its badge, in screen pixels, to read on any picture. */
+const wallEdge = 1.5;
+
+const wallColour = () => (paperTokens ? paper : ink);
+const doorTint = (wall: Wall) => (wall.door?.window ? glass : doorColour);
+
+/** The plain walls, in two strokes for all of them, so a big map stays fast. */
+function drawWalls(ctx: CanvasRenderingContext2D, walls: Wall[], zoom: number)
 {
-    ctx.save();
-    ctx.translate((wall.x1 + wall.x2) / 2, (wall.y1 + wall.y2) / 2);
-    ctx.scale(1 / zoom, 1 / zoom);
-    ctx.setLineDash([]);
     ctx.beginPath();
-    ctx.arc(0, 0, 10, 0, Math.PI * 2);
-    ctx.fillStyle = ground;
-    ctx.fill();
-    ctx.fillStyle = ctx.strokeStyle = colour;
-    ctx.fillRect(-5, -1, 10, 7);
-    ctx.beginPath();
-    ctx.arc(0, -2, 3, Math.PI, 0);
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.restore();
-}
-
-/** What tells players they can open or close the door or window beside them: it glows, dashed while open. */
-function drawDoorGlow(ctx: CanvasRenderingContext2D, wall: Wall, alpha: number, width: number)
-{
-    const colour = wall.door?.window ? glass : doorColour;
-
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.lineCap = 'round';
-    ctx.setLineDash(wall.door?.open ? [width * 1.5, width * 3] : []);
-    ctx.beginPath();
-    ctx.moveTo(wall.x1, wall.y1);
-    ctx.lineTo(wall.x2, wall.y2);
-
-    // A faint glow, a dark edge to read on any picture, and a clear line, without a blur every frame.
-    for (const [spread, look] of [[3.5, faded(colour, 0.2)], [1.7, faded(ground, 0.5)], [1, colour]] as const)
-    {
-        ctx.strokeStyle = look;
-        ctx.lineWidth = width * spread;
-        ctx.stroke();
-    }
-
-    ctx.restore();
-}
-
-/**
- * A thin line on every door and window, dark at the edge to read on any picture, dashed while open.
- * A window is wider and blue, with a line of glass down the middle when it lets light through.
- */
-function markDoors(ctx: CanvasRenderingContext2D, walls: Wall[], zoom: number)
-{
-    ctx.save();
-    ctx.lineCap = 'butt';
 
     for (const wall of walls)
     {
-        if (!wall.door)
+        if (wall.door)
             continue;
 
-        // Hidden from the players, faded like a hidden prop.
-        ctx.globalAlpha = wall.door.hidden ? 0.45 : 1;
-        ctx.beginPath();
         ctx.moveTo(wall.x1, wall.y1);
         ctx.lineTo(wall.x2, wall.y2);
-        const colour = wall.door.window ? glass : doorColour;
-        const width = wall.door.window ? 6 : 3;
+    }
 
-        ctx.setLineDash([]);
-        ctx.strokeStyle = faded(ground, 0.75);
-        ctx.lineWidth = (width + 4) / zoom;
-        ctx.stroke();
-        ctx.setLineDash(wall.door.open ? [6 / zoom, 6 / zoom] : []);
+    ctx.lineCap = 'round';
+
+    for (const [colour, width] of [[labelGround, 3 + 2 * wallEdge], [wallColour(), 3]] as const)
+    {
         ctx.strokeStyle = colour;
         ctx.lineWidth = width / zoom;
         ctx.stroke();
+    }
+}
 
-        if (wall.door.window && !wall.blocksSight)
-        {
-            ctx.strokeStyle = ground;
-            ctx.lineWidth = 2 / zoom;
-            ctx.stroke();
-        }
+/** The parts of a wall's line that are there: all of it, or only the two ends of an open door or window. */
+export function wallParts(wall: Wall): [Point, Point][]
+{
+    const [a, b] = [{ x: wall.x1, y: wall.y1 }, { x: wall.x2, y: wall.y2 }];
 
-        if (wall.door.locked)
-            drawLock(ctx, wall, colour, zoom);
+    return wall.door?.open ? [[a, lerp(a, b, 0.17)], [lerp(a, b, 0.83), b]] : [[a, b]];
+}
 
+/**
+ * The line of a door or window: whole when closed, only its two ends when open and dashed when hidden.
+ */
+function drawDoorLine(ctx: CanvasRenderingContext2D, wall: Wall, width: number, edge: number)
+{
+    const hidden = wall.door?.hidden;
+
+    ctx.lineCap = 'butt';
+    ctx.beginPath();
+
+    for (const [start, end] of wallParts(wall))
+    {
+        ctx.moveTo(start.x, start.y);
+        ctx.lineTo(end.x, end.y);
     }
 
-    ctx.restore();
+    ctx.strokeStyle = labelGround;
+    ctx.lineWidth = width + 2 * edge;
+    ctx.stroke();
+    ctx.setLineDash(hidden ? [width * 2, width * 1.6] : []);
+    ctx.strokeStyle = hidden ? hiddenTint() : doorTint(wall);
+    ctx.lineWidth = width;
+    ctx.stroke();
+    ctx.setLineDash([]);
+}
+
+/** Greyed, as the players do not know of it. */
+const hiddenTint = () => mix(wallColour(), ground, 0.35);
+
+/** Where the plate of a door or window sits and how big it is, in world pixels. */
+export function doorSpot(wall: Wall, cell: number, zoom: number): { at: Point; radius: number }
+{
+    return {
+        at: lerp({ x: wall.x1, y: wall.y1 }, { x: wall.x2, y: wall.y2 }, 0.5),
+        // Grows and shrinks a little with the map, so it neither covers a small one nor gets lost on a big one.
+        radius: Math.min(18, Math.max(7, 6 + cell * zoom * 0.09)) / zoom,
+    };
+}
+
+/**
+ * A door or window, in its middle: a small icon, closed or open, on a round plate for a door and a square
+ * one for a window. A lock or a hidden one shows instead, so players get it withoutLock. The rim is
+ * bright while pointed at.
+ */
+export function drawDoorIcon(ctx: CanvasRenderingContext2D, wall: Wall, cell: number, zoom: number, lit = false)
+{
+    const { open = false, window = false, locked = false, hidden = false } = wall.door ?? {};
+    const { at, radius } = doorSpot(wall, cell, zoom);
+    const [shut, ajar] = window ? [closedWindow, openWindow] : [faDoorClosed, faDoorOpen];
+    const fill = (style: string, inset: number) =>
+    {
+        const side = 2 * (radius * 0.92 - inset);
+
+        ctx.fillStyle = style;
+        ctx.fill(window ? plate(at.x - side / 2, at.y - side / 2, side, side, side * 0.22) : sheet(at, radius - inset, 0));
+    };
+
+    fill(lit ? wallColour() : hiddenTint(), 0);
+    fill(labelGround, (lit ? 2 : 1) / zoom);
+    ctx.fillStyle = hidden ? hiddenTint() : wallColour();
+    drawIcon(ctx, hidden ? faEyeSlash : locked ? faLock : open ? ajar : shut, at, radius * 1.2);
+}
+
+/** The same for the GM, with a tag on the corner of a window that lets no light through. */
+export function drawDoorBadge(ctx: CanvasRenderingContext2D, wall: Wall, cell: number, zoom: number, lit = false)
+{
+    drawDoorIcon(ctx, wall, cell, zoom, lit);
+
+    if (!wall.door?.window || wall.door.hidden || !wall.blocksSight)
+        return;
+
+    const { at, radius } = doorSpot(wall, cell, zoom);
+    const corner = { x: at.x + radius * 0.95, y: at.y - radius * 0.92 };
+    const tag = radius * 0.74;
+
+    ctx.fillStyle = hiddenTint();
+    ctx.fill(sheet(corner, tag + 1 / zoom, 0.5));
+    ctx.fillStyle = labelGround;
+    ctx.fill(sheet(corner, tag, 0.5));
+    ctx.fillStyle = wallColour();
+    drawIcon(ctx, closedEye, corner, tag * 1.6);
+}
+
+/** Marks every door and window for the GM. The badges come last, so no line crosses one. */
+function markDoors(ctx: CanvasRenderingContext2D, walls: Wall[], cell: number, zoom: number)
+{
+    const doors = walls.filter((wall) => wall.door);
+
+    for (const wall of doors)
+        drawDoorLine(ctx, wall, 3 / zoom, wallEdge / zoom);
+
+    for (const wall of doors)
+        drawDoorBadge(ctx, wall, cell, zoom);
+
 }
 
 /**
@@ -1683,35 +1729,21 @@ export function render(
         ctx.fill();
     }
 
-    ctx.lineCap = 'round';
-
     // On a picture the walls are part of the art, so their lines only show while editing. A
-    // plain floor, like the demo, needs them to show anything at all. Walls in one stroke, then
-    // doors and windows in their own colours, dashed while open.
-    const kinds = background && !editing ? [] : (['wall', 'closed', 'open', 'window closed', 'window open'] as const);
-
-    for (const kind of kinds)
+    // plain floor, like the demo, needs them to show anything at all.
+    if (!background || editing)
     {
-        ctx.beginPath();
+        drawWalls(ctx, scenario.walls, camera.zoom);
 
         for (const wall of scenario.walls)
         {
-            const wallKind = wall.door ? (`${wall.door.window ? 'window ' : ''}${wall.door.open ? 'open' : 'closed'}` as const) : 'wall';
+            if (wall.door)
+                drawDoorLine(ctx, wall, 5.5 / camera.zoom, wallEdge / camera.zoom);
 
-            if (wallKind !== kind)
-                continue;
-
-            ctx.moveTo(wall.x1, wall.y1);
-            ctx.lineTo(wall.x2, wall.y2);
         }
-
-        ctx.strokeStyle = kind === 'wall' ? ink : kind.startsWith('window') ? glass : doorColour;
-        ctx.lineWidth = (kind === 'wall' ? 3 : 5) / camera.zoom;
-        ctx.setLineDash(kind.endsWith('open') ? [6 / camera.zoom, 6 / camera.zoom] : []);
-        ctx.stroke();
     }
 
-    ctx.setLineDash([]);
+    ctx.lineCap = 'round';
 
     if (editing && !scenario.noSpawn)
         drawSpawn(ctx, scenario.spawn, tokenRadius(grid));
@@ -1750,11 +1782,16 @@ export function render(
 
     // Over the fog, or the GM could not make out a door the players have not found.
     if (doors || editing)
-        markDoors(ctx, scenario.walls, camera.zoom);
+        markDoors(ctx, scenario.walls, grid.size, camera.zoom);
 
     // Over the fog too, as a door sits right on the edge of what is seen.
     for (const { wall, alpha } of doorGlows)
-        drawDoorGlow(ctx, wall, alpha, Math.max(grid.size * 0.06, Math.min(3 / camera.zoom, grid.size * 0.1)));
+    {
+        ctx.globalAlpha = alpha;
+        drawDoorIcon(ctx, withoutLock(wall), grid.size, camera.zoom);
+    }
+
+    ctx.globalAlpha = 1;
 
     // Over the fog of war, so a poison cloud shows where the players have not been.
     drawMists(ctx, scenario, motion ? time : 0);

@@ -1,6 +1,7 @@
-import { faCircle, faDoorClosed, faDrawPolygon, faHandPointer, faLock, faMagnet, faTableCellsLarge, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
+import { faCircle, faDoorClosed, faDrawPolygon, faHandPointer, faLock, faMagnet, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
+import { closedWindow } from '../content/windowIcons';
 import { Fold } from './Fold';
 import { RowLabel, SettingRow } from './SettingGroup';
 import { useTouchScreen } from './useKeys';
@@ -24,7 +25,7 @@ const kinds: { id: WallKind; label: string; title: string; icon: IconDefinition 
         id: 'window',
         label: 'Window',
         title: 'Click a wall to make a window',
-        icon: faTableCellsLarge,
+        icon: closedWindow,
     },
 ];
 

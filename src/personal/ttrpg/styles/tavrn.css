@@ -164,6 +164,11 @@ html:has(.ttrpg[data-style='tavrn'][data-theme='light']) {
     corner-shape: bevel;
 }
 
+.ttrpg[data-style='tavrn'] .ttrpg-pin {
+    border-color: #2f1b15;
+    border-radius: 32%;
+}
+
 .ttrpg[data-style='tavrn'] .ttrpg-panel {
     backdrop-filter: none;
 }

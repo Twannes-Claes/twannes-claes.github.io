@@ -1,10 +1,11 @@
-import { faBookOpen, faDoorClosed, faDoorOpen, faEye, faEyeSlash, faHeartPulse, faInbox, faLock, faSun, faTableCellsLarge, faTrash, faUpDownLeftRight, faUserXmark, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faBookOpen, faDoorClosed, faDoorOpen, faEye, faEyeSlash, faHeartPulse, faInbox, faLock, faSun, faTrash, faUpDownLeftRight, faUserXmark, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import type { Condition, CreatureSize, GameSystem, Grid, Point, Prop, Stats, Token, Wall } from '../types';
 
+import { closedEye, closedWindow, openWindow } from '../content/windowIcons';
 import { distance, slip } from '../map/geometry';
 import { downPlayer } from '../map/health';
 import { hideDoor, lockDoor, toggleDoor } from '../map/doors';
@@ -365,13 +366,13 @@ export function DoorMenu({ wall, at, onChange, onClose }: DoorMenuProps)
             <div className="ttrpg-group__card">
                 <SwitchRow
                     label="Open"
-                    icon={window ? faTableCellsLarge : open ? faDoorOpen : faDoorClosed}
+                    icon={window ? (open ? openWindow : closedWindow) : open ? faDoorOpen : faDoorClosed}
                     hint={hidden ? 'Reveal it first' : locked ? 'Unlock it first' : 'Tokens can go through'}
                     on={open}
                     disabled={locked || hidden}
                     onChange={() => onChange(toggleDoor(wall))}
                 />
-                {window && <SwitchRow label="See-through" icon={faSun} hint={hidden ? 'Reveal it first' : 'Off, like closed curtains'} on={!wall.blocksSight} disabled={hidden} onChange={(clear) => onChange({ ...wall, blocksSight: !clear })} />}
+                {window && <SwitchRow label="See-through" icon={wall.blocksSight ? closedEye : faSun} hint={hidden ? 'Reveal it first' : open ? 'Close it first' : 'Off, like closed curtains'} on={!wall.blocksSight} disabled={hidden || open} onChange={(clear) => onChange({ ...wall, blocksSight: !clear })} />}
                 <SwitchRow label="Locked" icon={faLock} hint="Stays closed when clicked" on={locked} onChange={() => onChange(lockDoor(wall))} />
                 <SwitchRow label="Hidden" icon={faEyeSlash} hint="A plain wall to players" on={hidden} onChange={() => onChange(hideDoor(wall))} />
             </div>
