@@ -23,6 +23,7 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { changeSession, requireHost, requireSession, requireUser, touch } from './access';
 import { changeCharacter, changePicture, saveCharacter } from './characters';
 import { copyMaps } from './copies';
+import { clearSaved } from './dice';
 import { clearHitLog, logHit, standing } from './hitLog';
 import { limit } from './limits';
 import { claimLoot, releaseLoot } from './loot';
@@ -1961,7 +1962,10 @@ export const hit = mutation({
 export async function dropToken(ctx: MutationCtx, token: Doc<'tokens'>)
 {
     if (token.kind === 'player' && !token.summonOf)
+    {
         await releaseLoot(ctx, token);
+        await clearSaved(ctx, token._id);
+    }
 
     await ctx.db.delete('tokens', token._id);
     await dropDraftOf(ctx, token._id);

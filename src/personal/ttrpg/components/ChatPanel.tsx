@@ -1,4 +1,4 @@
-import { faArrowRight, faComments, faFeather, faImage, faPaperPlane, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faArrowRight, faComments, faFeather, faImage, faPaperPlane, faTrash, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 
@@ -9,7 +9,7 @@ import { defaultAccent } from '../map/colours';
 import { Dropdown } from './Dropdown';
 import { Spinner } from './Feedback';
 import { Popover } from './Popover';
-import { MessageMenu } from './TokenMenu';
+import { ItemMenu } from './TokenMenu';
 import { pictureSrc } from '../services/config';
 import { fail } from '../services/notify';
 
@@ -244,7 +244,7 @@ export function ChatPanel({ messages, onSend, host = false, players = [], own, l
 
                                                 event.preventDefault();
                                                 // Under the bubble, lined up with its edge, wherever on it the click was.
-                                                // MessageMenu keeps a few pixels from the point it is given.
+                                                // ItemMenu keeps a few pixels from the point it is given.
                                                 const bubble = event.currentTarget.querySelector('.ttrpg-chat__bubble')?.getBoundingClientRect();
 
                                                 setMenu({ id: message.id, at: bubble ? { x: bubble.left - 6, y: bubble.bottom } : { x: event.clientX, y: event.clientY } });
@@ -376,7 +376,7 @@ export function ChatPanel({ messages, onSend, host = false, players = [], own, l
             </div>
 
             {opened && <Handout message={opened} onClose={() => setOpened(null)} />}
-            {menu && onDelete && <MessageMenu at={menu.at} onDelete={() => onDelete(menu.id)} onClose={() => setMenu(null)} />}
+            {menu && onDelete && <ItemMenu name="Message" at={menu.at} items={[{ label: 'Delete message', icon: faTrash, onPick: () => onDelete(menu.id) }]} onClose={() => setMenu(null)} />}
         </Popover>
     );
 }

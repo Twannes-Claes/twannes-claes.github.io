@@ -17,10 +17,10 @@ export function rollDice({ sides, count, modifier, edge }: DiceAsk, random: () =
     return { dice, total: kept + modifier };
 }
 
-/** A roll as people say it, like 2d6+3 or d20 with advantage. */
+/** A roll as people say it, like 2d6 + 3 or 1d20 with advantage. */
 export function diceName({ sides, count, modifier, edge }: DiceAsk): string
 {
-    const plus = modifier > 0 ? `+${modifier}` : modifier < 0 ? `${modifier}` : '';
+    const plus = modifier === 0 ? '' : ` ${modifier > 0 ? '+' : '−'} ${Math.abs(modifier)}`;
 
-    return `${count > 1 ? count : ''}d${sides}${plus}${edge ? `, ${edge}` : ''}`;
+    return `${count}d${sides}${plus}${edge ? `, ${edge}` : ''}`;
 }

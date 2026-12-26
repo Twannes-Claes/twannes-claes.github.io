@@ -10,6 +10,7 @@ import { cleanStats } from '../map/health';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { requireAccount } from './access';
+import { clearSaved } from './dice';
 import { limit } from './limits';
 import { clearNotes } from './notes';
 import { storedPicture } from './pictures';
@@ -160,8 +161,8 @@ export async function saveCharacter(ctx: MutationCtx, userId: Id<'users'>, chara
 }
 
 /**
- * A player deletes a saved character, its picture, its notes and its saved summons. A token at a table joined
- * as it keeps playing, with its initial in place of the picture.
+ * A player deletes a saved character, its picture, its notes, saved rolls and saved summons. A token at a
+ * table joined as it keeps playing, with its initial in place of the picture.
  */
 export const remove = mutation({
     args: { characterId: v.id('characters') },
@@ -178,6 +179,7 @@ export const remove = mutation({
 
         await ctx.db.delete('characters', characterId);
         await clearNotes(ctx, characterId);
+        await clearSaved(ctx, characterId);
 
         // Its summons go with it, see summons.ts; at a table they stay.
         const companions = await ctx.db

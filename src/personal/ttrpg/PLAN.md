@@ -493,6 +493,8 @@ and shows the rest as written. Deleting a preset leaves its monsters.
 - The dice fall only on the screen that rolled, a player's in their ring colour. The rest of the table
   reads the result in the log.
 - The initiative and check pop-ups turn into the dice and back, and the total fills the field.
+- **Saved rolls** are a player's own, one roll each, named or not, in a tab of the Dice panel. They are kept with
+  the saved character, or else with the token at that one table. Nobody else gets them, the GM included.
 
 ### Chat and handouts
 

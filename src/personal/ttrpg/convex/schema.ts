@@ -498,6 +498,15 @@ export default defineSchema({
         dice: v.array(v.number()),
         total: v.number(),
     }).index('by_sessionId', ['sessionId']),
+    /** The rolls a player set up once, which only they get, see SavedRoll in types.ts and dice.ts. */
+    savedRolls: defineTable({
+        /** A saved character, or without one the player's token at that one table. */
+        owner: v.union(v.id('characters'), v.id('tokens')),
+        name: v.string(),
+        sides: v.number(),
+        count: v.number(),
+        modifier: v.number(),
+    }).index('by_owner', ['owner']),
     /** The table chat, whispers and handouts of a session, see ChatMessage in types.ts and chat.ts. */
     messages: defineTable({
         sessionId: v.id('sessions'),

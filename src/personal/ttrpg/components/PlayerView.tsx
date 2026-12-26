@@ -16,6 +16,7 @@ import { useActionState, useEffect, useRef, useState, type ReactNode } from 'rea
 
 import type { ChatSend, CutOut, DiceAsk, HitKind, LootChange, Mark, Pen, PlayerCheck, PlayerFight, Scenario, SpellElement, TableSettings } from '../types';
 
+import { tokenName } from '../content/limits';
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
 import mark from '../icon/tavrn.svg?no-inline';
@@ -420,6 +421,24 @@ function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, bloo
     const rollCheck = useMutation(api.play.rollCheck);
     const rolls = useQuery(api.dice.list, onTable ? 'skip' : { sessionId, joined });
     const rollDice = useMutation(api.dice.roll);
+    const savedRolls = useQuery(api.dice.saved, onTable ? 'skip' : { sessionId });
+    // A changed one shows at once, so its old name does not flash by, and a deleted one goes at once.
+    const saveRoll = useMutation(api.dice.save).withOptimisticUpdate((store, { sessionId, id, name, ...dice }) =>
+    {
+        const rows = store.getQuery(api.dice.saved, { sessionId });
+
+        if (rows && id)
+            store.setQuery(api.dice.saved, { sessionId }, rows.map((row) => (row.id === id ? { id, name: tokenName(name), ...dice } : row)));
+
+    });
+    const forgetRoll = useMutation(api.dice.forget).withOptimisticUpdate((store, { sessionId, id }) =>
+    {
+        const rows = store.getQuery(api.dice.saved, { sessionId });
+
+        if (rows)
+            store.setQuery(api.dice.saved, { sessionId }, rows.filter((row) => row.id !== id));
+
+    });
     const chat = useQuery(api.chat.list, onTable ? 'skip' : { sessionId, joined });
     const people = useQuery(api.chat.people, onTable ? 'skip' : { sessionId });
     const sendChat = useMutation(api.chat.send);
@@ -661,8 +680,19 @@ function Table({ sessionId, mine, characterId, frozen, settings: { fogLook, bloo
             )}
 
             {/* Once loaded, or the last roll would count as new and be thrown again. */}
-            {rolls && tab === 'dice' && !pending && !targets && !rolling && !checking && (
-                <DicePanel rolls={rolls} onRoll={sendDice} system={system} phone onClose={() => setTab('map')} />
+            {rolls && savedRolls && tab === 'dice' && !pending && !targets && !rolling && !checking && (
+                <DicePanel
+                    rolls={rolls}
+                    onRoll={sendDice}
+                    system={system}
+                    saved={{
+                        rows: savedRolls,
+                        onSave: (row, id) => explained(saveRoll({ sessionId, name: row.name, sides: row.sides, count: row.count, modifier: row.modifier, id: id as Id<'savedRolls'> | undefined })),
+                        onDelete: (id) => explained(forgetRoll({ sessionId, id: id as Id<'savedRolls'> })),
+                    }}
+                    phone
+                    onClose={() => setTab('map')}
+                />
             )}
 
             {tab === 'chat' && !pending && !targets && !rolling && !checking && (

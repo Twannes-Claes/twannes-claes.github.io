@@ -25,6 +25,8 @@ export const soundTypes = ['audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/ogg'
 export const maxLoot = 100;
 export const maxLootText = 100;
 export const maxGold = 9_999_999;
+/** The saved rolls a player keeps per character. */
+export const maxSavedRolls = 20;
 /** The letters of a character's notes, a few pages. */
 export const maxNotes = 5000;
 

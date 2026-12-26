@@ -19,7 +19,7 @@ const rates = {
     upload: { max: 60, window: 10 * minute, pool: 120 },
     move: { max: 60, window: minute },
     hit: { max: 60, window: minute },
-    /** Dice rolls, see dice.ts. */
+    /** Dice rolls, and rolls saved, see dice.ts. */
     roll: { max: 30, window: minute },
     /** Chat messages and handouts, see chat.ts. */
     chat: { max: 30, window: minute },

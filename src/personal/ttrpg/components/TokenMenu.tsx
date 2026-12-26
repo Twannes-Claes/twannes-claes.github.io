@@ -1,3 +1,4 @@
+import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { faBookOpen, faDoorClosed, faDoorOpen, faEye, faEyeSlash, faHeartPulse, faInbox, faLock, faSun, faTrash, faUpDownLeftRight, faUserXmark, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, type ReactNode } from 'react';
@@ -380,25 +381,37 @@ export function DoorMenu({ wall, at, onChange, onClose }: DoorMenuProps)
     );
 }
 
-/** The GM view's right-click menu on a chat message, at the pointer: deleting it. */
-export function MessageMenu({ at, onDelete, onClose }: { at: Point; onDelete: () => void; onClose: () => void })
+interface ItemMenuProps
+{
+    /** What it belongs to, for screen readers. */
+    name: string;
+    at: Point;
+    items: { label: string; icon: IconDefinition; onPick: () => void }[];
+    onClose: () => void;
+}
+
+/** A right-click menu on something in a list, at the pointer: a chat message in the GM view, or a saved roll. */
+export function ItemMenu({ name, at, items, onClose }: ItemMenuProps)
 {
     const card = useMenuAt(at, onClose);
 
     return createPortal(
-        <section ref={card} className="ttrpg-panel ttrpg-popover ttrpg-token-menu ttrpg-message-menu" aria-label="Message" onContextMenu={(event) => event.preventDefault()}>
-            <button
-                type="button"
-                className="ttrpg-message-menu__item"
-                onClick={() =>
-                {
-                    onDelete();
-                    onClose();
-                }}
-            >
-                <FontAwesomeIcon icon={faTrash} />
-                Delete message
-            </button>
+        <section ref={card} className="ttrpg-panel ttrpg-popover ttrpg-token-menu ttrpg-item-menu" aria-label={name} onContextMenu={(event) => event.preventDefault()}>
+            {items.map(({ label, icon, onPick }) => (
+                <button
+                    key={label}
+                    type="button"
+                    className="ttrpg-item-menu__item"
+                    onClick={() =>
+                    {
+                        onPick();
+                        onClose();
+                    }}
+                >
+                    <FontAwesomeIcon icon={icon} fixedWidth />
+                    {label}
+                </button>
+            ))}
         </section>,
         document.querySelector('.ttrpg') ?? document.body,
     );

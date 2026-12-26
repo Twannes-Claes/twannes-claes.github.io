@@ -1,9 +1,9 @@
-import { faDiceD20, faDiceD6, faEyeSlash } from '@fortawesome/free-solid-svg-icons';
+import { faDiceD20, faDiceD6, faEyeSlash, faFloppyDisk } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import type DiceBox from '@3d-dice/dice-box-threejs';
 
-import type { DiceAsk, DiceRoll, GameSystem } from '../types';
+import type { DiceAsk, DiceRoll, GameSystem, SavedRoll, SetRoll } from '../types';
 
 import { diceIcons } from '../content/diceIcons';
 import { diceName, diceSides, maxDice } from '../map/dice';
@@ -13,8 +13,10 @@ import { fail } from '../services/notify';
 import { useMediaQuery } from '../../../shared/hooks/useMediaQuery';
 
 import { Spinner } from './Feedback';
+import { Fold } from './Fold';
 import { NumberField } from './NumberField';
 import { Popover } from './Popover';
+import { SavedRows, type Saved } from './SavedRolls';
 import { useLook } from './useLook';
 
 interface DicePanelProps
@@ -27,6 +29,8 @@ interface DicePanelProps
     system: GameSystem;
     /** The GM, who can roll hidden. */
     host?: boolean;
+    /** A player's saved rolls, in a tab of their own. */
+    saved?: Saved;
     /** On a phone a press beside it closes it, like the settings. */
     phone?: boolean;
     /** From the roll pop-up: no log, and the GM's rolls start hidden. */
@@ -308,11 +312,14 @@ function Tray3D({ roll, color, scale, onLanded }: { roll: DiceRoll; color: strin
     );
 }
 
+/** One d20, which advantage and disadvantage are for. */
+const single = ({ sides, count }: Pick<SetRoll, 'sides' | 'count'>) => sides === 20 && count === 1;
+
 /**
  * The dice roller above the dock or the phone's buttons: pick a die, how many and what to add,
  * roll, and everyone at the table sees it in the log. The server rolls, see convex/dice.ts.
  */
-export function DicePanel({ rolls, onRoll, system, host = false, phone = false, quick = false, modifier: start = 0, onLanded, onClose }: DicePanelProps)
+export function DicePanel({ rolls, onRoll, system, saved, host = false, phone = false, quick = false, modifier: start = 0, onLanded, onClose }: DicePanelProps)
 {
     const [sides, setSides] = useState(20);
     // Held as typed, so a field can be emptied before the next number goes in.
@@ -339,9 +346,16 @@ export function DicePanel({ rolls, onRoll, system, host = false, phone = false, 
     // The GM's dice in the accent lifted, like their marks on the map, following a new pick.
     const accent = lift(useLook().accent);
     const colourOf = (entry: DiceRoll) => entry.color ?? accent;
-    const [onLog, setOnLog] = useState(false);
-    const edges = system === '5e' && sides === 20 && count === 1;
-    const ask: DiceAsk = { sides, count, modifier, edge: edges ? edge : undefined, hidden: host && hidden };
+    // A player with saved rolls most likely comes for those.
+    const [tab, setTab] = useState<'roll' | 'saved' | 'history'>(saved?.rows.length ? 'saved' : 'roll');
+    const onLog = tab === 'history';
+    const picked: SetRoll = { sides, count, modifier };
+    const withEdge = ({ sides, count, modifier }: SetRoll): DiceAsk => ({ sides, count, modifier, edge: system === '5e' && single({ sides, count }) ? edge : undefined });
+    const ask: DiceAsk = { ...withEdge(picked), hidden: host && hidden };
+    // The saved roll whose dice are in the picker to be changed, and the one just saved, to be named.
+    const [changing, setChanging] = useState<SavedRoll>();
+    const [newId, setNewId] = useState<string>();
+    const form = useRef<HTMLFormElement>(null);
 
     // Fetched while the panel is open, so the first roll does not wait on three.js and the physics.
     useEffect(() =>
@@ -351,14 +365,52 @@ export function DicePanel({ rolls, onRoll, system, host = false, phone = false, 
 
     }, [thrown]);
 
-    const roll = (event: FormEvent<HTMLFormElement>) =>
+    const send = (sent: DiceAsk) =>
     {
-        event.preventDefault();
         setBusy(true);
         // The tray under the form, below the panel's edge on a small phone.
-        event.currentTarget.nextElementSibling?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
-        onRoll(ask)
+        form.current?.closest('.ttrpg-popover__scroll')?.querySelector('.ttrpg-dice__tray')?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+        onRoll(sent)
             .catch(fail())
+            .finally(() => setBusy(false));
+    };
+
+    const roll = (event: FormEvent) =>
+    {
+        event.preventDefault();
+
+        if (!busy && !rolling)
+            send(ask);
+
+    };
+
+    // A roll being changed goes into the picker first.
+    const change = (row: SavedRoll) =>
+    {
+        setSides(row.sides);
+        setCountText(String(row.count));
+        setModifierText(String(row.modifier));
+        setChanging(row);
+        setTab('roll');
+    };
+
+    const openSaved = () =>
+    {
+        setChanging(undefined);
+        setTab('saved');
+    };
+
+    const save = (to: Saved) =>
+    {
+        setBusy(true);
+        to.onSave({ ...picked, name: changing?.name ?? '' }, changing?.id)
+            .then((id) =>
+            {
+                setNewId(changing ? undefined : id);
+                openSaved();
+                // A new one is on top.
+                form.current?.closest('.ttrpg-popover__scroll')?.scrollTo({ top: 0 });
+            }, fail())
             .finally(() => setBusy(false));
     };
 
@@ -383,54 +435,73 @@ export function DicePanel({ rolls, onRoll, system, host = false, phone = false, 
         }
     };
 
+    const edgePicks = (['advantage', 'disadvantage'] as const).map((kind) => (
+        <button key={kind} type="button" className="ttrpg-pick ttrpg-die" aria-pressed={edge === kind} onClick={() => setEdge(edge === kind ? undefined : kind)}>
+            {kind === 'advantage' ? 'Advantage' : 'Disadvantage'}
+        </button>
+    ));
+    const picker = (
+        <form ref={form} className="ttrpg-popover__body ttrpg-check-form" onSubmit={roll}>
+            <div className="ttrpg-dice__pick" role="group" aria-label="Die">
+                {diceSides.map((die) => (
+                    <button key={die} type="button" className="ttrpg-dice__tile" aria-pressed={sides === die} aria-label={`d${die}`} onClick={() => setSides(die)}>
+                        <DieIcon sides={die} />
+                    </button>
+                ))}
+            </div>
+            <div className="ttrpg-dice__numbers">
+                <label className="ttrpg-field">
+                    How many
+                    <NumberField min={1} max={maxDice} value={countText} onChange={(event) => setCountText(event.target.value)} onBlur={() => setCountText(String(count))} />
+                </label>
+                <label className="ttrpg-field">
+                    Add
+                    <NumberField signed min={-99} max={99} value={modifierText} onChange={(event) => setModifierText(event.target.value)} onBlur={() => setModifierText(String(modifier))} />
+                </label>
+            </div>
+            <div className="ttrpg-picks">
+                <button type="button" className="ttrpg-pick ttrpg-die" aria-pressed={threeD} title="Show the dice in 3D" onClick={toggleThreeD}>
+                    3D
+                </button>
+                {system === '5e' && single(picked) && edgePicks}
+                {host && (
+                    <button type="button" className="ttrpg-pick ttrpg-die" aria-pressed={hidden} title="Only you see this roll" onClick={() => setHidden(!hidden)}>
+                        <FontAwesomeIcon icon={faEyeSlash} />
+                        Hidden
+                    </button>
+                )}
+            </div>
+            <div className={`ttrpg-pinned${saved ? ' ttrpg-saved__buttons' : ''}`}>
+                <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={busy || rolling}>
+                    {busy ? <Spinner /> : <FontAwesomeIcon icon={faDiceD20} />}
+                    {/* Beside Save there is no room for the advantage, which its pick shows. */}
+                    Roll {diceName(saved ? picked : ask)}
+                </button>
+                {saved && (
+                    <button type="button" className="ttrpg-segment ttrpg-segment--block" disabled={busy} onClick={() => save(saved)}>
+                        <FontAwesomeIcon icon={faFloppyDisk} />
+                        Save
+                    </button>
+                )}
+            </div>
+        </form>
+    );
+
+    // Shared by the tabs that throw, so the dice keep rolling through a switch.
     const thrower = (
         <>
-            <form className="ttrpg-popover__body ttrpg-check-form" onSubmit={roll}>
-                <div className="ttrpg-dice__pick" role="group" aria-label="Die">
-                    {diceSides.map((die) => (
-                        <button key={die} type="button" className="ttrpg-dice__tile" aria-pressed={sides === die} aria-label={`d${die}`} onClick={() => setSides(die)}>
-                            <DieIcon sides={die} />
-                        </button>
-                    ))}
-                </div>
-                <div className="ttrpg-dice__numbers">
-                    <label className="ttrpg-field">
-                        How many
-                        <NumberField min={1} max={maxDice} value={countText} onChange={(event) => setCountText(event.target.value)} onBlur={() => setCountText(String(count))} />
-                    </label>
-                    <label className="ttrpg-field">
-                        Add
-                        <NumberField signed min={-99} max={99} value={modifierText} onChange={(event) => setModifierText(event.target.value)} onBlur={() => setModifierText(String(modifier))} />
-                    </label>
-                </div>
-                <div className="ttrpg-picks">
-                    <button type="button" className="ttrpg-pick ttrpg-die" aria-pressed={threeD} title="Show the dice in 3D" onClick={toggleThreeD}>
-                        3D
-                    </button>
-                    {edges && (
-                        <>
-                            <button type="button" className="ttrpg-pick ttrpg-die" aria-pressed={edge === 'advantage'} onClick={() => setEdge(edge === 'advantage' ? undefined : 'advantage')}>
-                                Advantage
-                            </button>
-                            <button type="button" className="ttrpg-pick ttrpg-die" aria-pressed={edge === 'disadvantage'} onClick={() => setEdge(edge === 'disadvantage' ? undefined : 'disadvantage')}>
-                                Disadvantage
-                            </button>
-                        </>
-                    )}
-                    {host && (
-                        <button type="button" className="ttrpg-pick ttrpg-die" aria-pressed={hidden} title="Only you see this roll" onClick={() => setHidden(!hidden)}>
-                            <FontAwesomeIcon icon={faEyeSlash} />
-                            Hidden
-                        </button>
-                    )}
-                </div>
-                <div className="ttrpg-pinned">
-                    <button type="submit" className="ttrpg-segment ttrpg-segment--block ttrpg-segment--confirm" disabled={busy || rolling}>
-                        {busy ? <Spinner /> : <FontAwesomeIcon icon={faDiceD20} />}
-                        Roll {diceName(ask)}
-                    </button>
-                </div>
-            </form>
+            {saved ? (
+                <>
+                    <Fold open={tab !== 'saved'}>
+                        {picker}
+                    </Fold>
+                    <Fold open={tab === 'saved'}>
+                        <SavedRows saved={saved} disabled={busy || rolling} edges={edgePicks} edged={system === '5e' && saved.rows.some(single)} newId={newId} onThrow={(row) => send(withEdge(row))} onChange={change} />
+                    </Fold>
+                </>
+            ) : (
+                picker
+            )}
 
             {/* Empty in the look picked until a new roll, then that one thrown, in 3D in a new
                 scene when the dice's size changes. */}
@@ -457,7 +528,7 @@ export function DicePanel({ rolls, onRoll, system, host = false, phone = false, 
                                 </span>
                                 <span className="ttrpg-row__detail ttrpg-dice__detail">
                                     <DieIcon sides={entry.sides} />
-                                    <span className="ttrpg-dice__name">{`${entry.count > 1 ? entry.count : ''}d${entry.sides}`}</span>
+                                    <span className="ttrpg-dice__name">{`${entry.count}d${entry.sides}`}</span>
                                     {entry.modifier !== 0 && <Extra modifier={entry.modifier} />}
                                     {entry.edge && <span className="ttrpg-chip">{entry.edge}</span>}
                                 </span>
@@ -477,15 +548,20 @@ export function DicePanel({ rolls, onRoll, system, host = false, phone = false, 
             ) : (
                 <>
                     <div className="ttrpg-chat__tabs ttrpg-chat__tabs--top" role="group" aria-label="Show">
-                        <button type="button" aria-pressed={!onLog} onClick={() => setOnLog(false)}>
+                        <button type="button" aria-pressed={tab === 'roll'} onClick={() => setTab('roll')}>
                             Roll
                         </button>
-                        <button type="button" aria-pressed={onLog} onClick={() => setOnLog(true)}>
+                        {saved && (
+                            <button type="button" aria-pressed={tab === 'saved'} onClick={openSaved}>
+                                Saved
+                            </button>
+                        )}
+                        <button type="button" aria-pressed={onLog} onClick={() => setTab('history')}>
                             History
                         </button>
                     </div>
                     <div className="ttrpg-panes">
-                        <div className={`ttrpg-pane ttrpg-popover__scroll${onLog ? ' ttrpg-pane--away' : ''}`} inert={onLog}>
+                        <div className={`ttrpg-pane ttrpg-popover__scroll${onLog ? ' ttrpg-pane--away' : ''}${saved ? ' ttrpg-dice--player' : ''}${tab === 'saved' ? ' ttrpg-dice--saved' : ''}`} inert={onLog}>
                             {thrower}
                         </div>
                         {log}

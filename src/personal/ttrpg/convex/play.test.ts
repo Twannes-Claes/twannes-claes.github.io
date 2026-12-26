@@ -6,7 +6,7 @@ import type { Scenario } from '../types';
 
 import { api, internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
-import { maxNotes, maxPlayers, maxSoundBytes, maxSounds } from '../content/limits';
+import { maxNotes, maxPlayers, maxSavedRolls, maxSoundBytes, maxSounds } from '../content/limits';
 import { stashWorth } from '../content/loot';
 import { nextTurn } from '../map/initiative';
 import schema from './schema';
@@ -1934,6 +1934,75 @@ describe('player notes', () =>
         // The same writing sent twice, as after a save whose answer never came.
         expect(await carolAs.mutation(api.notes.save, { characterId, text: 'From the laptop\n\nFrom the phone, more', from: 0 })).toBe(3);
         await expect(carolAs.mutation(api.notes.save, { characterId, text: 'x'.repeat(maxNotes + 1), from: 3 })).rejects.toThrow(/under/);
+    });
+});
+
+describe('saved rolls', () =>
+{
+    const sword = { name: 'longsword', sides: 20, count: 1, modifier: 5 };
+
+    test('only the player who saved them reads, changes and deletes them', async () =>
+    {
+        const { aliceAs, bobAs, gmAs, strangerAs, sessionId } = await table();
+        const saved = (as: typeof aliceAs) => as.query(api.dice.saved, { sessionId });
+
+        await aliceAs.mutation(api.dice.save, { sessionId, ...sword });
+
+        const [{ id: row }] = await saved(aliceAs);
+        const id = row as Id<'savedRolls'>;
+
+        for (const other of [bobAs, gmAs, strangerAs])
+        {
+            expect(await saved(other)).toEqual([]);
+            await expect(other.mutation(api.dice.save, { sessionId, id, ...sword })).rejects.toThrow();
+            await other.mutation(api.dice.forget, { sessionId, id });
+        }
+
+        await aliceAs.mutation(api.dice.save, { sessionId, id, name: 'Greatsword', sides: 6, count: 2, modifier: 3 });
+        expect(await saved(aliceAs)).toEqual([{ id, name: 'Greatsword', sides: 6, count: 2, modifier: 3 }]);
+
+        await aliceAs.mutation(api.dice.forget, { sessionId, id });
+        expect(await saved(aliceAs)).toEqual([]);
+    });
+
+    test('have limits', async () =>
+    {
+        const { aliceAs, sessionId } = await table();
+        const save = (row: Partial<typeof sword>) => aliceAs.mutation(api.dice.save, { sessionId, ...sword, ...row });
+
+        await expect(save({ sides: 7 })).rejects.toThrow(/Pick the dice/);
+        await save({ name: ' ' });
+        await save({ name: 'x'.repeat(100), modifier: 1e9 });
+        expect(await aliceAs.query(api.dice.saved, { sessionId })).toMatchObject([{ name: `X${'x'.repeat(29)}`, modifier: 99 }, { name: '' }]);
+
+        for (let row = 2; row < maxSavedRolls; row++)
+            await save({});
+
+        await expect(save({})).rejects.toThrow(/at most/);
+    });
+
+    test('stay with a saved character, and go with a token without one', async () =>
+    {
+        const at = await table();
+        const { carolAs, characterId, join } = await carolJoins(at);
+        const { aliceAs, gmAs, sessionId, t } = at;
+        const kept = () => t.run((ctx) => ctx.db.query('savedRolls').collect());
+
+        await carolAs.mutation(api.dice.save, { sessionId, ...sword });
+        await aliceAs.mutation(api.dice.save, { sessionId, ...sword });
+        await aliceAs.mutation(api.play.leave, { sessionId });
+        await carolAs.mutation(api.play.leave, { sessionId });
+        expect((await kept()).map((row) => row.owner)).toEqual([characterId]);
+
+        await join();
+        expect(await carolAs.query(api.dice.saved, { sessionId })).toHaveLength(1);
+
+        await at.bobAs.mutation(api.dice.save, { sessionId, ...sword });
+        await gmAs.mutation(api.sessions.remove, { sessionId });
+        expect((await kept()).map((row) => row.owner)).toEqual([characterId]);
+
+        await carolAs.mutation(api.characters.remove, { characterId });
+        expect(await kept()).toEqual([]);
     });
 });
 

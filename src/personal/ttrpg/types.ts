@@ -653,6 +653,16 @@ export interface DiceRoll extends DiceAsk
     total: number;
 }
 
+/** A roll set up once by a player and thrown with a tap after that, see savedRolls in convex/schema.ts. */
+export type SetRoll = Pick<DiceAsk, 'sides' | 'count' | 'modifier'>;
+
+/** A roll saved under a name in a player's dice panel, like Longsword. */
+export interface SavedRoll extends SetRoll
+{
+    id: string;
+    name: string;
+}
+
 /** A line of the table chat, a whisper or a handout, as one screen may see it, see convex/chat.ts. */
 export interface ChatMessage
 {

@@ -13,6 +13,7 @@ import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/s
 import { changeSession, requireHost, requireSession } from './access';
 import { clearChat } from './chat';
 import { copyMaps, mapPicturesOf } from './copies';
+import { clearSaved } from './dice';
 import { clearHitLog } from './hitLog';
 import { clearLoot } from './loot';
 import { clearPassing } from './passing';
@@ -164,6 +165,9 @@ export async function dropSession(ctx: MutationCtx, sessionId: Id<'sessions'>)
     for (const token of await tokensOf(ctx, sessionId))
     {
         await ctx.db.delete('tokens', token._id);
+
+        if (token.kind === 'player')
+            await clearSaved(ctx, token._id);
 
         if (token.avatarId)
             await dropShared(ctx, token.avatarId);
