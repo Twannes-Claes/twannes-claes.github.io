@@ -4,36 +4,19 @@ Tavrn is the app, `ttrpg` its folder and `/tavrn` its address.
 
 What is still to build, in order. A built item leaves this list, and the rules it adds go in
 [PLAN.md](PLAN.md). Start one with `/feature` and its number. A new item takes the next free
-number: 138.
+number: 140.
 
-## Trailer
+## At the table
 
-**129. A new trailer.** Shows Tavrn as it looks now, after the phone work, as that is part of the story. The
-first one, 45 seconds at 1080p, shows the style before Tavrn and is the reference. It is kept outside the
-repo, in `Videos/tavrn-trailer` on the owner's laptop: `trailer.js` holds the storyboard and the cut,
-`shots.mjs` records the app and `music.mjs` makes the music. The storyboard is agreed with the user first,
-shot by shot, and nothing is recorded before that. The new one gets its own folder, so the first stays.
-Decided: 60 seconds, with new music for that length. One story, the GM sets a trap and the players walk into
-it, so what is built in the first half comes back in the second. The editor and the players come first, and
-the effects only show that they exist. The storyboard so far, still open to change:
+**138. Tokens above door icons.** A token walking through a door goes under the door's icon, on every screen.
+In `map/render.ts` the icons come last, on purpose, as they must show over the fog of war. So they cannot just
+move before the tokens: the token goes on top and the icon stays over the fog. A door must stay as easy to open
+and close as now, also while a token stands on it.
 
-| Time  | Shot                                                                         | Words                   |
-| ----- | ---------------------------------------------------------------------------- | ----------------------- |
-| 0-2   | The logo, quick                                                              | TAVRN                   |
-| 2-5   | Editor: a map file drops in, its walls and doors appear at once              | Drop in a map           |
-| 5-10  | Editor: the GM draws a wall and adds a door                                  | Make it yours           |
-| 10-15 | Editor: barrels, an ogre hidden behind the door, a pinned note               | Set the trap            |
-| 15-17 | Editor: rain starts, and the map gets its own music                          |                         |
-| 17-22 | Editor: the same map, edited on a phone                                      | On any screen           |
-| 22-27 | Character creation on a phone: name, picture dragged into its ring, colour   | Make your hero          |
-| 27-29 | Phones scan the QR code, and the heroes drop onto the map                    | Gather your party       |
-| 29-33 | A thumb draws a path, the hero walks on the big screen, the fog opens        | Your phone, your hero   |
-| 33-36 | The door opens, and there is the ogre                                        | They fell for it        |
-| 36-41 | Initiative, dice, a hit lands                                                | Roll for it             |
-| 41-45 | Five phones side by side: chat, a letter, loot, a companion, conditions      | Everything in your hand |
-| 45-48 | Split screen: all spells, weather and styles, and table settings switching   | And all of this         |
-| 48-56 | Pull back: big screen, GM and phones in one live fight, until the ogre falls | One table. Everyone in. |
-| 56-60 | The title                                                                    | Your table is ready     |
+**139. Players see each other's HP and AC.** A switch in the table settings, off by default as not knowing is
+more immersive. On, every player sees the HP bar and AC of the other players under their tokens, as they see
+their own. Monsters stay as they are, only how hurt they look. While it is off the server keeps sending no
+numbers of others. It changes the rule under Health and stats in [PLAN.md](PLAN.md).
 
 ## Pages
 
