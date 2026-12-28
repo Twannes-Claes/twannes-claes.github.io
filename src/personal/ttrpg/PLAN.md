@@ -38,6 +38,7 @@ Roll20's.
 - The changelog and roadmap are hand-kept Markdown read by `services/notes.ts`, which knows only
   headings, items, text and bold. Both pages are public and load nothing of the account.
   A version counts as released once its heading has a date, and a changelog link previews the newest one.
+  The roadmap holds only what is still to be built, without dates or promises.
 - `map/` is plain TypeScript without React, so `map.check.ts` can test it, and it never runs during
   the prerender.
 - Opening a session was slow because each step waited for the last: signed in, then the session,
