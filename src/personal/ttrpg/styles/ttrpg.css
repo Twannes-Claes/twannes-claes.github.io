@@ -7196,6 +7196,61 @@ button.ttrpg-row__main {
     gap: 0.5rem;
 }
 
+/* The trailer, see Trailer.tsx: as large as the screen has room for under its heading. */
+.ttrpg-trailer {
+    width: min(60rem, 100% - 32px, (100dvh / var(--ttrpg-ui, 1) - 7.5rem) * 16 / 9);
+}
+
+.ttrpg-trailer,
+.ttrpg-trailer::backdrop {
+    transition:
+        opacity var(--ttrpg-swift) var(--ttrpg-ease),
+        display var(--ttrpg-swift) allow-discrete,
+        overlay var(--ttrpg-swift) allow-discrete;
+}
+
+.ttrpg-trailer:not([open]),
+.ttrpg-trailer:not([open])::backdrop {
+    opacity: 0;
+}
+
+.ttrpg-trailer > .ttrpg-confirm__card {
+    gap: 0.75rem;
+}
+
+/* The still picture, small in its row and under the video until that shows. */
+.ttrpg-trailer__still,
+.ttrpg-trailer__video {
+    flex: none;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: calc(8px * var(--ttrpg-round));
+    background: url('/assets/ttrpg/trailer.webp') center / cover;
+}
+
+.ttrpg-trailer__still {
+    display: grid;
+    place-items: center;
+    width: 5.5rem;
+    color: #fff3d6;
+}
+
+.ttrpg-trailer__still > svg {
+    width: 0.75rem;
+    height: 0.75rem;
+    padding: 0.5rem;
+    border-radius: 50%;
+    corner-shape: round;
+    background: rgb(31 11 8 / 0.75);
+}
+
+.ttrpg-trailer__video > iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
 /* The main menu on a phone: slim edges, so the rows get the width, and room for a thumb. The cards'
    padding is the profile's, so every card starts and ends on one line. */
 @media (width < 640px), (height < 480px) {

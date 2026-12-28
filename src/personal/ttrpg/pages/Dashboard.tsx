@@ -10,6 +10,7 @@ import { Loading } from '../components/Feedback';
 import { LookSettings } from '../components/LookSettings';
 import { RowLabel } from '../components/SettingGroup';
 import { Shell } from '../components/Shell';
+import { Trailer } from '../components/Trailer';
 import { useModule } from '../components/useModule';
 import { convexUrl } from '../services/config';
 
@@ -26,6 +27,7 @@ export default function Dashboard()
     const demo = (
         <Card title="Try it first">
             <div className="ttrpg-group__card">
+                <Trailer />
                 <Link to="/tavrn/edit?demo" className="ttrpg-group__row ttrpg-group__row--action">
                     <RowLabel label="Open the demo map" icon={faMap} hint="Walls, fog of war and two test players. No account needed." />
                 </Link>

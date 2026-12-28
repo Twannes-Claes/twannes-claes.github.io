@@ -97,6 +97,8 @@ without use.
   keeps only their own count, so a script cannot lock the players out.
 - The owner can view the main menu as a host or as someone who is no host yet. Only what shows
   changes, never the rights or the data, and a reload shows their own again.
+- The trailer is a small row in Try it first, on purpose not a big picture at the top. A host has no
+  use for it and does not see that card.
 
 ### Player accounts
 
