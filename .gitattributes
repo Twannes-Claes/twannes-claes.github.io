@@ -1,0 +1,2 @@
+# Convex writes these with LF, which git on Windows keeps calling a change.
+src/personal/ttrpg/convex/_generated/** text eol=lf
