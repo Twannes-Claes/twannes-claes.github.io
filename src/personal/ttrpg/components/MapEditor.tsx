@@ -1154,9 +1154,10 @@ export function MapEditor({ initial, doorsKnown = 0, library: initialLibrary, ot
             {fingerDraws && corners === 2 && (mapTool === 'rings' || mapTool === 'mist-circle') && <ShapeBar hint="Drag out to the edge" />}
             {mapTool === 'line-up' && (
                 <ShapeBar
-                    hint={corners > 0 ? 'Drag another corner to size it' : 'Drag a grid corner into place'}
+                    hint={corners === 2 ? 'Drag another corner to size it' : 'Drag a grid corner into place'}
                     ready
-                    onDone={() => setLining(false)}
+                    // The first Done goes to the tool, on to sizing, see lineUpTool in map/tools.ts.
+                    onDone={corners === 2 ? () => setLining(false) : undefined}
                     onCancel={null}
                 />
             )}

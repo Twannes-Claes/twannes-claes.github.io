@@ -1486,13 +1486,14 @@ function revealCircleTool(reveal: Reveal, hide: boolean): MapTool
 const smallestCell = 5;
 
 /**
- * Lines the grid up with the picture by finger: the first drag brings the nearest grid corner to
- * the finger and pins it, a drag on any other corner then sizes the grid from there. A tap pins
- * the corner under it as it is.
+ * Lines the grid up with the picture by finger, in two steps with Done between them, so each can be
+ * tried again. First every drag brings the nearest grid corner to the finger and pins it, or a tap
+ * pins one as it is. Then a drag on any other corner sizes the grid from there.
  */
 function lineUpTool(change: Change): MapTool
 {
     let pinned: Point | null = null;
+    let sizing = false;
     /** The corner being dragged, the pin it sizes from, if any, and the scenario before. */
     let drag: { corner: Point; from: Point | null; before: Scenario } | null = null;
     /** Where the dragged corner is now. */
@@ -1506,10 +1507,14 @@ function lineUpTool(change: Change): MapTool
             const { grid } = scenario;
             const corner = nearestCorner(grid, world);
             // Undo or the panel may have moved the grid since.
-            const pin = pinned && nearestCorner(grid, pinned);
+            const pin = sizing && pinned ? nearestCorner(grid, pinned) : null;
 
-            drag = { corner, from: pin && distance(pin, corner) > grid.size / 2 ? pin : null, before: scenario };
-            pinned = drag.from ?? corner;
+            // The pin itself has no size to give.
+            if (pin && distance(pin, corner) <= grid.size / 2)
+                return false;
+
+            drag = { corner, from: pin, before: scenario };
+            pinned = pin ?? corner;
             at = corner;
 
             return true;
@@ -1552,7 +1557,18 @@ function lineUpTool(change: Change): MapTool
             drag = null;
         },
         spot: () => at,
-        busy: () => (pinned ? 1 : 0),
+        busy: () => (sizing ? 2 : pinned ? 1 : 0),
+        key: (key, { grid }) =>
+        {
+            if (key !== 'Done' || sizing)
+                return false;
+
+            // A grid that was in place already is sized from the map's top left.
+            pinned ??= nearestCorner(grid, { x: 0, y: 0 });
+            sizing = true;
+
+            return true;
+        },
         cancel: () =>
         {
             if (!drag)

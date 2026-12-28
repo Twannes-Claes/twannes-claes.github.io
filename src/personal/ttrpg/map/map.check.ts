@@ -1739,7 +1739,7 @@ for (const view of [{ width: 375, height: 667 }, { width: 667, height: 375 }])
     assert.ok(ringed.walls.slice(walled.walls.length).every((wall) => Math.abs(Math.hypot(wall.x1 - 413, wall.y1 - 507) - 33) < 1e-6));
 }
 
-// The first drag brings the nearest grid corner to the finger, the next sizes the grid from there.
+// Each drag brings the nearest grid corner to the finger until Done, then each sizes the grid from there.
 {
     let lined: Scenario = { ...walled, grid: { ...walled.grid, size: 50, offsetX: 0, offsetY: 0 } };
     const lineUp = createTool('line-up', (next) => void (lined = next));
@@ -1756,10 +1756,23 @@ for (const view of [{ width: 375, height: 667 }, { width: 667, height: 375 }])
 
     drag({ x: 98, y: 104 }, { x: 107, y: 111 });
     assert.deepEqual([lined.grid.offsetX, lined.grid.offsetY, lined.grid.size], [7, 11, 50]);
+    // Let go in the wrong place, it is moved again from any corner.
+    drag({ x: 307, y: 111 }, { x: 310, y: 111 });
+    drag({ x: 310, y: 111 }, { x: 307, y: 111 });
+    drag({ x: 107, y: 111 }, { x: 107, y: 111 });
+    assert.deepEqual([lined.grid.offsetX, lined.grid.offsetY, lined.grid.size], [7, 11, 50]);
+    assert.equal(lineUp?.busy?.(), 1);
+    assert.equal(lineUp?.key?.('Done', lined), true);
+    assert.equal(lineUp?.busy?.(), 2);
     // Four cells right of the pin, dragged 40 further: each is 10 bigger, and the pin stays put.
     drag({ x: 305, y: 113 }, { x: 347, y: 111 });
     assert.equal(lined.grid.size, 60);
     assert.ok(corner(107, 111) < 1e-6 && corner(347, 111) < 1e-6);
+    // Sized again, and the pin itself moves nothing.
+    drag({ x: 347, y: 111 }, { x: 307, y: 111 });
+    drag({ x: 107, y: 111 }, { x: 150, y: 150 });
+    assert.equal(lined.grid.size, 50);
+    assert.ok(corner(107, 111) < 1e-6);
 }
 
 // Lined up and then changed in the panel, tokens and the spawn point keep their cells from the pin,
@@ -1790,6 +1803,7 @@ for (const type of grids)
 
     drag(corner, pin);
     assert.ok(keeps(lined.grid, corner, pin));
+    lineUp?.key?.('Done', lined);
 
     const other = nearestCorner(lined.grid, { x: pin.x + 210, y: pin.y });
 
