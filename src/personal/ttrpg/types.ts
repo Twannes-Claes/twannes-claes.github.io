@@ -148,9 +148,9 @@ export interface Token
      */
     tray?: boolean;
     /**
-     * The numbers, for the game master and the token's own player only. Missing on a token
-     * without them, like a monster added without HP, and on everyone else's screen, see
-     * withoutNumbers in map/health.ts.
+     * The numbers, for the game master and the token's own player. Missing on a token without
+     * them, like a monster added without HP, and on everyone else's screen, see othersNumbers in
+     * map/health.ts.
      */
     hp?: number;
     maxHp?: number;
@@ -401,6 +401,8 @@ export interface TableSettings
     blood: BloodSettings;
     /** Death saves only the game master sees, see isSave in content/conditions.ts. */
     secretSaves: boolean;
+    /** Players see the HP and AC of the other players, never a monster's, see othersNumbers in map/health.ts. */
+    sharedHealth: boolean;
     /** A door or window lights up for a player whose token is near, never a hidden one. */
     doorIcons: boolean;
     /** The GM's colour on every screen: their chat, pings, rulers and lines. */

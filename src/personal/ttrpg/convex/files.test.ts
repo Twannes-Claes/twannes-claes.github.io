@@ -78,6 +78,7 @@ async function prepared()
             fogLook: { fade: 300, softness: 0.4, memory: 0.5, haze: 0.6, smoke: 0.7 },
             blood: { ground: true, wounds: false },
             secretSaves: true,
+            sharedHealth: true,
             doorIcons: false,
             system: 'pf2e',
             upNext: true,

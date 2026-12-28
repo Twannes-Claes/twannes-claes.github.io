@@ -6,18 +6,6 @@ What is still to build, in order. A built item leaves this list, and the rules i
 [PLAN.md](PLAN.md). Start one with `/feature` and its number. A new item takes the next free
 number: 141.
 
-## At the table
-
-**138. Tokens above door icons.** A token walking through a door goes under the door's icon, on every screen.
-In `map/render.ts` the icons come last, on purpose, as they must show over the fog of war. So they cannot just
-move before the tokens: the token goes on top and the icon stays over the fog. A door must stay as easy to open
-and close as now, also while a token stands on it.
-
-**139. Players see each other's HP and AC.** A switch in the table settings, off by default as not knowing is
-more immersive. On, every player sees the HP bar and AC of the other players under their tokens, as they see
-their own. Monsters stay as they are, only how hurt they look. While it is off the server keeps sending no
-numbers of others. It changes the rule under Health and stats in [PLAN.md](PLAN.md).
-
 ## Pages
 
 **136. Fill the roadmap.** `ROADMAP.md` is empty, so its public page has nothing to show. It gets what is planned

@@ -162,7 +162,8 @@ stands on cells moves along: the spawn point and every token on the map, shown o
   door and square for a window, on a thin line in its own colour, with a closed eye on a window that
   lets no light through. Players see only the icon, without a lock, and only
   while their token is near, clearer with every step until it can be opened, unless the GM turns that off: an icon on every door broke the
-  mood, and a phone has no hover to show it with.
+  mood, and a phone has no hover to show it with. A token this screen shows covers the icon, though
+  the icon is over the fog and the token under it.
 - A hidden one is a plain wall to players and on the table screen, closed and dark, or light through it
   would give it away. It opens only once the GM reveals it, so a stray click never does. Revealed,
   it stays locked, and a window dark, until the GM changes that.
@@ -388,6 +389,9 @@ block holds and advantage on the dice.
 - Players, summons and monsters have HP, temp HP and AC. A monster without HP has no numbers and
   shows no damage. The GM sees every number, a player their own and their summons'. Of everyone else
   they get only how hurt it looks: hurt, bloodied at half, critical at a quarter, down at 0.
+- **Players see each other's HP** is a table setting, off by default as not knowing is more
+  immersive. On, players and the table screen get the HP, temp HP and AC of every player, never of a
+  monster or someone else's summon. Off, those numbers never leave the server.
 - **Hit / Heal** is one button, for one target or many at once. Damage takes temp HP first, healing
   stops at max. A hit reaches 50 tokens, so a big area leaves nobody out quietly.
 - **Who may hurt:** a player damages anyone they can see while a fight is on and it is their turn.

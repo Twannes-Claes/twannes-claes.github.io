@@ -137,6 +137,22 @@ export function withoutNumbers<T extends Token>(token: T): T
     return { ...token, ...hidden, state: stateOf(token) };
 }
 
+/**
+ * A token that is not a player's own as they get it: without numbers, but for the HP and AC of
+ * another player while the table shares those, see sharedHealth in types.ts. A summon keeps its own.
+ */
+export function othersNumbers<T extends Token>(token: T, shared: boolean): T
+{
+    const hidden = withoutNumbers(token);
+
+    if (!shared || token.kind !== 'player' || token.summonOf)
+        return hidden;
+
+    const { hp, maxHp, tempHp, ac } = token;
+
+    return { ...hidden, hp, maxHp, tempHp, ac };
+}
+
 /** A token as a player gets it while the GM keeps death saves from them, see isSave. */
 export function withoutSaves<T extends Token>(token: T): T
 {

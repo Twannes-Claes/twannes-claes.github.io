@@ -9,7 +9,7 @@ import { colourPattern } from '../map/colours';
 import { cleanCutOut } from '../map/cutOut';
 import { reachesDoor, toggleDoor, withoutLock } from '../map/doors';
 import { clamp, distance } from '../map/geometry';
-import { cleanStats, conditionsAt, downedPool, hitOn, mayHurt, restedOn, withoutNumbers, withoutSaves } from '../map/health';
+import { cleanStats, conditionsAt, downedPool, hitOn, mayHurt, othersNumbers, restedOn, withoutSaves } from '../map/health';
 import { cleanFight, cleanRoll, hasRolled, nextTurn, upNext, withRoll } from '../map/initiative';
 import { pathBlocked } from '../map/path';
 import { monsterFrom } from '../map/presets';
@@ -255,7 +255,8 @@ export const scenario = query({
  * The tokens on the map being played, live on every screen. Null for anyone not at the table.
  * Players only get what shownTo in sight.ts lets them see, so the dev tools on a phone show
  * nothing the table does not; the host gets them all, for the GM view. The same goes for the
- * numbers: a player gets their own token's, and of the rest only how hurt each looks. With asPlayer
+ * numbers: a player gets their own token's, and of the rest only how hurt each looks, but for the
+ * other players' HP and AC while the table shares those. With asPlayer
  * the host gets what players get, for the Player view on the table screen, see PlayerView.tsx.
  * On a map without a spawn point a phone gets only its own token, for its Me page.
  */
@@ -287,7 +288,7 @@ export const tokens = query({
                 const token = { ...tokenOf(doc), presetId: host ? doc.presetId : undefined };
                 const own = mine !== undefined && belongsTo(doc, mine._id);
 
-                const shown = host || own ? token : withoutNumbers(token);
+                const shown = host || own ? token : othersNumbers(token, session.sharedHealth === true);
 
                 return hideSaves ? withoutSaves(shown) : shown;
             });

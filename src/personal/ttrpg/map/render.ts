@@ -1631,6 +1631,31 @@ function markDoors(ctx: CanvasRenderingContext2D, walls: Wall[], cell: number, z
 
 }
 
+/** Where door icons lose what a token covers before they go on the map, made when first needed. */
+let doorLayer: CanvasRenderingContext2D | null = null;
+
+/**
+ * Draws door icons with the shape of the tokens on them cut out. The icons go over the fog and the
+ * tokens under it, so this is how a token shows on top of one.
+ */
+function drawUnderTokens(ctx: CanvasRenderingContext2D, draw: (on: CanvasRenderingContext2D) => void, cut: (on: CanvasRenderingContext2D) => void)
+{
+    doorLayer ??= document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
+    // Setting its size clears it too.
+    doorLayer.canvas.width = ctx.canvas.width;
+    doorLayer.canvas.height = ctx.canvas.height;
+    doorLayer.setTransform(ctx.getTransform());
+    doorLayer.lineCap = ctx.lineCap;
+    draw(doorLayer);
+    doorLayer.globalCompositeOperation = 'destination-out';
+    cut(doorLayer);
+
+    ctx.save();
+    ctx.resetTransform();
+    ctx.drawImage(doorLayer.canvas, 0, 0);
+    ctx.restore();
+}
+
 /**
  * Draws one frame: the background or a plain floor, the grid, the walls, the tokens, the fog and
  * the mist.
@@ -1765,33 +1790,50 @@ export function render(
     ctx.globalAlpha = 1;
     beneath?.();
 
-    for (const token of tokens)
+    const drawTokens = (on: CanvasRenderingContext2D, some: typeof tokens) =>
     {
-        ctx.globalAlpha = token.alpha ?? 1;
+        for (const token of some)
+        {
+            on.globalAlpha = token.alpha ?? 1;
 
-        if (token.id === turn)
-            drawTurn(ctx, token, shownRadius(grid, token), time, motion);
+            if (token.id === turn)
+                drawTurn(on, token, shownRadius(grid, token), time, motion);
 
-        drawToken(ctx, token, shownRadius(grid, token), token.avatar ? picture(token.avatar) : null, time, motion, wounds);
-    }
+            drawToken(on, token, shownRadius(grid, token), token.avatar ? picture(token.avatar) : null, time, motion, wounds);
+        }
 
-    ctx.globalAlpha = 1;
+        on.globalAlpha = 1;
+    };
+
+    drawTokens(ctx, tokens);
 
     if (fog)
         drawFog(ctx, fog, scenario, time, fogLook);
 
-    // Over the fog, or the GM could not make out a door the players have not found.
-    if (doors || editing)
-        markDoors(ctx, scenario.walls, grid.size, camera.zoom);
-
-    // Over the fog too, as a door sits right on the edge of what is seen.
-    for (const { wall, alpha } of doorGlows)
+    const drawDoors = (on: CanvasRenderingContext2D) =>
     {
-        ctx.globalAlpha = alpha;
-        drawDoorIcon(ctx, withoutLock(wall), grid.size, camera.zoom);
-    }
+        // Over the fog, or the GM could not make out a door the players have not found.
+        if (doors || editing)
+            markDoors(on, scenario.walls, grid.size, camera.zoom);
 
-    ctx.globalAlpha = 1;
+        // Over the fog too, as a door sits right on the edge of what is seen.
+        for (const { wall, alpha } of doorGlows)
+        {
+            on.globalAlpha = alpha;
+            drawDoorIcon(on, withoutLock(wall), grid.size, camera.zoom);
+        }
+
+        on.globalAlpha = 1;
+    };
+
+    const spots = (doors || editing ? scenario.walls.filter((wall) => wall.door) : doorGlows.map(({ wall }) => wall)).map((wall) => doorSpot(wall, grid.size, camera.zoom));
+    // A picture that sticks out reaches three times the token's radius.
+    const covering = tokens.filter((token) => spots.some(({ at, radius }) => distance(token, at) < shownRadius(grid, token) * 3 + radius));
+
+    if (covering.length > 0)
+        drawUnderTokens(ctx, drawDoors, (on) => drawTokens(on, covering));
+    else
+        drawDoors(ctx);
 
     // Over the fog of war, so a poison cloud shows where the players have not been.
     drawMists(ctx, scenario, motion ? time : 0);

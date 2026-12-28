@@ -13,10 +13,13 @@ import type { SessionFile } from '../convex/files';
  * Never change a step or a kept file that is already there.
  */
 
-export const formatVersion = 1;
+export const formatVersion = 2;
 
 /** What each older version takes to become the next, by the version it starts from. */
-const steps: Record<number, (session: unknown) => unknown> = {};
+const steps: Record<number, (session: unknown) => unknown> = {
+    // The new sharedHealth setting is off when missing.
+    1: (session) => session,
+};
 
 /** Unpacked, so a small file made to unpack to a huge one cannot fill the memory. */
 const maxUnpacked = 256 * 1024 * 1024;

@@ -9,7 +9,7 @@ import { blankScenario } from '../content/scenarios';
 import { turnDoors } from '../map/doors';
 import { penWidths } from '../map/drawings';
 import { defaultFogSettings, mistColors, type MistLook } from '../map/fog';
-import { mayHurt, withoutNumbers, withoutSaves } from '../map/health';
+import { mayHurt, othersNumbers, withoutSaves } from '../map/health';
 import { nextTurn } from '../map/initiative';
 import { newProp } from '../map/props';
 import { landingAt } from '../map/size';
@@ -820,8 +820,8 @@ export function MapEditor({ initial, doorsKnown = 0, library: initialLibrary, ot
         >
             <MapCanvas
                 scenario={active}
-                // The Player view shows how hurt everyone looks, not the numbers.
-                tokens={mode === 'players' ? shown.map((token) => (settings.secretSaves ? withoutSaves(withoutNumbers(token)) : withoutNumbers(token))) : shown}
+                // The Player view shows the numbers players get of each other, as the server sends them.
+                tokens={mode === 'players' ? shown.map((token) => othersNumbers(settings.secretSaves ? withoutSaves(token) : token, settings.sharedHealth)) : shown}
                 mode={playing ? 'play' : 'edit'}
                 tool={mapTool}
                 placing={playing ? null : placing}

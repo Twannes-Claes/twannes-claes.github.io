@@ -115,7 +115,7 @@ export const tokenValidator = v.object({
      * into the fog rather than vanish where it set off, see move in convex/play.ts.
      */
     leavingUntil: v.optional(v.number()),
-    /** Only for the host and the token's own player, see withoutNumbers in map/health.ts. */
+    /** Only for the host and the token's own player, see othersNumbers in map/health.ts. */
     hp: v.optional(v.number()),
     maxHp: v.optional(v.number()),
     tempHp: v.optional(v.number()),
@@ -235,6 +235,7 @@ export const tableSettingsValidator = v.object({
     fogLook: v.optional(fogSettingsValidator),
     blood: v.optional(bloodSettingsValidator),
     secretSaves: v.optional(v.boolean()),
+    sharedHealth: v.optional(v.boolean()),
     doorIcons: v.optional(v.boolean()),
     system: v.optional(systemValidator),
     upNext: v.optional(v.boolean()),

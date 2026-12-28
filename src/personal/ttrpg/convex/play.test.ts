@@ -208,6 +208,27 @@ describe('sight', () =>
         expect((await gmAs.query(api.play.tokens, { sessionId }))?.find((token) => token.name === 'Goblin')?.hp).toBe(10);
     });
 
+    test("with the setting on, a player gets the other players' HP and AC, never a monster's", async () =>
+    {
+        const { aliceAs, bobAs, gmAs, sessionId } = await table();
+
+        await bobAs.mutation(api.summons.add, { sessionId, name: 'Owl', size: 'tiny', maxHp: 1, ac: 11 });
+        await gmAs.mutation(api.play.setSettings, { sessionId, change: { sharedHealth: true } });
+
+        const tokens = (await aliceAs.query(api.play.tokens, { sessionId })) ?? [];
+        const byName = (name: string) => tokens.find((token) => token.name === name);
+
+        expect(byName('Bob')).toMatchObject({ hp: 20, maxHp: 20, ac: 14 });
+        expect(byName('Bob')?.perception).toBeUndefined();
+        expect(byName('Owl')?.state).toBe('unhurt');
+
+        for (const name of ['Owl', 'Goblin'])
+        {
+            expect(byName(name)?.hp).toBeUndefined();
+            expect(byName(name)?.ac).toBeUndefined();
+        }
+    });
+
     test('a monster the GM drags past the wall comes into sight', async () =>
     {
         const { aliceAs, gmAs, ogre, sessionId } = await table();
