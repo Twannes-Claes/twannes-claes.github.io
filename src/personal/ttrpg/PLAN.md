@@ -629,7 +629,8 @@ Only the owner reads it.
 - **A finger held aims under a magnifier:** it places where it lifts, on the grid as a tap does, and a second
   finger drops it. A circle held pins its middle off the grid, and the next drag sets its edge, as one finger
   cannot set both. Snap and Straight are switches only on a touch screen, as a mouse has Alt and Shift there.
-- **The grid is lined up on the map by two corners:** the first drag moves it, the next sizes it from there.
+- **The grid is lined up on the map by two corners:** drags move it until Done, then size it from there until
+  Done again, so either can be tried twice.
 - Phones are held in one hand, so controls sit at the bottom. Haptics do nothing on iOS Safari,
   which has none.
 

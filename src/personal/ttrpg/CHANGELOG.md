@@ -1,3 +1,35 @@
+# v1.2.0 | 2026-12-28
+
+Doors players open themselves, saved rolls, and an editor that fits a phone.
+
+## New
+
+- **Doors:** a player opens one by standing next to it. The GM can lock a door, or hide it until it is
+  found.
+- **Windows:** they open like a door, and the GM picks whether light comes through while closed.
+- **Saved rolls:** keep the rolls you use most in the Dice panel, one tap each.
+- **Session files:** download a prepared session as a .tavrn file, and put it back later as a new one.
+- **Each other's HP:** a table setting lets players see the HP and AC of the party. Off by default.
+- **Install Tavrn:** add it to your phone or computer as an app.
+- **Trailer:** watch it from the home page.
+
+## Better
+
+- **On a phone:** the editor, GM view and main menu now fit the screen. Hold a finger down for a
+  magnifier to place things exactly.
+- **Walls, doors and notes:** drawn in the style of the app, with calmer icons that tokens stay on top of.
+- **Monster tray:** the same monsters share one tile, and the tray folds away.
+- **Grid by finger:** on a touch screen, drag two corners on the map to line it up.
+- **Join link:** copy it with one press.
+- **GM on a phone:** a GM who joins their own table plays along as a player.
+- **Changelog links:** a shared one shows what is new.
+
+## Fixed
+
+- **Opening a session:** it recovers from a lost connection, and says when the connection is slow or
+  gone.
+- **Wrong address:** a page that does not exist now stays in Tavrn.
+
 # v1.1.1 | 2026-12-23
 
 ## New
