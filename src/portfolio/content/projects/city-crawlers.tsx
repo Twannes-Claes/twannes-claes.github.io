@@ -7,6 +7,7 @@ export const cityCrawlers: Project = {
     title: 'City Crawlers',
     description:
         'A zombie survival game made in Unity for the Kenney Game Jam.',
+    line: 'A zombie survival game, made for the Kenney Game Jam.',
     category: 'Game Jams',
     // Hidden from the site, kept in the repo. Flip to true to publish it again.
     active: false,

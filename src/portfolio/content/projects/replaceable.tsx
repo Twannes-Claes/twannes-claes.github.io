@@ -7,6 +7,7 @@ export const replaceable: Project = {
     title: 'The Pack - Replaceable',
     description:
         'Freelance Unity development at The Pack on Replaceable, a stealth adventure built with DOTS/ECS.',
+    line: 'A stealth adventure, built with DOTS/ECS.',
     category: 'Professional Work',
     active: true,
     order: 2,

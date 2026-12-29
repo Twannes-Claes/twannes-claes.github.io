@@ -15,10 +15,11 @@ sounds like, and what to reuse.
   `--c-white` in both.
 - **Two fonts.** Onest, thin, for reading. JetBrains Mono for the name, and in capitals for section headings and tags.
 - **Sizes flow** with `clamp()` between phone and desktop. Layouts step down at 1200, 992, 768 and 668px,
-  and the project cards become a carousel under 768px.
-- **Motion** is 0.3s ease, on hover only. Nothing moves by itself or on scroll, except the clip on top of a
-  project: it plays without sound once the page has loaded, can be paused, and waits for a press when someone
-  prefers reduced motion.
+  and the project cards are one column under 668px, each on its own slab.
+- **Motion** is 0.3s ease, on hover only. A project card plays its clip then. Nothing moves by itself or on scroll,
+  with two exceptions. A project's picture grows into its page when it is opened, in 0.45s. The clip on top of a project
+  plays without sound once the page has loaded, can be paused, and waits for a press when someone prefers reduced
+  motion.
 
 ## Copy
 
@@ -37,6 +38,8 @@ sounds like, and what to reuse.
 - **Tags:** `tag`, `tag--big` for the title on top, `tag--label` above a block of text.
 - **The slab:** `accent-slab`, or `accent-slab-after` for the other way.
 - **Text blocks:** `rich-text` for the space between paragraphs, `prose-list` for bullets.
+- **A picture that links to a project:** `usePictureTransition` and the `project-picture` class, so it grows into the page.
+- **Moving on:** `ProjectPager`, the previous and next project at the end of one.
 - **A page:** `container-page` for its width, `Nav`, and `Seo` for its title and shared link.
 - **The top of a project:** `ProjectClip`, a silent MP4 or else a big picture, set in its `clip`. A YouTube player
   is slow to start, so it only plays by itself for a project without an MP4.

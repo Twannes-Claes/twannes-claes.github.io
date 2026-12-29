@@ -9,6 +9,7 @@ import { TiltButton } from '../../shared/components/TiltButton';
 import { site } from '../../shared/site';
 import { ProjectClip } from '../components/ProjectClip';
 import { ProjectGallery } from '../components/ProjectGallery';
+import { ProjectPager } from '../components/ProjectPager';
 
 export function ProjectPage({ project }: { project: Project })
 {
@@ -26,15 +27,16 @@ export function ProjectPage({ project }: { project: Project })
 
             <main className="container-page">
                 <div className="mt-[clamp(2.5rem,2.5vw+1rem,4rem)]">
-                    <ProjectClip clip={project.clip} title={project.title} />
+                    <ProjectClip project={project} />
                 </div>
 
                 {/* Without a gallery the text is one column, centred under the picture. */}
-                <div className={`my-[clamp(4rem,2.5vw+2.5rem,6.25rem)] ${project.images ? 'grid grid-cols-2 max-[768px]:grid-cols-1 max-[768px]:gap-12' : 'mx-auto max-w-[75ch]'}`}>
+                <div className={`mt-[clamp(2.5rem,2vw+1rem,3.5rem)] ${project.images ? 'grid grid-cols-2 max-[768px]:grid-cols-1 max-[768px]:gap-12' : 'mx-auto max-w-[75ch]'}`}>
                     <div className={project.images && 'h-fit pe-[5%] max-[768px]:pe-0'}>
-                        <h1 className="mb-4 text-[clamp(1.5rem,2vw+1rem,2.75rem)]">
+                        <h1 className="mb-2 text-[clamp(1.5rem,2vw+1rem,2.75rem)]">
                             {project.title}
                         </h1>
+                        <p className="mb-6 text-[clamp(1.1rem,0.5vw+1rem,1.4rem)] leading-snug">{project.line}</p>
 
                         <div className="relative mb-14 flex w-fit flex-row flex-wrap gap-2">
                             {project.tags.map((tag) => (
@@ -78,6 +80,8 @@ export function ProjectPage({ project }: { project: Project })
 
                     {project.images && <ProjectGallery images={project.images} />}
                 </div>
+
+                <ProjectPager project={project} />
             </main>
         </>
     );

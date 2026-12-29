@@ -6,7 +6,7 @@ import { Nav } from '../../shared/components/Nav';
 import { Seo } from '../../shared/components/Seo';
 import { TiltButton } from '../../shared/components/TiltButton';
 import { site } from '../../shared/site';
-import { ProjectShowcase } from '../components/ProjectShowcase';
+import { ProjectCard } from '../components/ProjectCard';
 import { SectionHeading } from '../components/SectionHeading';
 import { SiteFooter } from '../components/SiteFooter';
 import { aboutBlocks, introParagraphs, skillGroups } from '../content/about';
@@ -56,7 +56,14 @@ export default function Home()
                     {groups.map((group) => (
                         <Fragment key={group.category}>
                             <h3 className="group-heading">{group.category}</h3>
-                            <ProjectShowcase projects={group.projects} />
+                            <div className="accent-slab accent-slab--cards grid grid-cols-3 gap-8 max-[992px]:grid-cols-2 max-[668px]:grid-cols-1">
+                                {group.projects.map((project) => (
+                                    // Carries the slab on a phone, which has one behind each card.
+                                    <div key={project.slug} className="flex">
+                                        <ProjectCard project={project} />
+                                    </div>
+                                ))}
+                            </div>
                         </Fragment>
                     ))}
                 </section>

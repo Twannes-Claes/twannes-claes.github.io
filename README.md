@@ -41,7 +41,7 @@ The site is then on <http://localhost:5173>.
 src/shared/          Used by every page: site info, Nav, Seo, buttons, layout, hooks, 404
 src/portfolio/       The portfolio itself
   content/           All copy and project data, typed
-  components/        Cards, carousel, gallery, footer
+  components/        Cards, clip, gallery, pager, footer
   pages/             Home, ProjectPage
 src/personal/        Private side projects, one folder each (skylanders/, ttrpg/)
 src/styles/          Design tokens and component classes

@@ -7,6 +7,7 @@ export const componentEngine: Project = {
     title: '2D Component Engine',
     description:
         'A 2D game engine in C++, built from scratch and used to recreate the first levels of Bubble Bobble.',
+    line: 'A C++ engine, built from scratch to remake Bubble Bobble.',
     category: 'Game Dev',
     active: true,
     order: 15,

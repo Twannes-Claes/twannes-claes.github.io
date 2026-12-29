@@ -7,6 +7,7 @@ export const aiPlanes: Project = {
     title: 'AI Airplanes',
     description:
         'A Unity game where you race planes that learned to fly with reinforcement learning, through ML-Agents.',
+    line: 'Race against planes that learned to fly by themselves.',
     category: 'Game Dev',
     active: true,
     order: 14,

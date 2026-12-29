@@ -361,18 +361,6 @@
         inset: -2px;
     }
 
-    /* The carousel arrows have no icon child, so arrow.svg is drawn by ::after.
-       Declared after .button--icon so it wins at equal specificity. */
-    .button--arrow > :is(a, span, button)::after {
-        content: url('/assets/site/arrow.svg');
-        display: block;
-        margin: 0;
-    }
-
-    .button--arrow-prev > :is(a, span, button)::after {
-        transform: rotate(180deg);
-    }
-
     /* --- Nav --------------------------------------------------------------- */
 
     .nav-link {
@@ -415,12 +403,23 @@
         transform: rotate(var(--slab-rotate, -2deg));
     }
 
-    @media (max-width: 768px) {
+    /* One slab behind a tall column of cards would only show as a diagonal, so each gets its own. */
+    @media (max-width: 668px) {
         .accent-slab--cards::before {
-            width: calc(100% - 100px);
-            top: 50%;
-            left: 50%;
-            transform: rotate(-2.5deg) translate(-50%, -50%);
+            content: none;
+        }
+
+        .accent-slab--cards > * {
+            position: relative;
+        }
+
+        .accent-slab--cards > *::before {
+            content: '';
+            background-color: var(--c-accent);
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            transform: rotate(-2deg);
         }
     }
 
@@ -455,5 +454,53 @@
     .gallery-img img {
         width: 100%;
         display: block;
+    }
+}
+
+/* ---------------------------------------------------------------------------
+   A project's picture growing into its page, see usePictureTransition.ts
+--------------------------------------------------------------------------- */
+
+.project-picture {
+    view-transition-class: project-picture;
+}
+
+/* Only these, as Skylanders times its own cards. The pictures in a group follow it. */
+::view-transition-group(.project-picture) {
+    animation-duration: 0.45s;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.1, 1);
+}
+
+/* The card and the page crop the picture differently, so both fill the shape between them
+   and lose what sticks out. */
+::view-transition-old(.project-picture),
+::view-transition-new(.project-picture) {
+    height: 100%;
+    object-fit: cover;
+    overflow: clip;
+}
+
+/* A project left for another one goes with the rest of its page. */
+::view-transition-old(.project-picture):only-child {
+    animation-duration: 0.25s;
+}
+
+/* The buttons on a clip lie above the picture while it grows, and fade in as it lands. Each has
+   its own name, or they would fly from one project to the next. */
+.clip-button {
+    view-transition-name: match-element;
+    view-transition-class: clip-button;
+}
+
+::view-transition-new(.clip-button) {
+    animation-duration: 0.2s;
+    animation-delay: 0.25s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none;
     }
 }

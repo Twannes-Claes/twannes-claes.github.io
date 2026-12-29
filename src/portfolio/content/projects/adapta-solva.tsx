@@ -7,6 +7,7 @@ export const adaptaSolva: Project = {
     title: 'Adapta Solva',
     description:
         'A six-month team project in Unity, on Steam and itch.io, where Twannes Claes did most of the programming.',
+    line: 'A six-month team game, out on Steam.',
     category: 'Game Dev',
     active: true,
     order: 10,

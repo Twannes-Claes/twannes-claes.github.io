@@ -5,6 +5,7 @@ export const vintecc: Project = {
     title: 'Vintecc - Digital Twin Engineer',
     description:
         'A year as Digital Twin Engineer at Vintecc, building virtual versions of real machines on a custom Unity architecture.',
+    line: 'A year of building virtual versions of real machines.',
     category: 'Professional Work',
     active: true,
     order: 1,

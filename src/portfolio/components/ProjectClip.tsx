@@ -2,10 +2,11 @@ import { faPause, faPlay, faVolumeHigh } from '@fortawesome/free-solid-svg-icons
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 
-import type { ProjectClip as Clip } from '../content/types';
+import type { Project } from '../content/types';
 
 import { TiltButton } from '../../shared/components/TiltButton';
 import { useMediaQuery } from '../../shared/hooks/useMediaQuery';
+import { usePictureTransition } from '../hooks/usePictureTransition';
 
 const YOUTUBE = 'https://www.youtube-nocookie.com';
 
@@ -72,15 +73,17 @@ function YouTubePlayer({ src, title }: YouTubePlayerProps)
  * The big clip or picture on top of a project. Only the still picture is prerendered. What moves
  * starts after the page has loaded, so it never holds up the first paint.
  */
-export function ProjectClip({ clip, title }: { clip: Clip; title: string })
+export function ProjectClip({ project }: { project: Project })
 {
     const loaded = useSyncExternalStore(subscribeToLoad, isLoaded, isLoadedServer);
     const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+    const pictureTransition = usePictureTransition(project.slug);
     const video = useRef<HTMLVideoElement>(null);
     const [playing, setPlaying] = useState(false);
     const [watching, setWatching] = useState(false);
 
-    const { picture, footage, fullVideo, youtubeId, start = 0 } = clip;
+    const { picture, footage, fullVideo, youtubeId, start = 0 } = project.clip;
+    const { title } = project;
     const watchUrl = fullVideo ?? (youtubeId && `https://youtu.be/${youtubeId}`);
     const autoplaysYouTube = loaded && !footage && !reducedMotion && !watching;
 
@@ -99,14 +102,14 @@ export function ProjectClip({ clip, title }: { clip: Clip; title: string })
         setWatching(true);
     };
 
-    // Kept low enough that the title still shows under it on a laptop.
+    // Kept low enough that the title and line still show under it on a laptop.
     const size = footage || youtubeId
-        ? 'aspect-video max-w-[calc(65svh*16/9)]'
-        : 'aspect-3/2 max-w-[calc(65svh*3/2)]';
+        ? 'aspect-video max-w-[calc(55svh*16/9)]'
+        : 'aspect-3/2 max-w-[calc(55svh*3/2)]';
 
     return (
         <div className={`accent-slab mx-auto w-full ${size}`}>
-            <div className="gallery-img h-full">
+            <div className="project-picture gallery-img h-full" style={pictureTransition}>
                 {/* Stays under the video, so there is a picture while it loads or if it is gone. */}
                 <img src={picture} alt="" fetchPriority="high" className="h-full object-cover" />
 
@@ -151,7 +154,7 @@ export function ProjectClip({ clip, title }: { clip: Clip; title: string })
             </div>
 
             {watchUrl && !watching && !autoplaysYouTube && (
-                <TiltButton className="absolute! bottom-4 left-4 z-1 max-[768px]:bottom-2 max-[768px]:left-2">
+                <TiltButton className="clip-button absolute! bottom-4 left-4 z-1 max-[768px]:bottom-2 max-[768px]:left-2">
                     {/* A plain link without JavaScript. */}
                     <a href={watchUrl} onClick={watch}>
                         <FontAwesomeIcon icon={faVolumeHigh} />
@@ -161,7 +164,7 @@ export function ProjectClip({ clip, title }: { clip: Clip; title: string })
             )}
 
             {footage && loaded && !watching && (
-                <TiltButton className="button--icon absolute! right-4 bottom-4 z-1 max-[768px]:right-2 max-[768px]:bottom-2" magnitude={12}>
+                <TiltButton className="clip-button button--icon absolute! right-4 bottom-4 z-1 max-[768px]:right-2 max-[768px]:bottom-2" magnitude={12}>
                     <button
                         type="button"
                         aria-label={playing ? 'Pause clip' : 'Play clip'}

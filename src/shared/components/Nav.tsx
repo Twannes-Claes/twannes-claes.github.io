@@ -18,21 +18,19 @@ export function Nav({ back = false }: NavProps)
 {
     const prefix = back ? '/' : '';
     const navigate = useNavigate();
-    const { key } = useLocation();
-
-    // Router names the entry a visitor lands on 'default', so any other key means
-    // the home page is still sitting behind this one in the history.
-    const cameFromHome = key !== 'default';
+    // How far back in the history the home page is, set by the links between projects. Missing for
+    // a visitor who landed here.
+    const stepsFromHome: number | undefined = useLocation().state?.stepsFromHome;
 
     const goHome = (event: MouseEvent) =>
     {
-        if (!cameFromHome)
+        if (!stepsFromHome)
             return;
 
         // Stepping back rather than pushing a new entry, so the home page
         // returns with the offset it was left at.
         event.preventDefault();
-        navigate(-1);
+        navigate(-stepsFromHome);
     };
 
     return (

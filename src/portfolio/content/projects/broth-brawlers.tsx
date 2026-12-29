@@ -7,6 +7,7 @@ export const brothBrawlers: Project = {
     title: 'Broth Brawlers',
     description:
         'A 3D couch party game about jousting bowls of ramen, with all game logic by Twannes Claes.',
+    line: 'A couch party game about jousting bowls of ramen.',
     category: 'Game Dev',
     active: true,
     order: 13,

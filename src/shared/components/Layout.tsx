@@ -23,21 +23,34 @@ function ScrollHandler()
 
     useEffect(() =>
     {
-        // Every navigation starts with a click, and a click is handled before the
-        // page changes, so this is the last moment the offset is still readable.
-        // Clicks that navigate nowhere simply record it again.
+        // Every navigation starts with a click or the browser's own back and forward,
+        // and both are handled here before the page changes, so this is the last
+        // moment the offset is still readable. Clicks that navigate nowhere simply
+        // record it again.
         function remember()
         {
             offsets.set(currentKey.current, window.scrollY);
         }
 
+        // The browser would scroll the page being left too, as a view transition shows
+        // the next one a moment later.
+        history.scrollRestoration = 'manual';
         document.addEventListener('click', remember, { capture: true });
+        window.addEventListener('popstate', remember, { capture: true });
 
-        return () => document.removeEventListener('click', remember, { capture: true });
+        return () =>
+        {
+            document.removeEventListener('click', remember, { capture: true });
+            window.removeEventListener('popstate', remember, { capture: true });
+        };
     }, []);
 
     useLayoutEffect(() =>
     {
+        // A section link stays on the page, under the same key, and the browser scrolls there.
+        if (hash && currentKey.current === key)
+            return;
+
         currentKey.current = key;
 
         const offset = offsets.get(key);

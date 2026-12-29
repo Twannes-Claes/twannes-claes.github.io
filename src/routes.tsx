@@ -40,7 +40,8 @@ export const routes: RouteRecord[] = [
             },
             ...allProjects.map((project): RouteRecord => ({
                 path: `projects/${project.slug}`,
-                element: <ProjectPage project={project} />,
+                // Keyed, or the next project would open with the state of the last one, like a playing video.
+                element: <ProjectPage key={project.slug} project={project} />,
                 entry: 'src/portfolio/pages/ProjectPage.tsx',
             })),
             // Private, not linked from anywhere, see the page for how it is locked. Lazy, so its

@@ -51,6 +51,8 @@ export interface Project
     title: string;
     /** One sentence, shown by search engines and on a shared link. */
     description: string;
+    /** What it is in a few words, on its card and under its title. */
+    line: string;
     category: ProjectCategory;
     /** Hidden from the home page when false. Its page still exists. */
     active: boolean;

@@ -5,6 +5,7 @@ export const pepperRobot: Project = {
     title: 'Pepper Robot',
     description:
         'A Pepper robot reprogrammed for a hotel, to move, speak, recognise faces and work with the site on its tablet.',
+    line: 'A hotel robot that moves, speaks and recognises faces.',
     category: 'Professional Work',
     active: true,
     order: 3,

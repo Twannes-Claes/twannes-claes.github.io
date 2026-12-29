@@ -5,6 +5,7 @@ export const dotsResearchGame: Project = {
     title: 'DOTS/ECS Research',
     description:
         'Research into Unity DOTS and data-oriented programming, with a small game built to benefit from it.',
+    line: 'Research into data-oriented Unity, with a small game built on it.',
     category: 'Game Dev',
     active: true,
     order: 12,
