@@ -1,21 +1,24 @@
 ---
 name: release
-description: Publish a new version of the site, with the portfolio, Skylanders and Tavrn, from the checks to a look at the live pages. Use when the user types /release.
+description: Publish a new version of the site, with every project in it, from the checks to a look at the live pages. Use when the user types /release, with or without a project's name.
+argument-hint: '[tavrn | portfolio | skylanders]'
 disable-model-invocation: true
 ---
 
 # Release the site
 
-The portfolio, Skylanders and Tavrn go live together. Tavrn's backend goes live separately, with
-`npx convex deploy`. How it works is under Releasing in `README.md` and Backend in
+Every project in the Projects table of the repo's `CLAUDE.md` goes live together, as they are one site. A
+name, like `/release tavrn`, says what the release is about, never that the rest stays behind. Tavrn's
+backend goes live separately, with `npx convex deploy`. How it works is under Releasing in `README.md` and Backend in
 `src/personal/ttrpg/README.md`.
 
 The user does every git write and runs every command that touches production. Give those one at a
 time, each in its own code block, and wait for the result. Never ask for a secret or print one.
 
 1. **Look.** Fetch, then compare the work branch with `origin/release`: the commits, the files, and
-   whether anything is uncommitted or unpushed. Say in a few lines what goes live and what was never
-   tried. Stop when there is nothing to release.
+   whether anything is uncommitted or unpushed. Say in a few lines what goes live, per project, and what was
+   never tried. When the user named one and another changed too, ask whether that may go live with it. Stop
+   when there is nothing to release.
 2. **Check** what goes live: `format`, `lint`, `typecheck`, `npm test` and `build`. Fix nothing big
    here: report it and stop.
 3. **Backend.** Only when `src/personal/ttrpg/convex/` changed, apart from its tests. Prod holds real
@@ -49,7 +52,7 @@ time, each in its own code block, and wait for the result. Never ask for a secre
 7. **Publish.** Merge `main` into `release` and push, then back to the work branch. Wait until the
    deploy on GitHub is done and the new tag exists.
 8. **Look at the live site** at `https://twannes-claes.github.io`: `/`, one project, `/skylanders`,
-   `/tavrn`, `/tavrn/edit?demo` and `/tavrn/join`. Each opens without a console error, and the home
+   `/tavrn`, `/tavrn/edit?demo`, `/tavrn/join` and any newer project in the table. Each opens without a console error, and the home
    page's footer shows the new version. After a backend deploy, the user signs in and opens a session.
 9. **Report** in at most 3 lines: what is live, what was not checked, and what the user should try.
 

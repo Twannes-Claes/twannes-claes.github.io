@@ -3,7 +3,7 @@
 Tavrn is the app, `ttrpg` its folder and `/tavrn` its address.
 
 What is still to build: first what needs to happen, in order, then what is for later. A built item leaves this list, and the rules it adds go in
-[PLAN.md](PLAN.md). Start one with `/feature` and its number. A new item takes the next free
+[PLAN.md](PLAN.md). Start one with `/feature tavrn` and its number. A new item takes the next free
 number: 144.
 
 ## Needs to happen

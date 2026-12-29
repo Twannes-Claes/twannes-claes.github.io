@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Sort the feedback into the to-do list
 
-This only sorts. It fixes and builds nothing: that is `/feature` with the number.
+This only sorts. It fixes and builds nothing: that is `/feature tavrn` with the number.
 
 1. **Read** the open notes from the live database. This command only reads, so run it yourself, and
    nothing else on production:
