@@ -13,7 +13,7 @@ function step(track: HTMLDivElement | null, direction: number)
     const card = track?.firstElementChild;
 
     if (card)
-        track.scrollBy({ left: direction * card.clientWidth, behavior: 'smooth' });
+        track.scrollBy({ left: direction * card.clientWidth });
 
 }
 
@@ -33,7 +33,7 @@ function ProjectCarousel({ projects }: { projects: Project[] })
                 {/* Padded by half the leftover width, so the first and last card can centre. */}
                 <div
                     ref={track}
-                    className="flex snap-x snap-mandatory overflow-x-auto px-[7.5%] [scrollbar-width:none]"
+                    className="flex snap-x snap-mandatory motion-safe:scroll-smooth overflow-x-auto px-[7.5%] [scrollbar-width:none]"
                 >
                     {projects.map((project) => (
                         <div

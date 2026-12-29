@@ -5,6 +5,8 @@ import type { Project } from '../types';
 export const adaptaSolva: Project = {
     slug: 'adapta-solva',
     title: 'Adapta Solva',
+    description:
+        'A six-month team project in Unity, on Steam and itch.io, where Twannes Claes did most of the programming.',
     category: 'Game Dev',
     active: true,
     order: 10,
@@ -56,8 +58,17 @@ export const adaptaSolva: Project = {
     },
     images:
     [
-        { src: '/assets/projects/adapta-solva/gallery-1.webp' },
-        { src: '/assets/projects/adapta-solva/gallery-2.webp' },
-        { src: '/assets/projects/adapta-solva/gallery-3.webp' },
+        {
+            src: '/assets/projects/adapta-solva/gallery-1.webp',
+            alt: 'A small character by a pond in a dark forest',
+        },
+        {
+            src: '/assets/projects/adapta-solva/gallery-2.webp',
+            alt: 'A walled garden with a water channel and a large round dial on the wall',
+        },
+        {
+            src: '/assets/projects/adapta-solva/gallery-3.webp',
+            alt: 'A garden by a pond, with a glowing symbol on a stone',
+        },
     ],
 };

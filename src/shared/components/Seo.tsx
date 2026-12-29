@@ -10,7 +10,7 @@ interface SeoProps
     description?: string;
     /** Absolute URL of the share image. */
     image?: string;
-    /** Absolute canonical URL for this page. */
+    /** Absolute canonical URL for this page. Left out on the 404, which has no address of its own. */
     url?: string;
     type?: 'website' | 'article';
 }
@@ -19,7 +19,7 @@ export function Seo({
     title = site.title,
     description = site.description,
     image = site.ogImage,
-    url = site.url,
+    url,
     type = 'website',
 }: SeoProps)
 {
@@ -28,7 +28,7 @@ export function Seo({
             <Head>
                 <title>{title}</title>
                 <meta name="description" content={description} />
-                <link rel="canonical" href={url} />
+                {url && <link rel="canonical" href={url} />}
                 <link rel="icon" href="/favicon.ico" sizes="any" />
             </Head>
 

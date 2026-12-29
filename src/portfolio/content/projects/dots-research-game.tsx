@@ -3,6 +3,8 @@ import type { Project } from '../types';
 export const dotsResearchGame: Project = {
     slug: 'dots-research-game',
     title: 'DOTS/ECS Research',
+    description:
+        'Research into Unity DOTS and data-oriented programming, with a small game built to benefit from it.',
     category: 'Game Dev',
     active: true,
     order: 12,

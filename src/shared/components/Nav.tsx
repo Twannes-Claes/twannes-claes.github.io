@@ -58,7 +58,7 @@ export function Nav({ back = false }: NavProps)
                                     icon={item.icon}
                                     className="max-[560px]:text-[1.2rem]"
                                 />
-                                <span className="max-[560px]:hidden">{item.label}</span>
+                                <span className="max-[560px]:sr-only">{item.label}</span>
                             </a>
                         </li>
                     ))}

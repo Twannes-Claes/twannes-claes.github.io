@@ -5,6 +5,8 @@ import type { Project } from '../types';
 export const brothBrawlers: Project = {
     slug: 'broth-brawlers',
     title: 'Broth Brawlers',
+    description:
+        'A 3D couch party game about jousting bowls of ramen, with all game logic by Twannes Claes.',
     category: 'Game Dev',
     active: true,
     order: 13,
@@ -69,8 +71,17 @@ export const brothBrawlers: Project = {
     },
     images:
     [
-        { src: '/assets/projects/broth-brawlers/gallery-1.webp' },
-        { src: '/assets/projects/broth-brawlers/gallery-2.webp' },
-        { src: '/assets/projects/broth-brawlers/gallery-3.webp' },
+        {
+            src: '/assets/projects/broth-brawlers/gallery-1.webp',
+            alt: 'The four playable ramen bowls in red, blue, green and yellow',
+        },
+        {
+            src: '/assets/projects/broth-brawlers/gallery-2.webp',
+            alt: 'A match on the table arena, with three bowls and the score of each player',
+        },
+        {
+            src: '/assets/projects/broth-brawlers/gallery-3.webp',
+            alt: 'A match on the table arena, with spilled soup behind a green bowl',
+        },
     ],
 };

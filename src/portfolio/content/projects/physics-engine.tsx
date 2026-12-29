@@ -6,6 +6,8 @@ import type { Project } from '../types';
 export const physicsEngine: Project = {
     slug: 'physics-engine',
     title: '2D Physics Engine',
+    description:
+        'A 2D physics engine in C++, built from scratch for a bachelor thesis on accuracy, performance and determinism.',
     category: 'Game Dev',
     active: true,
     order: 11,

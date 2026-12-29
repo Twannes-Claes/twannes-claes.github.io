@@ -6,10 +6,10 @@ on:
     pull_request:
     workflow_dispatch:
 
+# Installing and building runs code from npm, so only the deploy and tag jobs may write.
 permissions:
     contents: read
-    pages: write
-    id-token: write
+    pages: read
 
 # Let a running deploy finish; queue at most one more.
 concurrency:
@@ -62,6 +62,10 @@ jobs:
 
             - run: npm run lint
 
+            - run: npx prettier --check .
+
+            - run: npm test
+
             - run: npm run build
 
             - uses: actions/configure-pages@v6
@@ -76,6 +80,9 @@ jobs:
         needs: check
         if: needs.check.outputs.release == 'true' && github.ref == 'refs/heads/release'
         runs-on: ubuntu-latest
+        permissions:
+            pages: write
+            id-token: write
         environment:
             name: github-pages
             url: ${{ steps.deployment.outputs.page_url }}

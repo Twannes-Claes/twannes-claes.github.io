@@ -12,13 +12,11 @@ import { ProjectGallery } from '../components/ProjectGallery';
 
 export function ProjectPage({ project }: { project: Project })
 {
-    const description = project.tags.join(', ');
-
     return (
         <>
             <Seo
                 title={`${project.title} | ${site.author}`}
-                description={`${project.title} - ${description}`}
+                description={project.description}
                 image={`${site.url}${project.cardImage}`}
                 url={`${site.url}/projects/${project.slug}`}
                 type="article"
@@ -50,7 +48,7 @@ export function ProjectPage({ project }: { project: Project })
                                 matches only the very first label. */}
                             {project.sections.map((section) => (
                                 <Fragment key={section.label}>
-                                    <span className="tag tag--label">{section.label}</span>
+                                    <h2 className="tag tag--label">{section.label}</h2>
                                     {section.body}
                                     {section.list && (
                                         <ul className="prose-list">

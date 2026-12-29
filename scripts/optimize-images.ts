@@ -14,10 +14,10 @@ const assets = 'public/assets';
 const sources = ['src', 'index.html'];
 
 /**
- * Shared on social sites, which do not all read WebP, so they stay JPEG. Paths are relative to
+ * Shared on social sites, which do not all read WebP, so it stays JPEG. Paths are relative to
  * public/assets.
  */
-const keep = new Set(['site/og-banner.jpg', 'site/linkedin-banner.jpg']);
+const keep = new Set(['site/og-banner.jpg']);
 
 /**
  * Widest a picture needs to be, by file name, about twice the size it is shown at so it stays
@@ -25,7 +25,7 @@ const keep = new Set(['site/og-banner.jpg', 'site/linkedin-banner.jpg']);
  */
 const maxWidths: [RegExp, number][] = [
     [/\/card\.\w+$/, 900],
-    [/\/home-picture\.\w+$/, 800],
+    [/\/home-picture\.\w+$/, 640],
 ];
 
 /** Every file under a folder, at any depth. */

@@ -40,6 +40,8 @@ export interface ProjectClip
 export interface ProjectImage
 {
     src: string;
+    /** What it shows, for who cannot see it. */
+    alt: string;
 }
 
 export interface Project
@@ -47,6 +49,8 @@ export interface Project
     /** URL segment: 'adapta-solva' becomes /projects/adapta-solva. */
     slug: string;
     title: string;
+    /** One sentence, shown by search engines and on a shared link. */
+    description: string;
     category: ProjectCategory;
     /** Hidden from the home page when false. Its page still exists. */
     active: boolean;

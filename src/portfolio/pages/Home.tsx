@@ -5,6 +5,7 @@ import { Fragment } from 'react';
 import { Nav } from '../../shared/components/Nav';
 import { Seo } from '../../shared/components/Seo';
 import { TiltButton } from '../../shared/components/TiltButton';
+import { site } from '../../shared/site';
 import { ProjectShowcase } from '../components/ProjectShowcase';
 import { SectionHeading } from '../components/SectionHeading';
 import { SiteFooter } from '../components/SiteFooter';
@@ -22,7 +23,7 @@ export default function Home()
 
     return (
         <>
-            <Seo />
+            <Seo url={site.url} />
             <Nav />
 
             <header className="container-page">
@@ -37,7 +38,7 @@ export default function Home()
                     <div className="aspect-square max-h-80 bg-accent">
                         <img
                             src="/assets/site/home-picture.webp"
-                            alt=""
+                            alt="Twannes Claes outdoors, with green hills behind"
                             // The largest thing on screen at load, so it goes before the rest.
                             fetchPriority="high"
                             className="h-full w-full rotate-[-5deg] rounded-[5px] border-2 border-edge object-cover"
@@ -70,7 +71,7 @@ export default function Home()
                             <div className="rich-text">
                                 {aboutBlocks.map((block) => (
                                     <Fragment key={block.label}>
-                                        <span className="tag tag--label">{block.label}</span>
+                                        <h3 className="tag tag--label">{block.label}</h3>
                                         {block.body}
                                     </Fragment>
                                 ))}

@@ -29,16 +29,50 @@
                     history.replaceState(null, '', legacy[1] + location.search + location.hash);
                 }
             })();
+
+            // Counts the landing page once GoatCounter has loaded. Under /tavrn the query holds
+            // a session's id, which GoatCounter has no need for, so it is left out of every count.
+            function countVisits() {
+                var getData = goatcounter.get_data;
+
+                goatcounter.get_data = function (vars) {
+                    var data = getData(vars);
+
+                    if (/^\/tavrn(\/|$)/.test(location.pathname)) {
+                        data.p = String(data.p).split('?')[0];
+                        data.r = String(data.r).split('?')[0];
+                        data.q = '';
+                    }
+
+                    return data;
+                };
+
+                // A page opened in a background tab counts once someone looks at it.
+                if (document.visibilityState === 'visible') goatcounter.count();
+                else
+                    document.addEventListener(
+                        'visibilitychange',
+                        function () {
+                            goatcounter.count();
+                        },
+                        { once: true },
+                    );
+            }
         </script>
         <!--
             Cookieless analytics, so the site needs no consent banner. Counts
             the page a visitor lands on; src/analytics.ts reports the
-            navigations that happen without a reload.
+            navigations that happen without a reload. A numbered version never
+            changes, so the browser refuses it when it no longer matches the hash.
         -->
         <script
             data-goatcounter="https://twannes-claes.goatcounter.com/count"
+            data-goatcounter-settings='{"no_onload": true}'
             async
-            src="https://gc.zgo.at/count.js"
+            src="https://gc.zgo.at/count.v5.js"
+            crossorigin="anonymous"
+            integrity="sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ"
+            onload="countVisits()"
         ></script>
     </head>
     <body>

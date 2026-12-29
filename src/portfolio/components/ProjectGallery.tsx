@@ -26,10 +26,10 @@ export function ProjectGallery({ images }: { images: ProjectImage[] })
                         key={image.src}
                         type="button"
                         onClick={() => open(position)}
-                        aria-label="Open image"
+                        aria-label={`Open picture: ${image.alt}`}
                         className="gallery-img"
                     >
-                        <img src={image.src} alt="" loading="lazy" decoding="async" />
+                        <img src={image.src} alt={image.alt} loading="lazy" decoding="async" />
                     </button>
                 ))}
             </div>

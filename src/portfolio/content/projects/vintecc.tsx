@@ -3,6 +3,8 @@ import type { Project } from '../types';
 export const vintecc: Project = {
     slug: 'vintecc',
     title: 'Vintecc - Digital Twin Engineer',
+    description:
+        'A year as Digital Twin Engineer at Vintecc, building virtual versions of real machines on a custom Unity architecture.',
     category: 'Professional Work',
     active: true,
     order: 1,

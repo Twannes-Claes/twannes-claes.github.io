@@ -22,7 +22,7 @@ export function ThemeToggle()
             type="button"
             onClick={flip}
             aria-label="Toggle light and dark theme"
-            className="theme-toggle m-0 flex items-center border-none bg-transparent p-0 text-[1.1rem] leading-none text-fg hover:text-accent"
+            className="theme-toggle m-0 flex items-center border-none bg-transparent p-0 text-[1.1rem] leading-none text-fg transition-opacity duration-300 hover:opacity-70"
             data-strain={strain || undefined}
             style={{ '--strain': strain } as CSSProperties}
         >

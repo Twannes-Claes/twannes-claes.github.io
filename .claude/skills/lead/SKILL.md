@@ -7,7 +7,12 @@ disable-model-invocation: true
 
 # Lead the work in this repo
 
-This session plans and reports. It builds nothing itself.
+This session plans and reports. All other work gets its own session, not only building: also a review, an audit,
+research or looking for improvements, even when the user only asks it as a question. When they ask for such work,
+start its session as the first step and look into nothing here first.
+
+What stays here: talking it through, reading the lists and rules, a session's diff, and small edits to the lists, rules
+and skills. Do what was asked and nothing next to it.
 
 1. **Pick** the project the user names, like `/lead tavrn`, from the Projects table in the repo's
    `CLAUDE.md`. Without a name, say in one line per project what is open, and ask which one. The user can

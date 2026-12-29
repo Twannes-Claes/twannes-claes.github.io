@@ -5,6 +5,8 @@ import type { Project } from '../types';
 export const replaceable: Project = {
     slug: 'replaceable',
     title: 'The Pack - Replaceable',
+    description:
+        'Freelance Unity development at The Pack on Replaceable, a stealth adventure built with DOTS/ECS.',
     category: 'Professional Work',
     active: true,
     order: 2,
@@ -66,5 +68,8 @@ export const replaceable: Project = {
         footage: 'https://video.akamai.steamstatic.com/store_trailers/256912721/microtrailer.mp4',
         fullVideo: 'https://video.akamai.steamstatic.com/store_trailers/256912721/movie_max.mp4',
     },
-    images: [{ src: '/assets/projects/replaceable/header.webp' }],
+    images: [{
+        src: '/assets/projects/replaceable/header.webp',
+        alt: 'Key art of Replaceable, with its team of robots under the title',
+    }],
 };

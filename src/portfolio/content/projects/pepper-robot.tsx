@@ -3,6 +3,8 @@ import type { Project } from '../types';
 export const pepperRobot: Project = {
     slug: 'pepper-robot',
     title: 'Pepper Robot',
+    description:
+        'A Pepper robot reprogrammed for a hotel, to move, speak, recognise faces and work with the site on its tablet.',
     category: 'Professional Work',
     active: true,
     order: 3,
@@ -60,5 +62,8 @@ export const pepperRobot: Project = {
         },
     ],
     clip: { picture: '/assets/projects/pepper-robot/card.webp' },
-    images: [{ src: '/assets/projects/pepper-robot/gallery-1.webp' }],
+    images: [{
+        src: '/assets/projects/pepper-robot/gallery-1.webp',
+        alt: 'The site on the robot\'s tablet, with places to eat near the hotel',
+    }],
 };

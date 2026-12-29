@@ -1,7 +1,7 @@
 # The portfolio: to do
 
 What is still to build: first what needs to happen, in order, then what is for later. A built item leaves this list.
-Start one with `/feature portfolio` and its number. A new item takes the next free number: 7.
+Start one with `/feature portfolio` and its number. A new item takes the next free number: 14.
 
 ## Needs to happen
 
@@ -20,6 +20,16 @@ move on to the next. Still to decide what that is, so start with two or three id
 Forklift Simulator. Twannes gives the footage and the facts, like the role, the dates and what may be shown in
 public. Each can be done by itself.
 
+**7. A better CV file.** Some programs that read a CV get scrambled text out of the PDF, like "V cc inte" for Vintecc,
+and hiring software may do the same. It also has a typo, "Intership", is 1.8 MB for one page, and calls Twannes a
+Game Systems Programmer where the site says Engineer. Twannes exports a new one, and decides if his phone number
+should stay on a public site. Check it by copying all text out of the new file.
+
+**12. A clip for Broth Brawlers.** It is the only project that starts a whole YouTube player by itself. Give it a short
+silent MP4 like the others, from footage Twannes has, and YouTube only loads after a press.
+
 ## Roadmap, not yet
 
-Nothing now.
+**13. React Router 7.** `npm audit` reports version 6, and only 7 has the fixes. The portfolio does not use it in a way
+those problems reach, so it can wait. `vite-react-ssg` 0.9.3 still asks for 6: look again when a newer one is out. It
+touches every page, Tavrn and Skylanders too.

@@ -8,7 +8,8 @@ import {
 export const site = {
     title: 'Twannes Claes | Portfolio',
     author: 'Twannes Claes',
-    description: 'Check out my portfolio!',
+    description:
+        'Portfolio of Twannes Claes, a Game Systems Engineer who builds games, engines and tools in C++, C# and Unity.',
     url: 'https://twannes-claes.github.io',
     ogImage: 'https://twannes-claes.github.io/assets/site/og-banner.jpg',
 } as const;

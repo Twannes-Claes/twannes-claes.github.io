@@ -5,6 +5,8 @@ import type { Project } from '../types';
 export const cityCrawlers: Project = {
     slug: 'city-crawlers',
     title: 'City Crawlers',
+    description:
+        'A zombie survival game made in Unity for the Kenney Game Jam.',
     category: 'Game Jams',
     // Hidden from the site, kept in the repo. Flip to true to publish it again.
     active: false,

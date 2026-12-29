@@ -5,6 +5,8 @@ import type { Project } from '../types';
 export const aiPlanes: Project = {
     slug: 'ai-planes',
     title: 'AI Airplanes',
+    description:
+        'A Unity game where you race planes that learned to fly with reinforcement learning, through ML-Agents.',
     category: 'Game Dev',
     active: true,
     order: 14,
@@ -64,5 +66,8 @@ export const aiPlanes: Project = {
         picture: '/assets/projects/ai-planes/card.webp',
         footage: '/assets/projects/ai-planes/clip.mp4',
     },
-    images: [{ src: '/assets/projects/ai-planes/gallery-2.webp' }],
+    images: [{
+        src: '/assets/projects/ai-planes/gallery-2.webp',
+        alt: 'TensorBoard graphs of the training: reward, episode length and lesson all rise and level off',
+    }],
 };

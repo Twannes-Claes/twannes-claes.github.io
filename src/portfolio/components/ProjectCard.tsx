@@ -33,7 +33,7 @@ export function ProjectCard({ project }: { project: Project })
             </div>
 
             <div className="mt-[14px] flex items-center justify-between gap-4">
-                <h3 className="text-[22px] font-semibold tracking-[-0.01em] transition-colors duration-300 group-hover:text-accent">
+                <h3 className="text-[22px] font-semibold tracking-[-0.01em]">
                     {project.title}
                 </h3>
                 <TiltButton
