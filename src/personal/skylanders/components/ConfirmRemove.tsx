@@ -1,10 +1,8 @@
-import type { CSSProperties } from 'react';
-
 import type { Skylander } from '../types';
 
-import { elementFor } from '../content/elements';
-
-import { useModal } from './useModal';
+import { Button } from './Button';
+import { Dialog } from './Dialog';
+import { Picture } from './Picture';
 
 interface ConfirmRemoveProps
 {
@@ -16,37 +14,21 @@ interface ConfirmRemoveProps
 
 /**
  * Asks before removing a Skylander, in place of window.confirm, which the browser draws in its
- * own style. A native <dialog>, see useModal.ts.
+ * own style.
  */
 export function ConfirmRemove({ item, onConfirm, onCancel }: ConfirmRemoveProps)
 {
-    const modal = useModal(item !== null, onCancel);
-
-    const confirm = () =>
-    {
-        if (item)
-            onConfirm(item);
-
-    };
-
-    const style = item ? ({ '--el': elementFor(item.element, item.item).color } as CSSProperties) : undefined;
-
     return (
-        <dialog
-            {...modal}
-            className="sky-dialog"
-            style={style}
-            aria-labelledby="sky-dialog-title"
+        <Dialog
+            figure={item}
+            labelledBy="sky-dialog-title"
+            onBackdrop={onCancel}
             onClose={onCancel}
         >
             {item && (
-                <div className="sky-dialog__body">
+                <>
                     <div className="sky-dialog__portrait">
-                        {item.image ? (
-                            <img src={item.image} alt="" referrerPolicy="no-referrer" />
-                        ) : (
-                            <span className="sky-card__placeholder">?</span>
-                        )}
+                        <Picture src={item.image} />
                     </div>
                     <h2 id="sky-dialog-title" className="sky-dialog__title">
                         Remove {item.name}?
@@ -55,20 +37,15 @@ export function ConfirmRemove({ item, onConfirm, onCancel }: ConfirmRemoveProps)
                         {item.name} will leave the collection. You can always add it back later.
                     </p>
                     <div className="sky-dialog__actions">
-                        <button
-                            type="button"
-                            className="sky-btn sky-btn--blue"
-                            onClick={onCancel}
-                            autoFocus
-                        >
+                        <Button tone="blue" onClick={onCancel} autoFocus>
                             Keep
-                        </button>
-                        <button type="button" className="sky-btn sky-btn--red" onClick={confirm}>
+                        </Button>
+                        <Button tone="red" onClick={() => onConfirm(item)}>
                             Remove
-                        </button>
+                        </Button>
                     </div>
-                </div>
+                </>
             )}
-        </dialog>
+        </Dialog>
     );
 }

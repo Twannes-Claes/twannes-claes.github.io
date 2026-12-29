@@ -1,52 +1,32 @@
-import { faStar } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useEffect, useRef, useState, useTransition, type CSSProperties } from 'react';
-import { flushSync } from 'react-dom';
+import { useEffect, useState, useTransition } from 'react';
 
 import type { CatalogEntry, Db, Skylander, SkylanderDetails } from '../types';
 
 import { elements, giant, magicItem } from '../content/elements';
 import { addedMessage } from '../content/messages';
 import { offeredVersions, type VersionId } from '../content/variants';
+import { fetchCatalog } from '../services/catalog';
 import { playVoice } from '../services/voice';
-import { detailsVersion, fetchCatalog, lookup } from '../services/wiki';
+import { lookup } from '../services/wiki';
 
 import { ChooseVersion } from './ChooseVersion';
+import { CollectionStats } from './CollectionStats';
 import { ConfirmRemove } from './ConfirmRemove';
+import { ElementFilter } from './ElementFilter';
 import { SkylanderGrid } from './SkylanderGrid';
 import { SkylanderSearch } from './SkylanderSearch';
+import { useCollection } from './useCollection';
 import { VariantsDialog } from './VariantsDialog';
-
-/**
- * Runs a list update as a view transition, so new cards pop in, removed ones pop out and the
- * rest glide into place, with the animations in styles/skylanders.css. flushSync makes React
- * render inside the callback, where the browser takes its after snapshot. Browsers without view
- * transitions, and people who reduce motion, just get the update.
- */
-function withTransition(update: () => void)
-{
-    if (
-        !('startViewTransition' in document) ||
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    )
-    {
-        update();
-
-        return;
-    }
-
-    document.startViewTransition(() => flushSync(update));
-}
 
 /** The add form, the element filters and the grid, shown once signed in. */
 export function Collection({ db }: { db: Db })
 {
-    const [items, setItems] = useState<Skylander[] | null>(null);
     const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
     /** The catalog is still on its way, so the search shows a spinner instead of nothing. */
     const [catalogLoading, setCatalogLoading] = useState(true);
     const [name, setName] = useState('');
     const [message, setMessage] = useState('');
+    const items = useCollection(db, setMessage);
     const [busy, startAdding] = useTransition();
     const [filter, setFilter] = useState<string | null>(null);
     /** The Skylander the remove dialog is asking about. */
@@ -58,34 +38,6 @@ export function Collection({ db }: { db: Db })
 
     useEffect(() =>
     {
-        // The ids on screen, to tell a Skylander arriving or leaving from a count changing.
-        let onScreen: Set<string> | null = null;
-
-        return db.watchCollection(
-            (next) =>
-            {
-                const ids = new Set(next.map((item) => item.id));
-                const previous = onScreen;
-
-                onScreen = ids;
-
-                // Counts skip the transition, which would freeze the cards as snapshots and
-                // hide the badge bump. The first load skips it too, the grid has an entrance.
-                if (
-                    previous &&
-                    (previous.size !== ids.size || next.some((item) => !previous.has(item.id)))
-                )
-                    withTransition(() => setItems(next));
-                else
-                    setItems(next);
-
-            },
-            (error) => setMessage(error.message),
-        );
-    }, [db]);
-
-    useEffect(() =>
-    {
         // Feeds the suggestions and the check that a typed name is real. If it fails to load,
         // adding falls back to asking the wiki about each name.
         fetchCatalog()
@@ -93,36 +45,6 @@ export function Collection({ db }: { db: Db })
             .catch(() => undefined)
             .finally(() => setCatalogLoading(false));
     }, []);
-
-    // Ids already looked up again, so a figure the wiki still has no game for is asked once.
-    const repaired = useRef(new Set<string>());
-
-    useEffect(() =>
-    {
-        // Figures saved by an older lookup, or missing a game or element it did not find, get
-        // looked up again once and patched, see detailsVersion in services/wiki.ts. Failures
-        // are left for the next visit to retry.
-        for (const item of items ?? [])
-        {
-            // Items have no element to find.
-            const complete =
-                item.game && (item.element || item.item) && item.detailsVersion === detailsVersion;
-
-            if (complete || !item.url || repaired.current.has(item.id))
-                continue;
-
-            repaired.current.add(item.id);
-            lookup(item.title)
-                .then((details) =>
-                    db.updateDetails(item.id, {
-                        ...details,
-                        game: details.game || item.game,
-                        element: details.element || item.element,
-                    }),
-                )
-                .catch(() => undefined);
-        }
-    }, [items, db]);
 
     /** How many of each figure we have, by name, so the search can say "owned". */
     const owned = new Map(items?.map((item) => [item.name, item.count]));
@@ -176,7 +98,7 @@ export function Collection({ db }: { db: Db })
         const version = offeredVersions({ ...details, variants: {} }).find(
             ({ id }) => id === variant,
         );
-            // "Series 2 Spyro", or an edition's own page name, like "Springtime Trigger Happy".
+        // "Series 2 Spyro", or an edition's own page name, like "Springtime Trigger Happy".
         const name = version ? (version.title ?? `${version.name} ${details.name}`) : details.name;
 
         // A copy of one already owned is counted by the figure, whichever version it is.
@@ -197,7 +119,7 @@ export function Collection({ db }: { db: Db })
 
         // Only real Skylanders get in. Matching here also fixes the capitals, because wiki
         // titles are case sensitive.
-        // Looked up by its wiki title, which can differ from the name shown, see wiki.ts.
+        // Looked up by its wiki title, which can differ from the name shown, see catalog.ts.
         const known = catalog.find(
             (entry) =>
                 entry.name.toLowerCase() === typed.toLowerCase() ||
@@ -274,12 +196,6 @@ export function Collection({ db }: { db: Db })
     const closeVersions = () => setVersionsOf(null);
     const versionsItem = items?.find((item) => item.id === versionsOf) ?? null;
 
-    const total = items?.reduce((sum, item) => sum + item.count, 0) ?? 0;
-    const itemCount = items?.filter((item) => item.item).length ?? 0;
-    const skylanderCount = (items?.length ?? 0) - itemCount;
-
-    const showAll = () => setFilter(null);
-
     return (
         <>
             <form action={submit} className="sky-panel sky-toolbar">
@@ -305,60 +221,8 @@ export function Collection({ db }: { db: Db })
             ) : (
                 <>
                     <div className="sky-stats">
-                        <div className="sky-tally">
-                            <div className="sky-coin">
-                                <span className="sky-coin__count">{skylanderCount}</span>
-                                <span className="sky-coin__label">
-                                    {skylanderCount === 1 ? 'Skylander' : 'Skylanders'}
-                                </span>
-                            </div>
-                            {itemCount > 0 && (
-                                <div className="sky-coin sky-coin--small sky-coin--copper">
-                                    <span className="sky-coin__count">{itemCount}</span>
-                                    <span className="sky-coin__label">
-                                        {itemCount === 1 ? 'Item' : 'Items'}
-                                    </span>
-                                </div>
-                            )}
-                            {/* Only says something new once there are duplicates. */}
-                            {total > items.length && (
-                                <div className="sky-coin sky-coin--small sky-coin--blue">
-                                    <span className="sky-coin__count">{total}</span>
-                                    <span className="sky-coin__label">Figures</span>
-                                </div>
-                            )}
-                        </div>
-                        <div
-                            className="sky-filters"
-                            role="group"
-                            aria-label="Filter by element, Giants or items"
-                            // How many chips share the line, All included, see skylanders.css.
-                            style={{ '--chips': counts.length + 1 } as CSSProperties}
-                        >
-                            <button
-                                type="button"
-                                className="sky-chip"
-                                aria-pressed={activeFilter === null}
-                                onClick={showAll}
-                            >
-                                <FontAwesomeIcon icon={faStar} />
-                                All
-                            </button>
-                            {counts.map(({ element, count }) => (
-                                <button
-                                    key={element.name}
-                                    type="button"
-                                    className="sky-chip"
-                                    style={{ '--el': element.color } as CSSProperties}
-                                    aria-pressed={activeFilter === element.name}
-                                    onClick={() => setFilter(element.name)}
-                                >
-                                    <FontAwesomeIcon icon={element.icon} />
-                                    {element.name}
-                                    <span className="sky-chip__count">{count}</span>
-                                </button>
-                            ))}
-                        </div>
+                        <CollectionStats items={items} />
+                        <ElementFilter counts={counts} active={activeFilter} onPick={setFilter} />
                     </div>
 
                     {/* Keyed on the filter, so switching replays the card entrance. */}

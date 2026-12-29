@@ -1,8 +1,7 @@
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useRef, type CSSProperties } from 'react';
 
 import type { SkylanderDetails } from '../types';
 
-import { elementFor } from '../content/elements';
 import {
     normal,
     offeredVersions,
@@ -11,7 +10,9 @@ import {
     type VersionId,
 } from '../content/variants';
 
-import { useModal } from './useModal';
+import { Button } from './Button';
+import { Dialog } from './Dialog';
+import { Picture } from './Picture';
 
 interface ChooseVersionProps
 {
@@ -40,29 +41,17 @@ function settleFocus(picked: boolean)
 
 /**
  * Asks which version of a figure is being added, with a picture of each to compare against the
- * one in hand. A native <dialog>, like ConfirmRemove.tsx.
+ * one in hand.
  */
 export function ChooseVersion({ details, onChoose, onCancel }: ChooseVersionProps)
 {
-    const modal = useModal(details !== null, onCancel);
     /** Whether a version was picked, rather than the dialog cancelled, see settleFocus(). */
     const picked = useRef(false);
 
-    // After useModal's own effect, which has shown the dialog by now.
-    useEffect(() =>
-    {
-        if (!details)
-            return;
-
-        picked.current = false;
-        // showModal() focuses the first tile, which then looks picked before anything is.
-        modal.ref.current?.focus();
-    }, [details, modal.ref]);
-
-    // Fires however the dialog closes, Escape and useModal's close() alike.
     const closed = () =>
     {
         settleFocus(picked.current);
+        picked.current = false;
         onCancel();
     };
 
@@ -72,17 +61,6 @@ export function ChooseVersion({ details, onChoose, onCancel }: ChooseVersionProp
         onChoose(chosen, variant);
     };
 
-    // The single version's Add button.
-    const add = () =>
-    {
-        if (details)
-            choose(details);
-
-    };
-
-    const style = details
-        ? ({ '--el': elementFor(details.element, details.item).color } as CSSProperties)
-        : undefined;
     const choices = details
         ? versionPictures(details, offeredVersions({ ...details, variants: {} }))
         : [];
@@ -90,16 +68,16 @@ export function ChooseVersion({ details, onChoose, onCancel }: ChooseVersionProp
     const single = choices.length === 1;
 
     return (
-        <dialog
-            {...modal}
-            className="sky-dialog sky-dialog--wide"
-            style={style}
-            aria-labelledby="sky-choose-title"
-            tabIndex={-1}
+        <Dialog
+            figure={details}
+            labelledBy="sky-choose-title"
+            wide
+            focusSelf
+            onBackdrop={onCancel}
             onClose={closed}
         >
             {details && (
-                <div className="sky-dialog__body">
+                <>
                     <h2 id="sky-choose-title" className="sky-dialog__title">
                         {single ? `Add ${details.name}?` : `Which ${details.name}?`}
                     </h2>
@@ -129,11 +107,7 @@ export function ChooseVersion({ details, onChoose, onCancel }: ChooseVersionProp
                                         )
                                     }
                                 >
-                                    {choice.src ? (
-                                        <img src={choice.src} alt="" referrerPolicy="no-referrer" />
-                                    ) : (
-                                        <span className="sky-card__placeholder">?</span>
-                                    )}
+                                    <Picture src={choice.src} />
                                 </button>
                                 <a
                                     className="sky-choice__name"
@@ -153,17 +127,15 @@ export function ChooseVersion({ details, onChoose, onCancel }: ChooseVersionProp
                         ))}
                     </ul>
                     <div className="sky-dialog__actions">
-                        <button type="button" className="sky-btn sky-btn--blue" onClick={onCancel}>
+                        <Button tone="blue" onClick={onCancel}>
                             Cancel
-                        </button>
+                        </Button>
                         {single && (
-                            <button type="button" className="sky-btn" onClick={add}>
-                                Add
-                            </button>
+                            <Button onClick={() => choose(details)}>Add</Button>
                         )}
                     </div>
-                </div>
+                </>
             )}
-        </dialog>
+        </Dialog>
     );
 }

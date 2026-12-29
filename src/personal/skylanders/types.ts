@@ -16,7 +16,7 @@ export interface Skylander
 {
     /** Firestore document id, derived from the name in services/db.ts. */
     id: string;
-    /** As shown, without the wiki's "(character)", see services/wiki.ts. */
+    /** As shown, without the wiki's "(character)", see services/catalog.ts. */
     name: string;
     /**
      * The wiki page title, which can differ from the name, like "Blaster-Tron (character)". Used
@@ -51,7 +51,7 @@ export interface Skylander
     editions: Edition[];
     /**
      * Which version of the wiki lookup filled these details in, see detailsVersion in
-     * services/wiki.ts. Older means Collection.tsx looks the figure up again.
+     * services/wiki.ts. Older means useCollection.ts looks the figure up again.
      */
     detailsVersion: number;
 }

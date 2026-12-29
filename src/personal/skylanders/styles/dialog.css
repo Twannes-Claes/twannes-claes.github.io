@@ -1,0 +1,118 @@
+.sky-dialog {
+    --el: var(--sky-gold);
+
+    width: min(400px, calc(100vw - 32px));
+    margin: auto;
+    padding: 0;
+    overflow: visible;
+    border: 4px solid transparent;
+    border-radius: 22px;
+    background:
+        linear-gradient(
+                180deg,
+                color-mix(in srgb, var(--el) 30%, var(--sky-panel-top)),
+                var(--sky-panel-bottom) 70%
+            )
+            padding-box,
+        linear-gradient(160deg, var(--sky-gold-hi), var(--sky-gold-mid) 45%, var(--sky-gold-dark))
+            border-box;
+    color: var(--sky-ink);
+    box-shadow:
+        0 0 0 2px var(--sky-outline),
+        0 24px 60px rgb(0 0 0 / 0.6),
+        0 0 50px color-mix(in srgb, var(--el) 50%, transparent);
+}
+
+.sky-dialog[open] {
+    animation: sky-dialog-in 0.35s var(--sky-ease);
+}
+
+/* The choose dialog takes focus itself when it opens, see Dialog.tsx. */
+.sky-dialog:focus {
+    outline: none;
+}
+
+/* The backdrop does not reliably inherit custom properties, so its colours are
+   written out. */
+.sky-dialog::backdrop {
+    background: rgb(4 8 30 / 0.6);
+    backdrop-filter: blur(4px);
+    animation: sky-fade 0.3s ease;
+}
+
+.sky-dialog__body {
+    display: grid;
+    justify-items: center;
+    gap: 0.6rem;
+    padding: 0 1.5rem 1.6rem;
+    text-align: center;
+}
+
+/* Pulled up so the portrait breaks out of the top of the frame. */
+.sky-dialog__portrait {
+    display: grid;
+    place-items: center;
+    width: 128px;
+    aspect-ratio: 1;
+    margin-top: -64px;
+    overflow: hidden;
+    border-radius: 50%;
+    border: 4px solid var(--sky-gold);
+    background: radial-gradient(
+        circle at 50% 42%,
+        #fffdf4 0%,
+        #f7edd2 55%,
+        color-mix(in srgb, var(--el) 40%, #f1e2bc) 100%
+    );
+    box-shadow:
+        0 0 0 3px var(--sky-outline),
+        0 10px 24px rgb(0 0 0 / 0.5),
+        0 0 30px color-mix(in srgb, var(--el) 60%, transparent);
+}
+
+.sky-dialog__portrait img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+    mix-blend-mode: multiply;
+}
+
+.sky-dialog__title {
+    margin: 0.4rem 0 0;
+    font-family: var(--sky-display);
+    font-size: 1.7rem;
+    font-weight: 400;
+    line-height: 1.1;
+    letter-spacing: 0.02em;
+    text-shadow: 0 3px 0 var(--sky-outline);
+    text-wrap: balance;
+}
+
+.sky-dialog__text {
+    margin: 0 0 0.8rem;
+    color: var(--sky-muted);
+    text-wrap: balance;
+}
+
+.sky-dialog__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.9rem;
+}
+
+@keyframes sky-dialog-in {
+    from {
+        opacity: 0;
+        transform: translateY(24px) scale(0.9);
+    }
+}
+
+@media (max-width: 560px) {
+    /* Room for a version name like Double Dare on one line. The dot keeps
+       its centring in the smaller picture's room. */
+    .sky-dialog__body {
+        padding-inline: 1rem;
+    }
+}

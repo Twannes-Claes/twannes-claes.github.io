@@ -4,6 +4,8 @@ import { startTransition, useActionState, useState } from 'react';
 
 import type { Db } from '../types';
 
+import { Button } from './Button';
+
 /**
  * Only set under `npm run dev` with .env.development.local filled in. A production build leaves
  * this undefined, so the auto login button is never shipped.
@@ -76,9 +78,9 @@ export function PasswordForm({ db, onDemo }: PasswordFormProps)
                         <FontAwesomeIcon icon={visible ? faEyeSlash : faEye} />
                     </button>
                 </div>
-                <button type="submit" className="sky-btn" disabled={busy}>
+                <Button type="submit" disabled={busy}>
                     {busy ? 'Entering' : 'Enter'}
-                </button>
+                </Button>
                 {error && <p className="sky-error">{error}</p>}
             </form>
 
@@ -96,15 +98,10 @@ export function PasswordForm({ db, onDemo }: PasswordFormProps)
             </p>
 
             {devPassword && (
-                <button
-                    type="button"
-                    className="sky-btn sky-btn--blue sky-btn--small"
-                    onClick={devEnter}
-                    disabled={busy}
-                >
+                <Button tone="blue" small onClick={devEnter} disabled={busy}>
                     <FontAwesomeIcon icon={faBolt} />
                     Dev login
-                </button>
+                </Button>
             )}
         </div>
     );

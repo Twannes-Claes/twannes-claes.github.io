@@ -1,0 +1,281 @@
+/* The coins, the filter chips and the shelves. */
+
+/* The coins centred over the filter chips, the same as on phones, and midway
+   between the search and the chips. The status line over it already leaves
+   3.875rem, so the gap below the coins matches that and the top has no margin.
+   A container, so the chips can size themselves to its width. */
+.sky-stats {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3.875rem;
+    /* The bottom also makes room for the card medals poking up. */
+    margin-block: 0 1.75rem;
+}
+
+/* The gold coin, joined by the copper one once there are items and the blue
+   one once there are duplicates. */
+.sky-tally {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+/* Different Skylanders, drawn as a gold coin. */
+.sky-coin {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    /* Wide enough that "Skylanders" clears the rim below the middle, where the
+       circle is narrower. */
+    width: 104px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 3px solid var(--sky-outline);
+    background: radial-gradient(
+        circle at 35% 30%,
+        var(--sky-gold-hi),
+        var(--sky-gold) 45%,
+        var(--sky-gold-mid) 75%,
+        #9a5a08
+    );
+    color: var(--sky-outline);
+    text-align: center;
+    box-shadow:
+        0 5px 0 var(--sky-outline),
+        0 10px 22px rgb(0 0 0 / 0.4),
+        inset 0 0 0 5px rgb(255 255 255 / 0.25),
+        0 0 28px rgb(255 200 80 / 0.35);
+}
+
+.sky-coin__count {
+    /* Nudged down so the number and label sit as one block on the centre. */
+    margin-top: 0.2rem;
+    font-family: var(--sky-display);
+    font-size: 2.2rem;
+    line-height: 1;
+}
+
+/* The display font like every other bit of game text, the body font looked
+   thin and out of place on the coin. */
+.sky-coin__label {
+    font-family: var(--sky-display);
+    font-size: 0.72rem;
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+/* The coins beside the gold one are smaller, so it stays the headline number. */
+.sky-coin--small {
+    width: 86px;
+    color: #fff;
+    text-shadow:
+        0 2px 0 var(--sky-outline),
+        0 0 6px rgb(0 0 0 / 0.35);
+    animation: sky-pop 0.45s var(--sky-ease);
+}
+
+.sky-coin--small .sky-coin__count {
+    font-size: 1.8rem;
+}
+
+/* Magic items and adventure packs, in the copper of their chip and tag. */
+.sky-coin--copper {
+    background: radial-gradient(
+        circle at 30% 22%,
+        #ffd2b0 0%,
+        #ec8d5c 22%,
+        #c25a2c 55%,
+        #7e3412 100%
+    );
+    box-shadow:
+        0 5px 0 var(--sky-outline),
+        0 10px 22px rgb(0 0 0 / 0.4),
+        inset 0 0 0 4px rgb(255 255 255 / 0.3),
+        0 0 24px rgb(240 140 90 / 0.3);
+}
+
+/* Every figure counted, copies included, in blue-silver. */
+.sky-coin--blue {
+    /* The highlight stays small and up in the corner, so the white text sits on
+       deep blue rather than washing out on a near-white centre. */
+    background: radial-gradient(
+        circle at 30% 22%,
+        #b5e6ff 0%,
+        #4a9cf2 22%,
+        #2560c8 55%,
+        #173d8f 100%
+    );
+    box-shadow:
+        0 5px 0 var(--sky-outline),
+        0 10px 22px rgb(0 0 0 / 0.4),
+        inset 0 0 0 4px rgb(255 255 255 / 0.3),
+        0 0 24px rgb(95 208 255 / 0.3);
+}
+
+/* Keeps every chip on one line: the text shrinks with the row's width and the
+   number of chips, --chips from ElementFilter.tsx, never above its full size. A
+   chip takes about 8em with its gap. Only below 0.7rem does the row wrap
+   instead, rather than going too small to read. */
+.sky-filters {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.55em;
+    font-size: clamp(0.7rem, 100cqi / (var(--chips, 8) * 8), 1rem);
+}
+
+.sky-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr));
+    gap: clamp(1rem, 2.5vw, 1.75rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* Splits the magic items and adventure packs off below the Skylanders: a title
+   between two copper rules. The bottom margin makes room for the card medals
+   poking up, like .sky-stats. */
+.sky-shelf {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-block: clamp(2.5rem, 6vw, 3.5rem) 1.75rem;
+    font-family: var(--sky-display);
+    font-size: clamp(1rem, 2.6vw, 1.35rem);
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    text-align: center;
+    text-transform: uppercase;
+    color: var(--sky-ink);
+    text-shadow: 0 2px 0 var(--sky-outline);
+}
+
+.sky-shelf::before,
+.sky-shelf::after {
+    content: '';
+    flex: 1;
+    height: 3px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, transparent, #e07b53);
+}
+
+.sky-shelf::after {
+    background: linear-gradient(90deg, #e07b53, transparent);
+}
+
+/* --- Arrivals and departures -------------------------------------------- */
+
+/* A card only in the new snapshot just arrived, one only in the old snapshot
+   just left. The view transition pseudo-elements hang off the document root,
+   not .sky, so the timing curves here are written out instead of using the
+   --sky-* variables. */
+::view-transition-new(*):only-child {
+    animation: sky-arrive 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+::view-transition-old(*):only-child {
+    animation: sky-depart 0.45s cubic-bezier(0.5, 0, 0.75, 0) both;
+}
+
+/* Cards that stay slide to their new place instead of jumping. */
+::view-transition-group(*) {
+    animation-duration: 0.5s;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* The rest of the page does not change, so it is not cross-faded. */
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation: none;
+}
+
+@keyframes sky-arrive {
+    0% {
+        opacity: 0;
+        transform: translateY(30px) scale(0.3) rotate(-8deg);
+        filter: brightness(2.4) saturate(1.4);
+    }
+    55% {
+        opacity: 1;
+        transform: translateY(-6px) scale(1.08) rotate(2deg);
+        filter: brightness(1.35);
+    }
+    80% {
+        transform: scale(0.98) rotate(-0.5deg);
+    }
+    100% {
+        transform: none;
+        filter: none;
+    }
+}
+
+@keyframes sky-depart {
+    0% {
+        opacity: 1;
+        transform: none;
+    }
+    30% {
+        opacity: 1;
+        transform: scale(1.07) rotate(-3deg);
+        filter: brightness(1.4);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(-24px) scale(0.2) rotate(14deg);
+        filter: brightness(2.2) blur(3px);
+    }
+}
+
+@media (max-width: 560px) {
+    /* No wrapping, because a wrapping column sizes itself to its widest child,
+       which is the full chip row, and pushed the coins off centre. */
+    .sky-stats {
+        flex-wrap: nowrap;
+        align-items: stretch;
+        margin-block: 0 1.5rem;
+    }
+
+    .sky-tally {
+        justify-content: center;
+    }
+
+    /* One swipeable row instead of four wrapped ones. It runs to the screen
+       edges and fades out there, so it reads as scrollable. */
+    /* Starts at the left, because a centred row that overflows cannot be
+       scrolled back to its first chips. */
+    /* The row scrolls here, so the chips keep their own size, see .sky-chip. */
+    .sky-filters {
+        flex-wrap: nowrap;
+        justify-content: flex-start;
+        font-size: 1rem;
+        margin-inline: -16px;
+        padding: 0.4rem 16px 0.6rem;
+        overflow-x: auto;
+        scrollbar-width: none;
+        mask-image: linear-gradient(
+            90deg,
+            transparent,
+            #000 16px,
+            #000 calc(100% - 16px),
+            transparent
+        );
+    }
+
+    .sky-filters::-webkit-scrollbar {
+        display: none;
+    }
+
+    /* Two cards a row, the one column minmax() falls back to is far too big. */
+    .sky-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1.1rem 0.85rem;
+    }
+}

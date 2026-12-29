@@ -4,7 +4,6 @@ import type { CSSProperties } from 'react';
 
 import type { Skylander } from '../types';
 
-import { elementFor } from '../content/elements';
 import {
     normal,
     normalFor,
@@ -15,7 +14,8 @@ import {
     type VersionId,
 } from '../content/variants';
 
-import { useModal } from './useModal';
+import { Button } from './Button';
+import { Dialog } from './Dialog';
 
 interface VariantsDialogProps
 {
@@ -101,23 +101,19 @@ function Row({ item, label, color, count, href, image, variant, onChange }: RowP
 
 /**
  * Lists every version of a figure with its own stepper, for telling a Legendary or a Series 2
- * apart from the plain one. A native <dialog>, like ConfirmRemove.tsx.
+ * apart from the plain one.
  */
 export function VariantsDialog({ item, onChange, onClose }: VariantsDialogProps)
 {
-    const modal = useModal(item !== null, onClose);
-    const style = item ? ({ '--el': elementFor(item.element, item.item).color } as CSSProperties) : undefined;
-
     return (
-        <dialog
-            {...modal}
-            className="sky-dialog"
-            style={style}
-            aria-labelledby="sky-variants-title"
+        <Dialog
+            figure={item}
+            labelledBy="sky-variants-title"
+            onBackdrop={onClose}
             onClose={onClose}
         >
             {item && (
-                <div className="sky-dialog__body">
+                <>
                     <h2 id="sky-variants-title" className="sky-dialog__title">
                         {item.name} versions
                     </h2>
@@ -149,12 +145,12 @@ export function VariantsDialog({ item, onChange, onClose }: VariantsDialogProps)
                         ))}
                     </ul>
                     <div className="sky-dialog__actions">
-                        <button type="button" className="sky-btn sky-btn--blue" onClick={onClose}>
+                        <Button tone="blue" onClick={onClose}>
                             Done
-                        </button>
+                        </Button>
                     </div>
-                </div>
+                </>
             )}
-        </dialog>
+        </Dialog>
     );
 }

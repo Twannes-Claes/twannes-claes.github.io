@@ -1,0 +1,237 @@
+/* Under the lock screen, a quiet way in for people without the password. */
+.sky-login__demo {
+    margin: 0;
+    color: rgb(255 248 230 / 0.75);
+}
+
+.sky-login__demo button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--sky-gold-hi);
+    font: inherit;
+    font-weight: 800;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.sky-login__demo button:hover,
+.sky-login__demo button:focus-visible {
+    color: var(--sky-ink);
+}
+
+/* The hint at the secret entrance, small and faint so it reads as a whisper.
+   The negative margin tucks it closer to the demo line than the login's gap. */
+.sky-login__secret {
+    max-width: 30ch;
+    margin: -0.75rem 0 0;
+    font-size: 0.8rem;
+    font-style: italic;
+    color: rgb(255 248 230 / 0.45);
+}
+
+/* --- Portal of Power (sign in) ------------------------------------------ */
+
+.sky-login {
+    display: grid;
+    justify-items: center;
+    gap: 1.75rem;
+    max-width: 460px;
+    margin-inline: auto;
+    text-align: center;
+}
+
+.sky-portal {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: min(300px, 72vw);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background:
+        radial-gradient(circle, #d9f6ff 0%, var(--sky-portal) 18%, #1b6fd6 40%, #0a1e5c 62%),
+        #0a1e5c;
+    box-shadow:
+        0 0 0 10px #3a3f52,
+        0 0 0 14px var(--sky-gold-mid),
+        0 0 0 17px var(--sky-outline),
+        0 20px 40px rgb(0 0 0 / 0.55),
+        0 0 48px 4px rgb(95 208 255 / 0.25),
+        inset 0 0 40px rgb(0 0 0 / 0.6);
+    animation: sky-pulse 3.2s ease-in-out infinite;
+}
+
+/* The rune ring, a dashed conic gradient masked down to a thin band. */
+.sky-portal::before {
+    content: '';
+    position: absolute;
+    inset: 6%;
+    border-radius: 50%;
+    background: repeating-conic-gradient(
+        from 0deg,
+        rgb(255 230 140 / 0.95) 0deg 7deg,
+        transparent 7deg 15deg
+    );
+    mask: radial-gradient(circle, transparent 62%, #000 63% 70%, transparent 71%);
+    animation: sky-spin 18s linear infinite;
+}
+
+.sky-portal::after {
+    content: '';
+    position: absolute;
+    inset: 22%;
+    border-radius: 50%;
+    border: 3px solid rgb(217 246 255 / 0.55);
+    box-shadow: 0 0 12px rgb(95 208 255 / 0.5);
+    animation: sky-spin 9s linear infinite reverse;
+    border-style: dashed;
+}
+
+.sky-portal__icon {
+    position: relative;
+    z-index: 1;
+    font-size: clamp(2.5rem, 9vw, 3.5rem);
+    color: #fff;
+    filter: drop-shadow(0 0 8px rgb(255 255 255 / 0.8)) drop-shadow(0 0 16px var(--sky-portal));
+    animation: sky-hover 3.2s ease-in-out infinite;
+}
+
+.sky-portal--error {
+    animation:
+        sky-shake 0.45s var(--sky-ease),
+        sky-pulse 3.2s ease-in-out infinite;
+}
+
+.sky-portal--error .sky-portal__icon {
+    color: #ffb3a8;
+}
+
+.sky-login__hint {
+    margin: 0;
+    font-family: var(--sky-display);
+    font-size: clamp(1.15rem, 3vw, 1.5rem);
+    letter-spacing: 0.03em;
+    text-shadow: 0 3px 0 var(--sky-outline);
+    text-wrap: balance;
+}
+
+.sky-login__form {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.9rem;
+    width: 100%;
+    padding: 1.4rem;
+}
+
+.sky-password {
+    position: relative;
+    flex: 1 1 200px;
+}
+
+.sky-password .sky-input {
+    padding-inline-end: 3.2rem;
+}
+
+/* Nunito's bullet is a speck at text size. Bigger dots, with less padding to keep the height. */
+.sky-password .sky-input[type='password']:not(:placeholder-shown) {
+    padding-block: 0.72rem;
+    font-size: 1.2rem;
+    letter-spacing: 0.08em;
+}
+
+/* Edge draws its own reveal eye, which would sit next to this one. */
+.sky-password .sky-input::-ms-reveal {
+    display: none;
+}
+
+.sky-password__toggle {
+    position: absolute;
+    top: 50%;
+    right: 0.55rem;
+    display: grid;
+    place-items: center;
+    width: 2.2rem;
+    aspect-ratio: 1;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--sky-muted);
+    font-size: 1.05rem;
+    transform: translateY(-50%);
+    transition:
+        color 0.2s ease,
+        background-color 0.2s ease;
+}
+
+.sky-password__toggle:hover,
+.sky-password__toggle[aria-pressed='true'] {
+    color: var(--sky-gold-hi);
+    background: rgb(255 214 90 / 0.12);
+}
+
+.sky-password__toggle:focus-visible {
+    outline: 3px solid var(--sky-portal);
+    outline-offset: 1px;
+}
+
+.sky-error {
+    width: 100%;
+    margin: 0;
+    color: #ffb3a8;
+}
+
+@keyframes sky-pulse {
+    0%,
+    100% {
+        filter: brightness(1);
+    }
+    50% {
+        filter: brightness(1.07);
+    }
+}
+
+@keyframes sky-hover {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-8px);
+    }
+}
+
+@keyframes sky-shake {
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+    20% {
+        transform: translateX(-12px);
+    }
+    40% {
+        transform: translateX(10px);
+    }
+    60% {
+        transform: translateX(-6px);
+    }
+    80% {
+        transform: translateX(4px);
+    }
+}
+
+@media (max-width: 560px) {
+    .sky-portal {
+        width: min(260px, 66vw);
+    }
+
+    .sky-login__form {
+        padding: 1.1rem;
+    }
+
+    .sky-login__form .sky-btn {
+        flex: 1 1 100%;
+    }
+}

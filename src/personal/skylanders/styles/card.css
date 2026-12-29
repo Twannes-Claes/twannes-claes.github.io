@@ -1,0 +1,663 @@
+.sky-card {
+    --el: var(--sky-gold);
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border: 4px solid transparent;
+    border-radius: 20px;
+    background:
+        linear-gradient(
+                180deg,
+                color-mix(in srgb, var(--el) 30%, var(--sky-panel-top)),
+                var(--sky-panel-bottom) 70%
+            )
+            padding-box,
+        var(
+                --frame,
+                linear-gradient(
+                    160deg,
+                    var(--sky-gold-hi),
+                    var(--sky-gold-mid) 45%,
+                    var(--sky-gold-dark)
+                )
+            )
+            border-box;
+    box-shadow:
+        0 0 0 2px var(--sky-outline),
+        0 10px 24px rgb(0 0 0 / 0.45);
+    /* --rx and --ry come from the pointer, see cardMotion.ts. */
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    /* The slow settle back when the pointer leaves. */
+    transition:
+        transform 0.7s var(--sky-ease),
+        box-shadow 0.4s var(--sky-ease);
+}
+
+/* Only the cards there when the grid mounts, see SkylanderGrid.tsx. */
+.sky-card--intro {
+    animation: sky-pop 0.5s var(--sky-ease) backwards;
+    animation-delay: calc(min(var(--i, 0), 16) * 45ms);
+}
+
+/* Keyboard focus only, not :focus-within, because a closing dialog hands focus back to the
+   button that opened it and would leave the card lifted under a mouse that has moved on. */
+.sky-card:hover,
+.sky-card:has(:focus-visible) {
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-8px)
+        scale(1.02);
+    box-shadow:
+        0 0 0 2px var(--sky-outline),
+        0 22px 40px rgb(0 0 0 / 0.5),
+        0 0 30px color-mix(in srgb, var(--el) 55%, transparent);
+}
+
+/* Short enough to track the pointer without feeling laggy. */
+.sky-card:hover {
+    transition:
+        transform 0.18s ease-out,
+        box-shadow 0.4s var(--sky-ease);
+}
+
+/* Wiki renders mostly sit on white, so multiply melts that white into the
+   spotlight instead of leaving a hard square. */
+/* Not selectable or draggable, so quick clicks on the buttons around it never
+   paint it with the browser's blue selection. */
+.sky-card__portrait {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    user-select: none;
+    -webkit-user-drag: none;
+    margin: 10px 10px 0;
+    overflow: hidden;
+    border-radius: 14px;
+    border: 2px solid var(--sky-outline);
+    background: radial-gradient(
+        circle at 50% 42%,
+        #fffdf4 0%,
+        #f7edd2 55%,
+        color-mix(in srgb, var(--el) 40%, #f1e2bc) 100%
+    );
+    box-shadow: inset 0 0 22px rgb(60 30 0 / 0.25);
+}
+
+/* Fills the frame edge to edge, cropping a little off a tall or wide picture,
+   rather than leaving bars at its sides. Leans to the top, where the heads
+   are. */
+.sky-card__portrait img {
+    -webkit-user-drag: none;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 30%;
+    mix-blend-mode: multiply;
+    transition: transform 0.45s var(--sky-ease);
+}
+
+.sky-card:hover .sky-card__portrait img {
+    transform: translateY(-3px) scale(1.04);
+}
+
+/* A glint that sweeps across the portrait once on hover, like light catching a
+   trading card. Every --glint-* value is rolled fresh on each hover in
+   cardMotion.ts, the fallbacks are the plain version. An animation rather
+   than a transition, so leaving the card does not sweep it back and a reversed
+   roll still starts from the right side. */
+.sky-card__portrait::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        var(--glint-angle, 115deg),
+        transparent calc(48% - var(--glint-width, 12%)),
+        rgb(var(--glint-rgb, 255 255 255) / var(--glint-strength, 0.55)) 48%,
+        rgb(var(--glint-rgb, 255 255 255) / calc(var(--glint-strength, 0.55) * 0.3))
+            calc(48% + var(--glint-width, 12%) * 0.5),
+        transparent calc(48% + var(--glint-width, 12%))
+    );
+    /* One full width away is already out of sight, because the band is drawn
+       inside this box. Starting any further out reads as a delay. */
+    transform: translateX(-100%);
+    pointer-events: none;
+}
+
+.sky-card:hover .sky-card__portrait::after {
+    /* Moves off quickly and settles softly, so it appears straight away and still glides. */
+    animation: sky-glint var(--glint-duration, 1.1s) cubic-bezier(0.25, 0, 0.3, 1) both;
+}
+
+@keyframes sky-glint {
+    from {
+        transform: translateX(var(--glint-from, -100%));
+    }
+    to {
+        transform: translateX(var(--glint-to, 100%));
+    }
+}
+
+/* --- Version carousel, on figures owned in more than one version --------- */
+
+.sky-carousel {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    /* How long a picture and its label take to fade into the next. */
+    --sky-turn: 0.5s;
+    /* One cell exactly the size of the frame. An auto row would grow to a tall
+       picture's own height and push it out of the frame. */
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+/* Stacked in one cell, so the next fades in over the last without a jump. A
+   slow, even crossfade, since the pictures multiply into the portrait and any
+   overlap in timing shows as a darker blend. */
+.sky-carousel__slide {
+    grid-area: 1 / 1;
+    opacity: 0;
+}
+
+/* Scoped to the portrait to outrank its img rule, which would otherwise replace
+   this transition with its own and make the turns instant. */
+.sky-card__portrait .sky-carousel__slide {
+    transition:
+        opacity var(--sky-turn) ease-in-out,
+        transform 0.45s var(--sky-ease);
+}
+
+.sky-carousel__slide[data-active] {
+    opacity: 1;
+}
+
+/* Names the version on show, fading along with its picture. Styled like the tags
+   under the name, with a darker fill to stand out on the light portrait. */
+.sky-carousel__label {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    translate: -50% 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.6rem;
+    border: 2px solid color-mix(in srgb, var(--v) 70%, #000);
+    border-radius: 999px;
+    background: rgb(6 14 48 / 0.85);
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
+    color: var(--sky-ink);
+    font-size: 0.75rem;
+    font-weight: 800;
+    line-height: 1;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--sky-turn) ease-in-out;
+}
+
+.sky-carousel__label[data-active] {
+    opacity: 1;
+}
+
+.sky-carousel__label::before {
+    content: '';
+    width: 7px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--v);
+}
+
+.sky-carousel__dots {
+    position: absolute;
+    bottom: 10px;
+    left: 10px;
+    display: flex;
+    gap: 5px;
+}
+
+.sky-carousel__dot {
+    width: 11px;
+    aspect-ratio: 1;
+    padding: 0;
+    border: 2px solid var(--sky-outline);
+    border-radius: 50%;
+    background: var(--v);
+    opacity: 0.45;
+    cursor: pointer;
+    transition:
+        opacity 0.2s,
+        transform 0.2s var(--sky-ease);
+}
+
+.sky-carousel__dot:hover,
+.sky-carousel__dot:focus-visible {
+    opacity: 0.85;
+    transform: scale(1.2);
+}
+
+.sky-carousel__dot[aria-pressed='true'] {
+    opacity: 1;
+    transform: scale(1.25);
+}
+
+/* The ×2 badge on figures owned more than once. */
+.sky-card__copies {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    padding: 0.35rem 0.6rem;
+    border: 2px solid var(--sky-outline);
+    border-radius: 999px;
+    background: linear-gradient(180deg, #fff08a, #ffc93a 45%, #f08a12);
+    color: var(--sky-outline);
+    font-family: var(--sky-display);
+    font-size: 1.1rem;
+    line-height: 1;
+    /* Trims the line box to the digits themselves, from the top of the capitals
+       to the baseline, so even padding centres them. Lilita One otherwise
+       carries extra room above the letters. */
+    text-box: trim-both cap alphabetic;
+    box-shadow: 0 3px 0 var(--sky-outline);
+    animation: sky-bump 0.4s var(--sky-ease);
+}
+
+.sky-card__placeholder {
+    font-family: var(--sky-display);
+    font-size: 3.5rem;
+    color: color-mix(in srgb, var(--el) 70%, #5a3a10);
+}
+
+.sky-card__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.8rem 0.9rem 1rem;
+    text-align: center;
+}
+
+.sky-card__name {
+    font-family: var(--sky-display);
+    font-size: 1.25rem;
+    line-height: 1.1;
+    letter-spacing: 0.02em;
+    color: var(--sky-ink);
+    text-decoration: none;
+    text-shadow:
+        0 2px 0 var(--sky-outline),
+        0 0 12px rgb(0 0 0 / 0.4);
+    transition: color 0.2s ease;
+}
+
+a.sky-card__name:hover {
+    color: var(--sky-gold-hi);
+}
+
+/* A portal-blue coin with a speaker, third in the column under the remove and
+   versions buttons, sending out rings while it talks. Shows on hover like
+   them, and stays up while talking. */
+.sky-card__voice {
+    position: absolute;
+    top: 74px;
+    right: -10px;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    aspect-ratio: 1;
+    padding: 0;
+    border: 3px solid var(--sky-outline);
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #c6ecff, #3b9cf0 55%, #1b4aa8);
+    color: #fff;
+    font-size: 0.85rem;
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgb(0 0 0 / 0.5);
+    opacity: 0;
+    transform: scale(0.7);
+    transition:
+        opacity 0.25s ease,
+        transform 0.3s var(--sky-ease),
+        filter 0.2s ease;
+}
+
+.sky-card:hover .sky-card__voice,
+.sky-card:has(:focus-visible) .sky-card__voice,
+.sky-card__voice--playing {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.sky-card .sky-card__voice:hover,
+.sky-card .sky-card__voice:focus-visible {
+    transform: scale(1.18);
+    filter: brightness(1.1);
+}
+
+.sky-card .sky-card__voice:active {
+    transform: scale(0.95);
+    transition-duration: 0.08s;
+}
+
+.sky-card__voice:focus-visible {
+    outline: 3px solid var(--sky-portal);
+    outline-offset: 2px;
+}
+
+@media (hover: none) {
+    .sky-card__voice {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+/* Its label is a .sky-tip pill in the speaker's blue, see the search icons.
+   Not selectable, or a double click selects the picture beside it. */
+.sky-card__voice {
+    --el: #3b9cf0;
+
+    user-select: none;
+}
+
+/* Figures without a recording get a quote coin in the same place instead,
+   which only shows the catchphrase on hover. */
+.sky-card__voice--quote {
+    --el: #a86bf0;
+
+    background: radial-gradient(circle at 35% 30%, #f1dcff, #a86bf0 55%, #5a2a9e);
+    cursor: default;
+}
+
+.sky-card__voice-ring {
+    position: absolute;
+    inset: -3px;
+    border: 2px solid #8fd6ff;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: sky-voice-ring 1.1s ease-out infinite;
+}
+
+.sky-card__voice-ring + .sky-card__voice-ring {
+    animation-delay: 0.55s;
+}
+
+@keyframes sky-voice-ring {
+    from {
+        opacity: 0.9;
+        scale: 1;
+    }
+    to {
+        opacity: 0;
+        scale: 1.9;
+    }
+}
+
+.sky-card__game {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--sky-muted);
+}
+
+/* A holographic frame once any special version is owned, like a chase card. */
+.sky-card--special {
+    --frame: conic-gradient(from 210deg, #ffe45c, #ff7ad9, #a77bff, #8fd6ff, #9bff9b, #ffe45c);
+}
+
+.sky-card__tags {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.3rem;
+    margin: 0.25rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* A small copy of the element chips (.sky-chip), with an icon in the tag's colour. */
+.sky-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.6rem;
+    border: 2px solid color-mix(in srgb, var(--v) 70%, #000);
+    border-radius: 999px;
+    background: rgb(6 14 48 / 0.55);
+    color: var(--sky-ink);
+    font-size: 0.75rem;
+    font-weight: 800;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.sky-tag svg {
+    color: var(--v);
+}
+
+/* Opens the versions dialog. Sits under the remove button and shows on hover
+   like it, but stays visible when the figure has special versions. */
+.sky-card__versions {
+    position: absolute;
+    top: 32px;
+    right: -10px;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    aspect-ratio: 1;
+    border: 3px solid var(--sky-outline);
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff6c8, var(--sky-gold) 55%, #9a5a08);
+    color: var(--sky-outline);
+    font-size: 0.85rem;
+    box-shadow: 0 4px 10px rgb(0 0 0 / 0.5);
+    opacity: 0;
+    transform: scale(0.7);
+    transition:
+        opacity 0.25s ease,
+        transform 0.3s var(--sky-ease),
+        filter 0.2s ease;
+}
+
+.sky-card:hover .sky-card__versions,
+.sky-card:has(:focus-visible) .sky-card__versions,
+.sky-card--special .sky-card__versions {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.sky-card .sky-card__versions:hover,
+.sky-card .sky-card__versions:focus-visible {
+    transform: scale(1.18) rotate(72deg);
+    filter: brightness(1.1);
+}
+
+.sky-card .sky-card__versions:active {
+    transform: scale(0.95) rotate(72deg);
+    transition-duration: 0.08s;
+}
+
+.sky-card__versions:focus-visible {
+    outline: 3px solid var(--sky-portal);
+    outline-offset: 2px;
+}
+
+@media (hover: none) {
+    .sky-card__versions {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+/* The element medallion hanging off the top-left of the frame. */
+.sky-medal {
+    position: absolute;
+    top: -12px;
+    left: -12px;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 3px solid var(--sky-outline);
+    background: radial-gradient(
+        circle at 35% 30%,
+        color-mix(in srgb, var(--el) 35%, #fff),
+        var(--el) 55%,
+        color-mix(in srgb, var(--el) 60%, #000)
+    );
+    color: #fff;
+    font-size: 1.1rem;
+    box-shadow:
+        0 0 0 3px var(--sky-gold),
+        0 4px 10px rgb(0 0 0 / 0.5);
+    filter: drop-shadow(0 1px 0 var(--sky-outline));
+    transition: transform 0.5s var(--sky-ease);
+}
+
+.sky-card:hover .sky-medal {
+    transform: rotate(-15deg) scale(1.12);
+}
+
+.sky-card__remove {
+    position: absolute;
+    top: -10px;
+    right: -10px;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 3px solid var(--sky-outline);
+    background: radial-gradient(circle at 35% 30%, #ff9a8a, #e0332a 55%, #8a120c);
+    color: #fff;
+    font-size: 0.95rem;
+    box-shadow: 0 4px 10px rgb(0 0 0 / 0.5);
+    opacity: 0;
+    transform: scale(0.7);
+    transition:
+        opacity 0.25s ease,
+        transform 0.3s var(--sky-ease),
+        box-shadow 0.25s ease,
+        filter 0.2s ease;
+}
+
+.sky-card:hover .sky-card__remove,
+.sky-card:has(:focus-visible) .sky-card__remove {
+    opacity: 1;
+    transform: scale(1);
+}
+
+/* Scoped under .sky-card so it outranks the card hover rule above, which would
+   otherwise hold the button at scale(1) and make it feel dead. */
+.sky-card .sky-card__remove:hover,
+.sky-card .sky-card__remove:focus-visible {
+    transform: scale(1.18) rotate(90deg);
+    filter: brightness(1.1);
+    box-shadow:
+        0 4px 10px rgb(0 0 0 / 0.5),
+        0 0 0 3px rgb(240 71 58 / 0.35),
+        0 0 18px rgb(240 71 58 / 0.7);
+}
+
+.sky-card .sky-card__remove:active {
+    transform: scale(0.95) rotate(90deg);
+    transition-duration: 0.08s;
+}
+
+.sky-card__remove:focus-visible {
+    outline: 3px solid var(--sky-portal);
+    outline-offset: 2px;
+}
+
+/* Touch screens have no hover, so the button stays visible there. */
+@media (hover: none) {
+    .sky-card__remove {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@media (max-width: 560px) {
+    .sky-card {
+        border-width: 3px;
+        border-radius: 16px;
+    }
+
+    .sky-card__portrait {
+        margin: 7px 7px 0;
+        border-radius: 11px;
+    }
+
+    .sky-card__body {
+        padding: 0.6rem 0.5rem 0.75rem;
+    }
+
+    .sky-card__name {
+        font-size: 1.05rem;
+        overflow-wrap: anywhere;
+    }
+
+    .sky-card__game {
+        font-size: 0.72rem;
+    }
+
+    .sky-card__copies {
+        right: 6px;
+        bottom: 6px;
+        font-size: 0.95rem;
+    }
+
+    .sky-medal {
+        top: -9px;
+        left: -9px;
+        width: 34px;
+        border-width: 2px;
+        font-size: 0.85rem;
+        box-shadow:
+            0 0 0 2px var(--sky-gold),
+            0 3px 8px rgb(0 0 0 / 0.5);
+    }
+
+    .sky-card__remove {
+        top: -8px;
+        right: -8px;
+        width: 30px;
+        border-width: 2px;
+        font-size: 0.8rem;
+    }
+
+    .sky-card__versions {
+        top: 28px;
+        right: -8px;
+        width: 30px;
+        border-width: 2px;
+        font-size: 0.72rem;
+    }
+
+    .sky-card__voice {
+        top: 64px;
+        right: -8px;
+        width: 30px;
+        border-width: 2px;
+        font-size: 0.72rem;
+    }
+}
+
+/* A tap leaves :hover stuck on touch screens, so the lift only happens with a
+   real pointer. */
+@media (hover: none) {
+    .sky-card:hover {
+        transform: none;
+        box-shadow:
+            0 0 0 2px var(--sky-outline),
+            0 10px 24px rgb(0 0 0 / 0.45);
+    }
+
+    .sky-card:hover .sky-card__portrait img,
+    .sky-card:hover .sky-medal {
+        transform: none;
+    }
+}

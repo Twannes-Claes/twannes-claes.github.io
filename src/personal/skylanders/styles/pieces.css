@@ -1,0 +1,312 @@
+/* The shared pieces: panels, fields, buttons, hover labels and chips. */
+
+/* --- Panels -------------------------------------------------------------- */
+
+/* A gold bevel frame: the panel paints the padding box, the gold gradient the
+   border box underneath it. */
+.sky-panel {
+    position: relative;
+    border: 4px solid transparent;
+    border-radius: 20px;
+    background:
+        linear-gradient(180deg, var(--sky-panel-top), var(--sky-panel-bottom)) padding-box,
+        linear-gradient(180deg, var(--sky-gold-hi), var(--sky-gold-mid) 45%, var(--sky-gold-dark))
+            border-box;
+    box-shadow:
+        0 0 0 2px var(--sky-outline),
+        0 14px 32px rgb(0 0 0 / 0.45),
+        inset 0 2px 0 rgb(255 255 255 / 0.18),
+        inset 0 0 40px rgb(95 208 255 / 0.12);
+}
+
+/* Rivets in the corners. */
+.sky-panel::before,
+.sky-panel::after {
+    content: '';
+    position: absolute;
+    top: 10px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #fff6c8, var(--sky-gold-mid) 60%, #6b3c05);
+    box-shadow: 0 1px 0 rgb(0 0 0 / 0.5);
+}
+
+.sky-panel::before {
+    left: 10px;
+}
+
+.sky-panel::after {
+    right: 10px;
+}
+
+.sky-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 1.4rem clamp(1rem, 3vw, 1.75rem);
+}
+
+/* --- Inputs and buttons -------------------------------------------------- */
+
+.sky-input {
+    width: 100%;
+    min-width: 0;
+    /* Ends a placeholder too long for a phone in "..." rather than mid-word. */
+    text-overflow: ellipsis;
+    padding: 0.8rem 1.1rem;
+    border: 3px solid var(--sky-gold-mid);
+    border-radius: 14px;
+    background: rgb(4 10 38 / 0.7);
+    color: var(--sky-ink);
+    font: inherit;
+    font-size: 1.1rem;
+    font-weight: 700;
+    outline: none;
+    box-shadow: inset 0 3px 10px rgb(0 0 0 / 0.55);
+    transition:
+        border-color 0.25s ease,
+        box-shadow 0.25s ease;
+}
+
+.sky-input::placeholder {
+    color: rgb(185 198 236 / 0.65);
+}
+
+/* Chrome paints autofilled fields its own pale colour and ignores background, so
+   a huge inset shadow covers it and the text colour is forced back. */
+.sky-input:-webkit-autofill,
+.sky-input:-webkit-autofill:hover,
+.sky-input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--sky-ink);
+    caret-color: var(--sky-ink);
+    box-shadow:
+        inset 0 0 0 100px #070f35,
+        inset 0 3px 10px rgb(0 0 0 / 0.55);
+    transition: background-color 9999s ease;
+}
+
+.sky-input:focus {
+    border-color: #ffe36e;
+    box-shadow:
+        inset 0 3px 10px rgb(0 0 0 / 0.55),
+        0 0 0 4px rgb(255 214 90 / 0.25),
+        0 0 24px rgb(95 208 255 / 0.4);
+}
+
+.sky-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.7rem 1.5rem 0.8rem;
+    border: 3px solid var(--sky-outline);
+    border-radius: 14px;
+    background: linear-gradient(180deg, #fff08a 0%, #ffc93a 40%, #f08a12 100%);
+    color: var(--sky-outline);
+    font-family: var(--sky-display);
+    font-size: 1.2rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    box-shadow:
+        0 5px 0 var(--sky-outline),
+        0 9px 18px rgb(0 0 0 / 0.35),
+        inset 0 3px 0 rgb(255 255 255 / 0.65),
+        inset 0 -4px 0 rgb(160 70 0 / 0.35);
+    transition:
+        transform 0.18s var(--sky-ease),
+        box-shadow 0.18s var(--sky-ease),
+        filter 0.2s ease;
+}
+
+.sky-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    filter: brightness(1.08) saturate(1.1);
+}
+
+.sky-btn:active:not(:disabled) {
+    transform: translateY(4px);
+    box-shadow:
+        0 1px 0 var(--sky-outline),
+        0 3px 8px rgb(0 0 0 / 0.35),
+        inset 0 3px 0 rgb(255 255 255 / 0.5),
+        inset 0 -2px 0 rgb(160 70 0 / 0.35);
+}
+
+.sky-btn:disabled {
+    filter: grayscale(0.6) brightness(0.85);
+    opacity: 0.75;
+}
+
+.sky-btn:focus-visible {
+    outline: 3px solid var(--sky-portal);
+    outline-offset: 4px;
+}
+
+.sky-btn--blue {
+    background: linear-gradient(180deg, #8fd6ff 0%, #3b8cf0 45%, #1f4fb8 100%);
+    color: var(--sky-ink);
+    text-shadow: 0 2px 0 var(--sky-outline);
+    box-shadow:
+        0 5px 0 var(--sky-outline),
+        0 9px 18px rgb(0 0 0 / 0.35),
+        inset 0 3px 0 rgb(255 255 255 / 0.5),
+        inset 0 -4px 0 rgb(10 30 90 / 0.4);
+}
+
+.sky-btn--red {
+    background: linear-gradient(180deg, #ffab9c 0%, #f0473a 45%, #a3160f 100%);
+    color: var(--sky-ink);
+    text-shadow: 0 2px 0 var(--sky-outline);
+    box-shadow:
+        0 5px 0 var(--sky-outline),
+        0 9px 18px rgb(0 0 0 / 0.35),
+        inset 0 3px 0 rgb(255 255 255 / 0.5),
+        inset 0 -4px 0 rgb(90 10 5 / 0.4);
+}
+
+.sky-btn--small {
+    padding: 0.45rem 1rem 0.55rem;
+    font-size: 1rem;
+}
+
+/* A hover label in the page's style instead of the browser's plain title box, bordered in the
+   element's colour. Below the icon by default, since the panel clips anything above the row. */
+.sky-tip {
+    position: relative;
+}
+
+.sky-tip::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    z-index: 2;
+    padding: 0.35rem 0.6rem;
+    /* A small copy of the element chips (.sky-chip), with an opaque fill to cover the list. */
+    border: 2px solid color-mix(in srgb, var(--el, var(--sky-gold)) 70%, #000);
+    border-radius: 999px;
+    background: #0a1440;
+    color: var(--sky-ink);
+    font-size: 0.75rem;
+    font-weight: 800;
+    line-height: 1;
+    /* The font sits its letters high in the line, so the box is trimmed to capital height and
+       baseline and the padding centres the letters themselves. */
+    text-box: trim-both cap alphabetic;
+    white-space: nowrap;
+    box-shadow: 0 3px 0 var(--sky-outline);
+    opacity: 0;
+    translate: -50% -4px;
+    pointer-events: none;
+    transition:
+        opacity 0.15s ease,
+        translate 0.15s var(--sky-ease);
+}
+
+.sky-tip:hover::after {
+    opacity: 1;
+    translate: -50% 0;
+}
+
+/* A tap leaves :hover stuck on touch screens, so the label would stay over the next row. */
+@media (hover: none) {
+    .sky-tip::after {
+        display: none;
+    }
+}
+
+/* The row icons sit at the list's right edge, which would clip a label below or beside them. */
+.sky-tip--left::after {
+    top: 50%;
+    left: auto;
+    right: calc(100% + 8px);
+    translate: 4px -50%;
+}
+
+.sky-tip--left:hover::after {
+    translate: 0 -50%;
+}
+
+.sky-chip {
+    --el: var(--sky-gold);
+
+    display: inline-flex;
+    align-items: center;
+    /* In em, so the chip scales along with its text, see .sky-filters. */
+    gap: 0.5em;
+    padding: 0.6em 1.05em;
+    border: 2px solid color-mix(in srgb, var(--el) 70%, #000);
+    border-radius: 999px;
+    background: rgb(6 14 48 / 0.55);
+    color: var(--sky-ink);
+    font: inherit;
+    font-weight: 800;
+    /* Line boxes the size of the text, so centring lines up the letters rather
+       than the empty space above them. */
+    line-height: 1;
+    transition:
+        background-color 0.25s ease,
+        color 0.25s ease,
+        transform 0.2s var(--sky-ease),
+        box-shadow 0.25s ease;
+}
+
+.sky-chip svg {
+    color: var(--el);
+    transition: color 0.25s ease;
+}
+
+.sky-chip:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--el) 60%, transparent);
+}
+
+.sky-chip[aria-pressed='true'] {
+    background: var(--el);
+    color: var(--sky-outline);
+    box-shadow:
+        0 3px 0 var(--sky-outline),
+        0 0 18px color-mix(in srgb, var(--el) 70%, transparent);
+}
+
+.sky-chip[aria-pressed='true'] svg {
+    color: var(--sky-outline);
+}
+
+/* Same size as the name, only dimmer, so both share one line and centre as one. */
+.sky-chip__count {
+    opacity: 0.65;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 560px) {
+    /* More room around the box, and the rivets tucked into the corners, so the
+       frame does not crowd the box on a narrow screen. */
+    .sky-toolbar {
+        padding: 1.35rem 1.25rem;
+    }
+
+    .sky-toolbar::before,
+    .sky-toolbar::after {
+        top: 7px;
+        width: 8px;
+        height: 8px;
+    }
+
+    .sky-toolbar::before {
+        left: 7px;
+    }
+
+    .sky-toolbar::after {
+        right: 7px;
+    }
+
+    .sky-chip {
+        flex: none;
+        padding: 0.5rem 0.85rem;
+        font-size: 0.9rem;
+    }
+}

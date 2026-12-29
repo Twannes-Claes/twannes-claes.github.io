@@ -4,7 +4,7 @@ import '../styles/skylanders.css';
 
 import { faBookOpen, faHouse, faRightFromBracket } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Head } from 'vite-react-ssg';
 
@@ -23,6 +23,8 @@ function loadDb(demo: boolean)
     return demo ? import('../services/demo') : import('../services/db');
 }
 
+const noChange = () => () => undefined;
+
 /**
  * A private page for tracking the Skylanders collection. It is left out of the nav and marked
  * noindex, so only people with the link find it, and only people with the password see the list.
@@ -33,7 +35,9 @@ export default function Skylanders()
 {
     const [search] = useSearchParams();
     const navigate = useNavigate();
-    const demo = search.has('demo');
+    // The prerendered HTML knows no ?demo, and React throws it away when the first render differs.
+    const prerendered = useSyncExternalStore(noChange, () => false, () => true);
+    const demo = !prerendered && search.has('demo');
     // Both kept with the mode they came from, so switching between the demo and the real
     // collection never shows one with the other's module or sign in for a moment.
     const [loaded, setLoaded] = useState<{ demo: boolean; db: Db } | null>(null);
@@ -43,6 +47,10 @@ export default function Skylanders()
 
     useEffect(() =>
     {
+        // Too early to tell, and the demo must not start Firebase.
+        if (prerendered)
+            return;
+
         let unsubscribe: (() => void) | undefined;
         let cancelled = false;
 
@@ -60,7 +68,7 @@ export default function Skylanders()
             cancelled = true;
             unsubscribe?.();
         };
-    }, [demo]);
+    }, [demo, prerendered]);
 
     // A plain ?demo rather than the ?demo= setSearchParams would write, for a tidy link to share.
     const enterDemo = () => navigate({ search: '?demo' });

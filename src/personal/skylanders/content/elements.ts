@@ -42,7 +42,7 @@ export const elements: Element[] = [
 ];
 
 /** For figures the wiki gives no element, gold like the rest of the frame. */
-export const unknownElement: Element = { name: '', color: '#f5c542', icon: faStar };
+const unknownElement: Element = { name: '', color: '#f5c542', icon: faStar };
 
 /**
  * Giants are a size class, not an element, and still have an element of their own. They get a

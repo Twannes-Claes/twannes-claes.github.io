@@ -1,0 +1,158 @@
+/* What every part leans on: the colours, the page itself and the movements more than one uses. */
+
+/* Also on the root while this page is up, for the page scrollbar further down. */
+.sky,
+html:has(.sky) {
+    --sky-ink: #fff8e6;
+    --sky-muted: #b9c6ec;
+    --sky-outline: #2b1604;
+    --sky-gold-hi: #fff6b8;
+    --sky-gold: #f5c542;
+    --sky-gold-mid: #e0921a;
+    --sky-gold-dark: #7a4608;
+    --sky-panel-top: #1d3d8c;
+    --sky-panel-bottom: #0d1d4f;
+    --sky-portal: #5fd0ff;
+    --sky-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --sky-display: 'Lilita One', 'Trebuchet MS', sans-serif;
+}
+
+.sky {
+    position: relative;
+    isolation: isolate;
+    min-height: 100svh;
+    padding: clamp(1.5rem, 4vw, 3rem) 16px 3rem;
+    overflow-x: clip;
+    color: var(--sky-ink);
+    font-family: 'Nunito Variable', ui-rounded, system-ui, sans-serif;
+    font-weight: 600;
+    line-height: 1.45;
+}
+
+/* One gold arrow everywhere, clickable things included, in place of the
+   portfolio cursors from index.css. 32px is the largest size every browser
+   accepts. Text fields keep the system I-beam, so the caret stays easy to place. */
+.sky,
+.sky *,
+.sky-dialog::backdrop {
+    cursor:
+        url('/assets/skylanders/cursor.svg') 3 2,
+        auto;
+}
+
+.sky input {
+    cursor: text;
+}
+
+.sky button:disabled {
+    cursor: not-allowed;
+}
+
+/* The page behind an open dialog stays put. The scrollbar's room is kept on
+   this page, so hiding the scrollbar does not shift everything sideways. The
+   root paints that room and the scrollbar track, so it takes the page's navy
+   rather than the portfolio background. */
+html:has(.sky) {
+    scrollbar-gutter: stable;
+    background-color: #060d2e;
+}
+
+html:has(.sky-dialog[open]) {
+    overflow: hidden;
+}
+
+/* Quick clicks, like pressing + a few times, would otherwise select the nearest
+   text, such as a button's label or the count, and paint it blue. */
+.sky button,
+.sky-stepper,
+.sky-variant__name {
+    user-select: none;
+}
+
+.sky-inner {
+    position: relative;
+    max-width: 1180px;
+    margin-inline: auto;
+}
+
+/* Its own scrollbar, for the page and the search list: the portfolio one in index.css
+   borders the thumb in the portfolio background, which reads as a cramped dark
+   bar on the navy. The transparent border floats the thumb and the list's track
+   margins keep it clear of the rounded corners. */
+.sky-search__list::-webkit-scrollbar,
+html:has(.sky)::-webkit-scrollbar {
+    width: 16px;
+}
+
+.sky-search__list::-webkit-scrollbar-track {
+    margin-block: 12px;
+    background: transparent;
+}
+
+.sky-search__list::-webkit-scrollbar-thumb,
+html:has(.sky)::-webkit-scrollbar-thumb {
+    min-height: 48px;
+    border: 5px solid transparent;
+    border-radius: 999px;
+    background: linear-gradient(180deg, var(--sky-gold-hi), var(--sky-gold-mid)) padding-box;
+}
+
+.sky-search__list::-webkit-scrollbar-thumb:hover,
+html:has(.sky)::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(180deg, #fffbe0, var(--sky-gold)) padding-box;
+}
+
+/* Chrome drops the rules above once scrollbar-color is set, so only Firefox gets it. */
+@supports not selector(::-webkit-scrollbar) {
+    .sky-search__list,
+    .sky-choices,
+    .sky-variants,
+    html:has(.sky) {
+        scrollbar-width: thin;
+        scrollbar-color: var(--sky-gold-mid) transparent;
+    }
+}
+
+@keyframes sky-spin {
+    to {
+        rotate: 1turn;
+    }
+}
+
+@keyframes sky-fade {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes sky-bump {
+    0% {
+        transform: scale(0.6);
+    }
+    60% {
+        transform: scale(1.2);
+    }
+}
+
+@keyframes sky-pop {
+    from {
+        opacity: 0;
+        transform: translateY(18px) scale(0.94);
+    }
+}
+
+/* --- Reduced motion ------------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+    .sky *,
+    .sky *::before,
+    .sky *::after {
+        animation: none !important;
+        transition-duration: 0.01ms !important;
+    }
+
+    /* The pointer tilt is motion too, not just the animations. */
+    .sky .sky-card {
+        transform: none !important;
+    }
+}

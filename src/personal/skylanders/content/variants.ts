@@ -42,7 +42,7 @@ export type VariantCounts = Partial<Record<VersionId, number>>;
 
 /**
  * A special paint job of one figure that the wiki gives a page of its own, like Springtime
- * Trigger Happy or Jade Fire Kraken, found by services/wiki.ts. Legendary, Dark and Eon's Elite
+ * Trigger Happy or Jade Fire Kraken, found by services/catalog.ts. Legendary, Dark and Eon's Elite
  * are variants instead, since most figures have them.
  */
 export interface Edition
@@ -91,6 +91,9 @@ export const variants: Variant[] = [
     { id: 'eonsElite', name: "Eon's Elite", color: '#ff5c8a', page: 'Elite' },
 ];
 
+/** Repaints the wiki gives a page of their own, named with a prefix, like "Legendary Spyro". */
+export const repaintPages = variants.flatMap(({ id, page }) => (page ? [{ id, prefix: page }] : []));
+
 /**
  * Where a version of a figure can be seen: its own wiki page, the figure's page opened on that
  * version's picture, or else an image search for the toy.
@@ -132,7 +135,7 @@ export function wikiPage(title: string): string
  * The versions a figure's dialog offers: the ones the wiki knows it came in, see services/wiki.ts,
  * plus any already owned so a count is never hidden.
  */
-export function offeredVariants(known: VariantId[], counts: VariantCounts): Variant[]
+function offeredVariants(known: VariantId[], counts: VariantCounts): Variant[]
 {
     return variants.filter(
         (variant) => known.includes(variant.id) || (counts[variant.id] ?? 0) > 0,
@@ -172,7 +175,7 @@ function editionColor(name: string): string
 }
 
 /** A figure's editions as versions, for the lists next to its variants. */
-export function editionVersions(editions: Edition[]): Version[]
+function editionVersions(editions: Edition[]): Version[]
 {
     return editions.map((edition) => ({
         id: edition.id,

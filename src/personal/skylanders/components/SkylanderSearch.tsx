@@ -4,82 +4,14 @@ import { useEffect, useId, useRef, useState, type ChangeEvent, type CSSPropertie
 
 import type { CatalogEntry } from '../types';
 
-import { elementFor, elements, giant, magicItem, type Element } from '../content/elements';
+import { elements, giant, magicItem, type Element } from '../content/elements';
+import { matchCatalog } from '../services/search';
 
-/** Short enough that "fi" still means a name, long enough that "fir" can mean Fire. */
-const minTagQuery = 3;
-
-/**
- * Whether the query is the start of the figure's element or of Giants, or for an item of "Items",
- * "Magic Item" or "Adventure Pack".
- */
-function matchesTag(entry: CatalogEntry, needle: string): boolean
-{
-    const tags = [
-        entry.element,
-        entry.giant ? giant.name : '',
-        entry.item ?? '',
-        entry.item ? magicItem.name : '',
-    ];
-
-    return tags.some((tag) => tag && tag.toLowerCase().startsWith(needle));
-}
-
-/**
- * Names starting with the query first, then names containing it anywhere, then figures whose
- * element or Giants tag starts with it, so "fire" or "giants" lists those. An empty query shows
- * the whole catalog, so the list can be browsed without knowing a name. `named` counts the name
- * matches at the front.
- */
-function match(catalog: CatalogEntry[], query: string): { results: CatalogEntry[]; named: number }
-{
-    const needle = query.trim().toLowerCase();
-
-    if (!needle)
-        return { results: catalog, named: 0 };
-
-    const starts: CatalogEntry[] = [];
-    const contains: CatalogEntry[] = [];
-    const tagged: CatalogEntry[] = [];
-
-    for (const entry of catalog)
-    {
-        const index = entry.name.toLowerCase().indexOf(needle);
-
-        if (index === 0)
-            starts.push(entry);
-        else if (index > 0)
-            contains.push(entry);
-        else if (needle.length >= minTagQuery && matchesTag(entry, needle))
-            tagged.push(entry);
-    }
-
-    return { results: [...starts, ...contains, ...tagged], named: starts.length + contains.length };
-}
+import { SearchOption } from './SearchOption';
 
 function keepFocus(event: MouseEvent)
 {
     event.preventDefault();
-}
-
-/** The name with the typed part picked out in gold. */
-function Highlight({ name, query }: { name: string; query: string })
-{
-    const needle = query.trim().toLowerCase();
-    const index = needle ? name.toLowerCase().indexOf(needle) : -1;
-
-    if (index < 0)
-        return <>{name}</>;
-
-    const end = index + needle.length;
-
-    return (
-        <>
-            {name.slice(0, index)}
-            <mark>{name.slice(index, end)}</mark>
-            {name.slice(end)}
-        </>
-    );
 }
 
 interface SkylanderSearchProps
@@ -163,7 +95,7 @@ export function SkylanderSearch({
     /** Only elements the catalog has figures for get a filter. */
     const filterElements = elements.filter(({ name }) => catalog.some((entry) => entry.element === name));
 
-    const found = match(
+    const found = matchCatalog(
         catalog.filter(
             (entry) =>
                 (!elementFilter || entry.element === elementFilter) &&
@@ -362,75 +294,18 @@ export function SkylanderSearch({
                     )}
 
                     <ul className="sky-search__list" id={listId} role="listbox">
-                        {results.map((entry, index) =>
-                        {
-                            const copies = owned.get(entry.name) ?? 0;
-                            const element = elementFor(entry.element, entry.item);
-
-                            return (
-                                <li
-                                    key={entry.name}
-                                    id={`${listId}-${index}`}
-                                    role="option"
-                                    aria-selected={index === target}
-                                    className={`sky-search__option${copies > 0 ? ' sky-search__option--owned' : ''}`}
-                                    // mousedown rather than click, because click fires after
-                                    // the input blurs and the list is already gone by then.
-                                    onMouseDown={(event) =>
-                                    {
-                                        event.preventDefault();
-                                        onPick(entry.name);
-                                    }}
-                                    onMouseEnter={() => setActive(index)}
-                                >
-                                    <span className="sky-search__thumb">
-                                        {entry.thumb && (
-                                            <img
-                                                src={entry.thumb}
-                                                alt=""
-                                                loading="lazy"
-                                                referrerPolicy="no-referrer"
-                                            />
-                                        )}
-                                    </span>
-                                    <span className="sky-search__name">
-                                        <Highlight name={entry.name} query={value} />
-                                    </span>
-                                    {/* Before the icons, so the element icons line up down the list
-                                        whether a figure is owned or not. */}
-                                    {copies > 0 && (
-                                        <span
-                                            className="sky-search__owned"
-                                            aria-label={`Owned ×${copies}`}
-                                        >
-                                            {`×${copies}`}
-                                        </span>
-                                    )}
-                                    {/* Shows why a search for an element or Giants listed it. The
-                                        element comes last, at the edge, for the same reason. */}
-                                    <span className="sky-search__tags">
-                                        {entry.giant && (
-                                            <span
-                                                className="sky-search__icon sky-tip sky-tip--left"
-                                                style={{ '--el': giant.color } as CSSProperties}
-                                                data-tip="Giant"
-                                            >
-                                                <FontAwesomeIcon icon={giant.icon} />
-                                            </span>
-                                        )}
-                                        {element.name && (
-                                            <span
-                                                className="sky-search__icon sky-tip sky-tip--left"
-                                                style={{ '--el': element.color } as CSSProperties}
-                                                data-tip={entry.item ?? element.name}
-                                            >
-                                                <FontAwesomeIcon icon={element.icon} />
-                                            </span>
-                                        )}
-                                    </span>
-                                </li>
-                            );
-                        })}
+                        {results.map((entry, index) => (
+                            <SearchOption
+                                key={entry.name}
+                                id={`${listId}-${index}`}
+                                entry={entry}
+                                query={value}
+                                copies={owned.get(entry.name) ?? 0}
+                                selected={index === target}
+                                onPick={() => onPick(entry.name)}
+                                onHover={() => setActive(index)}
+                            />
+                        ))}
                     </ul>
                 </div>
             )}

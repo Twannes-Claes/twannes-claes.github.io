@@ -13,7 +13,7 @@ interface SkylanderGridProps
 
 /**
  * The card grid. Cards present when it mounts play the staggered entrance, cards added later
- * are left to the view transition in Collection.tsx, because the entrance starts invisible and
+ * are left to the view transition in useCollection.ts, because the entrance starts invisible and
  * the transition would capture that empty frame. Collection.tsx keys this on the filter, so a
  * new filter mounts it fresh and replays the entrance. The React Compiler memoises it, so typing
  * in the search, which re-renders Collection.tsx on every key, leaves the cards alone.

@@ -5,11 +5,6 @@ Start one with `/feature skylanders` and its number. A new item takes the next f
 
 ## Needs to happen
 
-**1. The same structure as Tavrn.** A `PLAN.md` with the rules and reasons the code does not show, like how the wiki
-is read and how copies and versions are counted. Split what grew too big: `Collection.tsx`, `services/wiki.ts` and the
-one stylesheet of almost 2900 lines, into shared pieces like a dialog, a button and a card. Nothing changes on
-screen.
-
 **2. From Firebase to Convex.** The collection, its live updates and the shared password move to Convex, and Firebase
 goes, also from `package.json`. `services/db.ts` is the only file that talks to it, so the page and the demo stay as
 they are. Still to decide: a Convex project of its own or a part of Tavrn's, as `convex.json` points at Tavrn's
