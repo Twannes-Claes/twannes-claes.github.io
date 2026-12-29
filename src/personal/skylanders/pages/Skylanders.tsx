@@ -15,8 +15,8 @@ import { PasswordForm } from '../components/PasswordForm';
 import { SkyBackdrop } from '../components/SkyBackdrop';
 
 /**
- * Loaded on demand rather than imported, so Firebase is not in the portfolio bundle and never
- * runs during the prerender. The demo never loads Firebase at all.
+ * Loaded on demand rather than imported, so Convex is not in the portfolio bundle and never
+ * runs during the prerender. The demo never loads Convex at all.
  */
 function loadDb(demo: boolean)
 {
@@ -47,7 +47,7 @@ export default function Skylanders()
 
     useEffect(() =>
     {
-        // Too early to tell, and the demo must not start Firebase.
+        // Too early to tell, and the demo must not start Convex.
         if (prerendered)
             return;
 

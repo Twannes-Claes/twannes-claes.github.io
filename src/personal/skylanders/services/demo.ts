@@ -7,7 +7,7 @@ import { lookup } from './wiki';
 /*
  * A stand-in for services/db.ts with ?demo in the URL, see pages/Skylanders.tsx, so the page can
  * be shown to people without the password or the real collection. It keeps a sample collection in
- * memory and never touches Firebase. Reloading starts over from the samples.
+ * memory and never touches Convex. Reloading starts over from the samples.
  */
 
 /**

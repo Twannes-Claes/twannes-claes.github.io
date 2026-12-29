@@ -1,0 +1,8 @@
+{
+    "private": true,
+    "type": "module",
+    "description": "Lets the Convex CLI run in this folder, see README.md. Nothing is installed from here.",
+    "dependencies": {
+        "convex": "*"
+    }
+}

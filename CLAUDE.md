@@ -24,6 +24,8 @@ If another `house-style` skill is installed, the one in `.claude/skills/` wins.
 ## Working here
 
 - **No git writes.** The user stages, commits and pushes. `.claude/settings.json` blocks them.
+- **Branches.** `main` is the main one. Work happens on a branch like `portfolio` and is merged into `main`.
+  Only `release` goes live, see Releasing in `README.md`.
 - **Releases are the user's call.** Never ask for one, suggest one or hold work back for one. The user says
   when.
 - **Commit message:** one line, 20 words at most, with type and scope, like `feat(ttrpg): ...`. No body,
@@ -67,7 +69,7 @@ Side projects such as `src/personal/skylanders/` are kept out of the portfolio's
   services, content and styles.
 - Its route in `src/routes.tsx` is `lazy`, so nothing of it loads until someone opens that page.
 - Fonts and stylesheets are imported by the app's own page, never from `src/styles/` or `main.tsx`.
-- Heavy dependencies, such as Firebase, are loaded with a dynamic `import()` when first needed,
+- Heavy dependencies, such as Convex, are loaded with a dynamic `import()` when first needed,
   never imported at the top of a file. A demo or signed-out view should not load them at all.
 - The portfolio does not import from an app. The one exception is a small entry point like
   `skylanders/entrance/`, which holds only the way in and preloads the lazy route with `import()`.

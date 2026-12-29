@@ -90,8 +90,8 @@ use elsewhere. Prettier cannot do the brace placement, so TypeScript is formatte
 
 ## Releasing
 
-Day to day work happens on `main`. The live site only updates when `main` is merged into
-`release`.
+`main` is the main branch. Day to day work happens on a branch of its own, like `portfolio`, which is
+merged into `main`. The live site only updates when `main` is merged into `release`.
 
 The `/release` skill walks through it. By hand, bump `version.txt`, then merge:
 
@@ -101,7 +101,7 @@ git merge main
 git push
 ```
 
-[The pipeline](.github/workflows/release.yml) typechecks, lints and builds on both branches, so
+[The pipeline](.github/workflows/release.yml) typechecks, lints and builds on `main` and `release`, so
 `main` always tells you whether the code is healthy. On `release`, if the version in `version.txt`
 has no matching tag yet, it also deploys to GitHub Pages and creates the `v1.1.0` tag and a GitHub
 Release with notes from the commits since the last one.

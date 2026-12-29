@@ -32,6 +32,15 @@ function dropRarePreloads(html: string): string
 }
 
 /**
+ * Leaves only the page itself preloaded on the Skylanders page. The demo and the real collection are
+ * both preloaded otherwise, so the demo would download Convex without using it.
+ */
+function dropSkylandersBackend(html: string): string
+{
+    return html.replace(/<link\b(?=[^>]*\brel="modulepreload")(?![^>]*\/Skylanders-)[^>]*>/g, '');
+}
+
+/**
  * Empties the portfolio's 404 page under /tavrn before it is painted. GitHub Pages serves that one
  * page for every wrong address, and Tavrn renders its own there, see src/routes.tsx.
  */
@@ -75,6 +84,9 @@ export default defineConfig(({ command }) => ({
         onPageRendered: (route, html) =>
         {
             const page = dropRarePreloads(keepLatinFontPreloads(html));
+
+            if (route.endsWith('skylanders'))
+                return dropSkylandersBackend(page);
 
             return route.endsWith('404') ? clearTavrnNotFound(page) : page;
         },

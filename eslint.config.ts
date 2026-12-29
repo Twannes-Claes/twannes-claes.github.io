@@ -6,8 +6,8 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-    // Convex writes _generated itself, see src/personal/ttrpg/README.md.
-    { ignores: ['dist', 'node_modules', 'src/personal/ttrpg/convex/_generated'] },
+    // Convex writes _generated itself, see the README.md of each app with a convex folder.
+    { ignores: ['dist', 'node_modules', 'src/personal/*/convex/_generated'] },
     {
         extends: [js.configs.recommended, ...tseslint.configs.recommended],
         files: ['**/*.{ts,tsx}'],

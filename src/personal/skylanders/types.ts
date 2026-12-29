@@ -1,8 +1,8 @@
 import type { Edition, Looks, VariantCounts, VariantId } from './content/variants';
 
 /**
- * The Firebase module, typed without importing it, because the page loads it on demand and a
- * normal import would pull Firebase into the portfolio bundle.
+ * The backend module, typed without importing it, because the page loads it on demand and a
+ * normal import would pull Convex into the portfolio bundle.
  */
 export type Db = typeof import('./services/db');
 
@@ -14,13 +14,13 @@ export type ItemKind = 'Magic Item' | 'Adventure Pack';
 
 export interface Skylander
 {
-    /** Firestore document id, derived from the name in services/db.ts. */
+    /** Derived from the title by slug in content/variants.ts. */
     id: string;
     /** As shown, without the wiki's "(character)", see services/catalog.ts. */
     name: string;
     /**
      * The wiki page title, which can differ from the name, like "Blaster-Tron (character)". Used
-     * for lookups and the document id.
+     * for lookups and the id.
      */
     title: string;
     /** Thumbnail from the Skylanders wiki, empty when the wiki has none. */

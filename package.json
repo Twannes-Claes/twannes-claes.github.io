@@ -34,7 +34,6 @@
         "@fortawesome/free-solid-svg-icons": "6.7.2",
         "@fortawesome/react-fontawesome": "^3.5.0",
         "convex": "^1.52.0",
-        "firebase": "^12.19.0",
         "react": "^19.3.0",
         "react-dom": "^19.3.0",
         "react-router-dom": "^6.30.6",

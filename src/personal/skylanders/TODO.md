@@ -5,12 +5,6 @@ Start one with `/feature skylanders` and its number. A new item takes the next f
 
 ## Needs to happen
 
-**2. From Firebase to Convex.** The collection, its live updates and the shared password move to Convex, and Firebase
-goes, also from `package.json`. `services/db.ts` is the only file that talks to it, so the page and the demo stay as
-they are. Still to decide: a Convex project of its own or a part of Tavrn's, as `convex.json` points at Tavrn's
-functions only. The real collection comes along: a backup first, then compare every figure and count, and Firestore
-stays as it is until the user says it can go.
-
 **3. A new look, less AI.** Now it is gradients, gold bevels, glows, sparks and shine on nearly everything. It becomes
 hand-made and calmer, still clearly Skylanders, with the figures as the heroes. No AI art. Start with two or three
 directions for the user to pick from. The picked one goes in a `CLAUDE.md` here, with the look and the shared

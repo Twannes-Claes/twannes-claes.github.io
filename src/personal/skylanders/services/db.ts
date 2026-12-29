@@ -1,53 +1,57 @@
-import { initializeApp } from 'firebase/app';
-import {
-    getAuth,
-    onAuthStateChanged,
-    signInWithEmailAndPassword,
-    signOut as firebaseSignOut,
-} from 'firebase/auth';
-import {
-    collection,
-    deleteDoc,
-    doc,
-    getFirestore,
-    increment,
-    onSnapshot,
-    orderBy,
-    query,
-    runTransaction,
-    serverTimestamp,
-    updateDoc,
-} from 'firebase/firestore';
+import { ConvexClient } from 'convex/browser';
 
 import type { Skylander, SkylanderDetails } from '../types';
 
-import { slug, type VersionId } from '../content/variants';
+import type { VersionId } from '../content/variants';
+import { api } from '../convex/_generated/api';
 
-import { accountEmail, firebaseConfig } from './config';
+import { convexUrl } from './config';
 
 /*
- * Only ever loaded with a dynamic import from pages/Skylanders.tsx, so Firebase stays out of the
+ * Only ever loaded with a dynamic import from pages/Skylanders.tsx, so Convex stays out of the
  * portfolio bundle and never runs during the static prerender.
  */
 
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
-const skylanders = collection(db, 'skylanders');
+const client = new ConvexClient(convexUrl);
+
+/** The sign-in this browser keeps. It lasts a year, see convex/auth.ts, so it is never refreshed. */
+const tokenKey = 'skylanders-token';
+
+/** Hands the kept sign-in to the connection. Resolves to whether the server took it. */
+function authenticate(): Promise<boolean>
+{
+    return new Promise((resolve) => client.setAuth(async () => localStorage.getItem(tokenKey), resolve));
+}
+
+if (localStorage.getItem(tokenKey))
+    void authenticate();
 
 export function watchSignedIn(callback: (signedIn: boolean) => void): () => void
 {
-    return onAuthStateChanged(auth, (user) => callback(user !== null));
+    // Known without asking, so the lock screen does not wait for the connection.
+    if (!localStorage.getItem(tokenKey))
+        callback(false);
+
+    return client.onUpdate(api.auth.signedIn, {}, callback);
 }
 
 export async function signIn(password: string): Promise<void>
 {
-    await signInWithEmailAndPassword(auth, accountEmail, password);
+    const { tokens } = await client.action(api.auth.signIn, { provider: 'password', params: { password } });
+
+    if (!tokens)
+        throw new Error('Wrong password');
+
+    localStorage.setItem(tokenKey, tokens.token);
+    await authenticate();
 }
 
 export async function signOut(): Promise<void>
 {
-    await firebaseSignOut(auth);
+    // First, so a reload is signed out even when the connection is gone.
+    localStorage.removeItem(tokenKey);
+    await client.action(api.auth.signOut, {});
+    await authenticate();
 }
 
 export function watchCollection(
@@ -55,74 +59,32 @@ export function watchCollection(
     onError: (error: Error) => void,
 ): () => void
 {
-    return onSnapshot(
-        query(skylanders, orderBy('name')),
-        (snapshot) =>
-            callback(snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id }) as Skylander)),
-        onError,
-    );
+    // The server keeps version ids as plain strings, see convex/schema.ts.
+    return client.onUpdate(api.skylanders.list, {}, (items) => callback(items as Skylander[]), onError);
 }
 
 /**
  * Adds a figure, or counts one more when it is already in the collection, as a plain copy or one
  * of a special version. Resolves to how many of it there are now.
  */
-export async function addSkylander(item: SkylanderDetails, variant?: VersionId): Promise<number>
+export function addSkylander(item: SkylanderDetails, variant?: VersionId): Promise<number>
 {
-    // From the wiki title rather than the shown name, which drops "(character)", so a figure
-    // saved before names were cleaned up still matches its document.
-    const ref = doc(skylanders, slug(item.title));
-
-    // A transaction, so two people adding the same figure at once both get counted.
-    return runTransaction(db, async (transaction) =>
-    {
-        const existing = await transaction.get(ref);
-
-        if (existing.exists())
-        {
-            const count = (existing.data().count as number) + 1;
-
-            transaction.update(
-                ref,
-                variant ? { count, [`variants.${variant}`]: increment(1) } : { count },
-            );
-
-            return count;
-        }
-
-        transaction.set(ref, {
-            ...item,
-            count: 1,
-            variants: variant ? { [variant]: 1 } : {},
-            addedAt: serverTimestamp(),
-        });
-
-        return 1;
-    });
+    return client.mutation(api.skylanders.add, { item, variant });
 }
 
-/**
- * Adds or takes away copies, plain ones or of one special version. The total moves along with a
- * variant, because plain copies are the total minus the variants. increment() keeps two quick
- * clicks from overwriting each other.
- */
+/** Adds or takes away copies, plain ones or of one special version. */
 export async function changeCount(id: string, delta: number, variant?: VersionId): Promise<void>
 {
-    await updateDoc(
-        doc(skylanders, id),
-        variant
-            ? { count: increment(delta), [`variants.${variant}`]: increment(delta) }
-            : { count: increment(delta) },
-    );
+    await client.mutation(api.skylanders.changeCount, { id, delta, variant });
 }
 
 /** Fills in details a figure was saved without, such as a game an older lookup missed. */
 export async function updateDetails(id: string, details: Partial<SkylanderDetails>): Promise<void>
 {
-    await updateDoc(doc(skylanders, id), details);
+    await client.mutation(api.skylanders.updateDetails, { id, details });
 }
 
 export async function removeSkylander(id: string): Promise<void>
 {
-    await deleteDoc(doc(skylanders, id));
+    await client.mutation(api.skylanders.remove, { id });
 }

@@ -143,8 +143,8 @@ function offeredVariants(known: VariantId[], counts: VariantCounts): Variant[]
 }
 
 /**
- * Lowercased and dashed, so the same name typed twice comes out the same. Also the Firestore
- * document id in services/db.ts, so changing it orphans saved figures.
+ * Lowercased and dashed, so the same name typed twice comes out the same. Also the id a
+ * figure is saved under in convex/skylanders.ts, so changing it orphans saved figures.
  */
 export function slug(text: string): string
 {

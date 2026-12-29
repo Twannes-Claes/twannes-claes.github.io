@@ -130,7 +130,6 @@ function looksOf(
 
     }
 
-    // Firestore refuses fields set to undefined.
     return Object.fromEntries(Object.entries(looks).filter(([, thumb]) => thumb)) as Looks;
 }
 
@@ -227,7 +226,7 @@ async function fetchDetails(name: string): Promise<SkylanderDetails>
         image,
         element: elementOf(categories),
         giant: categories.has(giantCategory),
-        // Left off Skylanders, because Firestore refuses fields set to undefined.
+        // Left off Skylanders.
         ...(item && { item }),
         // Every figure is in the plain game category, only some also in the "Characters" one.
         game:

@@ -9,6 +9,8 @@ interface ImportMetaEnv
     readonly VITE_SKYLANDERS_DEV_PASSWORD?: string;
     /** The TTRPG app's Convex development deployment, written to .env.local by `npx convex dev`. */
     readonly VITE_CONVEX_URL?: string;
+    /** Another Skylanders deployment than the real collection's, to try changes to convex/ on. */
+    readonly VITE_SKYLANDERS_CONVEX_URL?: string;
 }
 
 /** Injected from version.txt by vite.config.ts. */

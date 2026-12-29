@@ -10,19 +10,24 @@ A built item adds only the rules it brings, to the part it belongs to. No diary,
 
 - Private: `noindex`, not linked from the portfolio, and only people with the password see the list. The one
   way in from the portfolio is the secret in `entrance/`, which is only a door, the password stays.
-- `?demo` shows a sample collection in memory, from `services/demo.ts`, to anyone. It never runs Firebase,
-  and a reload starts over. It has to offer everything `services/db.ts` does.
-- `services/db.ts` is the only file that talks to Firebase, and is only reached with a dynamic `import()`.
+- `?demo` shows a sample collection in memory, from `services/demo.ts`, to anyone. It never loads Convex,
+  which `vite.config.ts` keeps out of the page's preloads, and a reload starts over. It has to offer
+  everything `services/db.ts` does.
+- `services/db.ts` is the only file that talks to Convex, and is only reached with a dynamic `import()`.
 - Nothing is shared with the portfolio's styling, and every style is scoped under `.sky`, because the
   stylesheet stays loaded after a visit.
 - `styles/skylanders.css` lists the styles in the order they have to load.
 
 ## Access
 
-- One shared account behind one password. The page asks only for the password, and the account's email is in
-  `services/config.ts`.
-- Nothing in `config.ts` is secret. `firestore.rules` decides who may read and write, and names that email, so
-  a stray sign-up on the same project still cannot touch the collection.
+- One shared account behind one password, an environment variable of the deployment. There is no way to sign up.
+- Every query and mutation in `convex/skylanders.ts` starts with `requireSignedIn`, and the tests fail for a new
+  one they do not know. It looks for the session itself, so signing out or clearing a session works at once.
+- After ten wrong guesses, one more is allowed every six minutes. That counts for everybody together, so
+  someone guessing can keep others from signing in, but never puts out who already is.
+- A sign-in lasts a year on a device. The library only refreshes shorter ones from React, and `services/db.ts` is
+  not React.
+- A Convex project of its own, apart from Tavrn's: [README.md](README.md) says how the two stay apart.
 
 ## Reading the wiki
 
@@ -53,4 +58,5 @@ There is no official Skylanders API, so names, pictures, elements and games come
 - The rare frame is not for Series 2 and 3, which are just another release.
 - A figure is stored under its wiki title, made into a slug. Changing how a slug is made loses the saved figures,
   and so does changing how an edition's id is made for its counts.
-- Taking away the last copy removes the figure, so that asks first.
+- Taking away the last copy removes the figure, so that asks first. The server refuses to go below one copy, for
+  two people doing it at once.
