@@ -1,4 +1,4 @@
-import { faItchIo, faYoutube } from '@fortawesome/free-brands-svg-icons';
+import { faItchIo } from '@fortawesome/free-brands-svg-icons';
 
 import type { Project } from '../types';
 
@@ -61,13 +61,14 @@ export const brothBrawlers: Project = {
     [
         { url: 'https://laradadda.itch.io/group-4', icon: faItchIo, text: 'Play on itch.io' },
     ],
+    clip:
+    {
+        picture: '/assets/projects/broth-brawlers/gallery-2.webp',
+        youtubeId: 'yH7EkgAuO7k',
+        start: 4,
+    },
     images:
     [
-        {
-            src: '/assets/projects/broth-brawlers/card.webp',
-            href: 'https://youtu.be/yH7EkgAuO7k',
-            icon: faYoutube,
-        },
         { src: '/assets/projects/broth-brawlers/gallery-1.webp' },
         { src: '/assets/projects/broth-brawlers/gallery-2.webp' },
         { src: '/assets/projects/broth-brawlers/gallery-3.webp' },

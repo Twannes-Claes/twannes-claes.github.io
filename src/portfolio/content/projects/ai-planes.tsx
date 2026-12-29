@@ -59,9 +59,10 @@ export const aiPlanes: Project = {
             text: 'More info on my repository',
         },
     ],
-    images:
-    [
-        { src: '/assets/projects/ai-planes/gallery-1.webp' },
-        { src: '/assets/projects/ai-planes/gallery-2.webp' },
-    ],
+    clip:
+    {
+        picture: '/assets/projects/ai-planes/card.webp',
+        footage: '/assets/projects/ai-planes/clip.mp4',
+    },
+    images: [{ src: '/assets/projects/ai-planes/gallery-2.webp' }],
 };

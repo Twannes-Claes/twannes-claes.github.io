@@ -19,13 +19,27 @@ export interface ProjectLink
     text: string;
 }
 
+/** The top of a project's page. Without footage it is a big picture. */
+export interface ProjectClip
+{
+    /** Shown until the clip starts, and the only thing shown when there is none. */
+    picture: string;
+    /**
+     * A silent MP4 that plays by itself, as a GIF cannot be paused. Steam makes one of six seconds
+     * from every trailer on its store.
+     */
+    footage?: string;
+    /** The full video as an MP4, behind a button, for a trailer that is on Steam and not on YouTube. */
+    fullVideo?: string;
+    /** The full video, behind a button. Without footage it plays by itself, which starts slower. */
+    youtubeId?: string;
+    /** Seconds the YouTube video skips when it plays by itself, past a black or logo intro. */
+    start?: number;
+}
+
 export interface ProjectImage
 {
     src: string;
-    /** Lightbox target when it differs from src, such as a YouTube URL. */
-    href?: string;
-    /** Badge drawn over the thumbnail. */
-    icon?: IconDefinition;
 }
 
 export interface Project
@@ -42,5 +56,7 @@ export interface Project
     tags: string[];
     sections: ProjectSection[];
     links?: ProjectLink[];
+    clip: ProjectClip;
+    /** The gallery beside the text. */
     images?: ProjectImage[];
 }

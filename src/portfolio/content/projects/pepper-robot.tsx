@@ -59,9 +59,6 @@ export const pepperRobot: Project = {
             ],
         },
     ],
-    images:
-    [
-        { src: '/assets/projects/pepper-robot/card.webp' },
-        { src: '/assets/projects/pepper-robot/gallery-1.webp' },
-    ],
+    clip: { picture: '/assets/projects/pepper-robot/card.webp' },
+    images: [{ src: '/assets/projects/pepper-robot/gallery-1.webp' }],
 };

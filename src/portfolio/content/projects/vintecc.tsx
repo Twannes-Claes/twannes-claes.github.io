@@ -62,5 +62,5 @@ export const vintecc: Project = {
             ),
         },
     ],
-    images: [{ src: '/assets/projects/vintecc/cover.svg' }],
+    clip: { picture: '/assets/projects/vintecc/cover.svg' },
 };

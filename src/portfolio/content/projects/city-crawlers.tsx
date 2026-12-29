@@ -47,5 +47,5 @@ export const cityCrawlers: Project = {
             text: 'Play on itch.io',
         },
     ],
-    images: [{ src: '/assets/projects/city-crawlers/card.webp' }],
+    clip: { picture: '/assets/projects/city-crawlers/card.webp' },
 };

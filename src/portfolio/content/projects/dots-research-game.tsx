@@ -59,5 +59,5 @@ export const dotsResearchGame: Project = {
             ),
         },
     ],
-    images: [{ src: '/assets/projects/dots-research/card.webp' }],
+    clip: { picture: '/assets/projects/dots-research/card.webp' },
 };

@@ -1,4 +1,4 @@
-import { faGithub, faYoutube } from '@fortawesome/free-brands-svg-icons';
+import { faGithub } from '@fortawesome/free-brands-svg-icons';
 import { faFileLines } from '@fortawesome/free-solid-svg-icons';
 
 import type { Project } from '../types';
@@ -73,13 +73,10 @@ export const physicsEngine: Project = {
             text: 'Check out my thesis',
         },
     ],
-    images:
-    [
-        {
-            src: '/assets/projects/physics-engine/card.webp',
-            href: 'https://youtu.be/3wJ4ew08c00',
-            icon: faYoutube,
-        },
-        { src: '/assets/projects/physics-engine/gallery-1.gif' },
-    ],
+    clip:
+    {
+        picture: '/assets/projects/physics-engine/card.webp',
+        footage: '/assets/projects/physics-engine/clip.mp4',
+        youtubeId: '3wJ4ew08c00',
+    },
 };

@@ -7,6 +7,7 @@ import { Nav } from '../../shared/components/Nav';
 import { Seo } from '../../shared/components/Seo';
 import { TiltButton } from '../../shared/components/TiltButton';
 import { site } from '../../shared/site';
+import { ProjectClip } from '../components/ProjectClip';
 import { ProjectGallery } from '../components/ProjectGallery';
 
 export function ProjectPage({ project }: { project: Project })
@@ -25,8 +26,13 @@ export function ProjectPage({ project }: { project: Project })
             <Nav back />
 
             <main className="container-page">
-                <div className="my-[clamp(4rem,2.5vw+2.5rem,6.25rem)] grid grid-cols-2 max-[768px]:grid-cols-1 max-[768px]:gap-12">
-                    <div className="h-fit pe-[5%] max-[768px]:pe-0">
+                <div className="mt-[clamp(2.5rem,2.5vw+1rem,4rem)]">
+                    <ProjectClip clip={project.clip} title={project.title} />
+                </div>
+
+                {/* Without a gallery the text is one column, centred under the picture. */}
+                <div className={`my-[clamp(4rem,2.5vw+2.5rem,6.25rem)] ${project.images ? 'grid grid-cols-2 max-[768px]:grid-cols-1 max-[768px]:gap-12' : 'mx-auto max-w-[75ch]'}`}>
+                    <div className={project.images && 'h-fit pe-[5%] max-[768px]:pe-0'}>
                         <h1 className="mb-4 text-[clamp(1.5rem,2vw+1rem,2.75rem)]">
                             {project.title}
                         </h1>
@@ -71,9 +77,7 @@ export function ProjectPage({ project }: { project: Project })
                         )}
                     </div>
 
-                    {project.images && project.images.length > 0 && (
-                        <ProjectGallery images={project.images} />
-                    )}
+                    {project.images && <ProjectGallery images={project.images} />}
                 </div>
             </main>
         </>

@@ -1,4 +1,4 @@
-import { faItchIo, faSteam, faYoutube } from '@fortawesome/free-brands-svg-icons';
+import { faItchIo, faSteam } from '@fortawesome/free-brands-svg-icons';
 
 import type { Project } from '../types';
 
@@ -47,13 +47,15 @@ export const adaptaSolva: Project = {
             text: 'Play on Steam',
         },
     ],
+    clip:
+    {
+        picture: '/assets/projects/adapta-solva/gallery-1.webp',
+        // Skips the second of black it opens on.
+        footage: 'https://video.akamai.steamstatic.com/store_trailers/256991013/microtrailer.mp4#t=1',
+        youtubeId: 'YdgIpqYobBI',
+    },
     images:
     [
-        {
-            src: '/assets/projects/adapta-solva/video-thumbnail.webp',
-            href: 'https://www.youtube.com/watch?v=YdgIpqYobBI',
-            icon: faYoutube,
-        },
         { src: '/assets/projects/adapta-solva/gallery-1.webp' },
         { src: '/assets/projects/adapta-solva/gallery-2.webp' },
         { src: '/assets/projects/adapta-solva/gallery-3.webp' },

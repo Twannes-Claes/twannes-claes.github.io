@@ -73,5 +73,5 @@ export const componentEngine: Project = {
             text: 'Visit my repository',
         },
     ],
-    images: [{ src: '/assets/projects/component-engine/cover.svg' }],
+    clip: { picture: '/assets/projects/component-engine/cover.svg' },
 };

@@ -60,5 +60,11 @@ export const replaceable: Project = {
             text: 'Check out on Steam',
         },
     ],
+    clip:
+    {
+        picture: '/assets/projects/replaceable/card.webp',
+        footage: 'https://video.akamai.steamstatic.com/store_trailers/256912721/microtrailer.mp4',
+        fullVideo: 'https://video.akamai.steamstatic.com/store_trailers/256912721/movie_max.mp4',
+    },
     images: [{ src: '/assets/projects/replaceable/header.webp' }],
 };
