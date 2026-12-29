@@ -5,11 +5,6 @@ Start one with `/feature skylanders` and its number. A new item takes the next f
 
 ## Needs to happen
 
-**3. A new look, less AI.** Now it is gradients, gold bevels, glows, sparks and shine on nearly everything. It becomes
-hand-made and calmer, still clearly Skylanders, with the figures as the heroes. No AI art. Start with two or three
-directions for the user to pick from. The picked one goes in a `CLAUDE.md` here, with the look and the shared
-pieces, and the page is good on a phone at 375px. The way in from the portfolio, in `entrance/`, may get the same look.
-
 **4. Better features.** The user picks from these, and each picked one gets its own number:
 
 - **What is missing:** the figures not owned yet, per game and element, to take along to a shop or flea market.

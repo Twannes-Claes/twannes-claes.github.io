@@ -109,6 +109,7 @@ export function VariantsDialog({ item, onChange, onClose }: VariantsDialogProps)
         <Dialog
             figure={item}
             labelledBy="sky-variants-title"
+            focusSelf
             onBackdrop={onClose}
             onClose={onClose}
         >

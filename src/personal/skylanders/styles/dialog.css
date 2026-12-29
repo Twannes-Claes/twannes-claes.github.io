@@ -36,7 +36,6 @@
    written out. */
 .sky-dialog::backdrop {
     background: rgb(4 8 30 / 0.6);
-    backdrop-filter: blur(4px);
     animation: sky-fade 0.3s ease;
 }
 
@@ -46,6 +45,11 @@
     gap: 0.6rem;
     padding: 0 1.5rem 1.6rem;
     text-align: center;
+}
+
+/* Without a portrait breaking out of the top, the title needs room of its own. */
+.sky-dialog__body:not(:has(.sky-dialog__portrait)) {
+    padding-top: 1.4rem;
 }
 
 /* Pulled up so the portrait breaks out of the top of the frame. */

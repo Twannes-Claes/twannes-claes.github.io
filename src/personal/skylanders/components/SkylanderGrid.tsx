@@ -7,6 +7,7 @@ import { SkylanderCard } from './SkylanderCard';
 interface SkylanderGridProps
 {
     items: Skylander[];
+    onOpen: (item: Skylander) => void;
     onRemove: (item: Skylander) => void;
     onVariants: (item: Skylander) => void;
 }
@@ -20,6 +21,7 @@ interface SkylanderGridProps
  */
 export function SkylanderGrid({
     items,
+    onOpen,
     onRemove,
     onVariants,
 }: SkylanderGridProps)
@@ -34,6 +36,7 @@ export function SkylanderGrid({
                     item={item}
                     index={index}
                     intro={intro.has(item.id)}
+                    onOpen={onOpen}
                     onRemove={onRemove}
                     onVariants={onVariants}
                 />

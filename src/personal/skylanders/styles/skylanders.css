@@ -1,21 +1,21 @@
 /* ---------------------------------------------------------------------------
    Skylanders page
 
-   A Skylanders Giants look with nothing shared with the portfolio. Everything is
-   scoped under .sky, because after a visit here these files stay loaded when the
-   router moves on to a portfolio page.
+   The look of Skylanders Giants, see CLAUDE.md, with nothing shared
+   with the portfolio. Everything is scoped under .sky, because after a visit here
+   these files stay loaded when the router moves on to a portfolio page.
 
-   In this order, because the parts restyle the shared pieces, like the hover
-   label on the card's speaker, with rules that only win by coming later.
+   In this order, because the parts restyle the shared pieces with rules that
+   only win by coming later.
 --------------------------------------------------------------------------- */
 
 @import './base.css';
 @import './pieces.css';
-@import './backdrop.css';
 @import './page.css';
 @import './login.css';
 @import './search.css';
 @import './collection.css';
 @import './card.css';
+@import './stage.css';
 @import './dialog.css';
 @import './versions.css';

@@ -4,8 +4,7 @@ import type { SkylanderDetails } from '../types';
 
 import { elementFor } from '../content/elements';
 
-interface DialogProps
-{
+interface DialogProps {
     /** The figure it is about, which also colours it, or null when it is closed. */
     figure: Pick<SkylanderDetails, 'element' | 'item'> | null;
     /** The id of the title inside. */
@@ -50,11 +49,9 @@ export function Dialog({
 
             if (focusSelf)
                 element.focus();
-
         }
         else if (!open && element.open)
             element.close();
-
     }, [open, focusSelf]);
 
     // A click on the dialog element itself, rather than its contents, landed on the backdrop.
@@ -62,7 +59,6 @@ export function Dialog({
     {
         if (event.target === event.currentTarget)
             onBackdrop();
-
     };
 
     const style = figure

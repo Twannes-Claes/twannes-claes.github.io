@@ -1,134 +1,78 @@
-/* The coins, the filter chips and the shelves. */
+/* The count, the filter medals and the shelves. */
 
-/* The coins centred over the filter chips, the same as on phones, and midway
-   between the search and the chips. The status line over it already leaves
-   3.875rem, so the gap below the coins matches that and the top has no margin.
-   A container, so the chips can size themselves to its width. */
 .sky-stats {
-    container-type: inline-size;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 3.875rem;
+    display: grid;
+    justify-items: center;
+    gap: 1.5rem;
     /* The bottom also makes room for the card medals poking up. */
-    margin-block: 0 1.75rem;
+    margin-block-end: 2.25rem;
 }
 
-/* The gold coin, joined by the copper one once there are items and the blue
-   one once there are duplicates. */
 .sky-tally {
     display: flex;
-    flex: none;
-    align-items: center;
-    gap: 0.75rem;
-}
-
-/* Different Skylanders, drawn as a gold coin. */
-.sky-coin {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+    flex-wrap: wrap;
+    align-items: baseline;
     justify-content: center;
-    gap: 0.3rem;
-    /* Wide enough that "Skylanders" clears the rim below the middle, where the
-       circle is narrower. */
-    width: 104px;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    border: 3px solid var(--sky-outline);
-    background: radial-gradient(
-        circle at 35% 30%,
-        var(--sky-gold-hi),
-        var(--sky-gold) 45%,
-        var(--sky-gold-mid) 75%,
-        #9a5a08
-    );
-    color: var(--sky-outline);
-    text-align: center;
-    box-shadow:
-        0 5px 0 var(--sky-outline),
-        0 10px 22px rgb(0 0 0 / 0.4),
-        inset 0 0 0 5px rgb(255 255 255 / 0.25),
-        0 0 28px rgb(255 200 80 / 0.35);
-}
-
-.sky-coin__count {
-    /* Nudged down so the number and label sit as one block on the centre. */
-    margin-top: 0.2rem;
+    gap: 0 1.6rem;
     font-family: var(--sky-display);
-    font-size: 2.2rem;
-    line-height: 1;
-}
-
-/* The display font like every other bit of game text, the body font looked
-   thin and out of place on the coin. */
-.sky-coin__label {
-    font-family: var(--sky-display);
-    font-size: 0.72rem;
-    font-weight: 400;
-    line-height: 1;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-}
-
-/* The coins beside the gold one are smaller, so it stays the headline number. */
-.sky-coin--small {
-    width: 86px;
-    color: #fff;
+    font-size: 1.2rem;
     text-shadow:
         0 2px 0 var(--sky-outline),
-        0 0 6px rgb(0 0 0 / 0.35);
-    animation: sky-pop 0.45s var(--sky-ease);
+        0 0 10px rgb(4 10 38 / 0.8);
 }
 
-.sky-coin--small .sky-coin__count {
-    font-size: 1.8rem;
+.sky-tally b {
+    color: var(--sky-gold);
+    font-size: 2rem;
+    font-weight: 400;
 }
 
-/* Magic items and adventure packs, in the copper of their chip and tag. */
-.sky-coin--copper {
-    background: radial-gradient(
-        circle at 30% 22%,
-        #ffd2b0 0%,
-        #ec8d5c 22%,
-        #c25a2c 55%,
-        #7e3412 100%
-    );
-    box-shadow:
-        0 5px 0 var(--sky-outline),
-        0 10px 22px rgb(0 0 0 / 0.4),
-        inset 0 0 0 4px rgb(255 255 255 / 0.3),
-        0 0 24px rgb(240 140 90 / 0.3);
-}
-
-/* Every figure counted, copies included, in blue-silver. */
-.sky-coin--blue {
-    /* The highlight stays small and up in the corner, so the white text sits on
-       deep blue rather than washing out on a near-white centre. */
-    background: radial-gradient(
-        circle at 30% 22%,
-        #b5e6ff 0%,
-        #4a9cf2 22%,
-        #2560c8 55%,
-        #173d8f 100%
-    );
-    box-shadow:
-        0 5px 0 var(--sky-outline),
-        0 10px 22px rgb(0 0 0 / 0.4),
-        inset 0 0 0 4px rgb(255 255 255 / 0.3),
-        0 0 24px rgb(95 208 255 / 0.3);
-}
-
-/* Keeps every chip on one line: the text shrinks with the row's width and the
-   number of chips, --chips from ElementFilter.tsx, never above its full size. A
-   chip takes about 8em with its gap. Only below 0.7rem does the row wrap
-   instead, rather than going too small to read. */
 .sky-filters {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 0.55em;
-    font-size: clamp(0.7rem, 100cqi / (var(--chips, 8) * 8), 1rem);
+    gap: 0.75rem 0.25rem;
+}
+
+/* The real symbols of the elements, as they stand under the logo of the games. */
+.sky-filter {
+    display: grid;
+    flex: none;
+    justify-items: center;
+    gap: 0.6rem;
+    min-width: 78px;
+    padding: 8px 4px;
+    font-size: 0.9rem;
+    font-weight: 800;
+    line-height: 1.1;
+    text-shadow: 0 2px 0 var(--sky-outline);
+}
+
+.sky-filter b {
+    color: var(--sky-gold);
+}
+
+.sky-filter .sky-medal {
+    font-size: 1.5rem;
+    transition:
+        transform 0.3s var(--sky-ease),
+        filter 0.25s ease;
+}
+
+/* With one picked, the others step back. */
+.sky-filters:has(.sky-filter[aria-pressed='true']:not(:first-child))
+    .sky-filter:not([aria-pressed='true'], :hover)
+    .sky-medal {
+    filter: brightness(0.6) saturate(0.6);
+}
+
+.sky-filter:hover .sky-medal,
+.sky-filter[aria-pressed='true'] .sky-medal {
+    transform: translateY(-3px) scale(1.14);
+}
+
+.sky-filter[aria-pressed='true'] {
+    color: var(--sky-gold-hi);
 }
 
 .sky-grid {
@@ -235,27 +179,18 @@
 }
 
 @media (max-width: 560px) {
-    /* No wrapping, because a wrapping column sizes itself to its widest child,
-       which is the full chip row, and pushed the coins off centre. */
     .sky-stats {
-        flex-wrap: nowrap;
-        align-items: stretch;
-        margin-block: 0 1.5rem;
-    }
-
-    .sky-tally {
-        justify-content: center;
+        justify-items: stretch;
     }
 
     /* One swipeable row instead of four wrapped ones. It runs to the screen
        edges and fades out there, so it reads as scrollable. */
     /* Starts at the left, because a centred row that overflows cannot be
-       scrolled back to its first chips. */
-    /* The row scrolls here, so the chips keep their own size, see .sky-chip. */
+       scrolled back to its first medals. */
+    /* The row scrolls here, so the medals keep their size. */
     .sky-filters {
         flex-wrap: nowrap;
         justify-content: flex-start;
-        font-size: 1rem;
         margin-inline: -16px;
         padding: 0.4rem 16px 0.6rem;
         overflow-x: auto;

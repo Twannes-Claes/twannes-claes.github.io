@@ -2,12 +2,14 @@ import { useEffect, useState, useTransition } from 'react';
 
 import type { CatalogEntry, Db, Skylander, SkylanderDetails } from '../types';
 
-import { elements, giant, magicItem } from '../content/elements';
+import { elementFor, elements, giant, magicItem } from '../content/elements';
 import { addedMessage } from '../content/messages';
 import { offeredVersions, type VersionId } from '../content/variants';
 import { fetchCatalog } from '../services/catalog';
-import { playVoice } from '../services/voice';
+import { mayPlay } from '../services/sound';
+import { playVoice, readyVoice } from '../services/voice';
 import { lookup } from '../services/wiki';
+import { showWorld } from '../services/world';
 
 import { ChooseVersion } from './ChooseVersion';
 import { CollectionStats } from './CollectionStats';
@@ -15,6 +17,7 @@ import { ConfirmRemove } from './ConfirmRemove';
 import { ElementFilter } from './ElementFilter';
 import { SkylanderGrid } from './SkylanderGrid';
 import { SkylanderSearch } from './SkylanderSearch';
+import { Stage } from './Stage';
 import { useCollection } from './useCollection';
 import { VariantsDialog } from './VariantsDialog';
 
@@ -29,6 +32,8 @@ export function Collection({ db }: { db: Db })
     const items = useCollection(db, setMessage);
     const [busy, startAdding] = useTransition();
     const [filter, setFilter] = useState<string | null>(null);
+    /** Id of the Skylander shown big, or null for the cards. */
+    const [staged, setStaged] = useState<string | null>(null);
     /** The Skylander the remove dialog is asking about. */
     const [pending, setPending] = useState<Skylander | null>(null);
     /** Id of the Skylander in the versions dialog, looked up in items so its counts stay live. */
@@ -90,6 +95,14 @@ export function Collection({ db }: { db: Db })
     /** The Skylanders and the items apart, so the items get a shelf of their own below. */
     const figures = shown.filter((item) => !item.item);
     const things = shown.filter((item) => item.item);
+
+    const stagedItem = shown.find((item) => item.id === staged);
+    /** The background follows the figure shown big, and otherwise the filter. */
+    const world = stagedItem
+        ? elementFor(stagedItem.element, stagedItem.item).name
+        : (activeFilter ?? '');
+
+    useEffect(() => showWorld(world), [world]);
 
     /** Stores a looked up figure, as a plain copy or one of a special version. */
     const save = async (details: SkylanderDetails, variant?: VersionId) =>
@@ -156,7 +169,9 @@ export function Collection({ db }: { db: Db })
         setChoosing(null);
         // Straight away, while the click still counts as the reason for the sound, rather
         // than after saving, which browsers could treat as a page playing on its own.
-        playVoice(details.voice);
+        if (mayPlay())
+            playVoice(details.voice);
+
         save(details, variant).catch((error: Error) => setMessage(error.message));
     };
 
@@ -192,13 +207,23 @@ export function Collection({ db }: { db: Db })
         );
     };
 
+    const open = (item: Skylander) =>
+    {
+        // Its voice follows once it has landed.
+        readyVoice();
+        setStaged(item.id);
+    };
+
+    const show = (item: Skylander) => setStaged(item.id);
+    const closeStage = () => setStaged(null);
+
     const openVersions = (item: Skylander) => setVersionsOf(item.id);
     const closeVersions = () => setVersionsOf(null);
     const versionsItem = items?.find((item) => item.id === versionsOf) ?? null;
 
     return (
         <>
-            <form action={submit} className="sky-panel sky-toolbar">
+            <form action={submit} className="sky-toolbar">
                 <SkylanderSearch
                     value={name}
                     onChange={setName}
@@ -230,6 +255,7 @@ export function Collection({ db }: { db: Db })
                         <SkylanderGrid
                             key={activeFilter ?? 'all'}
                             items={figures}
+                            onOpen={open}
                             onRemove={setPending}
                             onVariants={openVersions}
                         />
@@ -243,6 +269,7 @@ export function Collection({ db }: { db: Db })
                             <SkylanderGrid
                                 key={`items-${activeFilter ?? 'all'}`}
                                 items={things}
+                                onOpen={open}
                                 onRemove={setPending}
                                 onVariants={openVersions}
                             />
@@ -251,6 +278,15 @@ export function Collection({ db }: { db: Db })
                 </>
             )}
 
+            {stagedItem && (
+                <Stage
+                    item={stagedItem}
+                    items={[...figures, ...things]}
+                    onShow={show}
+                    onVersions={openVersions}
+                    onClose={closeStage}
+                />
+            )}
             <ConfirmRemove item={pending} onConfirm={confirmRemove} onCancel={cancelRemove} />
             <VariantsDialog item={versionsItem} onChange={changeCount} onClose={closeVersions} />
             <ChooseVersion details={choosing} onChoose={choose} onCancel={cancelChoosing} />

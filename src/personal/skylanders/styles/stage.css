@@ -1,0 +1,286 @@
+/* One figure big over the world, see Stage.tsx. The light under it comes from services/world.ts. */
+
+.sky-stage {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    padding: 72px 0 24px;
+    border: 0;
+    background: none;
+    color: var(--sky-ink);
+    overflow: hidden;
+}
+
+.sky-stage[open] {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.sky-stage::backdrop {
+    background: none;
+}
+
+.sky-stage:focus {
+    outline: none;
+}
+
+/* Takes the place of the cards, which keep their scroll position. */
+.sky:has(.sky-stage) .sky-inner {
+    visibility: hidden;
+}
+
+.sky:has(.sky-stage) dialog {
+    visibility: visible;
+}
+
+.sky-floor {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    touch-action: pan-y;
+}
+
+.sky-hero {
+    position: relative;
+    flex: 1;
+    align-self: center;
+    min-height: 0;
+    width: min(86vw, 90vh);
+}
+
+.sky-hero__body {
+    position: relative;
+    height: 100%;
+    opacity: 0;
+    transform-origin: 50% 100%;
+}
+
+.sky-hero--in .sky-hero__body {
+    opacity: 1;
+    animation:
+        sky-drop 0.62s cubic-bezier(0.3, 0.9, 0.4, 1),
+        sky-breathe 3.6s ease-in-out 0.62s infinite;
+}
+
+/* A Giant falls a little longer and comes down harder, see giantFallTime in Stage.tsx. */
+.sky-hero--giant.sky-hero--in .sky-hero__body {
+    animation-duration: 0.84s, 5s;
+    animation-delay: 0s, 0.84s;
+}
+
+.sky-hero__look {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.6s ease;
+}
+
+.sky-hero__look[data-active] {
+    opacity: 1;
+}
+
+.sky-hero__look .sky-figure {
+    filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.4));
+}
+
+.sky-hero__look .sky-figure--card {
+    position: absolute;
+    inset: auto 0 0;
+    width: auto;
+    height: 86%;
+    aspect-ratio: 5 / 6;
+    margin-inline: auto;
+    border: 5px solid var(--sky-gold);
+    border-radius: 20px;
+    box-shadow: 0 0 0 3px var(--sky-outline);
+}
+
+/* Runs out over the floor when the figure lands. */
+.sky-hero__ring {
+    position: absolute;
+    left: 50%;
+    bottom: -7vh;
+    width: min(60vh, 90vw);
+    height: 14vh;
+    border: 5px solid #fff;
+    border-radius: 50%;
+    opacity: 0;
+    translate: -50% 0;
+}
+
+.sky-hero--in .sky-hero__ring {
+    animation: sky-ring 0.8s ease-out 0.3s;
+}
+
+.sky-hero--giant.sky-hero--in .sky-hero__ring {
+    animation-delay: 0.43s;
+}
+
+@keyframes sky-drop {
+    0% {
+        transform: translateY(-46vh) scale(0.92, 1.1);
+        opacity: 0;
+    }
+    25% {
+        opacity: 1;
+    }
+    55% {
+        transform: scale(1.08, 0.88);
+    }
+    75% {
+        transform: translateY(-1.6vh) scale(0.98, 1.03);
+    }
+    100% {
+        transform: none;
+    }
+}
+
+@keyframes sky-breathe {
+    50% {
+        transform: scale(1.008, 0.985);
+    }
+}
+
+@keyframes sky-ring {
+    0% {
+        opacity: 0.9;
+        scale: 0.3;
+    }
+    100% {
+        opacity: 0;
+        scale: 1.5;
+    }
+}
+
+/* --- Around the figure ------------------------------------------------------ */
+
+.sky-arrow {
+    position: absolute;
+    top: 42%;
+    width: 60px;
+    height: 60px;
+    font-size: 1.4rem;
+}
+
+.sky-arrow--previous {
+    left: 12%;
+}
+
+.sky-arrow--next {
+    right: 12%;
+}
+
+.sky-side {
+    position: absolute;
+    top: 24px;
+    right: 24px;
+    display: grid;
+    gap: 12px;
+}
+
+.sky-side [data-tip='Back'] {
+    margin-bottom: 12px;
+}
+
+.sky-turns {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 2vh 16px 0;
+}
+
+/* A chip in the colour of the version, filled for the one that shows. */
+.sky-turns__pick {
+    padding: 0.5rem 0.9rem;
+    border: 2px solid color-mix(in srgb, var(--v) 70%, #000);
+    border-radius: 999px;
+    background: rgb(6 14 48 / 0.75);
+    font-size: 0.9rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.sky-turns__pick[aria-pressed='true'] {
+    background: var(--v);
+    color: var(--sky-outline);
+}
+
+.sky-name {
+    display: grid;
+    justify-items: center;
+    padding: 2vh 16px 0;
+    text-align: center;
+    text-shadow: 0 2px 0 var(--sky-outline);
+    pointer-events: none;
+}
+
+.sky-name h2 {
+    margin-top: 0.7rem;
+    font-family: var(--sky-display);
+    font-size: clamp(2.2rem, 6vw, 3.6rem);
+    font-weight: 400;
+    line-height: 1.05;
+    letter-spacing: 0.02em;
+    text-shadow: 0 4px 0 var(--sky-outline);
+    text-wrap: balance;
+}
+
+.sky-name__quote {
+    color: var(--sky-gold-hi);
+}
+
+@media (max-width: 700px) {
+    /* In a row over the figure, the way back at the end. */
+    .sky-side {
+        top: 16px;
+        right: 16px;
+        display: flex;
+        flex-direction: row-reverse;
+    }
+
+    .sky-side [data-tip='Back'] {
+        margin: 0 0 0 8px;
+    }
+
+    /* Beside the name, as the figure takes the whole width. */
+    .sky-arrow {
+        top: auto;
+        bottom: 60px;
+        width: 48px;
+        height: 48px;
+        font-size: 1.1rem;
+    }
+
+    .sky-arrow--previous {
+        left: 12px;
+    }
+
+    .sky-arrow--next {
+        right: 12px;
+    }
+
+    .sky-name {
+        padding-inline: 68px;
+    }
+}
+
+/* A phone on its side: the name gives way to the figure. */
+@media (max-height: 520px) {
+    .sky-stage {
+        padding-block: 12px;
+    }
+
+    .sky-name .sky-medal,
+    .sky-name__quote {
+        display: none;
+    }
+
+    .sky-name h2 {
+        margin-top: 0;
+        font-size: 1.6rem;
+    }
+}

@@ -1,39 +1,9 @@
-/* Back to the portfolio, a round version of the log out button in the top left
-   corner, clear of the logo. On a phone it gets a line of its own, see below. */
+/* On a phone it gets a line of its own, see below. */
 .sky-home {
     position: absolute;
     top: 0;
     left: 0;
     z-index: 1;
-    display: grid;
-    place-items: center;
-    width: 2.5rem;
-    height: 2.5rem;
-    border: 2px solid var(--sky-outline);
-    border-radius: 50%;
-    background: linear-gradient(180deg, #8fd6ff 0%, #3b8cf0 45%, #1f4fb8 100%);
-    color: var(--sky-ink);
-    font-size: 1rem;
-    box-shadow:
-        0 3px 0 var(--sky-outline),
-        inset 0 2px 0 rgb(255 255 255 / 0.45);
-    transition:
-        scale 0.18s var(--sky-ease),
-        filter 0.2s ease;
-}
-
-.sky-home:hover {
-    scale: 1.06;
-    filter: brightness(1.1);
-}
-
-.sky-home:active {
-    scale: 0.95;
-}
-
-.sky-home:focus-visible {
-    outline: 3px solid var(--sky-portal);
-    outline-offset: 2px;
 }
 
 /* --- Title --------------------------------------------------------------- */
@@ -45,43 +15,23 @@
     text-align: center;
 }
 
-/* Two stacked copies of the text: the element itself carries the thick outline
-   and shadow, the ::after copy on top the gold fill, because a stroke on clipped
-   gradient text eats into the letters. */
 .sky-logo {
-    position: relative;
     margin: 0;
-    font-family: var(--sky-display);
-    font-size: clamp(2.9rem, 11vw, 6.75rem);
-    font-weight: 400;
-    line-height: 0.95;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
-    color: var(--sky-outline);
-    -webkit-text-stroke: 0.14em var(--sky-outline);
-    text-shadow:
-        0 0.08em 0 var(--sky-outline),
-        0 0.18em 0.25em rgb(0 0 0 / 0.55),
-        0 0 0.6em rgb(255 190 80 / 0.35);
     animation: sky-float 6s ease-in-out infinite;
 }
 
-.sky-logo::after {
-    content: attr(data-text);
+.sky-logo img {
+    display: block;
+    width: min(430px, 82vw);
+    aspect-ratio: 1156 / 515;
+    object-fit: contain;
+    filter: drop-shadow(0 8px 14px rgb(0 0 0 / 0.45));
+}
+
+/* The password page has its own, so this one is only read out. */
+.sky:has(.sky-login) .sky-header {
     position: absolute;
-    inset: 0;
-    background: linear-gradient(
-        180deg,
-        var(--sky-gold-hi) 0%,
-        #ffe066 32%,
-        var(--sky-gold-mid) 62%,
-        #b85a09 100%
-    );
-    background-clip: text;
-    -webkit-background-clip: text;
-    color: transparent;
-    -webkit-text-stroke: 0;
-    text-shadow: none;
+    clip-path: inset(50%);
 }
 
 .sky-ribbon {
@@ -119,24 +69,17 @@
 
 /* Says the collection below is a sample, so nobody mistakes it for the real one. */
 .sky-demo {
-    width: fit-content;
-    max-width: 100%;
-    margin: 0 auto 1.25rem;
-    padding: 0.5rem 1.1rem;
-    border: 2px solid rgb(255 224 120 / 0.55);
-    border-radius: 999px;
-    background: rgb(4 10 38 / 0.55);
-    color: var(--sky-ink);
-    font-size: 0.9rem;
+    margin-block-end: 1.25rem;
     text-align: center;
+    text-shadow: 0 2px 0 var(--sky-outline);
 }
 
 /* --- Status line and loading -------------------------------------------- */
 
 .sky-message {
     min-height: 1.5rem;
-    /* A little more room below than above, so a message never crowds the coins. */
-    margin: 0.875rem 0 1.5rem;
+    /* Room of its own, so a message never crowds the count. */
+    margin: 1rem 0 0.75rem;
     text-align: center;
     color: var(--sky-gold-hi);
     text-shadow: 0 2px 0 var(--sky-outline);
@@ -179,7 +122,7 @@
 
 /* --- Footer -------------------------------------------------------------- */
 
-/* A small pill in the same outlined style as the chips, with the log out
+/* A small pill in the same outlined style as the version labels, with the log out
    button tucked into its right end. */
 .sky-footer {
     display: flex;

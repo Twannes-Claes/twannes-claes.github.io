@@ -8,7 +8,7 @@ export type Db = typeof import('./services/db');
 
 /**
  * Toys that go on the portal without being a Skylander, like the Ghost Pirate Swords or the
- * Pirate Seas ship, sorted the way the wiki sorts them. Also the tag the card shows.
+ * Pirate Seas ship, sorted the way the wiki sorts them. Also what the stage shows.
  */
 export type ItemKind = 'Magic Item' | 'Adventure Pack';
 

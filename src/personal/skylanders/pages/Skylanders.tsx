@@ -12,7 +12,8 @@ import type { Db } from '../types';
 
 import { Collection } from '../components/Collection';
 import { PasswordForm } from '../components/PasswordForm';
-import { SkyBackdrop } from '../components/SkyBackdrop';
+import { World } from '../components/World';
+import { wikiImage } from '../content/cutouts';
 
 /**
  * Loaded on demand rather than imported, so Convex is not in the portfolio bundle and never
@@ -98,20 +99,29 @@ export default function Skylanders()
             <Head>
                 <title>Our Skylanders</title>
                 <meta name="robots" content="noindex, nofollow" />
-                <meta name="theme-color" content="#060d2e" />
+                <meta name="theme-color" content="#0a1c6b" />
                 <link rel="icon" href="/favicon.ico" sizes="any" />
             </Head>
-            <SkyBackdrop />
+            <World />
 
             <div className="sky-inner">
                 {/* The way back to the portfolio, there whether signed in or not. */}
-                <Link to="/" className="sky-home" aria-label="Back to the portfolio" title="Portfolio">
+                <Link
+                    to="/"
+                    className="sky-round sky-home"
+                    aria-label="Back to the portfolio"
+                    title="Portfolio"
+                >
                     <FontAwesomeIcon icon={faHouse} />
                 </Link>
 
                 <header className="sky-header">
-                    <h1 className="sky-logo" data-text="Skylanders">
-                        Skylanders
+                    <h1 className="sky-logo">
+                        <img
+                            src={wikiImage('0/00/Skylanders_Logo.png', 800)}
+                            alt="Skylanders"
+                            referrerPolicy="no-referrer"
+                        />
                     </h1>
                     <p className="sky-ribbon">{demo ? 'Demo collection' : 'Our collection'}</p>
                 </header>

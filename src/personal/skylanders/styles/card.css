@@ -9,8 +9,8 @@
     background:
         linear-gradient(
                 180deg,
-                color-mix(in srgb, var(--el) 30%, var(--sky-panel-top)),
-                var(--sky-panel-bottom) 70%
+                color-mix(in srgb, var(--el) 78%, #000),
+                color-mix(in srgb, var(--el) 30%, #0a0f2a) 88%
             )
             padding-box,
         var(
@@ -59,53 +59,91 @@
         box-shadow 0.4s var(--sky-ease);
 }
 
-/* Wiki renders mostly sit on white, so multiply melts that white into the
-   spotlight instead of leaving a hard square. */
-/* Not selectable or draggable, so quick clicks on the buttons around it never
-   paint it with the browser's blue selection. */
+/* The window the figure climbs out of, lit in the colour of its element. */
 .sky-card__portrait {
     position: relative;
-    display: grid;
-    place-items: center;
     aspect-ratio: 1;
-    user-select: none;
-    -webkit-user-drag: none;
     margin: 10px 10px 0;
-    overflow: hidden;
-    border-radius: 14px;
     border: 2px solid var(--sky-outline);
-    background: radial-gradient(
-        circle at 50% 42%,
-        #fffdf4 0%,
-        #f7edd2 55%,
-        color-mix(in srgb, var(--el) 40%, #f1e2bc) 100%
-    );
-    box-shadow: inset 0 0 22px rgb(60 30 0 / 0.25);
+    border-radius: 14px;
+    /* Rays out of the floor it stands on, like the art on the real cards. */
+    background:
+        radial-gradient(60% 13% at 50% 91%, rgb(0 0 0 / 0.4), transparent),
+        radial-gradient(
+            circle at 50% 80%,
+            color-mix(in srgb, var(--el) 40%, #fff),
+            transparent 75%
+        ),
+        repeating-conic-gradient(
+            from 4deg at 50% 88%,
+            color-mix(in srgb, var(--el) 85%, #000) 0 9deg,
+            color-mix(in srgb, var(--el) 68%, #000) 9deg 18deg
+        );
+    user-select: none;
 }
 
-/* Fills the frame edge to edge, cropping a little off a tall or wide picture,
-   rather than leaving bars at its sides. Leans to the top, where the heads
-   are. */
-.sky-card__portrait img {
-    -webkit-user-drag: none;
+.sky-card__open {
+    position: absolute;
+    inset: 0;
     width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: 50% 30%;
-    mix-blend-mode: multiply;
+    border-radius: 12px;
+}
+
+.sky-card__open:focus-visible {
+    outline: 3px solid var(--sky-portal);
+    outline-offset: 4px;
+}
+
+/* Cut off along the window, except at the top, where the head comes out. */
+.sky-card__look {
+    position: absolute;
+    inset: 0;
+    clip-path: inset(-20% 0 0 round 0 0 12px 12px);
+    opacity: 0;
+    transition: opacity 0.5s ease-in-out;
+}
+
+.sky-card__look[data-active] {
+    opacity: 1;
+}
+
+.sky-card__look .sky-figure {
+    position: absolute;
+    inset: auto -11% 0;
+    width: 122%;
+    max-width: none;
+    height: 116%;
+    filter: drop-shadow(0 5px 6px rgb(0 0 0 / 0.35));
+    transform-origin: 50% 100%;
     transition: transform 0.45s var(--sky-ease);
 }
 
-.sky-card:hover .sky-card__portrait img {
-    transform: translateY(-3px) scale(1.04);
+/* Jumps a little further out. */
+.sky-card:hover .sky-card__look .sky-figure:not(.sky-figure--card) {
+    transform: scale(1.1);
+}
+
+/* No cut out picture, so its normal one fills the window. */
+.sky-card__look .sky-figure--card {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 12px;
+    filter: none;
 }
 
 /* A glint that sweeps across the portrait once on hover, like light catching a
    trading card. Every --glint-* value is rolled fresh on each hover in
-   cardMotion.ts, the fallbacks are the plain version. An animation rather
-   than a transition, so leaving the card does not sweep it back and a reversed
-   roll still starts from the right side. */
-.sky-card__portrait::after {
+   cardMotion.ts, the fallbacks are the plain version. */
+.sky-card__glint {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: 12px;
+    pointer-events: none;
+}
+
+.sky-card__glint::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -117,13 +155,10 @@
             calc(48% + var(--glint-width, 12%) * 0.5),
         transparent calc(48% + var(--glint-width, 12%))
     );
-    /* One full width away is already out of sight, because the band is drawn
-       inside this box. Starting any further out reads as a delay. */
     transform: translateX(-100%);
-    pointer-events: none;
 }
 
-.sky-card:hover .sky-card__portrait::after {
+.sky-card:hover .sky-card__glint::after {
     /* Moves off quickly and settles softly, so it appears straight away and still glides. */
     animation: sky-glint var(--glint-duration, 1.1s) cubic-bezier(0.25, 0, 0.3, 1) both;
 }
@@ -137,42 +172,9 @@
     }
 }
 
-/* --- Version carousel, on figures owned in more than one version --------- */
-
-.sky-carousel {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    /* How long a picture and its label take to fade into the next. */
-    --sky-turn: 0.5s;
-    /* One cell exactly the size of the frame. An auto row would grow to a tall
-       picture's own height and push it out of the frame. */
-    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-}
-
-/* Stacked in one cell, so the next fades in over the last without a jump. A
-   slow, even crossfade, since the pictures multiply into the portrait and any
-   overlap in timing shows as a darker blend. */
-.sky-carousel__slide {
-    grid-area: 1 / 1;
-    opacity: 0;
-}
-
-/* Scoped to the portrait to outrank its img rule, which would otherwise replace
-   this transition with its own and make the turns instant. */
-.sky-card__portrait .sky-carousel__slide {
-    transition:
-        opacity var(--sky-turn) ease-in-out,
-        transform 0.45s var(--sky-ease);
-}
-
-.sky-carousel__slide[data-active] {
-    opacity: 1;
-}
-
 /* Names the version on show, fading along with its picture. Styled like the tags
    under the name, with a darker fill to stand out on the light portrait. */
-.sky-carousel__label {
+.sky-card__label {
     position: absolute;
     top: 8px;
     left: 50%;
@@ -192,14 +194,14 @@
     white-space: nowrap;
     pointer-events: none;
     opacity: 0;
-    transition: opacity var(--sky-turn) ease-in-out;
+    transition: opacity 0.5s ease-in-out;
 }
 
-.sky-carousel__label[data-active] {
+.sky-card__label[data-active] {
     opacity: 1;
 }
 
-.sky-carousel__label::before {
+.sky-card__label::before {
     content: '';
     width: 7px;
     aspect-ratio: 1;
@@ -207,7 +209,7 @@
     background: var(--v);
 }
 
-.sky-carousel__dots {
+.sky-dots {
     position: absolute;
     bottom: 10px;
     left: 10px;
@@ -215,7 +217,7 @@
     gap: 5px;
 }
 
-.sky-carousel__dot {
+.sky-dots__dot {
     width: 11px;
     aspect-ratio: 1;
     padding: 0;
@@ -229,13 +231,13 @@
         transform 0.2s var(--sky-ease);
 }
 
-.sky-carousel__dot:hover,
-.sky-carousel__dot:focus-visible {
+.sky-dots__dot:hover,
+.sky-dots__dot:focus-visible {
     opacity: 0.85;
     transform: scale(1.2);
 }
 
-.sky-carousel__dot[aria-pressed='true'] {
+.sky-dots__dot[aria-pressed='true'] {
     opacity: 1;
     transform: scale(1.25);
 }
@@ -324,7 +326,7 @@ a.sky-card__name:hover {
 
 .sky-card:hover .sky-card__voice,
 .sky-card:has(:focus-visible) .sky-card__voice,
-.sky-card__voice--playing {
+.sky-card__voice[aria-pressed='true'] {
     opacity: 1;
     transform: scale(1);
 }
@@ -369,69 +371,20 @@ a.sky-card__name:hover {
     cursor: default;
 }
 
-.sky-card__voice-ring {
-    position: absolute;
-    inset: -3px;
-    border: 2px solid #8fd6ff;
-    border-radius: 50%;
-    pointer-events: none;
-    animation: sky-voice-ring 1.1s ease-out infinite;
-}
-
-.sky-card__voice-ring + .sky-card__voice-ring {
-    animation-delay: 0.55s;
-}
-
-@keyframes sky-voice-ring {
-    from {
-        opacity: 0.9;
-        scale: 1;
-    }
-    to {
-        opacity: 0;
-        scale: 1.9;
-    }
+.sky-card__kind {
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: color-mix(in srgb, var(--el) 45%, #fff);
 }
 
 .sky-card__game {
     font-size: 0.8rem;
     font-weight: 700;
-    color: var(--sky-muted);
 }
 
 /* A holographic frame once any special version is owned, like a chase card. */
 .sky-card--special {
     --frame: conic-gradient(from 210deg, #ffe45c, #ff7ad9, #a77bff, #8fd6ff, #9bff9b, #ffe45c);
-}
-
-.sky-card__tags {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.3rem;
-    margin: 0.25rem 0 0;
-    padding: 0;
-    list-style: none;
-}
-
-/* A small copy of the element chips (.sky-chip), with an icon in the tag's colour. */
-.sky-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.3rem 0.6rem;
-    border: 2px solid color-mix(in srgb, var(--v) 70%, #000);
-    border-radius: 999px;
-    background: rgb(6 14 48 / 0.55);
-    color: var(--sky-ink);
-    font-size: 0.75rem;
-    font-weight: 800;
-    line-height: 1;
-    white-space: nowrap;
-}
-
-.sky-tag svg {
-    color: var(--v);
 }
 
 /* Opens the versions dialog. Sits under the remove button and shows on hover
@@ -489,30 +442,12 @@ a.sky-card__name:hover {
     }
 }
 
-/* The element medallion hanging off the top-left of the frame. */
-.sky-medal {
+/* Hangs off the top left of the frame. */
+.sky-card .sky-medal {
     position: absolute;
     top: -12px;
     left: -12px;
     z-index: 1;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    border: 3px solid var(--sky-outline);
-    background: radial-gradient(
-        circle at 35% 30%,
-        color-mix(in srgb, var(--el) 35%, #fff),
-        var(--el) 55%,
-        color-mix(in srgb, var(--el) 60%, #000)
-    );
-    color: #fff;
-    font-size: 1.1rem;
-    box-shadow:
-        0 0 0 3px var(--sky-gold),
-        0 4px 10px rgb(0 0 0 / 0.5);
-    filter: drop-shadow(0 1px 0 var(--sky-outline));
     transition: transform 0.5s var(--sky-ease);
 }
 
@@ -610,15 +545,11 @@ a.sky-card__name:hover {
         font-size: 0.95rem;
     }
 
-    .sky-medal {
+    .sky-card .sky-medal {
         top: -9px;
         left: -9px;
-        width: 34px;
-        border-width: 2px;
+        width: 36px;
         font-size: 0.85rem;
-        box-shadow:
-            0 0 0 2px var(--sky-gold),
-            0 3px 8px rgb(0 0 0 / 0.5);
     }
 
     .sky-card__remove {
@@ -656,8 +587,35 @@ a.sky-card__name:hover {
             0 10px 24px rgb(0 0 0 / 0.45);
     }
 
-    .sky-card:hover .sky-card__portrait img,
+    .sky-card:hover .sky-card__look .sky-figure:not(.sky-figure--card),
     .sky-card:hover .sky-medal {
         transform: none;
     }
+}
+
+/* --- Figures --------------------------------------------------------------- */
+
+/* Stands at the bottom of whatever box it is in. */
+.sky-figure {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: 50% 100%;
+}
+
+/* The normal picture on paper. Most sit on white, which multiply melts into it. */
+.sky-figure--card {
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 42%, #fffdf4 0%, #f7edd2 60%, #efdcae 100%);
+}
+
+.sky-figure--card img {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    object-fit: cover;
+    object-position: 50% 30%;
+    mix-blend-mode: multiply;
 }

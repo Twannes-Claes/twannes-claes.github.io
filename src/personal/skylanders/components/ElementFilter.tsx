@@ -1,8 +1,8 @@
-import { faStar } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import type { CSSProperties } from 'react';
-
 import type { Element } from '../content/elements';
+
+import { unknownElement } from '../content/elements';
+
+import { Medal } from './Medal';
 
 interface ElementFilterProps
 {
@@ -12,38 +12,32 @@ interface ElementFilterProps
     onPick: (name: string | null) => void;
 }
 
-/** The chips over the grid. */
+/** The medals over the grid. */
 export function ElementFilter({ counts, active, onPick }: ElementFilterProps)
 {
     return (
-        <div
-            className="sky-filters"
-            role="group"
-            aria-label="Filter by element, Giants or items"
-            // How many chips share the line, All included, see collection.css.
-            style={{ '--chips': counts.length + 1 } as CSSProperties}
-        >
+        <div className="sky-filters" role="group" aria-label="Filter by element, Giants or items">
             <button
                 type="button"
-                className="sky-chip"
+                className="sky-filter"
                 aria-pressed={active === null}
                 onClick={() => onPick(null)}
             >
-                <FontAwesomeIcon icon={faStar} />
+                <Medal element={unknownElement} />
                 All
             </button>
             {counts.map(({ element, count }) => (
                 <button
                     key={element.name}
                     type="button"
-                    className="sky-chip"
-                    style={{ '--el': element.color } as CSSProperties}
+                    className="sky-filter"
                     aria-pressed={active === element.name}
                     onClick={() => onPick(element.name)}
                 >
-                    <FontAwesomeIcon icon={element.icon} />
-                    {element.name}
-                    <span className="sky-chip__count">{count}</span>
+                    <Medal element={element} />
+                    <span>
+                        {element.name} <b>{count}</b>
+                    </span>
                 </button>
             ))}
         </div>

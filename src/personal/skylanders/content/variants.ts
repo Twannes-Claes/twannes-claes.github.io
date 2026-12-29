@@ -12,7 +12,7 @@ export type Look = VariantId | 'normal';
 /** A picture of each version the wiki has one for, see services/wiki.ts. */
 export type Looks = Partial<Record<Look, string>>;
 
-/** The plain version, next to the special ones in the dialog and on the card. */
+/** The plain version, next to the special ones in the dialog and on the stage. */
 export const normal: { id: 'normal'; name: string; color: string } = {
     id: 'normal',
     name: 'Normal',
@@ -55,7 +55,7 @@ export interface Edition
     image: string;
 }
 
-/** One version as the dialogs and the card list it: a variant or an edition. */
+/** One version as the dialogs and the stage list it: a variant or an edition. */
 export interface Version
 {
     id: VersionId;
@@ -162,7 +162,7 @@ export function editionId(name: string): EditionId
 
 /**
  * A colour of its own for each edition, from its name, so they tell apart in the dialogs and on
- * the card without a list to keep up. Bright enough to read on the dark panels.
+ * the stage without a list to keep up. Bright enough to read on the dark panels.
  */
 function editionColor(name: string): string
 {
@@ -193,8 +193,8 @@ export function versionImage(figure: { looks: Looks }, version: Version): string
 }
 
 /**
- * The plain version followed by the given special ones, each with its picture, for the card
- * carousel and the add dialog.
+ * The plain version followed by the given special ones, each with its picture, for the
+ * stage and the add dialog.
  */
 export function versionPictures(
     figure: { looks: Looks; image: string; versions: VariantId[] },

@@ -17,6 +17,9 @@ A built item adds only the rules it brings, to the part it belongs to. No diary,
 - Nothing is shared with the portfolio's styling, and every style is scoped under `.sky`, because the
   stylesheet stays loaded after a visit.
 - `styles/skylanders.css` lists the styles in the order they have to load.
+- A click on a card shows that figure big, on the stage, where it says its catchphrase as it lands, unless sound is off.
+- **Cut out pictures** are a fixed list in `content/cutouts.ts`, as the wiki does not say which of its pictures have
+  no background. A figure that is not on it shows its normal picture.
 
 ## Access
 

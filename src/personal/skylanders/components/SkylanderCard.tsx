@@ -4,12 +4,12 @@ import type { CSSProperties, MouseEvent } from 'react';
 
 import type { Skylander } from '../types';
 
-import { elementFor, giant } from '../content/elements';
-import { normal, ownedVersions, plainCount, versionPictures } from '../content/variants';
+import { elementFor } from '../content/elements';
+import { ownedVersions } from '../content/variants';
 
 import { glint, straightenCard, tilt, untilt } from './cardMotion';
-import { Picture } from './Picture';
-import { PortraitCarousel } from './PortraitCarousel';
+import { Medal } from './Medal';
+import { Portrait } from './Portrait';
 import { VoiceButton } from './VoiceButton';
 
 interface SkylanderCardProps
@@ -19,6 +19,8 @@ interface SkylanderCardProps
     index: number;
     /** Plays the staggered entrance. Off for cards added later, see SkylanderGrid.tsx. */
     intro: boolean;
+    /** Shows it big, see Stage.tsx. */
+    onOpen: (item: Skylander) => void;
     onRemove: (item: Skylander) => void;
     /** Opens the versions dialog in Collection.tsx, where the copies are counted. */
     onVariants: (item: Skylander) => void;
@@ -28,6 +30,7 @@ export function SkylanderCard({
     item,
     index,
     intro,
+    onOpen,
     onRemove,
     onVariants,
 }: SkylanderCardProps)
@@ -45,17 +48,9 @@ export function SkylanderCard({
     };
 
     const element = elementFor(item.element, item.item);
-    const special = ownedVersions(item);
-    const plain = plainCount(item.count, item.variants) > 0;
-    // A picture of each version owned, for the carousel. Versions the wiki has no picture of are
-    // left out rather than shown as the plain one.
-    const slides = versionPictures(item, special).filter(
-        (slide) => slide.src && (plain || slide.id !== normal.id),
-    );
-    // One version, like a figure owned only as a Legendary, shows that picture on its own.
-    const portrait = slides[0]?.src ?? item.image;
+    const kind = [item.item ?? element.name, item.giant && 'Giant'].filter(Boolean).join(' ');
     // The holographic frame is for the rarer ones. A Series 2 or 3 is just another release.
-    const rare = special.some(({ id }) => id !== 'series2' && id !== 'series3');
+    const rare = ownedVersions(item).some(({ id }) => id !== 'series2' && id !== 'series3');
     const style = {
         '--el': element.color,
         '--i': index,
@@ -72,10 +67,7 @@ export function SkylanderCard({
             onPointerMove={tilt}
             onPointerLeave={untilt}
         >
-            {/* Decoration only, the element tag below names it. */}
-            <span className="sky-medal" aria-hidden="true">
-                <FontAwesomeIcon icon={element.icon} />
-            </span>
+            <Medal element={element} />
             <button
                 type="button"
                 className="sky-card__remove"
@@ -97,6 +89,7 @@ export function SkylanderCard({
                 recording of, otherwise a quote that shows the catchphrase on hover. */}
             {item.voice ? (
                 <VoiceButton
+                    className="sky-card__voice"
                     name={item.name}
                     voice={item.voice}
                     catchphrase={item.catchphrase}
@@ -114,19 +107,7 @@ export function SkylanderCard({
                 )
             )}
 
-            <div className="sky-card__portrait">
-                {slides.length > 1 ? (
-                    <PortraitCarousel slides={slides} figure={item.name} index={index} />
-                ) : (
-                    <Picture src={portrait} alt={item.name} loading="lazy" />
-                )}
-                {item.count > 1 && (
-                    // Keyed on the count, so the badge pops each time it changes.
-                    <span className="sky-card__copies" key={item.count}>
-                        ×{item.count}
-                    </span>
-                )}
-            </div>
+            <Portrait item={item} index={index} onOpen={() => onOpen(item)} />
 
             <div className="sky-card__body">
                 {item.url ? (
@@ -136,30 +117,8 @@ export function SkylanderCard({
                 ) : (
                     <span className="sky-card__name">{item.name}</span>
                 )}
+                {kind && <span className="sky-card__kind">{kind}</span>}
                 {item.game && <span className="sky-card__game">{item.game}</span>}
-                {(element.name || item.giant) && (
-                    <ul className="sky-card__tags" aria-label="Tags">
-                        {element.name && (
-                            <li
-                                className="sky-tag"
-                                style={{ '--v': element.color } as CSSProperties}
-                            >
-                                <FontAwesomeIcon icon={element.icon} />
-                                {/* "Magic Item" or "Adventure Pack" rather than "Items". */}
-                                {item.item ?? element.name}
-                            </li>
-                        )}
-                        {item.giant && (
-                            <li
-                                className="sky-tag"
-                                style={{ '--v': giant.color } as CSSProperties}
-                            >
-                                <FontAwesomeIcon icon={giant.icon} />
-                                Giant
-                            </li>
-                        )}
-                    </ul>
-                )}
             </div>
         </li>
     );
