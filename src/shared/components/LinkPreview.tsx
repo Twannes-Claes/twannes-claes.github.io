@@ -4,7 +4,7 @@ interface LinkPreviewProps
 {
     title: string;
     description: string;
-    /** Absolute URL of a 1200 by 630 picture. */
+    /** Absolute URL of a picture, not an SVG. 1200 by 630 is shown without cropping. */
     image: string;
     /** Absolute canonical URL. Leave it out where the address says more than the page knows. */
     url?: string;
@@ -19,8 +19,6 @@ export function LinkPreview({ title, description, image, url, type = 'website' }
             <meta property="og:title" content={title} />
             <meta property="og:description" content={description} />
             <meta property="og:image" content={image} />
-            <meta property="og:image:width" content="1200" />
-            <meta property="og:image:height" content="630" />
             <meta property="og:type" content={type} />
             {url && <meta property="og:url" content={url} />}
 

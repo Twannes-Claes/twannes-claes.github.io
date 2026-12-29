@@ -17,7 +17,11 @@ const sources = ['src', 'index.html'];
  * Shared on social sites, which do not all read WebP, so it stays JPEG. Paths are relative to
  * public/assets.
  */
-const keep = new Set(['site/og-banner.jpg']);
+const keep = new Set([
+    'site/og-banner.jpg',
+    'projects/component-engine/cover.jpg',
+    'projects/vintecc/cover.jpg',
+]);
 
 /**
  * Widest a picture needs to be, by file name, about twice the size it is shown at so it stays

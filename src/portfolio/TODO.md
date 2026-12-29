@@ -5,11 +5,6 @@ Start one with `/feature portfolio` and its number. A new item takes the next fr
 
 ## Needs to happen
 
-**1. A picture on every shared link.** A project's page shares its `cardImage`, which for Vintecc and the component
-engine is a `cover.svg`. LinkedIn, Discord and most others are known to skip an SVG, so those links probably show
-no picture. Give the two a WebP, PNG or JPG for sharing and keep the SVG on the site. `LinkPreview.tsx` also says
-every picture is 1200 by 630, which the cards are not. Try a link on the live site before and after.
-
 **4. See at a glance what a project is.** The text is fine, but people want to see first and read after. The home
 page's cards and the top of a project say it with a picture and a line, and the rest of the text comes under that.
 

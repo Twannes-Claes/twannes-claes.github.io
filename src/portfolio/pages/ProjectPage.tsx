@@ -17,7 +17,8 @@ export function ProjectPage({ project }: { project: Project })
             <Seo
                 title={`${project.title} | ${site.author}`}
                 description={project.description}
-                image={`${site.url}${project.cardImage}`}
+                // Most sites skip an SVG on a shared link, so an SVG card has a JPG beside it.
+                image={site.url + project.cardImage.replace('.svg', '.jpg')}
                 url={`${site.url}/projects/${project.slug}`}
                 type="article"
             />

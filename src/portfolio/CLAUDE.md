@@ -41,8 +41,9 @@ sounds like, and what to reuse.
 - **The top of a project:** `ProjectClip`, a silent MP4 or else a big picture, set in its `clip`. A YouTube player
   is slow to start, so it only plays by itself for a project without an MP4.
 - **Icons** are Font Awesome, imported one by one.
-- **Pictures** are WebP or SVG in `public/assets/projects/<slug>/`, `card` or `cover` for the card. Only the first
-  one in view loads at once, the rest are `loading="lazy"`.
+- **Pictures** are WebP or SVG in `public/assets/projects/<slug>/`, `card` or `cover` for the card. An SVG card
+  has a JPG of 1200 by 630 beside it for shared links, also named in `keep` in `scripts/optimize-images.ts`.
+  Only the first one in view loads at once, the rest are `loading="lazy"`.
 
 ## Watch out
 
