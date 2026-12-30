@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="robots" content="noindex" />
+        <title>Entryway console: build guide</title>
+        <style>
+            :root { --ink: #16232b; --soft: #52636d; --line: #cdd6d8; --paper: #f3f5f4; --blue: #0b63a5; --red: #b3261e; --green: #1d6b3c; }
+            * { box-sizing: border-box; }
+            [hidden] { display: none !important; }
+            body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--paper); }
+            header { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 8px 20px; background: var(--ink); color: #fff; }
+            h1 { margin: 0; font-size: 17px; }
+            nav { display: flex; flex-wrap: wrap; gap: 2px; flex: 1; }
+            nav a { padding: 7px 12px; color: #d6e0e4; text-decoration: none; border-radius: 6px; }
+            nav a:hover { color: #fff; background: #2b3d47; }
+            nav a[aria-current] { color: var(--ink); background: #fff; }
+            #badge { padding: 0 7px; margin-left: 5px; border-radius: 9px; background: var(--red); color: #fff; font-size: 13px; }
+            button { font: inherit; color: var(--ink); background: #fff; border: 1px solid #8b9aa1; border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+            button:hover { border-color: var(--blue); color: var(--blue); }
+            :focus-visible { outline: 3px solid #f0a02b; outline-offset: 2px; }
+            #model { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: minmax(0, 1fr); height: calc(100vh - 54px); }
+            #stage { position: relative; min-height: 0; overflow: hidden; }
+            #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+            #overlay { pointer-events: none; }
+            #views { position: absolute; left: 14px; bottom: 14px; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; }
+            #scene-bar { position: absolute; top: 14px; left: 14px; right: 14px; z-index: 1; display: none; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+            .in-scene #scene-bar { display: flex; }
+            #scene-title { flex: 1 1 220px; }
+            .in-scene .free { display: none; }
+            aside { overflow-y: auto; padding: 16px 20px 40px; background: #fff; border-left: 1px solid var(--line); }
+            aside h2 { margin: 24px 0 8px; font-size: 16px; }
+            aside h3 { margin: 0 0 6px; }
+            .slider { display: grid; grid-template-columns: 1fr auto; margin-bottom: 12px; }
+            .slider input { grid-column: 1 / -1; width: 100%; accent-color: var(--blue); }
+            .checks label { display: block; padding: 3px 0; }
+            input[type="checkbox"] { width: 17px; height: 17px; vertical-align: -3px; accent-color: var(--blue); }
+            #info { margin-top: 14px; padding: 12px 14px; min-height: 76px; background: var(--paper); border-radius: 8px; }
+            #info p { margin: 0; color: var(--soft); }
+            #parts fieldset { margin: 0; padding: 0 0 10px; border: 0; }
+            #parts legend { padding: 4px 0; font-weight: 600; }
+            #parts div { display: flex; align-items: center; padding-left: 22px; }
+            #parts button { flex: 1; padding: 3px 8px; text-align: left; border: 0; background: none; }
+            #parts button[aria-current] { background: #dcebf6; }
+            summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+            #params label { display: block; padding: 5px 0; }
+            #params span { display: block; }
+            #params input { width: 84px; font: inherit; padding: 3px 6px; border: 1px solid #8b9aa1; border-radius: 5px; }
+            small, .small { color: var(--soft); font-size: 14px; }
+            .good { color: var(--green); } .bad { color: var(--red); }
+            .page { scroll-margin-top: 60px; }
+            .doc { max-width: 1240px; margin: 0 auto; padding: 28px 24px 80px; }
+            .doc h2 { margin: 44px 0 6px; font-size: 26px; line-height: 1.2; }
+            .doc h2:first-child { margin-top: 0; }
+            .doc h3 { margin: 0 0 8px; font-size: 19px; line-height: 1.3; }
+            .lead { max-width: 72ch; margin: 0 0 20px; color: var(--soft); }
+            .card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 28px; padding: 26px 0; border-top: 1px solid var(--line); }
+            .card p { margin: 0 0 10px; }
+            .card.warn h3 { color: var(--red); }
+            ol, ul { padding-left: 22px; margin: 0 0 14px; }
+            li { margin-bottom: 6px; }
+            dl { display: grid; grid-template-columns: 86px 1fr; gap: 6px 12px; margin: 0; }
+            dt { color: var(--soft); } dd { margin: 0; }
+            figure { position: relative; margin: 0; }
+            figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+            figure .open { position: absolute; right: 10px; bottom: 10px; }
+            .scroll { overflow-x: auto; margin-bottom: 14px; }
+            table { width: 100%; border-collapse: collapse; background: #fff; }
+            th, td { padding: 9px 12px; text-align: left; vertical-align: top; border: 1px solid var(--line); }
+            thead th { background: #e4eaeb; } tbody th { font-weight: 600; }
+            .sheets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 540px), 1fr)); gap: 20px; }
+            .sheet { padding: 16px 18px; margin-bottom: 20px; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+            .sheets .sheet { margin: 0; }
+            svg { display: block; width: 100%; height: auto; margin: 0 auto; }
+            svg text { font: 16px system-ui, sans-serif; fill: var(--ink); }
+            svg polygon, svg rect { stroke: #4a3722; stroke-width: 0.8; }
+            svg .dim { stroke: var(--blue); stroke-width: 1; } svg .ext { stroke: #8fb4d0; stroke-width: 0.6; }
+            svg .ghost { fill: none; stroke: #7a2f86; stroke-width: 1.4; stroke-dasharray: 6 4; }
+            svg .arm { fill: none; stroke: #33404a; stroke-width: 4; } svg .arm.ghost { stroke: #7a2f86; stroke-width: 2; }
+            svg .pin { fill: #fff; stroke: #33404a; }
+            svg .through { fill: #fff; stroke: var(--red); stroke-width: 2; } svg .pilot { fill: var(--blue); }
+            .kinds { margin: 4px 0; } .kinds span { display: block; }
+            .kinds b { display: inline-block; width: 12px; height: 12px; margin-right: 7px; border-radius: 50%; }
+            .k-through { border: 2px solid var(--red); } .k-pilot { background: var(--blue); }
+            .report { padding: 0; list-style: none; }
+            .report li { padding: 10px 14px; background: #fff; border-left: 5px solid; }
+            .report strong, .report span { display: block; } .report span { color: var(--ink); } .report .note { color: #8a5200; }
+            .panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+            .panel { padding: 18px 22px; background: #fff; border: 2px solid var(--ink); border-radius: 10px; }
+            .doc .first .how { margin-top: 12px; } .first p + h3 { padding-top: 22px; }
+            .first > h3:first-child { color: var(--red); }
+            .doc .panel h3 { display: flex; align-items: center; gap: 16px; font-size: 22px; }
+            .big { font-size: 56px; font-weight: 800; line-height: 1; }
+            .panel figure img { border: 0; }
+            .panel .do { margin: 10px 0; font-size: 19px; line-height: 1.4; }
+            .panel p { margin: 6px 0; }
+            .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+            .chip { display: inline-flex; align-items: center; gap: 10px; padding: 6px 12px; background: var(--paper); border-radius: 8px; font-size: 20px; }
+            .no { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: var(--ink); color: #fff; font-size: 16px; }
+            .tag { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; border: 1.5px solid currentColor; border-radius: 50%; font-size: 0.85em; line-height: 1; }
+            .letter { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 2px solid var(--ink); border-radius: 50%; background: #fff; font-size: 18px; }
+            svg.screw { display: inline-block; vertical-align: middle; margin: 0; fill: #9aa3ab; stroke: #33404a; stroke-width: 0.5; }
+            .mini { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px 28px; }
+            .how { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+            .how h4 { margin: 8px 0 2px; font-size: 19px; } .how text { font-size: 13px; }
+            .how .one { fill: #f2b366; } .how .two { fill: #e6e1d8; } .how .hole { fill: #fff; }
+            .how .metal { fill: #9aa3ab; stroke: #33404a; } .how .thread { stroke: #33404a; stroke-width: 1.5; } .how .chuck { fill: #33404a; }
+            .how .tape { fill: #d11f1f; stroke: none; } .how .glue { stroke: var(--blue); stroke-width: 5; }
+            .how .turn { fill: none; stroke: #d11f1f; stroke-width: 4; }
+            .parts, .shop, .more { padding: 0; list-style: none; }
+            .woods { display: flex; flex-wrap: wrap; gap: 24px 36px; margin-bottom: 24px; }
+            .parts { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; }
+            .part { position: relative; width: 176px; margin: 0; padding: 12px; background: #fff; border-radius: 10px; }
+            .part .letter { position: absolute; top: 10px; left: 10px; }
+            .part .qty { position: absolute; top: 11px; right: 14px; font-size: 20px; }
+            .part img { display: block; width: 100%; height: auto; margin-top: 18px; }
+            .part strong, .part small, .shop small { display: block; } .part strong { font-size: 18px; }
+            .lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 20px; align-items: start; }
+            .lists section { padding: 18px 20px; background: #fff; border-radius: 10px; }
+            .shop label { display: flex; align-items: center; gap: 12px; padding: 7px 0; font-size: 17px; line-height: 1.35; cursor: pointer; }
+            .shop label:has(:checked) { opacity: 0.45; text-decoration: line-through; }
+            .shop li:last-child { border: 0; }
+            .shop input { flex: none; width: 22px; height: 22px; }
+            .shop li { margin: 0; border-bottom: 1px solid var(--line); }
+            .tip { padding: 14px 18px; background: #fff4d6; border-radius: 8px; }
+            .more a { display: block; font-size: 20px; font-weight: 600; } .more li { padding: 14px 0; border-bottom: 1px solid var(--line); }
+            a { color: var(--blue); }
+            .dots, .walk { display: flex; flex-wrap: wrap; }
+            .dots { gap: 8px 22px; margin: 0 0 16px; padding: 0; list-style: none; }
+            .dots li { margin: 0; } .dots span { display: block; color: var(--soft); font-size: 14px; }
+            .dots button { width: 32px; height: 32px; margin: 2px 4px 0 0; padding: 0; border-color: var(--line); }
+            .dots .done { background: #dcebf6; }
+            .dots [aria-current] { background: var(--ink); color: #fff; border-color: var(--ink); }
+            .walk { position: sticky; bottom: 0; align-items: center; justify-content: space-between; padding: 14px 0; background: var(--paper); }
+            .walk button { min-width: 130px; padding: 11px 20px; font-size: 19px; } .walk button:disabled { visibility: hidden; }
+            #next { background: var(--blue); border-color: var(--blue); color: #fff; }
+            @media screen {
+                .panels { display: block; } .panel { display: none; border: 0; padding: 28px 32px; } .panel.now { display: block; }
+                .panel .do { font-size: 21px; } .panel .do li { margin-bottom: 12px; }
+            }
+            @media screen and (min-width: 861px) {
+                .step.now { display: grid; grid-template: "pic head" auto "pic body" 1fr / minmax(0, 1.5fr) minmax(0, 1fr); gap: 18px 36px; min-height: 520px; }
+                .step.wide.now { grid-template: 'head' auto 'body' auto 'pic' auto / minmax(0, 1fr); }
+                .wide .mini { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+                .step h3 { grid-area: head; } .step .pic { grid-area: pic; align-self: center; } .step .body { grid-area: body; }
+            }
+            @media screen and (max-width: 860px) {
+                h1 { display: none; } header { padding: 6px 8px; } nav a { padding: 7px 8px; font-size: 15px; }
+                .panel { padding: 18px; } .doc { padding: 16px 14px 0; }
+                .dots { gap: 6px 14px; } .dots button { width: 28px; height: 28px; }
+                .part { width: calc(50% - 6px); } .woods section { width: 100%; }
+                .how { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+                #model { grid-template: auto / 1fr; height: auto; }
+                #stage { height: 62vh; }
+                #views { position: static; padding: 10px 14px; } #views button { flex: 1; padding: 5px 4px; font-size: 14px; }
+                .page { scroll-margin-top: 100px; }
+                aside { border: 0; }
+                .card { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+            }
+            @media print {
+                .wide { grid-column: 1 / -1; }
+                .wide .mini { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+                .lists { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+                .lists section { padding: 0; }
+                header, .open, .dots, .walk, #model, .page { display: none !important; }
+                .printing :is(#shop, #build) { display: block !important; max-width: none; padding: 0; break-after: page; }
+                * { print-color-adjust: exact; }
+                body { background: #fff; font-size: 11pt; }
+                .panels { gap: 12px; } .first { grid-column: 1 / -1; }
+                .card, .sheet, .panel, .part, tr, .report li { break-inside: avoid; }
+            }
+            .mini.big-mini { grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); }
+        </style>
+    </head>
+    <body>
+        <header>
+            <h1>Entryway console</h1>
+            <nav aria-label="Pages">
+                <a href="#model">3D model</a><a href="#shop">1. Shop and cut</a
+                ><a href="#build">2. Build</a
+                ><a href="#more">Details<span id="badge" hidden></span></a>
+            </nav>
+            <button id="print">Print</button>
+        </header>
+        <main id="model" class="page">
+            <div id="stage">
+                <canvas id="gl" aria-label="3D model of the console"></canvas>
+                <canvas id="overlay" aria-hidden="true"></canvas>
+                <div id="scene-bar">
+                    <strong id="scene-title"></strong>
+                    <button id="scene-prev">Previous</button><button id="scene-next">Next</button
+                    ><button id="scene-back">Back to the manual</button
+                    ><button id="scene-close">Whole model</button>
+                </div>
+            </div>
+            <div id="views" role="group" aria-label="View">
+                <button data-view="corner">Corner</button><button data-view="front">Front</button
+                ><button data-view="back">Back</button><button data-view="left">Left</button
+                ><button data-view="right">Right</button><button data-view="top">Top</button>
+            </div>
+            <aside>
+                <label class="slider free"
+                    >Exploded view <output id="explode-out"></output
+                    ><input type="range" id="explode" min="0" max="100" value="0"
+                /></label>
+                <label class="slider"
+                    >Door open <output id="door-out"></output
+                    ><input type="range" id="door-open" min="0" max="100" value="0"
+                /></label>
+                <div class="checks">
+                    <label class="free"
+                        ><input type="checkbox" id="opt-letters" checked /> Letters</label
+                    >
+                    <label class="free"
+                        ><input type="checkbox" id="opt-colour" /> Colour by type of part</label
+                    >
+                    <label class="free"
+                        ><input type="checkbox" id="opt-xray" /> See-through wood</label
+                    >
+                    <label class="free"
+                        ><input type="checkbox" id="opt-screws" checked /> Screws</label
+                    >
+                    <label><input type="checkbox" id="opt-dims" /> Outside sizes</label>
+                </div>
+                <div id="info" aria-live="polite"></div>
+                <div class="free">
+                    <h2>Parts <button id="show-all">Show all</button></h2>
+                    <div id="parts"></div>
+                </div>
+                <details>
+                    <summary>Change sizes</summary>
+                    <p id="param-state" aria-live="polite"></p>
+                    <form id="params"></form>
+                    <button id="params-reset">Back to the first sizes</button>
+                </details>
+            </aside>
+        </main>
+        <div id="shop" class="page doc" hidden></div>
+        <div id="build" class="page doc" hidden></div>
+        <div id="more" class="page doc" hidden></div>
+        <div id="cleats" class="page doc" hidden></div>
+        <div id="joints" class="page doc" hidden></div>
+        <div id="drawings" class="page doc" hidden></div>
+        <div id="checks" class="page doc" hidden></div>
+        <script>
+            /*APP*/
+        </script>
+    </body>
+</html>

@@ -4,7 +4,7 @@ import { networkInterfaces } from 'node:os';
 import babel from '@rolldown/plugin-babel';
 import tailwindcss from '@tailwindcss/vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 
 // Read from version.txt so the page and the release pipeline cannot disagree.
 const version = readFileSync(new URL('./version.txt', import.meta.url), 'utf8').trim();
@@ -73,8 +73,23 @@ function lanOrigin(): string | null
     return address ? `http://${address}:5173` : null;
 }
 
+/** Opens /ikea in npm run dev. GitHub Pages finds the index.html of a folder by itself, Vite does not. */
+const openIkea: Plugin = {
+    name: 'open-ikea',
+    configureServer: ({ middlewares }) =>
+    {
+        middlewares.use((request, _response, next) =>
+        {
+            if (/^\/ikea\/?$/.test(request.url ?? ''))
+                request.url = '/ikea/index.html';
+
+            next();
+        });
+    },
+};
+
 export default defineConfig(({ command }) => ({
-    plugins: [react(), babel({ presets: [reactCompilerPreset()] }), tailwindcss()],
+    plugins: [react(), babel({ presets: [reactCompilerPreset()] }), tailwindcss(), openIkea],
     define: {
         __APP_VERSION__: JSON.stringify(version),
         // Only for npm run dev: the built site is opened at its real address.
