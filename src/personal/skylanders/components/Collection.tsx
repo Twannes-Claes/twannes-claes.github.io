@@ -256,8 +256,6 @@ export function Collection({ db }: { db: Db })
                             key={activeFilter ?? 'all'}
                             items={figures}
                             onOpen={open}
-                            onRemove={setPending}
-                            onVariants={openVersions}
                         />
                     )}
                     {things.length > 0 && (
@@ -270,8 +268,6 @@ export function Collection({ db }: { db: Db })
                                 key={`items-${activeFilter ?? 'all'}`}
                                 items={things}
                                 onOpen={open}
-                                onRemove={setPending}
-                                onVariants={openVersions}
                             />
                         </>
                     )}
@@ -284,6 +280,7 @@ export function Collection({ db }: { db: Db })
                     items={[...figures, ...things]}
                     onShow={show}
                     onVersions={openVersions}
+                    onRemove={setPending}
                     onClose={closeStage}
                 />
             )}

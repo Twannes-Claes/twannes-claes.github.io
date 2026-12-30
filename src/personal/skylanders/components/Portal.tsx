@@ -14,14 +14,14 @@ interface PortalProps {
     failed: boolean;
 }
 
-/** One figure of every element, and how far the green lamps on the photo turn to get its colour. */
+/** One figure of every element, and how far the blue lamps on the photo turn to get its colour. */
 const visitors = [
-    { title: 'Spyro', element: 'Magic', lamps: 175 },
-    { title: 'Eruptor', element: 'Fire', lamps: 285 },
-    { title: 'Gill Grunt', element: 'Water', lamps: 125 },
-    { title: 'Stealth Elf', element: 'Life', lamps: 30 },
-    { title: 'Trigger Happy', element: 'Tech', lamps: 310 },
-    { title: 'Chop Chop', element: 'Undead', lamps: 140 },
+    { title: 'Spyro', element: 'Magic', lamps: 75 },
+    { title: 'Eruptor', element: 'Fire', lamps: 170 },
+    { title: 'Gill Grunt', element: 'Water', lamps: 10 },
+    { title: 'Stealth Elf', element: 'Life', lamps: 265 },
+    { title: 'Trigger Happy', element: 'Tech', lamps: 195 },
+    { title: 'Chop Chop', element: 'Undead', lamps: 30 },
 ];
 
 function rgb(name: string): number[]
@@ -67,12 +67,12 @@ export function Portal({ charge, failed }: PortalProps)
         {
             power.current += (0.7 + goal.current * 0.5 - power.current) * 0.045;
 
-            // Where the white plate is on the picture.
+            // Where the pool is on the picture.
             return {
                 x: light.clientWidth / 2,
-                y: -light.offsetTop + portal.clientHeight * 0.27,
-                width: portal.clientWidth * 0.27,
-                height: portal.clientWidth * 0.062,
+                y: -light.offsetTop + portal.clientHeight * 0.5,
+                width: portal.clientWidth * 0.235,
+                height: portal.clientWidth * 0.055,
                 power: power.current,
                 colour: colour.current,
             };
@@ -93,12 +93,12 @@ export function Portal({ charge, failed }: PortalProps)
         <div
             ref={box}
             className={`sky-portal${failed ? ' sky-portal--error' : ''}`}
-            style={{ '--lamps': `${landed < 0 ? 110 : lamps}deg` } as CSSProperties}
+            style={{ '--lamps': `${landed < 0 ? 0 : lamps}deg` } as CSSProperties}
             aria-hidden="true"
         >
             <img
                 className="sky-portal__stone"
-                src={wikiImage('2/29/Portal-of-Power.jpg', 578)}
+                src={wikiImage('2/23/TT3dsPortalOfPowerALT.jpg', 522)}
                 alt=""
                 referrerPolicy="no-referrer"
             />

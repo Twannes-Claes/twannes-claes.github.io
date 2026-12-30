@@ -34,27 +34,13 @@
     clip-path: inset(50%);
 }
 
-.sky-ribbon {
-    position: relative;
-    margin-block-start: 0.6rem;
-    padding: 0.4rem 2.6rem 0.5rem;
+.sky-subtitle {
+    margin-block-start: 0.4rem;
     font-family: var(--sky-display);
-    font-size: clamp(1rem, 2.6vw, 1.45rem);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--sky-ink);
-    text-shadow: 0 2px 0 var(--sky-outline);
-    background: linear-gradient(180deg, #3f7fe0, #1d4bb0 60%, #16398a);
-    clip-path: polygon(0 0, 100% 0, calc(100% - 1.1rem) 50%, 100% 100%, 0 100%, 1.1rem 50%);
-    filter: drop-shadow(0 4px 0 var(--sky-outline));
-}
-
-.sky-ribbon::before {
-    content: '';
-    position: absolute;
-    inset: 4px 1.4rem;
-    border-block: 2px solid rgb(255 224 120 / 0.8);
-    pointer-events: none;
+    font-size: clamp(1.2rem, 3vw, 1.6rem);
+    letter-spacing: 0.02em;
+    color: var(--sky-gold-hi);
+    text-shadow: var(--sky-edge);
 }
 
 @keyframes sky-float {
@@ -71,7 +57,7 @@
 .sky-demo {
     margin-block-end: 1.25rem;
     text-align: center;
-    text-shadow: 0 2px 0 var(--sky-outline);
+    text-shadow: var(--sky-edge);
 }
 
 /* --- Status line and loading -------------------------------------------- */
@@ -82,7 +68,7 @@
     margin: 1rem 0 0.75rem;
     text-align: center;
     color: var(--sky-gold-hi);
-    text-shadow: 0 2px 0 var(--sky-outline);
+    text-shadow: var(--sky-edge);
 }
 
 .sky-message:not(:empty) {
@@ -97,7 +83,7 @@
     font-family: var(--sky-display);
     font-size: 1.25rem;
     letter-spacing: 0.04em;
-    text-shadow: 0 3px 0 var(--sky-outline);
+    text-shadow: var(--sky-edge);
 }
 
 .sky-loading::before {
@@ -117,61 +103,39 @@
     font-family: var(--sky-display);
     font-size: 1.2rem;
     letter-spacing: 0.03em;
-    text-shadow: 0 3px 0 var(--sky-outline);
+    text-shadow: var(--sky-edge);
 }
 
 /* --- Footer -------------------------------------------------------------- */
 
-/* A small pill in the same outlined style as the version labels, with the log out
-   button tucked into its right end. */
 .sky-footer {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
     justify-content: center;
-    gap: 0.35rem 0.8rem;
-    width: fit-content;
-    max-width: 100%;
-    margin: 3.5rem auto 0;
-    padding: 0.3rem 0.3rem 0.3rem 0.95rem;
-    border: 2px solid var(--sky-outline);
-    border-radius: 999px;
-    background: rgb(8 19 56 / 0.75);
-    box-shadow:
-        inset 0 1px 0 rgb(255 224 120 / 0.25),
-        0 3px 0 rgb(0 0 0 / 0.3);
-    font-size: 0.8rem;
-    color: var(--sky-muted);
+    gap: 0 1.5rem;
+    margin-block-start: 3.5rem;
+    font-size: 0.9rem;
+    text-shadow: var(--sky-edge);
 }
 
-.sky-footer__credit {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    margin: 0;
-}
-
-/* Signed out the credit is alone, so it gets even padding on both sides. */
-.sky-footer:has(.sky-footer__credit:only-child) {
-    padding: 0.45rem 0.95rem;
-}
-
-.sky-footer__icon {
-    color: var(--sky-gold);
+.sky-footer a,
+.sky-footer button {
+    padding-block: 0.5rem;
+    color: var(--sky-gold-hi);
+    font-weight: 800;
 }
 
 .sky-footer a {
-    color: var(--sky-gold-hi);
-    font-weight: 800;
-    text-decoration: none;
+    display: inline-block;
 }
 
-.sky-footer a:hover {
+.sky-footer a:hover,
+.sky-footer button:hover {
     text-decoration: underline;
     text-underline-offset: 3px;
 }
 
-/* The released version, faint under the pill, so a deploy can be confirmed here too. */
+/* The released version, faint under the footer, so a deploy can be confirmed here too. */
 .sky-version {
     margin: 0.9rem 0 0;
     color: var(--sky-muted);
@@ -182,59 +146,7 @@
     opacity: 0.5;
 }
 
-/* A small version of the chunky buttons, sized to sit inside the footer pill. */
-.sky-logout {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    padding: 0.25rem 0.6rem;
-    border: 2px solid var(--sky-outline);
-    border-radius: 999px;
-    background: linear-gradient(180deg, #8fd6ff 0%, #3b8cf0 45%, #1f4fb8 100%);
-    color: var(--sky-ink);
-    font-family: var(--sky-display);
-    font-size: 0.7rem;
-    letter-spacing: 0.04em;
-    line-height: 1;
-    text-transform: uppercase;
-    text-shadow: 0 1px 0 var(--sky-outline);
-    box-shadow:
-        0 2px 0 var(--sky-outline),
-        inset 0 2px 0 rgb(255 255 255 / 0.45);
-    transition:
-        scale 0.18s var(--sky-ease),
-        filter 0.2s ease;
-    /* Scales the button as one layer. Otherwise the icon and the text snap to
-       the pixel grid separately while it grows, and the icon visibly jumps. */
-    will-change: scale;
-}
-
-.sky-logout:hover {
-    scale: 1.03;
-    filter: brightness(1.1);
-}
-
-.sky-logout:active {
-    scale: 0.95;
-}
-
-.sky-logout:focus-visible {
-    outline: 3px solid var(--sky-portal);
-    outline-offset: 2px;
-}
-
 @media (max-width: 560px) {
-    /* The credit and log out only just miss one line on a phone, and a two line
-       pill looks broken, so the gap shrinks and the book icon goes. */
-    .sky-footer {
-        gap: 0.5rem;
-        padding-inline-start: 0.8rem;
-    }
-
-    .sky-footer__icon {
-        display: none;
-    }
-
     /* The logo fills the row on a phone, so the button sits on a line above it. */
     .sky-home {
         position: static;

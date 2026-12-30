@@ -75,7 +75,7 @@ function Row({ item, label, color, count, href, image, variant, onChange }: RowP
             <div className="sky-stepper" role="group" aria-label={`${label} copies`}>
                 <button
                     type="button"
-                    className="sky-stepper__btn sky-stepper__btn--minus"
+                    className="sky-round"
                     onClick={decrease}
                     // The last copy goes through the remove button on the card instead.
                     disabled={count === 0 || item.count === 1}
@@ -88,7 +88,7 @@ function Row({ item, label, color, count, href, image, variant, onChange }: RowP
                 </span>
                 <button
                     type="button"
-                    className="sky-stepper__btn sky-stepper__btn--plus"
+                    className="sky-round"
                     onClick={increase}
                     aria-label={`One more ${label}`}
                 >

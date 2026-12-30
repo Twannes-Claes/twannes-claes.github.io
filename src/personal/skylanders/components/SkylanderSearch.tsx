@@ -1,12 +1,13 @@
 import { faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useEffect, useId, useRef, useState, type ChangeEvent, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent } from 'react';
 
 import type { CatalogEntry } from '../types';
 
 import { elements, giant, magicItem, type Element } from '../content/elements';
 import { matchCatalog } from '../services/search';
 
+import { Medal } from './Medal';
 import { SearchOption } from './SearchOption';
 
 function keepFocus(event: MouseEvent)
@@ -44,7 +45,7 @@ interface FilterButtonProps
 }
 
 /**
- * One round icon in the filter row. Skipped by Tab and pressed on mousedown, because moving focus
+ * One symbol in the filter row. Skipped by Tab and pressed on mousedown, because moving focus
  * off the input would close the list before the click lands.
  */
 function FilterButton({ element, pressed, onToggle }: FilterButtonProps)
@@ -52,8 +53,7 @@ function FilterButton({ element, pressed, onToggle }: FilterButtonProps)
     return (
         <button
             type="button"
-            className="sky-search__icon sky-search__filter sky-tip"
-            style={{ '--el': element.color } as CSSProperties}
+            className="sky-search__filter sky-tip"
             aria-pressed={pressed}
             aria-label={element.name}
             data-tip={element.name}
@@ -64,7 +64,7 @@ function FilterButton({ element, pressed, onToggle }: FilterButtonProps)
                 onToggle(element.name);
             }}
         >
-            <FontAwesomeIcon icon={element.icon} />
+            <Medal element={element} />
         </button>
     );
 }
@@ -220,7 +220,7 @@ export function SkylanderSearch({
     };
 
     return (
-        <div className="sky-search">
+        <div className="sky-search sky-field">
             <input
                 ref={input}
                 className={`sky-input${value ? ' sky-input--clearable' : ''}`}
@@ -232,7 +232,7 @@ export function SkylanderSearch({
                 aria-activedescendant={expanded && target >= 0 ? `${listId}-${target}` : undefined}
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="Add a Skylander or item, or search Fire, Giants..."
+                placeholder="Find or add a Skylander"
                 value={value}
                 onChange={type}
                 onFocus={show}

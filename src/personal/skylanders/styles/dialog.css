@@ -1,26 +1,15 @@
+/* A sheet of the paper in pieces.css, with the buttons on it. */
 .sky-dialog {
-    --el: var(--sky-gold);
-
-    width: min(400px, calc(100vw - 32px));
+    position: fixed;
+    isolation: isolate;
+    width: min(420px, calc(100vw - 24px));
     margin: auto;
     padding: 0;
     overflow: visible;
-    border: 4px solid transparent;
-    border-radius: 22px;
-    background:
-        linear-gradient(
-                180deg,
-                color-mix(in srgb, var(--el) 30%, var(--sky-panel-top)),
-                var(--sky-panel-bottom) 70%
-            )
-            padding-box,
-        linear-gradient(160deg, var(--sky-gold-hi), var(--sky-gold-mid) 45%, var(--sky-gold-dark))
-            border-box;
-    color: var(--sky-ink);
-    box-shadow:
-        0 0 0 2px var(--sky-outline),
-        0 24px 60px rgb(0 0 0 / 0.6),
-        0 0 50px color-mix(in srgb, var(--el) 50%, transparent);
+    border: 0;
+    background: none;
+    color: var(--sky-paper-ink);
+    filter: drop-shadow(0 14px 24px rgb(0 0 0 / 0.5));
 }
 
 .sky-dialog[open] {
@@ -43,59 +32,37 @@
     display: grid;
     justify-items: center;
     gap: 0.6rem;
-    padding: 0 1.5rem 1.6rem;
+    padding: 1.6rem 1.5rem 1.8rem;
     text-align: center;
 }
 
-/* Without a portrait breaking out of the top, the title needs room of its own. */
-.sky-dialog__body:not(:has(.sky-dialog__portrait)) {
-    padding-top: 1.4rem;
-}
-
-/* Pulled up so the portrait breaks out of the top of the frame. */
+/* Straight on the paper, where multiply melts the wiki's white backgrounds away. */
 .sky-dialog__portrait {
-    display: grid;
-    place-items: center;
-    width: 128px;
+    width: 170px;
     aspect-ratio: 1;
-    margin-top: -64px;
     overflow: hidden;
-    border-radius: 50%;
-    border: 4px solid var(--sky-gold);
-    background: radial-gradient(
-        circle at 50% 42%,
-        #fffdf4 0%,
-        #f7edd2 55%,
-        color-mix(in srgb, var(--el) 40%, #f1e2bc) 100%
-    );
-    box-shadow:
-        0 0 0 3px var(--sky-outline),
-        0 10px 24px rgb(0 0 0 / 0.5),
-        0 0 30px color-mix(in srgb, var(--el) 60%, transparent);
+    border-radius: 10px;
+    mix-blend-mode: multiply;
 }
 
 .sky-dialog__portrait img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
-    object-position: top;
-    mix-blend-mode: multiply;
+    object-fit: contain;
 }
 
 .sky-dialog__title {
-    margin: 0.4rem 0 0;
+    margin: 0;
     font-family: var(--sky-display);
     font-size: 1.7rem;
     font-weight: 400;
     line-height: 1.1;
     letter-spacing: 0.02em;
-    text-shadow: 0 3px 0 var(--sky-outline);
     text-wrap: balance;
 }
 
 .sky-dialog__text {
     margin: 0 0 0.8rem;
-    color: var(--sky-muted);
     text-wrap: balance;
 }
 
@@ -114,8 +81,7 @@
 }
 
 @media (max-width: 560px) {
-    /* Room for a version name like Double Dare on one line. The dot keeps
-       its centring in the smaller picture's room. */
+    /* Room for a version name like Double Dare on one line. */
     .sky-dialog__body {
         padding-inline: 1rem;
     }

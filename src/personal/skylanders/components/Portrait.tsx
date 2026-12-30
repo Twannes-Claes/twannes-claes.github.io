@@ -44,19 +44,6 @@ export function Portrait({ item, index, onOpen }: PortraitProps)
                 ))}
                 <span className="sky-card__glint" />
             </button>
-            {/* One per version, stacked, so the names crossfade along with the pictures. */}
-            {several &&
-                looks.map((look, position) => (
-                    <span
-                        key={look.id}
-                        className="sky-card__label"
-                        style={{ '--v': look.color } as CSSProperties}
-                        aria-hidden={position !== shown}
-                        data-active={position === shown || undefined}
-                    >
-                        {look.name}
-                    </span>
-                ))}
             {several && (
                 <div className="sky-dots" role="group" aria-label={`Versions of ${item.name}`}>
                     {looks.map((look, position) => (
@@ -75,7 +62,7 @@ export function Portrait({ item, index, onOpen }: PortraitProps)
             {item.count > 1 && (
                 // Keyed on the count, so the badge pops each time it changes.
                 <span className="sky-card__copies" key={item.count}>
-                    ×{item.count}
+                    x{item.count}
                 </span>
             )}
         </div>

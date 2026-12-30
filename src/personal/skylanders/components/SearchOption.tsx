@@ -1,11 +1,10 @@
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import type { CSSProperties } from 'react';
-
 import type { CatalogEntry } from '../types';
 
 import { elementFor, giant } from '../content/elements';
 
-/** The name with the typed part picked out in gold. */
+import { Medal } from './Medal';
+
+/** The name with the typed part picked out. */
 function Highlight({ name, query }: { name: string; query: string })
 {
     const needle = query.trim().toLowerCase();
@@ -56,7 +55,7 @@ export function SearchOption({
             id={id}
             role="option"
             aria-selected={selected}
-            className={`sky-search__option${copies > 0 ? ' sky-search__option--owned' : ''}`}
+            className="sky-search__option"
             // mousedown rather than click, because click fires after the input blurs and the list is
             // already gone by then.
             onMouseDown={(event) =>
@@ -78,28 +77,23 @@ export function SearchOption({
                 owned or not. */}
             {copies > 0 && (
                 <span className="sky-search__owned" aria-label={`Owned ×${copies}`}>
-                    {`×${copies}`}
+                    {`x${copies}`}
                 </span>
             )}
             {/* Shows why a search for an element or Giants listed it. The element comes last, at
                 the edge, for the same reason. */}
             <span className="sky-search__tags">
                 {entry.giant && (
-                    <span
-                        className="sky-search__icon sky-tip sky-tip--left"
-                        style={{ '--el': giant.color } as CSSProperties}
-                        data-tip="Giant"
-                    >
-                        <FontAwesomeIcon icon={giant.icon} />
+                    <span className="sky-tip sky-tip--left" data-tip="Giant">
+                        <Medal element={giant} />
                     </span>
                 )}
                 {element.name && (
                     <span
-                        className="sky-search__icon sky-tip sky-tip--left"
-                        style={{ '--el': element.color } as CSSProperties}
+                        className="sky-tip sky-tip--left"
                         data-tip={entry.item ?? element.name}
                     >
-                        <FontAwesomeIcon icon={element.icon} />
+                        <Medal element={element} />
                     </span>
                 )}
             </span>

@@ -5,15 +5,13 @@ import { useEffect, useState } from 'react';
 import { playVoice, stopVoice, watchVoice } from '../services/voice';
 
 interface VoiceButtonProps {
-    /** Which round button it is, on a card or on the stage. */
-    className: string;
     name: string;
     voice: string;
     catchphrase: string;
 }
 
 /** Says the figure's catchphrase, and stops it when pressed while talking. */
-export function VoiceButton({ className, name, voice, catchphrase }: VoiceButtonProps)
+export function VoiceButton({ name, voice, catchphrase }: VoiceButtonProps)
 {
     const [playing, setPlaying] = useState(false);
 
@@ -32,7 +30,7 @@ export function VoiceButton({ className, name, voice, catchphrase }: VoiceButton
     return (
         <button
             type="button"
-            className={`${className} sky-tip sky-tip--left`}
+            className="sky-round sky-tip sky-tip--left"
             onClick={toggle}
             aria-label={playing ? 'Stop' : label}
             aria-pressed={playing}

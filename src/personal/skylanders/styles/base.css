@@ -6,6 +6,10 @@ html:has(.sky) {
     --sky-ink: #fff8e6;
     --sky-muted: #b9c6ec;
     --sky-outline: #2b1604;
+    /* Round all text on the world, which can be any colour and as light as the text. */
+    --sky-edge:
+        0 0 2px var(--sky-outline), 0 0 2px var(--sky-outline), 0 2px 1px var(--sky-outline),
+        0 0 10px rgb(43 22 4 / 0.6);
     --sky-gold-hi: #fff6b8;
     --sky-gold: #f5c542;
     --sky-gold-mid: #e0921a;
@@ -14,6 +18,10 @@ html:has(.sky) {
     --sky-panel-bottom: #0d1d4f;
     --sky-portal: #5fd0ff;
     --sky-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    /* What is read is written on this, see "Paper" in pieces.css. */
+    --sky-paper: #ecd7a6;
+    --sky-paper-ink: #3a2108;
+    --sky-paper-red: #a5290f;
     --sky-display: 'Lilita One', 'Trebuchet MS', sans-serif;
 }
 

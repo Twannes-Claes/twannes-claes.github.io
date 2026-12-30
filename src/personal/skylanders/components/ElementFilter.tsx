@@ -1,6 +1,6 @@
 import type { Element } from '../content/elements';
 
-import { unknownElement } from '../content/elements';
+import { everything } from '../content/elements';
 
 import { Medal } from './Medal';
 
@@ -23,7 +23,7 @@ export function ElementFilter({ counts, active, onPick }: ElementFilterProps)
                 aria-pressed={active === null}
                 onClick={() => onPick(null)}
             >
-                <Medal element={unknownElement} />
+                <Medal element={everything} />
                 All
             </button>
             {counts.map(({ element, count }) => (

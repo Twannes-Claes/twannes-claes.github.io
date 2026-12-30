@@ -1,9 +1,10 @@
-import { useRef, useState, type CSSProperties } from 'react';
+import { useRef, useState } from 'react';
 
 import type { Skylander } from '../types';
 
 import { ownedLooks } from '../content/cutouts';
 
+import { Button } from './Button';
 import { Figure } from './Figure';
 import { useTurns } from './useTurns';
 
@@ -16,7 +17,7 @@ interface HeroProps
 
 /**
  * The big figure on the stage. It drops in once its picture is there. Of a figure owned in more
- * versions they take turns, with a dot for each, except while the pointer is on it and for people
+ * versions they take turns, with a name for each, except while the pointer is on it and for people
  * who reduce motion.
  */
 export function Hero({ item, onDrop }: HeroProps)
@@ -65,16 +66,15 @@ export function Hero({ item, onDrop }: HeroProps)
             {count > 1 && (
                 <div className="sky-turns" role="group" aria-label={`Versions of ${item.name}`}>
                     {looks.map((look, index) => (
-                        <button
+                        <Button
                             key={look.id}
-                            type="button"
-                            className="sky-turns__pick"
-                            style={{ '--v': look.color } as CSSProperties}
+                            small
+                            tone={index === shown ? undefined : 'blue'}
                             aria-pressed={index === shown}
                             onClick={() => pick(index)}
                         >
                             {look.name}
-                        </button>
+                        </Button>
                     ))}
                 </div>
             )}

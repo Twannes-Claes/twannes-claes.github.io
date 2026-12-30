@@ -1,4 +1,4 @@
-import { faBolt, faEye, faEyeSlash } from '@fortawesome/free-solid-svg-icons';
+import { faEye, faEyeSlash } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { startTransition, useActionState, useEffect, useState, type ChangeEvent } from 'react';
 
@@ -78,7 +78,7 @@ export function PasswordForm({ db, onDemo }: PasswordFormProps)
             />
 
             <form action={submit} className="sky-login__form">
-                <div className="sky-password">
+                <div className="sky-password sky-field">
                     {/* Not kept in state, so a password manager's fill is not wiped. */}
                     <input
                         type={visible ? 'text' : 'password'}
@@ -122,7 +122,6 @@ export function PasswordForm({ db, onDemo }: PasswordFormProps)
 
             {devPassword && (
                 <Button tone="blue" small onClick={devEnter} disabled={busy}>
-                    <FontAwesomeIcon icon={faBolt} />
                     Dev login
                 </Button>
             )}

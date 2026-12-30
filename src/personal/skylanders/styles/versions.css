@@ -22,54 +22,41 @@
     justify-content: center;
 }
 
-/* A small card per version, framed in its colour, lifting on hover like the
-   collection cards. The picture adds the version, the name is a wiki link. */
+/* The picture adds the version, the name is a wiki link. */
 .sky-choice {
     display: grid;
-    gap: 0.5rem;
-    width: 100%;
-    padding: 0.45rem 0.45rem 0.6rem;
-    border: 2px solid color-mix(in srgb, var(--v) 70%, #000);
-    border-radius: 16px;
-    background: rgb(4 10 38 / 0.45);
-    color: var(--sky-ink);
-    transition:
-        transform 0.25s var(--sky-ease),
-        border-color 0.25s,
-        box-shadow 0.25s;
+    align-content: start;
+    gap: 0.3rem;
 }
 
-/* Only the picture lifts the card, so pointing at the name reads as the link
-   rather than as picking this version. */
-.sky-choice:has(.sky-choice__picture:hover),
-.sky-choice:has(.sky-choice__picture:focus-visible) {
-    transform: translateY(-3px);
-    border-color: var(--v);
-    box-shadow:
-        0 6px 14px rgb(0 0 0 / 0.35),
-        0 0 0 2px color-mix(in srgb, var(--v) 35%, transparent);
-}
-
+/* Multiply melts the wiki's white backgrounds into the paper. */
 .sky-choice__picture {
     display: grid;
     place-items: center;
     width: 100%;
     aspect-ratio: 1;
-    overflow: hidden;
+    min-height: 0;
     padding: 0;
-    border: 0;
-    border-radius: 11px;
-    background: radial-gradient(circle at 50% 42%, #fffdf4 0%, #f7edd2 60%, #efdcae 100%);
-    cursor: pointer;
-    outline: none;
+    overflow: hidden;
+    border-radius: 10px;
+    mix-blend-mode: multiply;
+    transition: scale 0.25s var(--sky-ease);
+}
+
+.sky-choice__picture:hover {
+    scale: 1.08;
+}
+
+.sky-choice__picture:focus-visible {
+    outline: 3px solid var(--sky-gold-mid);
+    outline-offset: -3px;
 }
 
 .sky-choice__picture img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
-    object-position: 50% 30%;
-    mix-blend-mode: multiply;
+    min-height: 0;
+    object-fit: contain;
 }
 
 .sky-choice__picture .sky-card__placeholder {
@@ -87,20 +74,20 @@
     line-height: 1.1;
     color: inherit;
     text-decoration: none;
-    transition: color 0.2s;
 }
 
-/* Lights up in the version's colour, like the names in the versions dialog. */
 .sky-choice__name:hover,
 .sky-choice__name:focus-visible {
-    color: var(--v);
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 .sky-choice__name::before {
     content: '';
     flex: none;
-    width: 8px;
+    width: 9px;
     aspect-ratio: 1;
+    border: 1px solid var(--sky-outline);
     border-radius: 50%;
     background: var(--v);
 }
@@ -170,38 +157,27 @@
     white-space: nowrap;
 }
 
-.sky-variant .sky-stepper {
-    flex: none;
-}
-
-/* One row per version: a coloured dot and name, then the usual stepper. */
+/* One row per version: its picture or a coloured dot, the name, then the stepper. */
 .sky-variant {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.8rem;
-    padding: 0.4rem 0.4rem 0.4rem 0.45rem;
-    border-radius: 18px;
-    background: rgb(4 10 38 / 0.45);
 }
 
 .sky-variant__name {
     display: inline-flex;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.7rem;
+    color: inherit;
     font-weight: 800;
     text-align: start;
-    color: inherit;
-    text-decoration: none;
-}
-
-a.sky-variant__name {
-    transition: color 0.2s;
 }
 
 a.sky-variant__name:hover,
 a.sky-variant__name:focus-visible {
-    color: var(--v);
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 .sky-variant__dot {
@@ -209,133 +185,48 @@ a.sky-variant__name:focus-visible {
     width: 12px;
     aspect-ratio: 1;
     /* Centred in the room a picture takes, so names line up either way. */
-    margin-inline: 20px;
+    margin-inline: 22px;
     border: 2px solid var(--sky-outline);
     border-radius: 50%;
     background: var(--v);
 }
 
-/* A small copy of the card portrait, framed in the version's colour. */
+/* Multiply melts the wiki's white backgrounds into the paper. */
 .sky-variant__thumb {
     flex: none;
-    display: grid;
-    place-items: center;
-    width: 52px;
+    width: 56px;
     aspect-ratio: 1;
     overflow: hidden;
-    border: 2px solid var(--v);
-    border-radius: 12px;
-    background: radial-gradient(circle at 50% 42%, #fffdf4 0%, #f7edd2 60%, #efdcae 100%);
-    box-shadow: 0 0 0 2px var(--sky-outline);
+    border-radius: 10px;
+    mix-blend-mode: multiply;
 }
 
 .sky-variant__thumb img {
     width: 100%;
     height: 100%;
     object-fit: contain;
-    mix-blend-mode: multiply;
 }
 
 .sky-stepper {
     display: inline-flex;
+    flex: none;
     align-items: center;
-    gap: 0.25rem;
-    padding: 3px;
-    border: 2px solid var(--sky-gold-mid);
-    border-radius: 999px;
-    background: rgb(4 10 38 / 0.6);
-    box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.5);
-    transition:
-        border-color 0.25s ease,
-        box-shadow 0.25s ease;
+    gap: 0.35rem;
 }
 
-.sky-stepper:hover {
-    border-color: var(--sky-gold);
-    box-shadow:
-        inset 0 2px 6px rgb(0 0 0 / 0.5),
-        0 0 14px rgb(255 200 80 / 0.25);
-}
-
-.sky-stepper__btn {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    aspect-ratio: 1;
-    padding: 0;
-    border: 2px solid var(--sky-outline);
-    border-radius: 50%;
-    background: linear-gradient(180deg, #fff08a, #ffc93a 45%, #f08a12);
-    color: var(--sky-outline);
-    font-size: 0.8rem;
-    box-shadow:
-        0 2px 0 var(--sky-outline),
-        inset 0 2px 0 rgb(255 255 255 / 0.6);
-    transition:
-        transform 0.25s var(--sky-ease),
-        filter 0.2s ease,
-        box-shadow 0.25s var(--sky-ease),
-        background 0.25s ease;
-}
-
-.sky-stepper__btn svg {
-    transition: transform 0.35s var(--sky-ease);
-}
-
-/* A pure scale from the centre, with the bottom shadow kept at its resting 2px,
-   because a lift or a deeper shadow reads as the button sliding upwards. */
-.sky-stepper__btn:hover {
-    transform: scale(1.12);
-    filter: brightness(1.06);
-    box-shadow:
-        0 2px 0 var(--sky-outline),
-        inset 0 2px 0 rgb(255 255 255 / 0.6),
-        0 0 0 3px rgb(255 214 90 / 0.3),
-        0 0 16px rgb(255 200 80 / 0.55);
-}
-
-.sky-stepper__btn--plus:hover svg {
-    transform: rotate(90deg) scale(1.1);
-}
-
-.sky-stepper__btn--minus:hover svg {
-    transform: scaleX(1.35);
-}
-
-.sky-stepper__btn:active {
-    transform: scale(0.92);
-    transition-duration: 0.08s;
-    box-shadow:
-        0 0 0 var(--sky-outline),
-        inset 0 2px 0 rgb(255 255 255 / 0.5);
-}
-
-.sky-stepper__btn:focus-visible {
-    outline: 3px solid var(--sky-portal);
-    outline-offset: 2px;
+.sky-stepper .sky-round {
+    width: 2.5rem;
+    height: 2.5rem;
+    font-size: 0.95rem;
 }
 
 .sky-stepper__count {
     display: inline-block;
-    animation: sky-bump 0.35s var(--sky-ease);
     min-width: 2ch;
     font-family: var(--sky-display);
-    font-size: 1.15rem;
+    font-size: 1.3rem;
     text-align: center;
-    text-shadow: 0 2px 0 var(--sky-outline);
-}
-
-.sky-stepper__btn:disabled {
-    opacity: 0.35;
-    filter: grayscale(0.6);
-}
-
-.sky-stepper__btn:disabled:hover {
-    transform: none;
-    filter: grayscale(0.6);
-    box-shadow:
-        0 2px 0 var(--sky-outline),
-        inset 0 2px 0 rgb(255 255 255 / 0.6);
+    animation: sky-bump 0.35s var(--sky-ease);
 }
 
 @media (max-width: 560px) {

@@ -8,8 +8,6 @@ interface SkylanderGridProps
 {
     items: Skylander[];
     onOpen: (item: Skylander) => void;
-    onRemove: (item: Skylander) => void;
-    onVariants: (item: Skylander) => void;
 }
 
 /**
@@ -19,12 +17,7 @@ interface SkylanderGridProps
  * new filter mounts it fresh and replays the entrance. The React Compiler memoises it, so typing
  * in the search, which re-renders Collection.tsx on every key, leaves the cards alone.
  */
-export function SkylanderGrid({
-    items,
-    onOpen,
-    onRemove,
-    onVariants,
-}: SkylanderGridProps)
+export function SkylanderGrid({ items, onOpen }: SkylanderGridProps)
 {
     const [intro] = useState(() => new Set(items.map((item) => item.id)));
 
@@ -37,8 +30,6 @@ export function SkylanderGrid({
                     index={index}
                     intro={intro.has(item.id)}
                     onOpen={onOpen}
-                    onRemove={onRemove}
-                    onVariants={onVariants}
                 />
             ))}
         </ul>

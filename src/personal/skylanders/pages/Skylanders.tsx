@@ -2,7 +2,7 @@ import '@fontsource/lilita-one';
 import '@fontsource-variable/nunito';
 import '../styles/skylanders.css';
 
-import { faBookOpen, faHouse, faRightFromBracket } from '@fortawesome/free-solid-svg-icons';
+import { faHouse } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -123,7 +123,7 @@ export default function Skylanders()
                             referrerPolicy="no-referrer"
                         />
                     </h1>
-                    <p className="sky-ribbon">{demo ? 'Demo collection' : 'Our collection'}</p>
+                    <p className="sky-subtitle">{demo ? 'Demo collection' : 'Our collection'}</p>
                 </header>
 
                 {demo && (
@@ -136,18 +136,14 @@ export default function Skylanders()
                 <main>{body}</main>
 
                 <footer className="sky-footer">
-                    <p className="sky-footer__credit">
-                        <FontAwesomeIcon icon={faBookOpen} className="sky-footer__icon" />
-                        <span>
-                            Pictures from the{' '}
-                            <a href="https://skylanders.fandom.com" target="_blank" rel="noreferrer">
-                                Skylanders Wiki
-                            </a>
-                        </span>
+                    <p>
+                        Pictures from the{' '}
+                        <a href="https://skylanders.fandom.com" target="_blank" rel="noreferrer">
+                            Skylanders Wiki
+                        </a>
                     </p>
                     {db && signedIn && (
-                        <button type="button" className="sky-logout" onClick={signOut}>
-                            <FontAwesomeIcon icon={faRightFromBracket} />
+                        <button type="button" onClick={signOut}>
                             {demo ? 'Leave demo' : 'Log out'}
                         </button>
                     )}

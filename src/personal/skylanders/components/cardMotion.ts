@@ -1,4 +1,4 @@
-import type { MouseEvent, PointerEvent } from 'react';
+import type { PointerEvent } from 'react';
 
 /*
  * How a card follows the pointer. Written straight to CSS variables rather than state, so
@@ -50,26 +50,8 @@ export function glint(event: PointerEvent<HTMLLIElement>)
     );
 }
 
-function straighten(card: HTMLElement)
+export function untilt({ currentTarget }: PointerEvent<HTMLLIElement>)
 {
-    card.style.setProperty('--rx', '0deg');
-    card.style.setProperty('--ry', '0deg');
-}
-
-export function untilt(event: PointerEvent<HTMLLIElement>)
-{
-    straighten(event.currentTarget);
-}
-
-/**
- * Straightens the card behind a button that opens a dialog. The modal makes the card inert, so
- * it never hears the pointer leave and would keep its tilt after the dialog closes.
- */
-export function straightenCard(event: MouseEvent<HTMLButtonElement>)
-{
-    const card = event.currentTarget.closest('li');
-
-    if (card)
-        straighten(card);
-
+    currentTarget.style.setProperty('--rx', '0deg');
+    currentTarget.style.setProperty('--ry', '0deg');
 }

@@ -3,6 +3,7 @@ import {
     faChevronLeft,
     faChevronRight,
     faStar,
+    faTrash,
     faVolumeHigh,
     faVolumeXmark,
     faXmark,
@@ -36,11 +37,12 @@ interface StageProps
     onShow: (item: Skylander) => void;
     /** Opens the versions dialog in Collection.tsx, where the copies are counted. */
     onVersions: (item: Skylander) => void;
+    onRemove: (item: Skylander) => void;
     onClose: () => void;
 }
 
 /** One figure big over the moving world, in place of the cards until it is closed. */
-export function Stage({ item, items, onShow, onVersions, onClose }: StageProps)
+export function Stage({ item, items, onShow, onVersions, onRemove, onClose }: StageProps)
 {
     const element = elementFor(item.element, item.item);
     const sound = useSound();
@@ -151,7 +153,7 @@ export function Stage({ item, items, onShow, onVersions, onClose }: StageProps)
                 <>
                     <button
                         type="button"
-                        className="sky-round sky-round--gold sky-arrow sky-arrow--previous"
+                        className="sky-round sky-arrow sky-arrow--previous"
                         aria-label="Previous"
                         onClick={() => step(-1)}
                     >
@@ -159,7 +161,7 @@ export function Stage({ item, items, onShow, onVersions, onClose }: StageProps)
                     </button>
                     <button
                         type="button"
-                        className="sky-round sky-round--gold sky-arrow sky-arrow--next"
+                        className="sky-round sky-arrow sky-arrow--next"
                         aria-label="Next"
                         onClick={() => step(1)}
                     >
@@ -180,7 +182,6 @@ export function Stage({ item, items, onShow, onVersions, onClose }: StageProps)
                 </button>
                 {item.voice && (
                     <VoiceButton
-                        className="sky-round"
                         name={item.name}
                         voice={item.voice}
                         catchphrase={item.catchphrase}
@@ -216,6 +217,15 @@ export function Stage({ item, items, onShow, onVersions, onClose }: StageProps)
                     onClick={() => setSound(!sound)}
                 >
                     <FontAwesomeIcon icon={sound ? faVolumeHigh : faVolumeXmark} />
+                </button>
+                <button
+                    type="button"
+                    className="sky-round sky-round--red sky-tip sky-tip--left"
+                    aria-label={`Remove ${item.name}`}
+                    data-tip="Remove"
+                    onClick={() => onRemove(item)}
+                >
+                    <FontAwesomeIcon icon={faTrash} />
                 </button>
             </div>
         </dialog>

@@ -172,43 +172,6 @@
     }
 }
 
-/* Names the version on show, fading along with its picture. Styled like the tags
-   under the name, with a darker fill to stand out on the light portrait. */
-.sky-card__label {
-    position: absolute;
-    top: 8px;
-    left: 50%;
-    translate: -50% 0;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.3rem 0.6rem;
-    border: 2px solid color-mix(in srgb, var(--v) 70%, #000);
-    border-radius: 999px;
-    background: rgb(6 14 48 / 0.85);
-    box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
-    color: var(--sky-ink);
-    font-size: 0.75rem;
-    font-weight: 800;
-    line-height: 1;
-    white-space: nowrap;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.5s ease-in-out;
-}
-
-.sky-card__label[data-active] {
-    opacity: 1;
-}
-
-.sky-card__label::before {
-    content: '';
-    width: 7px;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: var(--v);
-}
-
 .sky-dots {
     position: absolute;
     bottom: 10px;
@@ -242,24 +205,20 @@
     transform: scale(1.25);
 }
 
-/* The ×2 badge on figures owned more than once. */
+/* The x2 on figures owned more than once, lettered like the name below it. */
 .sky-card__copies {
     position: absolute;
-    right: 8px;
-    bottom: 8px;
-    padding: 0.35rem 0.6rem;
-    border: 2px solid var(--sky-outline);
-    border-radius: 999px;
-    background: linear-gradient(180deg, #fff08a, #ffc93a 45%, #f08a12);
-    color: var(--sky-outline);
+    right: 10px;
+    bottom: 6px;
     font-family: var(--sky-display);
-    font-size: 1.1rem;
+    font-size: 1.4rem;
     line-height: 1;
-    /* Trims the line box to the digits themselves, from the top of the capitals
-       to the baseline, so even padding centres them. Lilita One otherwise
-       carries extra room above the letters. */
-    text-box: trim-both cap alphabetic;
-    box-shadow: 0 3px 0 var(--sky-outline);
+    letter-spacing: 0.02em;
+    color: var(--sky-ink);
+    text-shadow:
+        0 2px 0 var(--sky-outline),
+        var(--sky-edge);
+    pointer-events: none;
     animation: sky-bump 0.4s var(--sky-ease);
 }
 
@@ -296,88 +255,15 @@ a.sky-card__name:hover {
     color: var(--sky-gold-hi);
 }
 
-/* A portal-blue coin with a speaker, third in the column under the remove and
-   versions buttons, sending out rings while it talks. Shows on hover like
-   them, and stays up while talking. */
-.sky-card__voice {
-    position: absolute;
-    top: 74px;
-    right: -10px;
-    z-index: 1;
-    display: grid;
-    place-items: center;
-    width: 36px;
-    aspect-ratio: 1;
-    padding: 0;
-    border: 3px solid var(--sky-outline);
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #c6ecff, #3b9cf0 55%, #1b4aa8);
-    color: #fff;
-    font-size: 0.85rem;
-    cursor: pointer;
-    box-shadow: 0 4px 10px rgb(0 0 0 / 0.5);
-    opacity: 0;
-    transform: scale(0.7);
-    transition:
-        opacity 0.25s ease,
-        transform 0.3s var(--sky-ease),
-        filter 0.2s ease;
-}
-
-.sky-card:hover .sky-card__voice,
-.sky-card:has(:focus-visible) .sky-card__voice,
-.sky-card__voice[aria-pressed='true'] {
-    opacity: 1;
-    transform: scale(1);
-}
-
-.sky-card .sky-card__voice:hover,
-.sky-card .sky-card__voice:focus-visible {
-    transform: scale(1.18);
-    filter: brightness(1.1);
-}
-
-.sky-card .sky-card__voice:active {
-    transform: scale(0.95);
-    transition-duration: 0.08s;
-}
-
-.sky-card__voice:focus-visible {
-    outline: 3px solid var(--sky-portal);
-    outline-offset: 2px;
-}
-
-@media (hover: none) {
-    .sky-card__voice {
-        opacity: 1;
-        transform: scale(1);
-    }
-}
-
-/* Its label is a .sky-tip pill in the speaker's blue, see the search icons.
-   Not selectable, or a double click selects the picture beside it. */
-.sky-card__voice {
-    --el: #3b9cf0;
-
-    user-select: none;
-}
-
-/* Figures without a recording get a quote coin in the same place instead,
-   which only shows the catchphrase on hover. */
-.sky-card__voice--quote {
-    --el: #a86bf0;
-
-    background: radial-gradient(circle at 35% 30%, #f1dcff, #a86bf0 55%, #5a2a9e);
-    cursor: default;
-}
-
 .sky-card__kind {
     font-size: 0.9rem;
     font-weight: 800;
-    color: color-mix(in srgb, var(--el) 45%, #fff);
+    color: color-mix(in srgb, var(--el) 25%, #fff);
+    text-shadow: var(--sky-edge);
 }
 
 .sky-card__game {
+    text-shadow: var(--sky-edge);
     font-size: 0.8rem;
     font-weight: 700;
 }
@@ -385,61 +271,6 @@ a.sky-card__name:hover {
 /* A holographic frame once any special version is owned, like a chase card. */
 .sky-card--special {
     --frame: conic-gradient(from 210deg, #ffe45c, #ff7ad9, #a77bff, #8fd6ff, #9bff9b, #ffe45c);
-}
-
-/* Opens the versions dialog. Sits under the remove button and shows on hover
-   like it, but stays visible when the figure has special versions. */
-.sky-card__versions {
-    position: absolute;
-    top: 32px;
-    right: -10px;
-    z-index: 1;
-    display: grid;
-    place-items: center;
-    width: 36px;
-    aspect-ratio: 1;
-    border: 3px solid var(--sky-outline);
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #fff6c8, var(--sky-gold) 55%, #9a5a08);
-    color: var(--sky-outline);
-    font-size: 0.85rem;
-    box-shadow: 0 4px 10px rgb(0 0 0 / 0.5);
-    opacity: 0;
-    transform: scale(0.7);
-    transition:
-        opacity 0.25s ease,
-        transform 0.3s var(--sky-ease),
-        filter 0.2s ease;
-}
-
-.sky-card:hover .sky-card__versions,
-.sky-card:has(:focus-visible) .sky-card__versions,
-.sky-card--special .sky-card__versions {
-    opacity: 1;
-    transform: scale(1);
-}
-
-.sky-card .sky-card__versions:hover,
-.sky-card .sky-card__versions:focus-visible {
-    transform: scale(1.18) rotate(72deg);
-    filter: brightness(1.1);
-}
-
-.sky-card .sky-card__versions:active {
-    transform: scale(0.95) rotate(72deg);
-    transition-duration: 0.08s;
-}
-
-.sky-card__versions:focus-visible {
-    outline: 3px solid var(--sky-portal);
-    outline-offset: 2px;
-}
-
-@media (hover: none) {
-    .sky-card__versions {
-        opacity: 1;
-        transform: scale(1);
-    }
 }
 
 /* Hangs off the top left of the frame. */
@@ -453,66 +284,6 @@ a.sky-card__name:hover {
 
 .sky-card:hover .sky-medal {
     transform: rotate(-15deg) scale(1.12);
-}
-
-.sky-card__remove {
-    position: absolute;
-    top: -10px;
-    right: -10px;
-    z-index: 1;
-    display: grid;
-    place-items: center;
-    width: 36px;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    border: 3px solid var(--sky-outline);
-    background: radial-gradient(circle at 35% 30%, #ff9a8a, #e0332a 55%, #8a120c);
-    color: #fff;
-    font-size: 0.95rem;
-    box-shadow: 0 4px 10px rgb(0 0 0 / 0.5);
-    opacity: 0;
-    transform: scale(0.7);
-    transition:
-        opacity 0.25s ease,
-        transform 0.3s var(--sky-ease),
-        box-shadow 0.25s ease,
-        filter 0.2s ease;
-}
-
-.sky-card:hover .sky-card__remove,
-.sky-card:has(:focus-visible) .sky-card__remove {
-    opacity: 1;
-    transform: scale(1);
-}
-
-/* Scoped under .sky-card so it outranks the card hover rule above, which would
-   otherwise hold the button at scale(1) and make it feel dead. */
-.sky-card .sky-card__remove:hover,
-.sky-card .sky-card__remove:focus-visible {
-    transform: scale(1.18) rotate(90deg);
-    filter: brightness(1.1);
-    box-shadow:
-        0 4px 10px rgb(0 0 0 / 0.5),
-        0 0 0 3px rgb(240 71 58 / 0.35),
-        0 0 18px rgb(240 71 58 / 0.7);
-}
-
-.sky-card .sky-card__remove:active {
-    transform: scale(0.95) rotate(90deg);
-    transition-duration: 0.08s;
-}
-
-.sky-card__remove:focus-visible {
-    outline: 3px solid var(--sky-portal);
-    outline-offset: 2px;
-}
-
-/* Touch screens have no hover, so the button stays visible there. */
-@media (hover: none) {
-    .sky-card__remove {
-        opacity: 1;
-        transform: scale(1);
-    }
 }
 
 @media (max-width: 560px) {
@@ -541,39 +312,14 @@ a.sky-card__name:hover {
 
     .sky-card__copies {
         right: 6px;
-        bottom: 6px;
-        font-size: 0.95rem;
+        bottom: 4px;
+        font-size: 1.2rem;
     }
 
     .sky-card .sky-medal {
         top: -9px;
         left: -9px;
-        width: 36px;
-        font-size: 0.85rem;
-    }
-
-    .sky-card__remove {
-        top: -8px;
-        right: -8px;
-        width: 30px;
-        border-width: 2px;
-        font-size: 0.8rem;
-    }
-
-    .sky-card__versions {
-        top: 28px;
-        right: -8px;
-        width: 30px;
-        border-width: 2px;
-        font-size: 0.72rem;
-    }
-
-    .sky-card__voice {
-        top: 64px;
-        right: -8px;
-        width: 30px;
-        border-width: 2px;
-        font-size: 0.72rem;
+        width: 38px;
     }
 }
 
