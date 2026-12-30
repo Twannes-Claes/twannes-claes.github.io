@@ -35,4 +35,13 @@ export default defineSchema({
     }))
         .index('by_slug', ['slug'])
         .index('by_name', ['name']),
+    /** Apart from the figures owned, so nothing that counts those has to skip these. */
+    wanted: defineTable(detailsValidator.extend({
+        slug: v.string(),
+        addedAt: v.number(),
+        /** The versions wanted, with "normal" for the plain one. Never empty. */
+        wants: v.array(v.string()),
+    }))
+        .index('by_slug', ['slug'])
+        .index('by_name', ['name']),
 });

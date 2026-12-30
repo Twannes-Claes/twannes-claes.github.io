@@ -225,14 +225,14 @@ export function SkylanderSearch({
                 ref={input}
                 className={`sky-input${value ? ' sky-input--clearable' : ''}`}
                 role="combobox"
-                aria-label="Skylander or item name"
+                aria-label="Skylander or item to add"
                 aria-autocomplete="list"
                 aria-expanded={expanded}
                 aria-controls={listId}
                 aria-activedescendant={expanded && target >= 0 ? `${listId}-${target}` : undefined}
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="Find or add a Skylander"
+                placeholder="Add a Skylander"
                 value={value}
                 onChange={type}
                 onFocus={show}

@@ -59,7 +59,7 @@ export function Portrait({ item, index, onOpen }: PortraitProps)
                     ))}
                 </div>
             )}
-            {item.count > 1 && (
+            {item.count > 1 && !item.wanted && (
                 // Keyed on the count, so the badge pops each time it changes.
                 <span className="sky-card__copies" key={item.count}>
                     x{item.count}

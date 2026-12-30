@@ -1,17 +1,11 @@
 # Skylanders: to do
 
 What is still to build: first what needs to happen, in order, then what is for later. A built item leaves this list.
-Start one with `/feature skylanders` and its number. A new item takes the next free number: 5.
+Start one with `/feature skylanders` and its number. A new item takes the next free number: 7.
 
 ## Needs to happen
 
-**4. Better features.** The user picks from these, and each picked one gets its own number:
-
-- **What is missing:** the figures not owned yet, per game and element, to take along to a shop or flea market.
-- **How far along:** owned out of all there are, per game and element.
-- **Find in the collection:** search and sort what is owned. The search now only adds, and the only filter is the element.
-- **Wishlist:** mark a figure as wanted.
-- **A note per figure:** its state, where it came from or who it belongs to.
+Nothing now.
 
 ## Roadmap, not yet
 

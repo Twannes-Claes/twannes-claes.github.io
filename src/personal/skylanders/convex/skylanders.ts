@@ -2,7 +2,7 @@ import { v } from 'convex/values';
 
 import { plainCount, slug } from '../content/variants';
 
-import { mutation, query, type QueryCtx } from './_generated/server';
+import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { requireSignedIn } from './auth';
 import { detailsValidator } from './schema';
 
@@ -20,6 +20,28 @@ async function findOrThrow(ctx: QueryCtx, id: string)
         throw new Error(`No figure ${id}`);
 
     return figure;
+}
+
+function findWanted(ctx: QueryCtx, id: string)
+{
+    return ctx.db.query('wanted').withIndex('by_slug', (q) => q.eq('slug', id)).unique();
+}
+
+/** Takes one version off the wanted list, and the figure with its last one. */
+async function dropWanted(ctx: MutationCtx, id: string, version = 'normal')
+{
+    const wanted = await findWanted(ctx, id);
+
+    if (!wanted)
+        return;
+
+    const wants = wanted.wants.filter((other) => other !== version);
+
+    if (wants.length > 0)
+        await ctx.db.patch('wanted', wanted._id, { wants });
+    else
+        await ctx.db.delete('wanted', wanted._id);
+
 }
 
 /** The whole collection, by name. Never more than the toys that exist, so it needs no pages. */
@@ -59,6 +81,8 @@ export const add = mutation({
         else
             await ctx.db.insert('skylanders', { ...item, slug: id, count, variants, addedAt: Date.now() });
 
+        await dropWanted(ctx, id, variant);
+
         return count;
     },
 });
@@ -86,6 +110,9 @@ export const changeCount = mutation({
         if (delta > 0 || !tooFew)
             await ctx.db.patch('skylanders', figure._id, { count, variants });
 
+        if (delta > 0)
+            await dropWanted(ctx, id, variant);
+
         return null;
     },
 });
@@ -112,6 +139,48 @@ export const remove = mutation({
 
         if (figure)
             await ctx.db.delete('skylanders', figure._id);
+
+        return null;
+    },
+});
+
+/** The wanted figures, by name. One can be owned as well, for wanting another copy. */
+export const wanted = query({
+    args: {},
+    handler: async (ctx) =>
+    {
+        await requireSignedIn(ctx);
+
+        const figures = await ctx.db.query('wanted').withIndex('by_name').collect();
+
+        return figures.map((figure) => ({ ...figure, id: figure.slug }));
+    },
+});
+
+export const want = mutation({
+    args: { item: detailsValidator, version: v.string() },
+    handler: async (ctx, { item, version }): Promise<null> =>
+    {
+        await requireSignedIn(ctx);
+
+        const id = slug(item.title);
+        const wanted = await findWanted(ctx, id);
+
+        if (!wanted)
+            await ctx.db.insert('wanted', { ...item, slug: id, addedAt: Date.now(), wants: [version] });
+        else if (!wanted.wants.includes(version))
+            await ctx.db.patch('wanted', wanted._id, { wants: [...wanted.wants, version] });
+
+        return null;
+    },
+});
+
+export const unwant = mutation({
+    args: { id: v.string(), version: v.string() },
+    handler: async (ctx, { id, version }): Promise<null> =>
+    {
+        await requireSignedIn(ctx);
+        await dropWanted(ctx, id, version);
 
         return null;
     },

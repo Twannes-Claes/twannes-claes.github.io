@@ -78,6 +78,13 @@
 
 /* --- Buttons --------------------------------------------------------------- */
 
+/* Registered, so a button glides to another colour, like a heart that is tapped. */
+@property --c {
+    syntax: '<color>';
+    inherits: true;
+    initial-value: #1673b8;
+}
+
 /* Made like the element symbols: one flat colour with a dark rim, not quite round, and a white shape
    on it. A darker foot makes them thick enough to push in. */
 .sky-btn,
@@ -87,10 +94,11 @@
     position: relative;
     isolation: isolate;
     color: #fff;
-    filter: drop-shadow(0 3px 3px rgb(0 0 0 / 0.4));
     transition:
-        translate 0.12s ease,
-        scale 0.18s var(--sky-ease),
+        --c 0.25s ease,
+        translate 0.15s ease,
+        scale 0.35s var(--sky-spring),
+        opacity 0.2s ease,
         filter 0.2s ease;
 }
 
@@ -105,19 +113,30 @@
     background: var(--c);
     box-shadow:
         inset 0 2px 0 color-mix(in srgb, var(--c) 65%, #fff),
-        inset 0 -5px 0 color-mix(in srgb, var(--c) 72%, #000);
+        inset 0 -5px 0 color-mix(in srgb, var(--c) 72%, #000),
+        0 3px 5px rgb(0 0 0 / 0.4);
+    transition: filter 0.2s ease;
 }
 
-.sky-btn:hover:not(:disabled),
-.sky-round:hover:not(:disabled) {
-    scale: 1.06;
-    filter: drop-shadow(0 3px 3px rgb(0 0 0 / 0.4)) brightness(1.15);
+/* A tap leaves :hover stuck on touch screens. Only the button itself lights up, not its label. */
+@media (hover: hover) {
+    .sky-btn:hover:not(:disabled),
+    .sky-round:hover:not(:disabled) {
+        scale: 1.06;
+    }
+
+    .sky-btn:hover:not(:disabled)::before,
+    .sky-round:hover:not(:disabled)::before {
+        filter: brightness(1.12);
+    }
 }
 
+/* Down at once, and back up with a spring. */
 .sky-btn:active:not(:disabled),
 .sky-round:active:not(:disabled) {
     translate: 0 2px;
-    scale: 0.97;
+    scale: 0.95;
+    transition-duration: 0.25s, 0.08s, 0.08s, 0.2s, 0.2s;
 }
 
 .sky-btn:disabled,
@@ -154,6 +173,11 @@
     --c: #c8301f;
 }
 
+.sky-round--wanted,
+.sky-medal--wanted {
+    --c: #d92f6b;
+}
+
 .sky-btn--small {
     padding: 0.45rem 1.1rem 0.6rem;
     border-radius: 14px 10px 13px 9px / 10px 13px 9px 14px;
@@ -173,6 +197,12 @@
 
 .sky-round svg {
     filter: drop-shadow(0 0 3px rgb(255 255 255 / 0.6));
+    transition: scale 0.45s var(--sky-spring);
+}
+
+/* The heart swells when it is tapped. */
+.sky-round--wanted svg {
+    scale: 1.22;
 }
 
 /* Rings sent out by a speaker while it talks. */
@@ -209,13 +239,25 @@
     width: 52px;
     aspect-ratio: 1;
     border-radius: 50%;
-    filter: drop-shadow(0 3px 3px rgb(0 0 0 / 0.45));
+    /* One list for every state, as a browser jumps between filters that do not match. */
+    filter: brightness(var(--bright, 1)) saturate(var(--vivid, 1))
+        drop-shadow(0 3px 3px rgb(0 0 0 / 0.45));
 }
 
 .sky-medal img {
     width: 100%;
     height: 100%;
     object-fit: contain;
+}
+
+/* A heart made like the symbols, as the games have none for wanting a figure. */
+.sky-medal--wanted {
+    display: grid;
+    place-items: center;
+    border: 3px solid color-mix(in srgb, var(--c) 35%, #000);
+    background: var(--c);
+    color: #fff;
+    font-size: 1.5rem;
 }
 
 /* The wiki has this one with a wide glow around it. */
@@ -253,10 +295,12 @@
     pointer-events: none;
     transition:
         opacity 0.15s ease,
-        translate 0.15s var(--sky-ease);
+        translate 0.25s var(--sky-ease);
 }
 
+/* Waits a moment, so passing over a row of buttons does not flash every label. */
 .sky-tip:hover::after {
+    transition-delay: 0.1s;
     opacity: 1;
     translate: -50% 0;
 }

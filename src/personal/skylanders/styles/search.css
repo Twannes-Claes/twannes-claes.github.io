@@ -26,6 +26,7 @@
     height: 44px;
     color: var(--sky-paper-ink);
     font-size: 1.15rem;
+    transition: color 0.2s ease;
     animation: sky-fade 0.2s ease;
 }
 
@@ -71,20 +72,28 @@
 .sky-search__filter .sky-medal {
     width: 100%;
     transition:
-        scale 0.2s var(--sky-ease),
-        filter 0.2s ease;
+        scale 0.35s var(--sky-spring),
+        opacity 0.25s ease,
+        filter 0.25s ease;
 }
 
-.sky-search__filter:hover .sky-medal,
 .sky-search__filter[aria-pressed='true'] .sky-medal {
     scale: 1.18;
+}
+
+@media (hover: hover) {
+    .sky-search__filter:hover .sky-medal {
+        scale: 1.18;
+    }
 }
 
 /* With one picked, the others step back, like the medals over the cards. */
 .sky-search__filters:has([aria-pressed='true'])
     .sky-search__filter:not([aria-pressed='true'], :hover)
     .sky-medal {
-    filter: grayscale(0.7) opacity(0.6);
+    --vivid: 0.3;
+
+    opacity: 0.6;
 }
 
 .sky-search__none {

@@ -2,6 +2,8 @@ import {
     faBookOpen,
     faChevronLeft,
     faChevronRight,
+    faHeart,
+    faPlus,
     faStar,
     faTrash,
     faVolumeHigh,
@@ -14,6 +16,7 @@ import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import type { Skylander } from '../types';
 
 import { elementFor } from '../content/elements';
+import { offeredVersions, versionPictures, type WantedVersion } from '../content/variants';
 import { landSound, mayPlay, pickSound, setSound, useSound } from '../services/sound';
 import { playVoice, readyVoice, stopVoice } from '../services/voice';
 import { landOn } from '../services/world';
@@ -31,18 +34,26 @@ const swipe = 50;
 
 interface StageProps
 {
+    /** Under Wanted it carries the versions wanted instead of the ones owned. */
     item: Skylander;
+    /** How many we have, none of one that is only wanted. */
+    copies: number;
+    wants: WantedVersion[];
     /** Everything the arrows go through, in the order of the cards. */
     items: Skylander[];
     onShow: (item: Skylander) => void;
     /** Opens the versions dialog in Collection.tsx, where the copies are counted. */
     onVersions: (item: Skylander) => void;
+    onAdd: (item: Skylander) => void;
+    /** Opens the add dialog, where the hearts are. */
+    onWanted: (item: Skylander) => void;
+    /** Takes it out of the collection, or under Wanted off that list. */
     onRemove: (item: Skylander) => void;
     onClose: () => void;
 }
 
 /** One figure big over the moving world, in place of the cards until it is closed. */
-export function Stage({ item, items, onShow, onVersions, onRemove, onClose }: StageProps)
+export function Stage({ item, copies, wants, items, onShow, onVersions, onAdd, onWanted, onRemove, onClose }: StageProps)
 {
     const element = elementFor(item.element, item.item);
     const sound = useSound();
@@ -126,8 +137,19 @@ export function Stage({ item, items, onShow, onVersions, onRemove, onClose }: St
     // Through the dialog itself, which gives the focus back to the card.
     const close = () => stage.current?.close();
 
+    // The version is asked for over the cards, where the news of it shows too.
+    const add = () =>
+    {
+        close();
+        onAdd(item);
+    };
+
     const kind = [item.item ?? element.name, item.giant && 'Giant'].filter(Boolean).join(' ');
-    const line = [kind, item.game, item.count > 1 && `×${item.count}`].filter(Boolean).join(' · ');
+    const line = [kind, item.game, copies > 1 && `×${copies}`].filter(Boolean).join(' · ');
+
+    const versions = versionPictures(item, offeredVersions(item));
+    // One that only came in one version needs no name for it.
+    const wanted = versions.length > 1 && versions.filter(({ id }) => wants.includes(id));
 
     return (
         <dialog
@@ -146,6 +168,9 @@ export function Stage({ item, items, onShow, onVersions, onRemove, onClose }: St
                 <Medal element={element} />
                 <h2 id="sky-stage-name">{item.name}</h2>
                 <p>{line}</p>
+                {wanted && wanted.length > 0 && (
+                    <p>Wanted: {wanted.map(({ name }) => name).join(', ')}</p>
+                )}
                 {item.catchphrase && <p className="sky-name__quote">“{item.catchphrase}”</p>}
             </div>
 
@@ -187,14 +212,35 @@ export function Stage({ item, items, onShow, onVersions, onRemove, onClose }: St
                         catchphrase={item.catchphrase}
                     />
                 )}
+                {copies > 0 ? (
+                    <button
+                        type="button"
+                        className="sky-round sky-tip sky-tip--left"
+                        aria-label={`Versions of ${item.name}`}
+                        data-tip="Versions"
+                        onClick={() => onVersions(item)}
+                    >
+                        <FontAwesomeIcon icon={faStar} />
+                    </button>
+                ) : (
+                    <button
+                        type="button"
+                        className="sky-round sky-tip sky-tip--left"
+                        aria-label={`Add ${item.name} to the collection`}
+                        data-tip="Add"
+                        onClick={add}
+                    >
+                        <FontAwesomeIcon icon={faPlus} />
+                    </button>
+                )}
                 <button
                     type="button"
-                    className="sky-round sky-tip sky-tip--left"
-                    aria-label={`Versions of ${item.name}`}
-                    data-tip="Versions"
-                    onClick={() => onVersions(item)}
+                    className={`sky-round sky-tip sky-tip--left${wants.length > 0 ? ' sky-round--wanted' : ''}`}
+                    aria-label={`Want ${item.name}`}
+                    data-tip={wants.length > 0 ? 'Wanted' : 'Want it'}
+                    onClick={() => onWanted(item)}
                 >
-                    <FontAwesomeIcon icon={faStar} />
+                    <FontAwesomeIcon icon={faHeart} />
                 </button>
                 {item.url && (
                     <a
@@ -218,15 +264,17 @@ export function Stage({ item, items, onShow, onVersions, onRemove, onClose }: St
                 >
                     <FontAwesomeIcon icon={sound ? faVolumeHigh : faVolumeXmark} />
                 </button>
-                <button
-                    type="button"
-                    className="sky-round sky-round--red sky-tip sky-tip--left"
-                    aria-label={`Remove ${item.name}`}
-                    data-tip="Remove"
-                    onClick={() => onRemove(item)}
-                >
-                    <FontAwesomeIcon icon={faTrash} />
-                </button>
+                {(copies > 0 || item.wanted) && (
+                    <button
+                        type="button"
+                        className="sky-round sky-round--red sky-tip sky-tip--left"
+                        aria-label={`Remove ${item.name}${item.wanted ? ' from Wanted' : ''}`}
+                        data-tip="Remove"
+                        onClick={() => onRemove(item)}
+                    >
+                        <FontAwesomeIcon icon={faTrash} />
+                    </button>
+                )}
             </div>
         </dialog>
     );

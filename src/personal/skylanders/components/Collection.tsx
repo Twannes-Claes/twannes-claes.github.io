@@ -1,11 +1,12 @@
-import { useEffect, useState, useTransition } from 'react';
+import { startTransition, useEffect, useOptimistic, useState, useTransition } from 'react';
 
-import type { CatalogEntry, Db, Skylander, SkylanderDetails } from '../types';
+import type { CatalogEntry, Db, Skylander, SkylanderDetails, Wanted } from '../types';
 
-import { elementFor, elements, giant, magicItem } from '../content/elements';
+import { elementFor, elements, giant, magicItem, wantedFilter } from '../content/elements';
 import { addedMessage } from '../content/messages';
-import { offeredVersions, type VersionId } from '../content/variants';
+import { offeredVersions, slug, type VersionId, type WantedVersion } from '../content/variants';
 import { fetchCatalog } from '../services/catalog';
+import { arrange, type Sort } from '../services/search';
 import { mayPlay } from '../services/sound';
 import { playVoice, readyVoice } from '../services/voice';
 import { lookup } from '../services/wiki';
@@ -15,11 +16,23 @@ import { ChooseVersion } from './ChooseVersion';
 import { CollectionStats } from './CollectionStats';
 import { ConfirmRemove } from './ConfirmRemove';
 import { ElementFilter } from './ElementFilter';
+import { FindBar } from './FindBar';
 import { SkylanderGrid } from './SkylanderGrid';
 import { SkylanderSearch } from './SkylanderSearch';
 import { Stage } from './Stage';
 import { useCollection } from './useCollection';
 import { VariantsDialog } from './VariantsDialog';
+
+/** The list with a version of a figure on or off it. Says which, as it runs again when the server's news comes in. */
+function withWanted(list: Wanted[], { details, version, on }: { details: SkylanderDetails; version: WantedVersion; on: boolean }): Wanted[]
+{
+    const id = slug(details.title);
+    const { wants, ...item } = list.find((other) => other.id === id) ?? { ...details, id, addedAt: Date.now(), wants: [] };
+    const others = wants.filter((other) => other !== version);
+    const left = on ? [...others, version] : others;
+
+    return [...list.filter((other) => other.id !== id), ...(left.length > 0 ? [{ ...item, wants: left }] : [])];
+}
 
 /** The add form, the element filters and the grid, shown once signed in. */
 export function Collection({ db }: { db: Db })
@@ -30,8 +43,16 @@ export function Collection({ db }: { db: Db })
     const [name, setName] = useState('');
     const [message, setMessage] = useState('');
     const items = useCollection(db, setMessage);
+    const [stored, setStored] = useState<Wanted[]>([]);
+    // A heart turns at once, without waiting for the server.
+    const [wanted, showWant] = useOptimistic(stored, withWanted);
+    /** The list as it was when the add dialog opened, so taking a heart off there does not close the stage behind it. */
+    const [listed, setListed] = useState<Wanted[]>([]);
     const [busy, startAdding] = useTransition();
     const [filter, setFilter] = useState<string | null>(null);
+    /** What is typed to find a card, apart from the name being added. */
+    const [query, setQuery] = useState('');
+    const [sort, setSort] = useState<Sort>('name');
     /** Id of the Skylander shown big, or null for the cards. */
     const [staged, setStaged] = useState<string | null>(null);
     /** The Skylander the remove dialog is asking about. */
@@ -50,6 +71,10 @@ export function Collection({ db }: { db: Db })
             .catch(() => undefined)
             .finally(() => setCatalogLoading(false));
     }, []);
+
+    useEffect(() => db.watchWanted(setStored, (error) => setMessage(error.message)), [db]);
+
+    const wantsOf = (id: string) => wanted.find((item) => item.id === id)?.wants ?? [];
 
     /** How many of each figure we have, by name, so the search can say "owned". */
     const owned = new Map(items?.map((item) => [item.name, item.count]));
@@ -78,11 +103,26 @@ export function Collection({ db }: { db: Db })
         .map((element) => ({ element, count: tally.get(element.name) ?? 0 }));
 
     // A filter whose last figure was just removed falls back to showing everything.
-    const activeFilter = counts.some(({ element }) => element.name === filter) ? filter : null;
+    const showWanted = filter === wantedFilter;
+    const activeFilter =
+        showWanted || counts.some(({ element }) => element.name === filter) ? filter : null;
 
-    const shown =
-        items?.filter((item) =>
+    // Counted as one copy of every version wanted, so the cards show the pictures of those.
+    const pool = showWanted
+        ? (choosing ? listed : wanted).map(({ wants, ...item }) => ({
+            ...item,
+            wanted: true as const,
+            count: wants.length,
+            variants: Object.fromEntries(wants.filter((id) => id !== 'normal').map((id) => [id, 1])),
+        }))
+        : (items ?? []);
+
+    const shown = arrange(
+        pool.filter((item) =>
         {
+            if (showWanted)
+                return true;
+
             if (activeFilter === magicItem.name)
                 return item.item !== undefined;
 
@@ -90,7 +130,10 @@ export function Collection({ db }: { db: Db })
                 return item.giant;
 
             return !activeFilter || item.element === activeFilter;
-        }) ?? [];
+        }),
+        query,
+        sort,
+    );
 
     /** The Skylanders and the items apart, so the items get a shelf of their own below. */
     const figures = shown.filter((item) => !item.item);
@@ -100,7 +143,7 @@ export function Collection({ db }: { db: Db })
     /** The background follows the figure shown big, and otherwise the filter. */
     const world = stagedItem
         ? elementFor(stagedItem.element, stagedItem.item).name
-        : (activeFilter ?? '');
+        : ((!showWanted && activeFilter) || '');
 
     useEffect(() => showWorld(world), [world]);
 
@@ -117,6 +160,27 @@ export function Collection({ db }: { db: Db })
         // A copy of one already owned is counted by the figure, whichever version it is.
         setMessage(addedMessage(count > 1 ? details.name : name, count));
         setName('');
+    };
+
+    /** Shows a figure first, to check the picture and pick or want a version. */
+    const ask = (title: string, missing: string) =>
+    {
+        setMessage('');
+        setListed(wanted);
+        startAdding(async () =>
+        {
+            const details = await lookup(title).catch((error: unknown) =>
+            {
+                setMessage(error instanceof Error ? error.message : 'Adding failed.');
+            });
+
+            // Without the catalog the wiki itself is the check: no page, no Skylander.
+            if (details?.url)
+                setChoosing(details);
+            else if (details)
+                setMessage(missing);
+
+        });
     };
 
     const addByName = (input: string) =>
@@ -146,22 +210,7 @@ export function Collection({ db }: { db: Db })
             return;
         }
 
-        setMessage('');
-        startAdding(async () =>
-        {
-            const details = await lookup(known ?? typed).catch((error: unknown) =>
-            {
-                setMessage(error instanceof Error ? error.message : 'Adding failed.');
-            });
-
-            // Shows the figure first, to check the picture and pick a version, see save below.
-            // Without the catalog the wiki itself is the check: no page, no Skylander.
-            if (details?.url)
-                setChoosing(details);
-            else if (details)
-                setMessage(unknown);
-
-        });
+        ask(known ?? typed, unknown);
     };
 
     const choose = (details: SkylanderDetails, variant?: VersionId) =>
@@ -184,9 +233,36 @@ export function Collection({ db }: { db: Db })
     // Leaves the typed text alone, so the list behind the dialog keeps its place for a cancel.
     const pick = (picked: string) => addByName(picked);
 
+    const setWanted = (details: SkylanderDetails, version: WantedVersion, on: boolean) =>
+        startTransition(async () =>
+        {
+            showWant({ details, version, on });
+            await (
+                on ? db.want(details, version) : db.unwant(slug(details.title), version)
+            ).catch((error: Error) => setMessage(error.message));
+        });
+
+    // Leaves the dialog open, to want more than one version.
+    const toggleWanted = (details: SkylanderDetails, version: WantedVersion) =>
+    {
+        setName('');
+        setWanted(details, version, !wantsOf(slug(details.title)).includes(version));
+    };
+
+    const askAgain = (item: Skylander) => ask(item.title, `The wiki has no page for ${item.name}.`);
+
     const confirmRemove = (item: Skylander) =>
     {
         setPending(null);
+
+        // From under Wanted only the wish goes, never a copy we have.
+        if (item.wanted)
+        {
+            wantsOf(item.id).forEach((version) => setWanted(item, version, false));
+
+            return;
+        }
+
         db.removeSkylander(item.id).catch((error: Error) => setMessage(error.message));
     };
 
@@ -241,19 +317,35 @@ export function Collection({ db }: { db: Db })
 
             {items === null ? (
                 <p className="sky-loading">Summoning the collection</p>
-            ) : items.length === 0 ? (
+            ) : items.length === 0 && wanted.length === 0 ? (
                 <p className="sky-empty">No Skylanders yet. Add your first one above!</p>
             ) : (
                 <>
                     <div className="sky-stats">
                         <CollectionStats items={items} />
-                        <ElementFilter counts={counts} active={activeFilter} onPick={setFilter} />
+                        <ElementFilter
+                            counts={counts}
+                            wanted={wanted.length}
+                            active={activeFilter}
+                            onPick={setFilter}
+                        />
+                        <FindBar query={query} onQuery={setQuery} sort={sort} onSort={setSort} />
                     </div>
 
-                    {/* Keyed on the filter, so switching replays the card entrance. */}
+                    {shown.length === 0 && (
+                        <p className="sky-empty">
+                            {query.trim()
+                                ? `No card here is called "${query.trim()}".`
+                                : showWanted
+                                    ? 'Nothing wanted yet. Look one up above and tap its heart.'
+                                    : 'No Skylanders yet. Add your first one above!'}
+                        </p>
+                    )}
+
+                    {/* Keyed on the filter and the sort, so switching replays the card entrance. */}
                     {figures.length > 0 && (
                         <SkylanderGrid
-                            key={activeFilter ?? 'all'}
+                            key={`${activeFilter ?? 'all'}-${sort}`}
                             items={figures}
                             onOpen={open}
                         />
@@ -265,7 +357,7 @@ export function Collection({ db }: { db: Db })
                                 <h2 className="sky-shelf">Magic items & adventure packs</h2>
                             )}
                             <SkylanderGrid
-                                key={`items-${activeFilter ?? 'all'}`}
+                                key={`items-${activeFilter ?? 'all'}-${sort}`}
                                 items={things}
                                 onOpen={open}
                             />
@@ -277,16 +369,26 @@ export function Collection({ db }: { db: Db })
             {stagedItem && (
                 <Stage
                     item={stagedItem}
+                    copies={items?.find((item) => item.id === stagedItem.id)?.count ?? 0}
+                    wants={wantsOf(stagedItem.id)}
                     items={[...figures, ...things]}
                     onShow={show}
                     onVersions={openVersions}
+                    onAdd={askAgain}
+                    onWanted={askAgain}
                     onRemove={setPending}
                     onClose={closeStage}
                 />
             )}
             <ConfirmRemove item={pending} onConfirm={confirmRemove} onCancel={cancelRemove} />
             <VariantsDialog item={versionsItem} onChange={changeCount} onClose={closeVersions} />
-            <ChooseVersion details={choosing} onChoose={choose} onCancel={cancelChoosing} />
+            <ChooseVersion
+                details={choosing}
+                wants={choosing ? wantsOf(slug(choosing.title)) : []}
+                onChoose={choose}
+                onWant={toggleWanted}
+                onCancel={cancelChoosing}
+            />
         </>
     );
 }

@@ -28,10 +28,13 @@
         0 10px 24px rgb(0 0 0 / 0.45);
     /* --rx and --ry come from the pointer, see cardMotion.ts. */
     transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-    /* The slow settle back when the pointer leaves. */
+    /* The slow settle back when the pointer leaves. The lift is apart from the tilt, or every move
+       of the pointer would start it over. */
     transition:
         transform 0.7s var(--sky-ease),
-        box-shadow 0.4s var(--sky-ease);
+        translate 0.5s var(--sky-ease),
+        scale 0.5s var(--sky-ease),
+        box-shadow 0.5s var(--sky-ease);
 }
 
 /* Only the cards there when the grid mounts, see SkylanderGrid.tsx. */
@@ -44,8 +47,8 @@
    button that opened it and would leave the card lifted under a mouse that has moved on. */
 .sky-card:hover,
 .sky-card:has(:focus-visible) {
-    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-8px)
-        scale(1.02);
+    translate: 0 -8px;
+    scale: 1.02;
     box-shadow:
         0 0 0 2px var(--sky-outline),
         0 22px 40px rgb(0 0 0 / 0.5),
@@ -55,8 +58,18 @@
 /* Short enough to track the pointer without feeling laggy. */
 .sky-card:hover {
     transition:
-        transform 0.18s ease-out,
-        box-shadow 0.4s var(--sky-ease);
+        transform 0.25s ease-out,
+        translate 0.5s var(--sky-ease),
+        scale 0.5s var(--sky-ease),
+        box-shadow 0.5s var(--sky-ease);
+}
+
+/* Reaches down to where the card was, or a pointer on its bottom edge would lift it off itself and
+   drop it again, over and over. */
+.sky-card:hover::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 -16px;
 }
 
 /* The window the figure climbs out of, lit in the colour of its element. */
@@ -190,8 +203,8 @@
     opacity: 0.45;
     cursor: pointer;
     transition:
-        opacity 0.2s,
-        transform 0.2s var(--sky-ease);
+        opacity 0.2s ease,
+        transform 0.35s var(--sky-spring);
 }
 
 .sky-dots__dot:hover,
@@ -279,7 +292,7 @@ a.sky-card__name:hover {
     top: -12px;
     left: -12px;
     z-index: 1;
-    transition: transform 0.5s var(--sky-ease);
+    transition: transform 0.5s var(--sky-spring);
 }
 
 .sky-card:hover .sky-medal {
@@ -327,7 +340,8 @@ a.sky-card__name:hover {
    real pointer. */
 @media (hover: none) {
     .sky-card:hover {
-        transform: none;
+        translate: none;
+        scale: none;
         box-shadow:
             0 0 0 2px var(--sky-outline),
             0 10px 24px rgb(0 0 0 / 0.45);

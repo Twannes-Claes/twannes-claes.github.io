@@ -18,6 +18,8 @@ html:has(.sky) {
     --sky-panel-bottom: #0d1d4f;
     --sky-portal: #5fd0ff;
     --sky-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    /* Goes a little too far and comes back, for what grows under the pointer. */
+    --sky-spring: cubic-bezier(0.3, 1.6, 0.5, 1);
     /* What is read is written on this, see "Paper" in pieces.css. */
     --sky-paper: #ecd7a6;
     --sky-paper-ink: #3a2108;
@@ -83,6 +85,8 @@ html:has(.sky dialog[open]) {
     position: relative;
     max-width: 1180px;
     margin-inline: auto;
+    /* Fades back in when the stage closes. */
+    transition: opacity 0.35s ease;
 }
 
 /* Its own scrollbar, for the page and the search list: the portfolio one in index.css
@@ -179,5 +183,7 @@ html:has(.sky)::-webkit-scrollbar-thumb:hover {
     /* The pointer tilt is motion too, not just the animations. */
     .sky .sky-card {
         transform: none !important;
+        translate: none !important;
+        scale: none !important;
     }
 }

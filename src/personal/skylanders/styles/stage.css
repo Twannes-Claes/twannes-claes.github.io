@@ -16,6 +16,7 @@
 .sky-stage[open] {
     display: grid;
     grid-template-rows: minmax(0, 1fr) auto;
+    animation: sky-fade 0.3s ease;
 }
 
 .sky-stage::backdrop {
@@ -29,6 +30,7 @@
 /* Takes the place of the cards, which keep their scroll position. */
 .sky:has(.sky-stage) .sky-inner {
     visibility: hidden;
+    opacity: 0;
 }
 
 .sky:has(.sky-stage) dialog {
@@ -225,8 +227,16 @@
     .sky-side {
         top: 16px;
         right: 16px;
+        left: 16px;
         display: flex;
-        flex-direction: row-reverse;
+        flex-flow: row-reverse wrap;
+        gap: 4px;
+    }
+
+    /* All seven fit beside each other on most phones. */
+    .sky-side .sky-round {
+        width: 44px;
+        height: 44px;
     }
 
     .sky-side [data-tip='Back'] {

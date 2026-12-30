@@ -1,6 +1,6 @@
-import type { Skylander, SkylanderDetails } from '../types';
+import type { Skylander, SkylanderDetails, Wanted } from '../types';
 
-import { slug, type VariantCounts, type VersionId } from '../content/variants';
+import { slug, type VariantCounts, type VersionId, type WantedVersion } from '../content/variants';
 
 import { lookup } from './wiki';
 
@@ -31,38 +31,58 @@ const samples: [name: string, count: number, variants: VariantCounts][] = [
     ['Pirate Seas', 1, {}],
 ];
 
+/** One we have, for wanting another copy, and two we do not. */
+const wantedSamples: [name: string, wants: WantedVersion[]][] = [
+    ['Hex', ['lightcore']],
+    ['Zap', ['normal']],
+    ['Ignitor', ['series2', 'legendary']],
+];
+
 const items = new Map<string, Skylander>();
+const wanted = new Map<string, Wanted>();
 const listeners = new Set<(items: Skylander[]) => void>();
+const wantedListeners = new Set<(wanted: Wanted[]) => void>();
 const watchers = new Set<(signedIn: boolean) => void>();
 let signedIn = true;
 let seeded: Promise<void> | undefined;
 
-function sorted(): Skylander[]
+function sorted<T extends { name: string }>(figures: Map<string, T>): T[]
 {
-    return [...items.values()].sort((a, b) => a.name.localeCompare(b.name));
+    return [...figures.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function publish()
 {
-    const list = sorted();
+    const list = sorted(items);
+    const wantedList = sorted(wanted);
 
     for (const listener of listeners)
         listener(list);
+
+    for (const listener of wantedListeners)
+        listener(wantedList);
 
 }
 
 /** Fills in the samples with real wiki pictures and details, once. */
 function seed(): Promise<void>
 {
-    seeded ??= Promise.all(
-        samples.map(async ([name, count, variants]) =>
+    seeded ??= Promise.all([
+        ...samples.map(async ([name, count, variants], index) =>
         {
             const details = await lookup(name);
             const id = slug(details.title);
 
-            items.set(id, { ...details, id, count, variants });
+            items.set(id, { ...details, id, count, variants, addedAt: index });
         }),
-    ).then(publish);
+        ...wantedSamples.map(async ([name, wants], index) =>
+        {
+            const details = await lookup(name);
+            const id = slug(details.title);
+
+            wanted.set(id, { ...details, id, addedAt: index, wants });
+        }),
+    ]).then(publish);
 
     return seeded;
 }
@@ -107,9 +127,46 @@ export function watchCollection(
     seed().catch(onError);
 
     if (items.size > 0)
-        callback(sorted());
+        callback(sorted(items));
 
     return () => listeners.delete(callback);
+}
+
+export function watchWanted(callback: (wanted: Wanted[]) => void, onError: (error: Error) => void): () => void
+{
+    wantedListeners.add(callback);
+    seed().catch(onError);
+    callback(sorted(wanted));
+
+    return () => wantedListeners.delete(callback);
+}
+
+export async function want(item: SkylanderDetails, version: WantedVersion): Promise<void>
+{
+    const id = slug(item.title);
+    const existing = wanted.get(id) ?? { ...item, id, addedAt: Date.now(), wants: [] };
+
+    wanted.set(id, { ...existing, wants: [...new Set([...existing.wants, version])] });
+    publish();
+}
+
+export async function unwant(id: string, version: WantedVersion): Promise<void>
+{
+    dropWanted(id, version);
+    publish();
+}
+
+/** Takes one version off the wanted list, and the figure with its last one. */
+function dropWanted(id: string, version: WantedVersion = 'normal')
+{
+    const figure = wanted.get(id);
+    const wants = figure?.wants.filter((other) => other !== version) ?? [];
+
+    if (figure && wants.length > 0)
+        wanted.set(id, { ...figure, wants });
+    else
+        wanted.delete(id);
+
 }
 
 export async function addSkylander(item: SkylanderDetails, variant?: VersionId): Promise<number>
@@ -122,7 +179,8 @@ export async function addSkylander(item: SkylanderDetails, variant?: VersionId):
     if (variant)
         variants[variant] = (variants[variant] ?? 0) + 1;
 
-    items.set(id, { ...item, id, count, variants });
+    items.set(id, { ...item, id, count, variants, addedAt: existing?.addedAt ?? Date.now() });
+    dropWanted(id, variant);
     publish();
 
     return count;
@@ -139,6 +197,10 @@ export async function changeCount(id: string, delta: number, variant?: VersionId
             : item.variants;
 
         items.set(id, { ...item, count: item.count + delta, variants });
+
+        if (delta > 0)
+            dropWanted(id, variant);
+
     }
 
     publish();

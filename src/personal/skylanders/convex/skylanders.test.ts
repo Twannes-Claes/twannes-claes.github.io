@@ -64,6 +64,9 @@ describe('getting in', () =>
             changeCount: (as: Test) => as.mutation(api.skylanders.changeCount, { id, delta: 1 }),
             updateDetails: (as: Test) => as.mutation(api.skylanders.updateDetails, { id, details: { name: 'Kaos' } }),
             remove: (as: Test) => as.mutation(api.skylanders.remove, { id }),
+            wanted: (as: Test) => as.query(api.skylanders.wanted),
+            want: (as: Test) => as.mutation(api.skylanders.want, { item: spyro, version: 'normal' }),
+            unwant: (as: Test) => as.mutation(api.skylanders.unwant, { id, version: 'normal' }),
         };
 
         // A new function has to be added to the calls above.
@@ -182,4 +185,36 @@ describe('counting', () =>
         expect(await figure()).toBeUndefined();
         await expect(us.mutation(api.skylanders.changeCount, { id, delta: 1 })).rejects.toThrow('No figure');
     });
+});
+
+test('a wanted version is not owned, and a copy of that version takes it off the list', async () =>
+{
+    const us = await signedIn(start());
+    const wanted = async () => (await us.query(api.skylanders.wanted)).map((figure) => [figure.id, figure.wants]);
+    const want = (version: string) => us.mutation(api.skylanders.want, { item: spyro, version });
+
+    await want('normal');
+    await want('dark');
+    await want('dark');
+    expect(await wanted()).toEqual([[id, ['normal', 'dark']]]);
+    expect(await us.query(api.skylanders.list)).toEqual([]);
+
+    await us.mutation(api.skylanders.add, { item: spyro });
+    expect(await wanted()).toEqual([[id, ['dark']]]);
+
+    await us.mutation(api.skylanders.changeCount, { id, delta: 1, variant: 'series2' });
+    expect(await wanted()).toEqual([[id, ['dark']]]);
+
+    await us.mutation(api.skylanders.changeCount, { id, delta: 1, variant: 'dark' });
+    expect(await wanted()).toEqual([]);
+
+    // Losing a copy, or the whole figure, does not make it less wanted.
+    await want('dark');
+    await us.mutation(api.skylanders.changeCount, { id, delta: -1, variant: 'dark' });
+    await us.mutation(api.skylanders.remove, { id });
+    expect(await wanted()).toEqual([[id, ['dark']]]);
+
+    await us.mutation(api.skylanders.unwant, { id, version: 'dark' });
+    await us.mutation(api.skylanders.unwant, { id, version: 'dark' });
+    expect(await wanted()).toEqual([]);
 });

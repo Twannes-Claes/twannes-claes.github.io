@@ -16,7 +16,7 @@ import { catchphraseOf, infoboxFiles } from './wikitext';
 /* Everything the wiki knows about one figure, put together from its page. */
 
 /** Release order, so the first category match is the game a figure debuted in. */
-const games = [
+export const games = [
     "Spyro's Adventure",
     'Giants',
     'Swap Force',

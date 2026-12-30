@@ -1,8 +1,8 @@
 import { ConvexClient } from 'convex/browser';
 
-import type { Skylander, SkylanderDetails } from '../types';
+import type { Skylander, SkylanderDetails, Wanted } from '../types';
 
-import type { VersionId } from '../content/variants';
+import type { VersionId, WantedVersion } from '../content/variants';
 import { api } from '../convex/_generated/api';
 
 import { convexUrl } from './config';
@@ -63,9 +63,24 @@ export function watchCollection(
     return client.onUpdate(api.skylanders.list, {}, (items) => callback(items as Skylander[]), onError);
 }
 
+export function watchWanted(callback: (wanted: Wanted[]) => void, onError: (error: Error) => void): () => void
+{
+    return client.onUpdate(api.skylanders.wanted, {}, (wanted) => callback(wanted as Wanted[]), onError);
+}
+
+export async function want(item: SkylanderDetails, version: WantedVersion): Promise<void>
+{
+    await client.mutation(api.skylanders.want, { item, version });
+}
+
+export async function unwant(id: string, version: WantedVersion): Promise<void>
+{
+    await client.mutation(api.skylanders.unwant, { id, version });
+}
+
 /**
  * Adds a figure, or counts one more when it is already in the collection, as a plain copy or one
- * of a special version. Resolves to how many of it there are now.
+ * of a special version. That takes the version off the wanted list. Resolves to how many of it there are now.
  */
 export function addSkylander(item: SkylanderDetails, variant?: VersionId): Promise<number>
 {

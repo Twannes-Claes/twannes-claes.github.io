@@ -57,6 +57,9 @@ export const magicItem: Element = {
     symbol: '0/06/Magic_Item_Icon.png',
 };
 
+/** The filter for wanted figures, next to those named after an element. */
+export const wantedFilter = 'Wanted';
+
 /** The element's look, or the items' one for a magic item or adventure pack. */
 export function elementFor(name: string, item?: ItemKind): Element
 {

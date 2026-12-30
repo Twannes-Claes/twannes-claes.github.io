@@ -21,6 +21,17 @@ A built item adds only the rules it brings, to the part it belongs to. No diary,
 - **Cut out pictures** are a fixed list in `content/cutouts.ts`, as the wiki does not say which of its pictures have
   no background. A figure that is not on it shows its normal picture.
 
+## Finding and wanting
+
+- The search on top only adds. The field above the cards only narrows the ones there, together with the filter,
+  so finding a figure can never add one.
+- **A wanted figure is not an owned one.** It has a table of its own, is never in the totals or under an element,
+  and shows only under Wanted. One we have can be wanted too, for another copy.
+  Removing under Wanted takes off the wish, never a copy we have.
+- What is wanted is a version, like Legendary, with the heart on its picture. Adding a copy of that version takes it
+  off the list, another version does not. Removing a copy changes nothing.
+- A wanted figure keeps the details it was saved with, also when `detailsVersion` goes up. Adding looks it up afresh.
+
 ## Access
 
 - One shared account behind one password, an environment variable of the deployment. There is no way to sign up.

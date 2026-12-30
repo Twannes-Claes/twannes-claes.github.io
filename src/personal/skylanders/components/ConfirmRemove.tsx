@@ -13,7 +13,7 @@ interface ConfirmRemoveProps
 }
 
 /**
- * Asks before removing a Skylander, in place of window.confirm, which the browser draws in its
+ * Asks before removing a Skylander, from the collection or from Wanted, in place of window.confirm, which the browser draws in its
  * own style.
  */
 export function ConfirmRemove({ item, onConfirm, onCancel }: ConfirmRemoveProps)
@@ -31,10 +31,12 @@ export function ConfirmRemove({ item, onConfirm, onCancel }: ConfirmRemoveProps)
                         <Picture src={item.image} />
                     </div>
                     <h2 id="sky-dialog-title" className="sky-dialog__title">
-                        Remove {item.name}?
+                        {item.wanted ? `Stop wanting ${item.name}?` : `Remove ${item.name}?`}
                     </h2>
                     <p className="sky-dialog__text">
-                        {item.name} will leave the collection. You can always add it back later.
+                        {item.wanted
+                            ? `${item.name} will leave the wanted list. You can always want it again later.`
+                            : `${item.name} will leave the collection. You can always add it back later.`}
                     </p>
                     <div className="sky-dialog__actions">
                         <Button tone="blue" onClick={onCancel} autoFocus>

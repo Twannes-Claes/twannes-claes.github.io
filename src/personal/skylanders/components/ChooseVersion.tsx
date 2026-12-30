@@ -1,3 +1,5 @@
+import { faHeart } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useRef, type CSSProperties } from 'react';
 
 import type { SkylanderDetails } from '../types';
@@ -8,6 +10,7 @@ import {
     variantLink,
     versionPictures,
     type VersionId,
+    type WantedVersion,
 } from '../content/variants';
 
 import { Button } from './Button';
@@ -18,39 +21,38 @@ interface ChooseVersionProps
 {
     /** The figure being added, or null when the dialog is closed. */
     details: SkylanderDetails | null;
+    /** The versions of it on the wanted list. */
+    wants: WantedVersion[];
     /** A variant of undefined means the plain version. */
     onChoose: (details: SkylanderDetails, variant?: VersionId) => void;
+    /** Puts a version on the wanted list, or takes it off. */
+    onWant: (details: SkylanderDetails, version: WantedVersion) => void;
     onCancel: () => void;
 }
 
 /**
- * Where focus goes once the dialog closes. It hands focus back to the search on its own, which
- * opens the suggestions. That is wanted after a cancel, to look for another name straight away,
- * but not after a version was picked, so then it lets go of the search.
+ * The dialog hands focus back on its own. When that is to the search, it opens the suggestions, which
+ * is wanted after a cancel but not after a version was picked or wanted.
  */
-function settleFocus(picked: boolean)
+function letGoOfSearch()
 {
-    const search = document.querySelector<HTMLInputElement>('.sky-search .sky-input');
-
-    if (picked)
-        search?.blur();
-    else
-        search?.focus();
-
+    document.querySelector<HTMLInputElement>('.sky-search .sky-input')?.blur();
 }
 
 /**
- * Asks which version of a figure is being added, with a picture of each to compare against the
- * one in hand.
+ * Asks which version of a figure is being added or wanted, with a picture of each to compare against
+ * the one in hand.
  */
-export function ChooseVersion({ details, onChoose, onCancel }: ChooseVersionProps)
+export function ChooseVersion({ details, wants, onChoose, onWant, onCancel }: ChooseVersionProps)
 {
-    /** Whether a version was picked, rather than the dialog cancelled, see settleFocus(). */
+    /** Whether a version was picked or wanted, rather than the dialog cancelled, see letGoOfSearch(). */
     const picked = useRef(false);
 
     const closed = () =>
     {
-        settleFocus(picked.current);
+        if (picked.current)
+            letGoOfSearch();
+
         picked.current = false;
         onCancel();
     };
@@ -59,6 +61,12 @@ export function ChooseVersion({ details, onChoose, onCancel }: ChooseVersionProp
     {
         picked.current = true;
         onChoose(chosen, variant);
+    };
+
+    const want = (chosen: SkylanderDetails, version: WantedVersion) =>
+    {
+        picked.current = true;
+        onWant(chosen, version);
     };
 
     const choices = details
@@ -83,8 +91,8 @@ export function ChooseVersion({ details, onChoose, onCancel }: ChooseVersionProp
                     </h2>
                     <p className="sky-dialog__text">
                         {single
-                            ? 'Check it is the one you have.'
-                            : 'Pick the version you are adding.'}
+                            ? 'Add it if you have it, or tap the heart to want it.'
+                            : 'Pick the one you have, or tap the heart of one you want.'}
                     </p>
                     <ul className={`sky-choices${single ? ' sky-choices--single' : ''}`}>
                         {/* The picture adds that version, the name opens it on the wiki, like
@@ -109,6 +117,17 @@ export function ChooseVersion({ details, onChoose, onCancel }: ChooseVersionProp
                                 >
                                     <Picture src={choice.src} />
                                 </button>
+                                <span className="sky-choice__corner">
+                                    <button
+                                        type="button"
+                                        className={`sky-round sky-choice__heart${wants.includes(choice.id) ? ' sky-round--wanted' : ''}`}
+                                        aria-label={`Want ${choice.name} ${details.name}`}
+                                        aria-pressed={wants.includes(choice.id)}
+                                        onClick={() => want(details, choice.id)}
+                                    >
+                                        <FontAwesomeIcon icon={faHeart} />
+                                    </button>
+                                </span>
                                 <a
                                     className="sky-choice__name"
                                     // One version alone is just the figure, so its own page.
@@ -128,7 +147,7 @@ export function ChooseVersion({ details, onChoose, onCancel }: ChooseVersionProp
                     </ul>
                     <div className="sky-dialog__actions">
                         <Button tone="blue" onClick={onCancel}>
-                            Cancel
+                            Close
                         </Button>
                         {single && (
                             <Button onClick={() => choose(details)}>Add</Button>

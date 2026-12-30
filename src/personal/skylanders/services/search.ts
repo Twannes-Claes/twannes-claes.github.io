@@ -1,6 +1,8 @@
-import type { CatalogEntry } from '../types';
+import type { CatalogEntry, Skylander } from '../types';
 
 import { giant, magicItem } from '../content/elements';
+
+import { games } from './wiki';
 
 /** Short enough that "fi" still means a name, long enough that "fir" can mean Fire. */
 const minTagQuery = 3;
@@ -51,4 +53,34 @@ export function matchCatalog(catalog: CatalogEntry[], query: string): { results:
     }
 
     return { results: [...starts, ...contains, ...tagged], named: starts.length + contains.length };
+}
+
+/** What the cards can be sorted by, in the order of the list. */
+export const sorts = {
+    name: 'By name',
+    newest: 'Newest first',
+    copies: 'Most copies',
+    game: 'By game',
+};
+
+export type Sort = keyof typeof sorts;
+
+/** A game the wiki does not know goes last. */
+const release = (item: Skylander) => (games.includes(item.game) ? games.indexOf(item.game) : games.length);
+
+const compare: Record<Sort, (a: Skylander, b: Skylander) => number> = {
+    name: () => 0,
+    newest: (a, b) => b.addedAt - a.addedAt,
+    copies: (a, b) => b.count - a.count,
+    game: (a, b) => release(a) - release(b),
+};
+
+/** The cards with the query in their name, sorted, and by name where that says nothing. */
+export function arrange(items: Skylander[], query: string, sort: Sort): Skylander[]
+{
+    const needle = query.trim().toLowerCase();
+
+    return items
+        .filter((item) => item.name.toLowerCase().includes(needle))
+        .sort((a, b) => compare[sort](a, b) || a.name.localeCompare(b.name));
 }

@@ -1,22 +1,27 @@
+import { faHeart } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+
 import type { Element } from '../content/elements';
 
-import { everything } from '../content/elements';
+import { everything, wantedFilter } from '../content/elements';
 
 import { Medal } from './Medal';
 
 interface ElementFilterProps
 {
     counts: { element: Element; count: number }[];
-    /** The name of the element picked, or null for all of them. */
+    /** How many figures are wanted. */
+    wanted: number;
+    /** The name of the filter picked, or null for all of them. */
     active: string | null;
     onPick: (name: string | null) => void;
 }
 
 /** The medals over the grid. */
-export function ElementFilter({ counts, active, onPick }: ElementFilterProps)
+export function ElementFilter({ counts, wanted, active, onPick }: ElementFilterProps)
 {
     return (
-        <div className="sky-filters" role="group" aria-label="Filter by element, Giants or items">
+        <div className="sky-filters" role="group" aria-label="Filter by element, Giants, items or wanted">
             <button
                 type="button"
                 className="sky-filter"
@@ -40,6 +45,19 @@ export function ElementFilter({ counts, active, onPick }: ElementFilterProps)
                     </span>
                 </button>
             ))}
+            <button
+                type="button"
+                className="sky-filter"
+                aria-pressed={active === wantedFilter}
+                onClick={() => onPick(wantedFilter)}
+            >
+                <span className="sky-medal sky-medal--wanted" aria-hidden="true">
+                    <FontAwesomeIcon icon={faHeart} />
+                </span>
+                <span>
+                    {wantedFilter} <b>{wanted}</b>
+                </span>
+            </button>
         </div>
     );
 }

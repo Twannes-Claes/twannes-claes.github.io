@@ -34,6 +34,48 @@
     gap: 0.75rem 0.25rem;
 }
 
+/* Finds and sorts the cards, a size down from the search that adds. */
+.sky-find {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.75rem;
+    width: min(480px, 100%);
+    margin-inline: auto;
+}
+
+.sky-find .sky-field {
+    position: relative;
+    filter: drop-shadow(0 4px 4px rgb(0 0 0 / 0.35));
+}
+
+.sky-find .sky-input {
+    padding: 0.7rem 1.1rem;
+    font-size: 1rem;
+}
+
+/* Chrome draws its own × in bright blue. */
+.sky-find ::-webkit-search-cancel-button {
+    filter: grayscale(1) brightness(0.4);
+}
+
+.sky-find select {
+    appearance: none;
+    padding-right: 2.6rem;
+}
+
+.sky-find option {
+    background: var(--sky-paper);
+}
+
+.sky-find svg {
+    position: absolute;
+    top: calc(50% - 0.45rem);
+    right: 1.1rem;
+    height: 0.9rem;
+    color: var(--sky-paper-ink);
+    pointer-events: none;
+}
+
 /* The real symbols of the elements, as they stand under the logo of the games. */
 .sky-filter {
     display: grid;
@@ -46,6 +88,7 @@
     font-weight: 800;
     line-height: 1.1;
     text-shadow: var(--sky-edge);
+    transition: color 0.25s ease;
 }
 
 .sky-filter b {
@@ -54,7 +97,8 @@
 
 .sky-filter .sky-medal {
     transition:
-        transform 0.3s var(--sky-ease),
+        translate 0.35s var(--sky-spring),
+        scale 0.35s var(--sky-spring),
         filter 0.25s ease;
 }
 
@@ -62,12 +106,20 @@
 .sky-filters:has(.sky-filter[aria-pressed='true']:not(:first-child))
     .sky-filter:not([aria-pressed='true'], :hover)
     .sky-medal {
-    filter: brightness(0.6) saturate(0.6);
+    --bright: 0.6;
+    --vivid: 0.6;
 }
 
-.sky-filter:hover .sky-medal,
 .sky-filter[aria-pressed='true'] .sky-medal {
-    transform: translateY(-3px) scale(1.14);
+    translate: 0 -3px;
+    scale: 1.14;
+}
+
+@media (hover: hover) {
+    .sky-filter:hover .sky-medal {
+        translate: 0 -3px;
+        scale: 1.14;
+    }
 }
 
 .sky-filter[aria-pressed='true'] {

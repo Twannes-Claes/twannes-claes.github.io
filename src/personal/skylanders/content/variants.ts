@@ -37,6 +37,9 @@ export type EditionId = `edition-${string}`;
 /** Anything a copy can be counted as besides the plain version: a variant or an edition. */
 export type VersionId = VariantId | EditionId;
 
+/** A version as it is wanted, where the plain one needs a name too. */
+export type WantedVersion = VersionId | 'normal';
+
 /** How many copies of each special version are owned. Plain copies are not listed. */
 export type VariantCounts = Partial<Record<VersionId, number>>;
 

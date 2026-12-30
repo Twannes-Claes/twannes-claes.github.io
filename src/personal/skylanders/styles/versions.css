@@ -24,9 +24,50 @@
 
 /* The picture adds the version, the name is a wiki link. */
 .sky-choice {
+    position: relative;
     display: grid;
     align-content: start;
     gap: 0.3rem;
+}
+
+/* As big as the picture and growing with it, so the heart rides along on its corner. */
+.sky-choice__corner {
+    position: absolute;
+    inset: 0 0 auto;
+    aspect-ratio: 1;
+    pointer-events: none;
+}
+
+.sky-choice__picture,
+.sky-choice__corner {
+    transition: scale 0.35s var(--sky-spring);
+}
+
+/* Follows the whole tile, or it would shrink back on the way to the heart. */
+@media (hover: hover) {
+    .sky-choice:hover :is(.sky-choice__picture, .sky-choice__corner) {
+        scale: 1.05;
+    }
+}
+
+.sky-choice:has(.sky-choice__picture:active) :is(.sky-choice__picture, .sky-choice__corner) {
+    scale: 0.98;
+}
+
+/* Wants that version, over the corner of its picture. */
+.sky-choice__heart {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 2.5rem;
+    height: 2.5rem;
+    font-size: 1rem;
+    pointer-events: auto;
+}
+
+/* Already grows with the picture. */
+.sky-choice .sky-choice__heart:hover:not(:disabled, :active) {
+    scale: none;
 }
 
 /* Multiply melts the wiki's white backgrounds into the paper. */
@@ -40,11 +81,6 @@
     overflow: hidden;
     border-radius: 10px;
     mix-blend-mode: multiply;
-    transition: scale 0.25s var(--sky-ease);
-}
-
-.sky-choice__picture:hover {
-    scale: 1.08;
 }
 
 .sky-choice__picture:focus-visible {
@@ -73,13 +109,14 @@
     font-weight: 800;
     line-height: 1.1;
     color: inherit;
-    text-decoration: none;
+    text-decoration: underline transparent;
+    text-underline-offset: 3px;
+    transition: text-decoration-color 0.2s ease;
 }
 
 .sky-choice__name:hover,
 .sky-choice__name:focus-visible {
-    text-decoration: underline;
-    text-underline-offset: 3px;
+    text-decoration-color: currentcolor;
 }
 
 .sky-choice__name::before {
@@ -172,12 +209,14 @@
     color: inherit;
     font-weight: 800;
     text-align: start;
+    text-decoration: underline transparent;
+    text-underline-offset: 3px;
+    transition: text-decoration-color 0.2s ease;
 }
 
 a.sky-variant__name:hover,
 a.sky-variant__name:focus-visible {
-    text-decoration: underline;
-    text-underline-offset: 3px;
+    text-decoration-color: currentcolor;
 }
 
 .sky-variant__dot {

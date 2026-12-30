@@ -1,4 +1,4 @@
-import type { Edition, Looks, VariantCounts, VariantId } from './content/variants';
+import type { Edition, Looks, VariantCounts, VariantId, WantedVersion } from './content/variants';
 
 /**
  * The backend module, typed without importing it, because the page loads it on demand and a
@@ -37,6 +37,8 @@ export interface Skylander
     url: string;
     /** How many of this figure we own, at least 1, special versions included. */
     count: number;
+    /** Set on the cards under Wanted, where the counts are of the versions wanted, not owned. */
+    wanted?: true;
     /** The special versions among those copies, see content/variants.ts. */
     variants: VariantCounts;
     /** The special versions this figure was released in, from the wiki. */
@@ -54,10 +56,18 @@ export interface Skylander
      * services/wiki.ts. Older means useCollection.ts looks the figure up again.
      */
     detailsVersion: number;
+    /** When it was added, in milliseconds. */
+    addedAt: number;
 }
 
 /** What a wiki lookup knows about a figure, before it is stored. */
-export type SkylanderDetails = Omit<Skylander, 'id' | 'count' | 'variants'>;
+export type SkylanderDetails = Omit<Skylander, 'id' | 'count' | 'variants' | 'addedAt'>;
+
+/** A figure on the wanted list, which says nothing about owning it. */
+export type Wanted = Omit<Skylander, 'count' | 'variants'> & {
+    /** Which versions of it, at least one. */
+    wants: WantedVersion[];
+};
 
 /** One search suggestion, with a small picture for the dropdown. */
 export interface CatalogEntry
